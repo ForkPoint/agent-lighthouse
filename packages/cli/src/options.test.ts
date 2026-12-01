@@ -151,13 +151,13 @@ describe("parseCliOptions", () => {
       url: "https://cfg.test",
       minScore: 70,
       outputDir: "./out",
-      output: ["json"],
+      output: ["portable", "json"],
     });
     expect(o).toMatchObject({
       url: "https://cfg.test",
       minScore: 70,
       outputDir: "./out",
-      outputFormats: ["json"],
+      outputFormats: ["portable", "json"],
     });
   });
 
@@ -176,6 +176,11 @@ describe("parseCliOptions", () => {
       outputDir: "./flag-out",
       outputFormats: ["html"],
     });
+  });
+
+  it("parses portable in output formats", () => {
+    const o = parseCliOptions(["-o", "portable,json"], "https://example.test");
+    expect(o.outputFormats).toEqual(["portable", "json"]);
   });
 
   // The bug this flag shipped with: it was documented in the help text and
