@@ -59,11 +59,11 @@ import * as tableUtils from "./table";
 
 // Document context for the two checks that read `document` globally.
 let currentDocument: Document;
-interface RootAttributeIndex {
-  ids: Map<string, AnyNode[]>;
-  labels: Map<string, AnyNode[]>;
-}
-let attributeIndexes = new WeakMap<object, RootAttributeIndex>();
+const ATTRIBUTE_SELECTORS = { id: "[id]", for: "label[for]" } as const;
+type RootAttributeIndexes = Partial<
+  Record<keyof typeof ATTRIBUTE_SELECTORS, Map<string, AnyNode[]>>
+>;
+let attributeIndexes = new WeakMap<object, RootAttributeIndexes>();
 export function setDocument(doc: Document): void {
   currentDocument = doc;
   // runRules is synchronous over a fixed document. Rebuild on every run so
@@ -73,23 +73,24 @@ export function setDocument(doc: Document): void {
 
 function getAttributeIndex(
   root: Document | DocumentFragment,
-): RootAttributeIndex {
-  const cached = attributeIndexes.get(root);
+  attribute: keyof typeof ATTRIBUTE_SELECTORS,
+): Map<string, AnyNode[]> {
+  let indexes = attributeIndexes.get(root);
+  if (!indexes) {
+    indexes = {};
+    attributeIndexes.set(root, indexes);
+  }
+  const cached = indexes[attribute];
   if (cached) return cached;
-  const index: RootAttributeIndex = { ids: new Map(), labels: new Map() };
-  for (const node of root.querySelectorAll("[id]")) {
-    const id = node.getAttribute("id")!;
-    const group = index.ids.get(id);
+
+  const index = new Map<string, AnyNode[]>();
+  for (const node of root.querySelectorAll(ATTRIBUTE_SELECTORS[attribute])) {
+    const id = node.getAttribute(attribute)!;
+    const group = index.get(id);
     if (group) group.push(node);
-    else index.ids.set(id, [node]);
+    else index.set(id, [node]);
   }
-  for (const node of root.querySelectorAll("label[for]")) {
-    const id = node.getAttribute("for")!;
-    const group = index.labels.get(id);
-    if (group) group.push(node);
-    else index.labels.set(id, [node]);
-  }
-  attributeIndexes.set(root, index);
+  indexes[attribute] = index;
   return index;
 }
 
@@ -98,12 +99,12 @@ function getAttributeIndex(
 const INDEXABLE_ID = /^[A-Za-z0-9_.:-]+$/;
 function nodesWithId(root: Document | DocumentFragment, id: string): AnyNode[] {
   return INDEXABLE_ID.test(id)
-    ? (getAttributeIndex(root).ids.get(id) ?? [])
+    ? (getAttributeIndex(root, "id").get(id) ?? [])
     : Array.from(root.querySelectorAll(`[id="${escapeSelector(id)}"]`));
 }
 function labelsForId(root: Document | DocumentFragment, id: string): AnyNode[] {
   return INDEXABLE_ID.test(id)
-    ? (getAttributeIndex(root).labels.get(id) ?? []).slice()
+    ? (getAttributeIndex(root, "for").get(id) ?? []).slice()
     : Array.from(root.querySelectorAll(`label[for="${escapeSelector(id)}"]`));
 }
 
@@ -1213,7 +1214,7 @@ const hiddenExplicitLabel: EvaluateFn = function (node, _options, virtualNode) {
     );
     const root = getRootNode(node);
     const labelNode = INDEXABLE_ID.test(id)
-      ? getAttributeIndex(root).labels.get(id)?.[0]
+      ? getAttributeIndex(root, "for").get(id)?.[0]
       : root.querySelector(`label[for="${escapeSelector(id)}"]`);
     if (labelNode && !isVisibleToScreenReaders(labelNode)) {
       let name: string;

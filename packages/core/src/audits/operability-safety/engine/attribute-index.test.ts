@@ -66,6 +66,7 @@ it("preserves duplicate-ID matching for exact, trimmed and unusual IDs", () => {
     return node;
   });
   setDocument(doc);
+  const query = vi.spyOn(doc, "querySelectorAll");
   for (const node of nodes) {
     const id = node.id.trim();
     const expected = id
@@ -77,6 +78,7 @@ it("preserves duplicate-ID matching for exact, trimmed and unusual IDs", () => {
     expect(value).toBe(expected.length === 0);
     expect(builder._related).toEqual(expected);
   }
+  expect(query).not.toHaveBeenCalledWith("label[for]");
 });
 
 it("preserves label order and unusual attribute values", () => {
@@ -96,6 +98,7 @@ it("preserves label order and unusual attribute values", () => {
     },
   );
   setDocument(doc);
+  const query = vi.spyOn(doc, "querySelectorAll");
   for (const input of controls) {
     const expected = Array.from(
       doc.querySelectorAll(`label[for="${escapeSelector(input.id)}"]`),
@@ -103,6 +106,7 @@ it("preserves label order and unusual attribute values", () => {
     const { builder } = evaluate("explicit-label", input);
     expect(builder._related).toEqual(expected);
   }
+  expect(query).not.toHaveBeenCalledWith("[id]");
 });
 
 it("rebuilds the index between runs on the same edited document", () => {
