@@ -587,6 +587,7 @@ export interface PortableCheckResult {
   id: string;
   status: CheckStatus;
   score: number;
+  scoreDisplayMode?: ScoreDisplayMode;
   displayValue?: string;
   explanation?: string;
   pageUrl?: string;
@@ -600,14 +601,18 @@ export interface PortableCheckResult {
   remediation?: string;
   tags?: string[];
   coverage?: AuditCoverage;
-  advisoryResults?: PortableCheckResult[];
+  advisoryResults?: Array<
+    Omit<PortableCheckResult, "advisoryResults" | "scoreDisplayMode"> & {
+      scoreDisplayMode?: typeof ScoreDisplayMode.Informative;
+    }
+  >;
 }
 
 /**
  * Compact, portable scan report. Contains only execution facts, environment
  * conditions, and minimal check findings. All macro aggregations (categories,
  * top passes/fails, recommendations, summaries, readiness vitals) are omitted
- * and losslessly rehydrated using the engine version's registry and scoring laws.
+ * and recomputed using the originating registry and scoring rules.
  */
 export interface PortableScanReport {
   schemaVersion: 1;

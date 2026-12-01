@@ -6,6 +6,6 @@
 
 Add compact and portable scan reports via `toPortableReport`, `hydratePortableReport`, and the CLI `--output portable` format.
 
-- Omits static registry prose (descriptions, titles, guidance impact, guidance fix, docs URLs, evidence URLs) and derived macro aggregations (categories, top passes/fails, recommendations, summaries, readiness vitals) to reduce report payloads by 80–90% while retaining full fidelity.
-- Rehydrates losslessly against the engine/report version registry and scoring laws.
+- Reduces payloads by omitting static registry metadata and derived report sections.
+- Reconstructs report sections using the originating audit registry. Pass the original scan configuration when using a custom registry.
 - `hydrateReport` in `@forkpoint/agent-lighthouse-report` now seamlessly accepts both `PersistedScanRow` and `PortableScanReport`.

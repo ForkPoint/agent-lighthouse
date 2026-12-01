@@ -199,7 +199,7 @@ describe("PortableScanReport", () => {
     expect(hydrated.topPasses.map((c) => c.id)).toContain(
       "access-crawl-control/canonical",
     );
-    expect(hydrated.recommendations.length).toBeGreaterThanOrEqual(1);
+    expect(hydrated.recommendations).toEqual(hydrated.topFails);
 
     // Summary is regenerated
     expect(hydrated.summary).toBeDefined();
@@ -270,6 +270,46 @@ describe("PortableScanReport", () => {
     expect(hCheck.priority).toBe(CheckPriority.Critical);
     expect(hCheck.fix).toBe(customFix);
     expect(hCheck.tags).toContain("skipped:no-evidence");
+  });
+
+  it("keeps inferred page findings out of scoring and recommendations", () => {
+    const advisoryCheck = makeCheck({
+      id: "access-crawl-control/canonical",
+      category: "access-crawl-control",
+      status: CheckStatus.Fail,
+      score: 0,
+      scoreDisplayMode: ScoreDisplayMode.Informative,
+      weight: 0,
+    });
+    const scoredCheck = makeCheck({
+      id: "access-crawl-control/no-nofollow",
+      category: "access-crawl-control",
+      advisoryResults: [advisoryCheck],
+    });
+    const portable = PortableScanReportSchema.parse(
+      toPortableReport(
+        makeReport({ checkResults: [advisoryCheck, scoredCheck] }),
+      ),
+    );
+    const hydrated = hydratePortableReport(portable);
+    const category = hydrated.categories[0]!;
+
+    // Older format-v1 exports also omitted the mode on nested assessments.
+    expect(
+      portable.checks[1]?.advisoryResults?.[0]?.scoreDisplayMode,
+    ).toBeUndefined();
+    expect(ScanReportSchema.safeParse(hydrated).success).toBe(true);
+    expect(category.score).toBe(100);
+    expect(category.checks[0]).toMatchObject({
+      scoreDisplayMode: ScoreDisplayMode.Informative,
+      weight: 0,
+    });
+    expect(category.checks[1]?.advisoryResults?.[0]).toMatchObject({
+      scoreDisplayMode: ScoreDisplayMode.Informative,
+      weight: 0,
+    });
+    expect(hydrated.topFails).toEqual([]);
+    expect(hydrated.recommendations).toEqual([]);
   });
 
   it("gracefully inflates custom or unknown audit IDs not present in registry", () => {

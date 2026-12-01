@@ -2,7 +2,6 @@ import type {
   CategoryResult,
   CheckRecommendation,
   CheckResult,
-  PortableScanReport,
   ReadinessVitals,
   ScanReport,
   ScoreTier,
@@ -60,7 +59,7 @@ export interface PersistedScanRow {
  * helper does it once so they can all go through `buildReportView`.
  */
 export function hydrateReport(
-  row: PersistedScanRow | PortableScanReport,
+  row: PersistedScanRow | Parameters<typeof hydratePortableReport>[0],
 ): ScanReport {
   if ("schemaVersion" in row && "checks" in row) {
     return hydratePortableReport(row);

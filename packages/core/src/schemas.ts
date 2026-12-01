@@ -625,6 +625,7 @@ const PortableCheckAssessmentSchema = z.object({
   id: z.string().max(64),
   status: CheckStatusSchema,
   score: z.number().min(0).max(1),
+  scoreDisplayMode: ScoreDisplayModeSchema.optional(),
   displayValue: z.string().max(1000).optional(),
   explanation: z.string().max(5000).optional(),
   pageUrl: z
@@ -649,7 +650,13 @@ const PortableCheckAssessmentSchema = z.object({
 });
 
 export const PortableCheckResultSchema = PortableCheckAssessmentSchema.extend({
-  advisoryResults: z.array(PortableCheckAssessmentSchema).optional(),
+  advisoryResults: z
+    .array(
+      PortableCheckAssessmentSchema.extend({
+        scoreDisplayMode: z.literal(ScoreDisplayMode.Informative).optional(),
+      }),
+    )
+    .optional(),
 });
 
 export const PortableScanReportSchema = z.object({

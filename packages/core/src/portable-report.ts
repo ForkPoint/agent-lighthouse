@@ -1,3 +1,4 @@
+import type { output } from "zod";
 import type { ScanConfig } from "./audit-config";
 import { defaultConfig } from "./audit-config";
 import { evidenceUrl } from "./audit";
@@ -5,13 +6,13 @@ import { READINESS_WEIGHTS } from "./constants";
 import { getScoreTier } from "./contracts";
 import type {
   CategoryResult,
-  CheckRecommendation,
   CheckResult,
   PortableCheckResult,
   PortableScanReport,
   ScanReport,
 } from "./contracts";
 import { CORE_VERSION } from "./registry-summary";
+import type { PortableScanReportSchema } from "./schemas";
 import {
   assessedMassOf,
   calculateCategoryScore,
@@ -47,10 +48,13 @@ export function toPortableReport(
   }
 
   function extractPortableCheck(
-    check: CheckResult,
+    check: Omit<CheckResult, "advisoryResults">,
     meta?: AuditMeta,
-  ): PortableCheckResult {
-    const portable: PortableCheckResult = {
+  ): Omit<PortableCheckResult, "advisoryResults" | "scoreDisplayMode"> {
+    const portable: Omit<
+      PortableCheckResult,
+      "advisoryResults" | "scoreDisplayMode"
+    > = {
       id: check.id,
       status: check.status,
       score: check.score,
@@ -72,7 +76,10 @@ export function toPortableReport(
       portable.priority = check.priority;
     }
 
-    if (meta?.guidance && check.fix !== meta.guidance.fix) {
+    const defaultFix = meta
+      ? (meta.guidance?.fix ?? "No fix instructions available.")
+      : "";
+    if (check.fix !== defaultFix) {
       portable.remediation = check.fix;
     }
 
@@ -103,20 +110,26 @@ export function toPortableReport(
       portable.coverage = check.coverage;
     }
 
-    if (check.advisoryResults && check.advisoryResults.length > 0) {
-      portable.advisoryResults = check.advisoryResults.map((adv) =>
-        extractPortableCheck(adv as CheckResult, meta),
-      );
-    }
-
     return portable;
   }
 
   const sourceChecks =
     report.checkResults ?? report.categories.flatMap((c) => c.checks);
-  const checks = sourceChecks.map((check) =>
-    extractPortableCheck(check, auditMap.get(check.id)),
-  );
+  const checks = sourceChecks.map((check) => {
+    const meta = auditMap.get(check.id);
+    return {
+      ...extractPortableCheck(check, meta),
+      ...(meta &&
+        check.scoreDisplayMode !== meta.scoreDisplayMode && {
+          scoreDisplayMode: check.scoreDisplayMode,
+        }),
+      ...(check.advisoryResults?.length && {
+        advisoryResults: check.advisoryResults.map((assessment) =>
+          extractPortableCheck(assessment, auditMap.get(assessment.id)),
+        ),
+      }),
+    };
+  });
 
   return {
     schemaVersion: 1,
@@ -151,15 +164,17 @@ export function toPortableReport(
 }
 
 /**
- * Losslessly reconstruct a canonical ScanReport from a PortableScanReport.
- * Resolves static audit definitions from the registry, re-runs category and
- * overall scoring, slices top passes/fails, derives recommendations, and
- * synthesizes the report summary.
+ * Reconstruct a ScanReport using the registry that produced the portable report.
+ * The caller supplies the original config for custom registries. Parse
+ * untrusted JSON with PortableScanReportSchema before calling this function.
+ * A different registry can change check metadata and derived results.
  */
 export function hydratePortableReport(
-  portable: PortableScanReport,
+  input: PortableScanReport | output<typeof PortableScanReportSchema>,
   config: ScanConfig = defaultConfig,
 ): ScanReport {
+  // Zod's optional fields include explicit undefined; portable JSON omits them.
+  const portable = input as PortableScanReport;
   const auditMap = new Map<string, AuditMeta>();
   for (const audits of Object.values(config.audits)) {
     for (const reg of audits) {
@@ -167,7 +182,10 @@ export function hydratePortableReport(
     }
   }
 
-  function inflateCheck(p: PortableCheckResult): CheckResult {
+  function inflateCheck(
+    p: Omit<PortableCheckResult, "advisoryResults">,
+    advisory = false,
+  ): CheckResult {
     const meta = auditMap.get(p.id);
     if (!meta) {
       const category = p.id.includes("/") ? p.id.split("/")[0]! : "unknown";
@@ -189,20 +207,19 @@ export function hydratePortableReport(
         ...(p.details !== undefined && { details: p.details }),
         ...(p.tags !== undefined && { tags: p.tags }),
         ...(p.coverage !== undefined && { coverage: p.coverage }),
-        ...(p.advisoryResults !== undefined && {
-          advisoryResults: p.advisoryResults.map(inflateCheck),
-        }),
       };
     }
 
-    const isInf = isInformative({ scoreDisplayMode: meta.scoreDisplayMode });
+    const scoreDisplayMode = advisory
+      ? ScoreDisplayMode.Informative
+      : (p.scoreDisplayMode ?? meta.scoreDisplayMode);
+    const isSkippedStub = p.tags?.some((t) => t.startsWith("skipped:"));
+    const isInf = isInformative({ scoreDisplayMode });
     const isPassOrNa =
       p.status === CheckStatus.Pass || p.status === CheckStatus.NotApplicable;
     const title = isPassOrNa ? meta.title : meta.failureTitle;
 
-    const hasDetails =
-      (p.details && Object.keys(p.details).length > 0) ||
-      p.status !== CheckStatus.NotApplicable;
+    const hasDetails = p.details !== undefined || !isSkippedStub;
     let details: CheckResult["details"];
     if (hasDetails) {
       const code = p.details?.code ?? meta.guidance?.code;
@@ -219,7 +236,6 @@ export function hydratePortableReport(
       };
     }
 
-    const isSkippedStub = p.tags?.some((t) => t.startsWith("skipped:"));
     const tags = isSkippedStub
       ? p.tags
       : [...(meta.guidance?.tags ?? []), ...(p.tags ?? [])];
@@ -231,13 +247,13 @@ export function hydratePortableReport(
       description: meta.description,
       status: p.status,
       score: p.score,
-      weight: isInf ? 0 : meta.weight,
-      scoreDisplayMode: meta.scoreDisplayMode,
+      weight: isInf && !isSkippedStub ? 0 : meta.weight,
+      scoreDisplayMode,
       ...(p.displayValue !== undefined && { displayValue: p.displayValue }),
       ...(p.explanation !== undefined && { explanation: p.explanation }),
       ...(p.pageUrl !== undefined && { pageUrl: p.pageUrl }),
       priority: p.priority ?? meta.defaultPriority,
-      impact: meta.guidance?.impact ?? meta.description,
+      impact: meta.guidance?.impact ?? (isSkippedStub ? "" : meta.description),
       fix:
         p.remediation ?? meta.guidance?.fix ?? "No fix instructions available.",
       ...(details !== undefined && { details }),
@@ -248,13 +264,17 @@ export function hydratePortableReport(
       }),
       ...(meta.tier !== undefined && { tier: meta.tier }),
       ...(p.coverage !== undefined && { coverage: p.coverage }),
-      ...(p.advisoryResults !== undefined && {
-        advisoryResults: p.advisoryResults.map(inflateCheck),
-      }),
     };
   }
 
-  const checkResults = portable.checks.map(inflateCheck);
+  const checkResults = portable.checks.map((check) => ({
+    ...inflateCheck(check),
+    ...(check.advisoryResults !== undefined && {
+      advisoryResults: check.advisoryResults.map((assessment) =>
+        inflateCheck(assessment, true),
+      ),
+    }),
+  }));
 
   const presentCategories = new Set(checkResults.map((c) => c.category));
   const categoryScores: Record<string, number> = {};
@@ -314,7 +334,7 @@ export function hydratePortableReport(
     [CheckPriority.Low]: 3,
   };
 
-  const recommendations: CheckRecommendation[] = checkResults
+  const recommendations = checkResults
     .filter(
       (c) =>
         (c.status === CheckStatus.Fail || c.status === CheckStatus.Warn) &&
@@ -324,26 +344,9 @@ export function hydratePortableReport(
     .sort(
       (a, b) =>
         (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3),
-    )
-    .map((c) => ({
-      priority: c.priority,
-      description: `${c.title}: ${c.fix}`,
-      ...(c.details?.code ? { code: c.details.code } : {}),
-      ...(c.details?.docsUrl ? { docsUrl: c.details.docsUrl } : {}),
-    }));
+    );
 
-  const topFails = checkResults
-    .filter(
-      (c) =>
-        (c.status === CheckStatus.Fail || c.status === CheckStatus.Warn) &&
-        !isInformative(c),
-    )
-    .slice()
-    .sort(
-      (a, b) =>
-        (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3),
-    )
-    .slice(0, 10);
+  const topFails = recommendations.slice(0, 10);
 
   const topPasses = checkResults
     .filter((c) => c.status === CheckStatus.Pass && !isInformative(c))

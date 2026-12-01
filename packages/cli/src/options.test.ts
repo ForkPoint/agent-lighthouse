@@ -151,13 +151,13 @@ describe("parseCliOptions", () => {
       url: "https://cfg.test",
       minScore: 70,
       outputDir: "./out",
-      output: ["json"],
+      output: ["portable", "json"],
     });
     expect(o).toMatchObject({
       url: "https://cfg.test",
       minScore: 70,
       outputDir: "./out",
-      outputFormats: ["json"],
+      outputFormats: ["portable", "json"],
     });
   });
 
