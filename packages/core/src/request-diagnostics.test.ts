@@ -412,7 +412,10 @@ it("retains the first native error code when wrapper failure has none", async ()
     transport,
   );
   const result = await fetcher.fetch({ url: "https://site.test" });
-  expect(exchanges[0]?.diagnostics?.failureCode).toBe("ECONNRESET");
+  expect(exchanges[0]?.diagnostics).toMatchObject({
+    failureCode: "ECONNRESET",
+    abortSource: RequestAbortSource.Transport,
+  });
   expect(result.error).toBe("generic wrapper (ECONNRESET)");
   expect(fetcher.summary().failures).toHaveProperty("ECONNRESET", 1);
 });
@@ -443,7 +446,7 @@ it("tracks native resends internally and leaves combined timing/protocol unknown
   );
   const pending = fetcher.fetch({ url: "https://site.test" });
   await vi.advanceTimersByTimeAsync(50);
-  await pending;
+  expect((await pending).status).toBe(200);
   expect(exchanges[0]?.diagnostics).not.toHaveProperty("sendCount");
   expect(exchanges[0]?.diagnostics).toMatchObject({
     created: true,
@@ -452,9 +455,43 @@ it("tracks native resends internally and leaves combined timing/protocol unknown
     bodyEnded: true,
     transportError: true,
     failureCode: "FIRST_NATIVE",
+    abortSource: null,
     protocol: null,
     transportWaitMs: null,
     responseWaitMs: null,
     bodyMs: null,
+  });
+});
+
+it("keeps a native retry error separate from a later caller cancellation", async () => {
+  const exchanges: HttpExchange[] = [];
+  const caller = new AbortController();
+  const transport: Transport = async (_url, { signal }) => {
+    const request = {};
+    emit("request:create", request);
+    emit("client:sendHeaders", request);
+    emit("request:error", request, { error: { code: "ECONNRESET" } });
+    emit("client:sendHeaders", request);
+    caller.abort(new Error("caller cancelled"));
+    signal.throwIfAborted();
+    return response(request);
+  };
+  const fetcher = createFetcherWith(
+    {
+      requestDiagnostics: true,
+      onExchange: (exchange) => exchanges.push(exchange),
+    },
+    transport,
+  );
+  const result = await fetcher.fetch({
+    url: "https://site.test",
+    signal: caller.signal,
+  });
+  expect(result.error).toBe("caller cancelled");
+  expect(fetcher.summary().failures).not.toHaveProperty("ECONNRESET");
+  expect(exchanges[0]?.diagnostics).toMatchObject({
+    transportError: true,
+    failureCode: "ECONNRESET",
+    abortSource: RequestAbortSource.Caller,
   });
 });

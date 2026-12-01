@@ -107,11 +107,11 @@ function install(): void {
       timing.value.bodyMs = Math.round(performance.now() - timing.headers);
   });
   listen("undici:request:error", (timing, event) => {
+    // A native resend can recover. The fetcher classifies terminal failure.
     timing.value.transportError = true;
     const error = event["error"] as { code?: unknown } | undefined;
     if (!timing.value.failureCode && typeof error?.code === "string")
       timing.value.failureCode = error.code;
-    attributeAbort(timing, RequestAbortSource.Transport);
   });
 }
 

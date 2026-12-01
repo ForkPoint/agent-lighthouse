@@ -1127,9 +1127,21 @@ export function createFetcherWith(
       const totalMs = replayed?.totalMs ?? elapsed();
       const message =
         err instanceof Error ? err.message : "Unknown fetch error";
+      diagnostic?.attributeAbort(
+        externalSignal?.aborted
+          ? abortSourceOf(externalSignal.reason)
+          : err instanceof HostStoppedError
+            ? RequestAbortSource.Scheduler
+            : RequestAbortSource.Transport,
+      );
       // Surface undici's underlying cause (ENOTFOUND, ECONNREFUSED, timeout, TLS…)
-      // so an opaque "fetch failed" becomes diagnosable in the logs.
-      const code = errorCode(err) ?? diagnostic?.value.failureCode;
+      // for transport failures. An earlier native retry error may have a
+      // different cause from the cancellation that actually ended the fetch.
+      const code =
+        errorCode(err) ??
+        (diagnostic?.value.abortSource === RequestAbortSource.Transport
+          ? diagnostic.value.failureCode
+          : undefined);
       const detail = code ? `${message} (${code})` : message;
       const reportedTtfb = replayed?.ttfbMs ?? (ttfbMs || totalMs);
 
@@ -1138,15 +1150,6 @@ export function createFetcherWith(
         exchange.error = detail;
         if (exchange.diagnostics && code)
           exchange.diagnostics.failureCode ??= code;
-        if (diagnostic) {
-          diagnostic.attributeAbort(
-            externalSignal?.aborted
-              ? abortSourceOf(externalSignal.reason)
-              : err instanceof HostStoppedError
-                ? RequestAbortSource.Scheduler
-                : RequestAbortSource.Transport,
-          );
-        }
         report(exchange, reportedTtfb, totalMs);
       }
 
