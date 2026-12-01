@@ -21,3 +21,5 @@ overrides:
   "js-yaml@>=4.0.0 <4.3.2": "4.3.2"
   "smol-toml@<1.9.0": "1.9.0"
   "source-map-js@<1.2.2": "1.2.2"
+  # Astro typechecking uses wasm-runtime 1.2.4 with emnapi/core 1.11.3.
+  "@napi-rs/wasm-runtime@1.2.4>@emnapi/runtime": "1.11.3"
