@@ -68,8 +68,9 @@ The [WebMCP draft specification](https://webmachinelearning.github.io/webmcp/) (
 - The audit does not read `/.well-known/webmcp`. The manifest has no spec, and the path is not in the orchestrator's `rootFilePaths`.
 - Neither signal in `## Evidence` grades this mechanism. The grade-D manifest signal was dropped with the manifest check. The grade-A soft-404 rule has no well-known path to apply to here; `openapi-exists` applies it.
 - The B rests on Google Lighthouse 13.3+, which reports "Registered WebMCP tools" from a live browser. The tier is `experimental` because this scanner has no JavaScript runtime.
-- `document.modelContext` or the legacy `navigator.modelContext` must appear in an inline script before anything is reported. The matcher uses a word boundary so a similarly named object is not mistaken for either surface.
-- Tool names come from `registerTool("name", …)` and from a `name:` key inside the arguments of `registerTool`, `registerTools` or `provideContext`, found by a paren-depth walk. Names are deduplicated across pages.
+- The matcher looks for `document.modelContext` or legacy `navigator.modelContext` in inline source. It recognizes direct calls, including the `window`, `globalThis` and `self` forms and optional chaining.
+- Tool names come from a string first argument to `registerTool` or `registerTools`, or from a `name:` key inside the arguments of `registerTool`, `registerTools` or `provideContext`. The call must be on a supported context. Names are deduplicated across pages.
+- The matcher reads source text. Aliases, registration at runtime, and whether a source match is actually executed are outside its scope.
 - External scripts are not fetched. A tool registered from a bundle is invisible, so silence is `na`, not absence.
 - A site whose only WebMCP markup is `<form toolname>` is `na`. `webmcp-declarative-forms` owns that path.
 - The audit never fails.

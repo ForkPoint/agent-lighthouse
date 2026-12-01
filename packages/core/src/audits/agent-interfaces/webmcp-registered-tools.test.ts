@@ -21,6 +21,20 @@ const script = (js: string) => `<script>${js}</script>`;
 
 describe("WebmcpRegisteredToolsAudit", () => {
   const audit = new WebmcpRegisteredToolsAudit();
+  it("attributes a pass to the page with a named registration", () => {
+    const registrationUrl = "https://example.com/shop";
+    const result = audit.audit(
+      mockCheckContext([
+        page(script("if (document.modelContext) init();")),
+        page(
+          script('document.modelContext.registerTool({ name: "search" });'),
+          registrationUrl,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.pageUrl).toBe(registrationUrl);
+  });
 
   it("returns na on an empty site", async () => {
     await expectNotApplicableOnEmpty(audit);
@@ -115,15 +129,50 @@ describe("WebmcpRegisteredToolsAudit", () => {
     },
   );
 
-  it("does not mistake a similarly named object for document.modelContext", () => {
+  it.each([
+    "mydocument.modelContext",
+    "$document.modelContext",
+    "примерdocument.modelContext",
+    "application. document.modelContext",
+    "application.window.document.modelContext",
+    "document.modelContextFactory",
+  ])("ignores an unrelated receiver: %s", (receiver) => {
     const result = audit.audit(
       mockCheckContext([
-        page(
-          script('mydocument.modelContext.registerTool({ name: "other" });'),
-        ),
+        page(script(`${receiver}.registerTool({ name: "other" });`)),
       ]),
     );
     expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not credit unrelated registration calls alongside a feature probe", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(`
+            if (document.modelContext) {
+              registry.registerTool({ name: "unrelated_object" });
+              registerTool("unrelated_string", handler);
+            }
+          `),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("reads a global-qualified, optional-chained registration", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(
+            'globalThis.document?.modelContext?.registerTool?.({ name: "owned" });',
+          ),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("owned");
   });
 
   it("deduplicates a tool observed through current and legacy contexts", () => {
