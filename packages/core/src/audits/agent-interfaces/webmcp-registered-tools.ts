@@ -10,14 +10,14 @@
 //
 // What replaces it is the mechanism Google Lighthouse 13.3+ reports in its
 // Agentic Browsing category as "Registered WebMCP tools" (grade B): tools
-// registered at runtime through `navigator.modelContext`. Lighthouse reads them
+// registered at runtime through `document.modelContext`. Lighthouse reads them
 // from a live browser; this scanner has no JS runtime, so it reports the
 // registrations it can see in the served document and says plainly that absence
 // is not evidence of absence. That honesty is why the tier is `experimental`
 // and the weight 0 — the check informs, it never scores.
 //
 // RE-CHECK TRIGGER: if this project ever gains a headless-browser gatherer,
-// this audit should read `navigator.modelContext.getTools()` after load instead
+// this audit should read `document.modelContext.getTools()` after load instead
 // of pattern-matching source text, and the `warn`/`na` branches below collapse.
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
@@ -32,8 +32,10 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
-/** The runtime API surface. Nothing else in the platform carries this name. */
-const API_RE = /navigator\s*\.\s*modelContext/;
+// Match the browser globals and their explicit window/globalThis/self forms.
+// The leading guards reject longer identifiers and unrelated member accesses.
+const CONTEXT = String.raw`(?<![\p{ID_Continue}$\u200c\u200d])(?<!\.\s*)(?:(?:window|globalThis|self)\s*(?:\?\.|\.)\s*)?(?:document|navigator)\s*(?:\?\.|\.)\s*modelContext(?![\p{ID_Continue}$\u200c\u200d])`;
+const API_RE = new RegExp(CONTEXT, "u");
 
 /**
  * `registerTool("name", …)` — the string-first form.
@@ -42,25 +44,27 @@ const API_RE = /navigator\s*\.\s*modelContext/;
  * `provideContext({ tools: [{ name: "…" }] })` are both covered by NAME_KEY_RE
  * below, which is why this one only has to handle the bare string.
  */
-const REGISTER_STRING_RE = /register(?:Tool|Tools)\s*\(\s*["'`]([^"'`]+)["'`]/g;
+const REGISTER_STRING_RE = /^\s*["'`]([^"'`]+)["'`]/;
 
 /**
  * A `name:` key inside the argument text of a registration call. Deliberately
- * scoped to the call's own source slice (see `callBodies`) so an unrelated
+ * scoped to the call's own source slice (see `registrationCalls`) so an unrelated
  * `name:` elsewhere in the bundle cannot be reported as a WebMCP tool.
  */
 const NAME_KEY_RE = /\bname\s*:\s*["'`]([^"'`]+)["'`]/g;
 
 /** Registration entry points defined by the WebMCP explainer. */
-const CALL_RE = /\b(?:registerTool|registerTools|provideContext)\s*\(/g;
+const CALL_RE = new RegExp(
+  String.raw`${CONTEXT}\s*(?:\?\.|\.)\s*(registerTool|registerTools|provideContext)\s*(?:\?\.\s*)?\(`,
+  "gu",
+);
 
 /**
- * The source text of each registration call, from the opening parenthesis to
- * its match. A brace/paren counter is enough here and cannot loop forever: it
- * stops at the end of the slice whether or not the source is balanced.
+ * The argument text of each direct registration call. The parenthesis walk
+ * stops at the end of the source if it cannot find the closing parenthesis.
  */
-function callBodies(source: string): string[] {
-  const bodies: string[] = [];
+function registrationCalls(source: string) {
+  const calls: { method: string; argumentsText: string }[] = [];
   for (const match of source.matchAll(CALL_RE)) {
     const start = match.index + match[0].length;
     let depth = 1;
@@ -70,26 +74,26 @@ function callBodies(source: string): string[] {
       if (ch === "(") depth++;
       else if (ch === ")") depth--;
     }
-    bodies.push(source.slice(start, i));
+    calls.push({ method: match[1]!, argumentsText: source.slice(start, i) });
   }
-  return bodies;
+  return calls;
 }
 
 interface Registration {
   /** Tool names observed in the served document, deduplicated and ordered. */
   tools: string[];
-  /** A page referenced `navigator.modelContext` at all. */
-  apiReferenced: boolean;
   /** A page carries a declarative WebMCP form, which another audit owns. */
   declarativeForms: boolean;
-  pageUrl?: string;
+  /** First page with a supported WebMCP context reference. */
+  referencePageUrl?: string;
+  /** First page contributing a named registration. */
+  registrationPageUrl?: string;
 }
 
 function survey(ctx: CheckContext): Registration {
   const tools = new Set<string>();
   const result: Registration = {
     tools: [],
-    apiReferenced: false,
     declarativeForms: false,
   };
 
@@ -103,14 +107,18 @@ function survey(ctx: CheckContext): Registration {
       const source = page.$(el).text();
       if (!source || !API_RE.test(source)) return;
 
-      result.apiReferenced = true;
-      if (!result.pageUrl) result.pageUrl = page.url;
+      result.referencePageUrl ??= page.url;
+      const countBefore = tools.size;
 
-      for (const match of source.matchAll(REGISTER_STRING_RE))
-        tools.add(match[1]!);
-      for (const body of callBodies(source)) {
-        for (const match of body.matchAll(NAME_KEY_RE)) tools.add(match[1]!);
+      for (const { method, argumentsText } of registrationCalls(source)) {
+        if (method !== "provideContext") {
+          const name = REGISTER_STRING_RE.exec(argumentsText)?.[1];
+          if (name) tools.add(name);
+        }
+        for (const match of argumentsText.matchAll(NAME_KEY_RE))
+          tools.add(match[1]!);
       }
+      if (tools.size > countBefore) result.registrationPageUrl ??= page.url;
     });
   }
 
@@ -119,12 +127,12 @@ function survey(ctx: CheckContext): Registration {
 }
 
 const EXPECTED =
-  "Tools registered at runtime through navigator.modelContext, observable in the served document";
+  "Tools registered through document.modelContext or legacy navigator.modelContext, observable in the served document";
 
 const SAMPLE = `<!-- WebMCP is a JavaScript API: tools are registered imperatively at
      runtime. There is no manifest file, and no well-known path. -->
 <script>
-  navigator.modelContext.registerTool({
+  document.modelContext.registerTool({
     name: "search_products",
     description: "Search the product catalog by keyword or category",
     inputSchema: {
@@ -146,7 +154,7 @@ export class WebmcpRegisteredToolsAudit extends Audit {
     title: "WebMCP registered tools",
     failureTitle: "WebMCP registered tools",
     description:
-      'WebMCP lets a page register agent-callable tools at runtime through navigator.modelContext, which is what Chrome exposes to an in-browser agent and what Lighthouse reports as "Registered WebMCP tools". This scanner has no JavaScript runtime, so it reports the registrations visible in the served document and treats silence as unknown rather than as absence — which is why it is experimental and never scores.',
+      "WebMCP lets a page register agent-callable tools through document.modelContext; older integrations use navigator.modelContext. This scanner has no JavaScript runtime, so it reports the registrations visible in the served document and treats silence as unknown rather than as absence. The audit is experimental and never scores.",
     scoreDisplayMode: ScoreDisplayMode.Informative,
     weight: weightForGrade(EvidenceGrade.B, AuditTier.Experimental),
     evidenceGrade: EvidenceGrade.B,
@@ -168,7 +176,7 @@ export class WebmcpRegisteredToolsAudit extends Audit {
     guidance: {
       impact:
         "A page with no registered tools gives an in-browser agent nothing structured to call, so it falls back to reading the DOM and clicking — slower, and wrong more often on anything past a single text input. Note that this is upside rather than a deficiency: the API is an origin trial, and no site is penalised here for not having adopted it.",
-      fix: "Register your tools from the page with navigator.modelContext.registerTool(), giving each a name, a description an agent can select on, and an inputSchema. For tools that map onto a form, the declarative toolname/tooldescription attributes are simpler and are covered by the agent-interfaces/webmcp-declarative-forms audit.",
+      fix: "Register your tools from the page with document.modelContext.registerTool(), giving each a name, a description an agent can select on, and an inputSchema. For tools that map onto a form, the declarative toolname/tooldescription attributes are simpler and are covered by the agent-interfaces/webmcp-declarative-forms audit.",
       code: SAMPLE,
       effort: FixEffort.Moderate,
       docsUrl: "https://developer.chrome.com/docs/ai/webmcp",
@@ -182,20 +190,20 @@ export class WebmcpRegisteredToolsAudit extends Audit {
     if (found.tools.length > 0) {
       const count = `${found.tools.length} tool${found.tools.length === 1 ? "" : "s"}`;
       return this.pass(
-        `WebMCP tools are registered from the page: ${found.tools.join(", ")}.`,
+        `Inline WebMCP registration names observed: ${found.tools.join(", ")}.`,
         EXPECTED,
-        `${count} registered via navigator.modelContext: ${found.tools.join(", ")}`,
-        found.pageUrl,
+        `${count} named in inline WebMCP registrations: ${found.tools.join(", ")}`,
+        found.registrationPageUrl,
       );
     }
 
-    if (found.apiReferenced) {
+    if (found.referencePageUrl !== undefined) {
       return this.warn(
-        "A script references navigator.modelContext but no tool name is observable in the served document, so it cannot be confirmed that any tool is registered.",
+        "A script references WebMCP modelContext but no tool name is observable in the served document, so it cannot be confirmed that any tool is registered.",
         EXPECTED,
-        "navigator.modelContext referenced, no tool name observable",
+        "WebMCP modelContext referenced, no tool name observable",
         CheckPriority.Low,
-        found.pageUrl,
+        found.referencePageUrl,
       );
     }
 
@@ -203,7 +211,7 @@ export class WebmcpRegisteredToolsAudit extends Audit {
     // Reporting them here too would score one adoption decision twice.
     if (found.declarativeForms) {
       return this.notApplicable(
-        "This site registers its tools declaratively from forms, which agent-interfaces/webmcp-declarative-forms assesses; no imperative navigator.modelContext registration was observed.",
+        "This site declares WebMCP tools through forms, which agent-interfaces/webmcp-declarative-forms assesses. No inline imperative WebMCP registration was observed.",
         EXPECTED,
         "Declarative WebMCP forms only",
       );
@@ -216,7 +224,7 @@ export class WebmcpRegisteredToolsAudit extends Audit {
     return this.notApplicable(
       "No WebMCP registration was observed. This scan cannot execute the page JavaScript, so tools registered from an external bundle are invisible to it and absence here is not evidence of absence.",
       EXPECTED,
-      "No navigator.modelContext registration in the served document",
+      "No inline WebMCP registration observed in the served document",
     );
   }
 }
