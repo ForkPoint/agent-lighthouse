@@ -1,5 +1,17 @@
 # @forkpoint/agent-lighthouse-core
 
+## 10.7.0
+
+### Minor Changes
+
+- 82c628d: Release ready redirect leases after draining the response, before DNS safety validation. Keep all redirect safety checks and stop expired logical requests before another admission or transport call. Completed redirect hops no longer acquire timeout labels from later DNS waits.
+
+  `RequestAbortSource` gains `response-limit` for a body stopped at the response-size limit. Request diagnostics keep the first observed abort source, keep the first native error code when an outer wrapper supplies none, and report timing and protocol as unknown when Undici resends the same request after REFUSED_STREAM or GOAWAY.
+
+### Patch Changes
+
+- 179ceaa: Extractor survival recall now reports lost spans grouped by place and cause, one line each, instead of one run-on line of CSS ancestor chains. Each line names the section (its id or heading), the element that deleted the spans (such as a `<button>`, which Readability removes with its contents), and quotes one example with block boundaries kept. The fix text is built from the causes found. The guidance example is marked as an example. Status and recall are unchanged.
+
 ## 10.6.0
 
 ### Minor Changes
