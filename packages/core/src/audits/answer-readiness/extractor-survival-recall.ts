@@ -10,7 +10,7 @@ import {
 } from "#core/gatherers/extraction";
 import { normalizeText, sentences } from "#core/gatherers/text-metrics";
 import { parseHtml, allJsonLdNodes } from "#core/parser";
-import { hiddenFromReaders } from "#core/dom-visibility";
+import { hiddenFromReaders, readerText } from "#core/dom-visibility";
 import {
   AuditTier,
   CheckPriority,
@@ -39,6 +39,45 @@ const SPAN_WORDS = 8;
 const AGGRESSIVE_TAGS =
   "script, style, noscript, template, nav, aside, header, footer, form, iframe";
 
+/** The same tags, for testing one element. */
+const AGGRESSIVE_TAG_SET = new Set(
+  AGGRESSIVE_TAGS.split(",").map((tag) => tag.trim()),
+);
+
+/**
+ * Elements Readability deletes from the article it kept, with everything
+ * inside them (`_prepArticle` in `@mozilla/readability`). Copy inside a
+ * `<button>` is the case a site rarely expects: a tab or accordion header
+ * that carries a sentence of description loses that sentence.
+ */
+const READABILITY_STRIP_TAGS = new Set([
+  "button",
+  "input",
+  "textarea",
+  "select",
+  "footer",
+  "aside",
+  "object",
+  "embed",
+  "iframe",
+]);
+
+/** Groups of lost spans named in the evidence before the rest are counted. */
+const MAX_GROUPS = 6;
+
+/** Characters of a span quoted as an example. */
+const EXAMPLE_CHARS = 70;
+
+/** How a span is named to a reader of the report. */
+const KIND_LABEL: Record<string, string> = {
+  h1: "the h1",
+  "section-opener": "a section opening",
+  caption: "a table caption",
+  dt: "a definition term",
+  th: "a table header",
+  "json-ld": "a structured-data string",
+};
+
 /**
  * Share of the page's text above which a matched element is the page itself.
  *
@@ -57,10 +96,13 @@ function visibleText($: CheerioAPI): string {
 
 interface KeySpan {
   kind: string;
+  /** The span as a reader sees it, block boundaries kept as spaces. */
   text: string;
   needle: string;
-  /** Ancestor chain, outermost first, for naming what dropped it. */
+  /** Ancestor chain, outermost first, kept in `details` for tooling. */
   chain: string;
+  /** The element the span was read from, for naming what dropped it. */
+  el: Element;
 }
 
 /** `tag.class#id` for one element, as a fix would name it. */
@@ -121,7 +163,12 @@ function needleOf(text: string): string {
 function keySpans(page: PageContext): KeySpan[] {
   const $ = page.$;
   const spans: KeySpan[] = [];
-  const push = (kind: string, el: Element, text: string): void => {
+  const push = (
+    kind: string,
+    el: Element,
+    text: string,
+    shown: string = text,
+  ): void => {
     // A hidden panel is not on the page a reader sees, and Readability drops
     // it before scoring, so its text is not a fact an extractor lost.
     if (hiddenFromReaders($, el)) return;
@@ -134,20 +181,30 @@ function keySpans(page: PageContext): KeySpan[] {
     if (needle.split(" ").filter(Boolean).length < minWords) return;
     if (minWords === 1 && needle.length < 4) return;
     if (spans.some((span) => span.needle === needle)) return;
-    spans.push({ kind, text: clean, needle, chain: chainOf($, el) });
+    spans.push({
+      kind,
+      text: shown.replace(/\s+/g, " ").trim(),
+      needle,
+      chain: chainOf($, el),
+      el,
+    });
   };
 
   const h1 = $("h1").first();
   if (h1.length) push("h1", h1[0] as Element, h1.text());
 
   for (const heading of $("h2, h3").toArray() as Element[]) {
-    const body = $(heading)
-      .nextUntil("h1, h2, h3")
-      .toArray()
-      .map((el) => $(el).text())
-      .join(" ");
+    const following = $(heading).nextUntil("h1, h2, h3").toArray();
+    // The needle is matched against extractor output read with `.text()`,
+    // which fuses adjacent blocks, so it is built the same way. The quoted
+    // example keeps block boundaries: "+180%Social media" is not on the page.
+    const body = following.map((el) => $(el).text()).join(" ");
     const opener = sentences(body).slice(0, 2).join(" ");
-    if (opener.trim() !== "") push("section-opener", heading, opener);
+    const shown = sentences(following.map((el) => readerText($, el)).join(" "))
+      .slice(0, 2)
+      .join(" ");
+    if (opener.trim() !== "")
+      push("section-opener", heading, opener, shown || opener);
   }
 
   for (const selector of ["caption", "dt", "th"]) {
@@ -178,6 +235,164 @@ function keySpans(page: PageContext): KeySpan[] {
   }
 
   return spans;
+}
+
+/** A span cut to `max` characters at a word boundary. */
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/**
+ * The nearest place on the page a reader can find: the id or heading of the
+ * section that holds the element. A CSS chain names every wrapper on the way
+ * and reads as noise; one landmark is enough to find the block.
+ */
+function placeOf($: CheerioAPI, el: Element): string {
+  let firstId: string | undefined;
+  for (const node of [el, ...($(el).parents().toArray() as Element[])]) {
+    const tag = node.tagName;
+    if (tag === "main" || tag === "body" || tag === "html") break;
+    const id = node.attribs?.["id"];
+    if (
+      ["section", "article", "footer", "header", "nav", "aside"].includes(tag)
+    ) {
+      if (id) return `#${id}`;
+      const heading = $(node)
+        .find("h2, h3")
+        .first()
+        .text()
+        .replace(/\s+/g, " ")
+        .trim();
+      if (heading) return `the section headed "${clip(heading, 40)}"`;
+      return firstId ? `#${firstId}` : `the <${tag}>`;
+    }
+    if (id && node !== el) firstId ??= id;
+  }
+  return firstId ? `#${firstId}` : "the page body";
+}
+
+/** Why a span was dropped, grouped by `key` and told to the reader as `label`. */
+interface Cause {
+  key: string;
+  label: string;
+  /** What the "What to change" text should say about this cause. */
+  fix: string;
+}
+
+const BUTTON_TAGS = new Set(["button", "input", "textarea", "select"]);
+
+/** Page landmarks, named by tag rather than by their utility classes. */
+const LANDMARK_TAGS = new Set(["footer", "header", "nav", "form"]);
+
+const FIX_BUTTON =
+  "Move descriptive copy out of <button> elements: keep the button as a short label and put the sentence in an element next to it.";
+const FIX_CONTAINER =
+  "Move the facts out of footers, asides and blocks named promo, related or sidebar, or repeat them in the main content.";
+const FIX_OUTSIDE =
+  "Readability keeps one block of the page and drops the rest. Keep the facts an answer should quote inside one <main> or <article>, or repeat them in the block that holds most of the prose.";
+const FIX_DECLINED =
+  "Give the page one block of continuous prose, so Readability has an article to keep.";
+
+/** The element an extractor deletes outright that holds `el`, if any. */
+function strippingAncestor(
+  $: CheerioAPI,
+  el: Element,
+  readability: boolean,
+  pageChars: number,
+): Element | undefined {
+  for (const node of [el, ...($(el).parents().toArray() as Element[])]) {
+    const tag = node.tagName;
+    if (readability) {
+      if (READABILITY_STRIP_TAGS.has(tag)) return node;
+      continue;
+    }
+    if (AGGRESSIVE_TAG_SET.has(tag)) return node;
+    if (
+      isAggressiveDropTarget(node) &&
+      $(node).text().replace(/\s+/g, "").length <= pageChars * MOST_OF_PAGE
+    )
+      return node;
+  }
+  return undefined;
+}
+
+/** A cause that names the element that deleted the span. */
+function elementCause(culprit: Element, who: string): Cause {
+  if (BUTTON_TAGS.has(culprit.tagName)) {
+    return {
+      key: `tag:${culprit.tagName}`,
+      label: `inside <${culprit.tagName}> elements, which ${who} with their contents`,
+      fix: FIX_BUTTON,
+    };
+  }
+  // A landmark is named by its tag: "footer.relative" tells a reader nothing
+  // "<footer>" does not. A block dropped for its name is named by that name.
+  const named =
+    LANDMARK_TAGS.has(culprit.tagName) ||
+    !(culprit.attribs?.["class"] || culprit.attribs?.["id"])
+      ? `the <${culprit.tagName}>`
+      : describe(culprit);
+  return {
+    key: `el:${named}`,
+    label: `inside ${named}, which ${who}`,
+    fix: FIX_CONTAINER,
+  };
+}
+
+/**
+ * Why a span was dropped. A span both extractors lose is told by the element
+ * that deletes it, when one does: that element is what a fix moves the fact
+ * out of. Readability's own choice of article is the cause only when nothing
+ * deleted the span outright.
+ */
+function causeOf(
+  $: CheerioAPI,
+  span: KeySpan,
+  lostByReadability: boolean,
+  lostByAggressive: boolean,
+  readabilityDeclined: boolean,
+  pageChars: number,
+): Cause {
+  const readabilityCulprit = lostByReadability
+    ? strippingAncestor($, span.el, true, pageChars)
+    : undefined;
+  const aggressiveCulprit = lostByAggressive
+    ? strippingAncestor($, span.el, false, pageChars)
+    : undefined;
+  if (readabilityCulprit) {
+    const both =
+      aggressiveCulprit !== undefined &&
+      AGGRESSIVE_TAG_SET.has(readabilityCulprit.tagName);
+    return elementCause(
+      readabilityCulprit,
+      both ? "both extractors delete" : "Readability deletes",
+    );
+  }
+  if (aggressiveCulprit) {
+    return elementCause(aggressiveCulprit, "the aggressive extractor deletes");
+  }
+  if (lostByReadability && readabilityDeclined) {
+    return {
+      key: "declined",
+      label: "Readability declines the page and returns no article at all",
+      fix: FIX_DECLINED,
+    };
+  }
+  if (lostByReadability) {
+    return {
+      key: "outside",
+      label: "outside the one block Readability kept as the article",
+      fix: FIX_OUTSIDE,
+    };
+  }
+  return {
+    key: "dropped",
+    label: "dropped by the aggressive extractor",
+    fix: FIX_CONTAINER,
+  };
 }
 
 /** What a Firecrawl/Jina-style extractor keeps: chrome and promo blocks dropped. */
@@ -219,7 +434,7 @@ export class ExtractorSurvivalRecallAudit extends Audit {
     ],
     guidance: {
       impact:
-        'An answer engine never sees the page; it sees whatever its extractor kept. A specification table inside `<aside class="related-specs">` is invisible to every pipeline that strips asides, and the answer about that product gets written without it. The loss is silent: the page looks complete to its author and to every human reviewer.',
+        'An answer engine never sees the page; it sees whatever its extractor kept. For example, a specification table inside `<aside class="related-specs">` is invisible to every pipeline that strips asides, and the answer about that product gets written without it. The loss is silent: the page looks complete to its author and to every human reviewer.',
       fix: 'Put facts inside the main content container, not in an aside, a footer, or a block whose class says "related" or "promo". Where a table must sit outside the article, repeat its facts in the prose so at least one copy survives.',
       effort: FixEffort.Moderate,
       docsUrl:
@@ -275,21 +490,83 @@ export class ExtractorSurvivalRecallAudit extends Audit {
         ? 0
         : Math.min(1, aggressive.length / visible.length);
 
+    const pageChars = visibleText(page.$).replace(/\s+/g, "").length;
+    const readabilityDeclined = readability === null;
+    const groups = new Map<
+      string,
+      { who: string; place: string; cause: Cause; spans: KeySpan[] }
+    >();
+    for (const span of dropped) {
+      const lostByReadability = !keptByReadability(span);
+      const lostByAggressive = !survives(aggressive, span);
+      const cause = causeOf(
+        page.$,
+        span,
+        lostByReadability,
+        lostByAggressive,
+        readabilityDeclined,
+        pageChars,
+      );
+      const who =
+        lostByReadability && lostByAggressive
+          ? "Both extractors lose"
+          : lostByReadability
+            ? "Readability loses"
+            : "The aggressive extractor loses";
+      const place = placeOf(page.$, span.el);
+      const key = `${who}|${cause.key}|${cause.key === "declined" ? "" : place}`;
+      const group = groups.get(key) ?? { who, place, cause, spans: [] };
+      group.spans.push(span);
+      groups.set(key, group);
+    }
+    const ordered = [...groups.values()].sort(
+      (a, b) => b.spans.length - a.spans.length,
+    );
+    const groupLines = ordered.slice(0, MAX_GROUPS).map((group) => {
+      const count = group.spans.length;
+      const [first] = group.spans;
+      const what =
+        count === 1
+          ? (KIND_LABEL[first?.kind ?? ""] ?? "a span")
+          : `${count} spans`;
+      // "in the <footer>: inside the <footer>" says it twice.
+      const where =
+        group.cause.key === "declined" || group.cause.key.startsWith("el:the <")
+          ? ""
+          : ` in ${group.place}`;
+      return `- ${group.who} ${what}${where}: ${group.cause.label}. Example: "${clip(first?.text ?? "", EXAMPLE_CHARS)}"`;
+    });
+    const rest = ordered.slice(MAX_GROUPS);
+    if (rest.length > 0) {
+      const restSpans = rest.reduce(
+        (sum, group) => sum + group.spans.length,
+        0,
+      );
+      groupLines.push(
+        `- ${restSpans} more ${restSpans === 1 ? "span" : "spans"} in ${rest.length} other ${rest.length === 1 ? "place" : "places"}.`,
+      );
+    }
     const ratioNote =
       textRatio < OVER_STRIP_RATIO
-        ? ` The aggressive extractor keeps only ${Math.round(textRatio * 100)}% of the page's text — over-strip risk.`
+        ? `The aggressive extractor keeps only ${Math.round(textRatio * 100)}% of the page's text, so it may be stripping content along with chrome.`
         : textRatio > LEAKAGE_RATIO
-          ? ` The aggressive extractor keeps ${Math.round(textRatio * 100)}% of the page's text — chrome is leaking into what an agent embeds.`
+          ? `The aggressive extractor keeps ${Math.round(textRatio * 100)}% of the page's text, so navigation and other chrome reach what an agent embeds.`
           : "";
+    const summary = `Readability keeps ${readabilityKept.length} of ${spans.length} key spans; the aggressive (Firecrawl/Jina-style) extractor keeps ${aggressiveKept.length} of ${spans.length}.`;
+    const found = [summary, ...groupLines, ratioNote]
+      .filter((line) => line !== "")
+      .join("\n");
+    const fixes = [...new Set(ordered.map((group) => group.cause.fix))];
+    const fix =
+      fixes.length > 0
+        ? fixes.join(" ")
+        : "Move the facts into the main content container, or repeat them in the prose.";
     const lines = dropped.map(
       (span) =>
         `${span.kind} "${span.text.slice(0, 80)}" lost by ${
           keptByReadability(span) ? "the aggressive extractor" : "readability"
         } — it lives in ${span.chain}`,
     );
-    const found = `readability keeps ${readabilityKept.length}/${spans.length} key spans, the aggressive extractor keeps ${aggressiveKept.length}/${spans.length}.${ratioNote}${
-      lines.length > 0 ? ` ${lines.join(" | ")}` : ""
-    }`;
     const expected = `At least ${RECALL_FLOOR * 100}% of key spans surviving both extractors`;
     const details = {
       keySpans: spans.length,
@@ -307,7 +584,7 @@ export class ExtractorSurvivalRecallAudit extends Audit {
           `${dropped.length} of ${spans.length} key spans do not survive the extractors an agent uses.`,
           expected,
           found,
-          "Move the facts into the main content container, or repeat them in the prose.",
+          fix,
           page.url,
         ),
         displayValue: `${Math.round(recall * 100)}% of facts survive`,
@@ -321,7 +598,7 @@ export class ExtractorSurvivalRecallAudit extends Audit {
           `${dropped.length} of ${spans.length} key spans are lost by one of the two extractors.`,
           expected,
           found,
-          "Move the flagged spans into the main content container.",
+          fix,
           page.url,
         ),
         displayValue: `${Math.round(recall * 100)}% of facts survive`,
