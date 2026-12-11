@@ -235,4 +235,50 @@ describe("ExtractorSurvivalRecallAudit", () => {
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.details?.["aggressiveRecall"]).toBe(0.5);
   });
+
+  // Readability deletes every <button> from its article, so a tab header
+  // that carries a sentence of copy loses it. The evidence names the button
+  // as the cause and the fix says what to move, rather than listing selectors.
+  it("names copy inside a button as lost to Readability and says how to fix it", async () => {
+    const tabs = [1, 2, 3]
+      .map(
+        (n) =>
+          `<button type="button"><h3>Step ${n} of the plan</h3><p>Step ${n} covers ${PROSE}</p></button>`,
+      )
+      .join("");
+    const result = audit.audit(
+      page(article(`<section id="how-we-work">${tabs}</section>`)),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain(
+      "Readability loses 3 spans in #how-we-work: inside <button> elements",
+    );
+    expect(result.found).not.toContain(" > ");
+    expect(result.remediation).toContain("<button>");
+  });
+
+  // `.text()` fuses adjacent blocks: "+180%" and "Social" became "+180%Social".
+  // The quoted example keeps a space where the page has a block boundary.
+  it("quotes a lost span with its block boundaries kept", async () => {
+    const stats =
+      '<aside class="related-specs"><h3>Results we measured</h3><ul><li>Organic search +180%</li><li>Social media +95%</li></ul></aside>';
+    const result = audit.audit(page(article(stats)));
+    expect(result.found).toContain("+180% Social media");
+    expect(result.found).not.toContain("+180%Social");
+  });
+
+  it("groups lost spans by place and cause, one line each", async () => {
+    const promo = [1, 2, 3, 4]
+      .map(
+        (n) =>
+          `<h2>Promotion ${n} details</h2><p>Offer ${n} includes free delivery on every kettle this week.</p>`,
+      )
+      .join("");
+    const result = audit.audit(
+      page(article(`<div class="promo">${promo}</div>`)),
+    );
+    const lines = (result.found ?? "").split("\n");
+    expect(lines.filter((line) => line.includes("div.promo"))).toHaveLength(1);
+    expect(lines.some((line) => line.includes("4 spans"))).toBe(true);
+  });
 });

@@ -53,6 +53,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - A JSON-LD span's host element is found by walking the DOM in reverse, never by building a `:contains()` selector from page text.
 - `textRatio` is reported against its over-strip (0.25) and leakage (0.85) bounds but does not set the status.
 - Below 90% recall fails. The 90% to 97% warn band is this implementation's own.
+- The evidence groups lost spans by place and cause, one line each: the section's id or heading, and the element that deleted them. Readability deletes `button`, `input`, `textarea`, `select`, `footer`, `aside`, `object`, `embed` and `iframe` from its article with their contents (`_prepArticle` in `@mozilla/readability`), so copy inside a tab or accordion `<button>` is lost. A span no element deleted sits outside the one block Readability kept. The fix text is built from the causes found.
+- Quoted examples keep block boundaries as spaces; survival is still matched against `.text()` output, which fuses blocks the same way the extractors do.
 
 ## Deferred
 
