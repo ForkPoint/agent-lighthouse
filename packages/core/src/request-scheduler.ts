@@ -60,6 +60,8 @@ export interface HostState {
   /** Set once the host refused the scanner; no further request leaves. */
   stopped: boolean;
   stopReason: HostStopReason | null;
+  /** Responding host and a public endpoint label. Older state may omit it. */
+  stopLocation?: string;
   /** HTTP 503 responses in a row, reset by any other status. */
   unavailable: number;
   /** The last HTTP status the host sent, or `null` before any. */
@@ -162,11 +164,17 @@ export const HOST_STOPPED_MESSAGE =
 export class HostStoppedError extends Error {
   readonly host: string;
   readonly reason: HostStopReason | null;
-  constructor(host: string, reason: HostStopReason | null) {
+  readonly stopLocation?: string;
+  constructor(
+    host: string,
+    reason: HostStopReason | null,
+    stopLocation?: string,
+  ) {
     super(HOST_STOPPED_MESSAGE);
     this.name = "HostStoppedError";
     this.host = host;
     this.reason = reason;
+    if (stopLocation !== undefined) this.stopLocation = stopLocation;
   }
 }
 
@@ -326,6 +334,9 @@ export function createRequestScheduler(
       readyAt: site.readyAt,
       stopped: site.stopped,
       stopReason: site.stopReason,
+      ...(site.stopLocation !== undefined && {
+        stopLocation: site.stopLocation,
+      }),
       unavailable: site.unavailable,
       lastStatus: site.lastStatus,
     };
@@ -358,10 +369,16 @@ export function createRequestScheduler(
     }
   }
 
-  function stop(site: Site, reason: HostStopReason): void {
+  function stop(site: Site, reason: HostStopReason, url: string): void {
     if (site.stopped) return;
     site.stopped = true;
     site.stopReason = reason;
+    const { host, pathname } = new URL(url);
+    // Store only public endpoint names. Even a URL path can carry a secret.
+    site.stopLocation =
+      pathname === "/" || pathname === "/robots.txt"
+        ? `${host}${pathname}`
+        : `another path on ${host}`;
   }
 
   // Ready admission rejects a stopped host's queue at once. A plain `acquire`
@@ -374,7 +391,9 @@ export function createRequestScheduler(
         continue;
       }
       entry.cleanup();
-      entry.reject(new HostStoppedError(site.host, site.stopReason));
+      entry.reject(
+        new HostStoppedError(site.host, site.stopReason, site.stopLocation),
+      );
     }
     site.pending = keep;
     site.waiting = keep.length;
@@ -558,7 +577,11 @@ export function createRequestScheduler(
       const site = siteFor(`https://${entry.host}/`);
       site.readyAt = Math.max(site.readyAt, entry.readyAt);
       site.stopped ||= entry.stopped;
-      site.stopReason ??= entry.stopReason;
+      if (site.stopReason === null) {
+        site.stopReason = entry.stopReason;
+        if (entry.stopLocation !== undefined)
+          site.stopLocation = entry.stopLocation;
+      }
       site.unavailable = entry.unavailable;
       site.lastStatus = entry.lastStatus;
     }
@@ -636,9 +659,9 @@ export function createRequestScheduler(
         lease.status = status;
         lease.answeredAt = Date.now();
       }
-      if (status === 429) stop(site, HostStopReason.TooManyRequests);
+      if (status === 429) stop(site, HostStopReason.TooManyRequests, url);
       else if (status === 403 && request?.ownAgent !== false)
-        stop(site, HostStopReason.Forbidden);
+        stop(site, HostStopReason.Forbidden, url);
       if (status !== 503) {
         site.unavailable = 0;
       } else {
@@ -647,13 +670,13 @@ export function createRequestScheduler(
         // burns the scan budget and adds load.
         site.unavailable += 1;
         if (site.unavailable >= 2) {
-          stop(site, HostStopReason.Unavailable);
+          stop(site, HostStopReason.Unavailable, url);
         } else {
           const now = Date.now();
           const until =
             retryAfterAt(retryAfter, now) ?? now + defaultRetryAfterMs;
           if (until - now > maxRetryAfterMs)
-            stop(site, HostStopReason.RetryAfterTooLong);
+            stop(site, HostStopReason.RetryAfterTooLong, url);
           else site.readyAt = Math.max(site.readyAt, until);
         }
       }

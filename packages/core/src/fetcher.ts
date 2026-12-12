@@ -4,6 +4,7 @@ import {
   type RequestDiagnostics,
 } from "./request-diagnostics";
 import {
+  type HostStopReason,
   HostStoppedError,
   type RequestRelease,
   type RequestScheduler,
@@ -121,6 +122,11 @@ export interface FetchResult {
    */
   redirectChain?: Array<{ status: number; from: string; to: string }>;
   error?: string;
+  /** Available when the scheduler refused to send a hop for a known reason. */
+  schedulerStop?: {
+    reason: HostStopReason;
+    location?: string;
+  };
 }
 
 /**
@@ -1181,6 +1187,15 @@ export function createFetcherWith(
         contentType: "",
         contentLength: 0,
         error: detail,
+        ...(err instanceof HostStoppedError &&
+          err.reason !== null && {
+            schedulerStop: {
+              reason: err.reason,
+              ...(err.stopLocation !== undefined && {
+                location: err.stopLocation,
+              }),
+            },
+          }),
       };
     } finally {
       releaseHop();
