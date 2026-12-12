@@ -1,5 +1,13 @@
 # @forkpoint/agent-lighthouse-mcp
 
+## 10.8.0
+
+### Patch Changes
+
+- Updated dependencies [831bf55]
+  - @forkpoint/agent-lighthouse-core@10.8.0
+  - @forkpoint/agent-lighthouse-report@10.8.0
+
 ## 10.7.0
 
 ### Patch Changes
