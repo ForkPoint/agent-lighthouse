@@ -35,7 +35,7 @@ All three are JSON. An auto-discovered file that fails to parse logs a warning, 
 | `url`              | `string`                 | none                           | Target URL when the command gives none.                                                   |
 | `minScore`         | `number` (0–100)         | `0`                            | Exit 1 below this overall score. `--min-score` overrides it.                              |
 | `assertCategories` | `Record<string, number>` | `{}`                           | Per-category thresholds. Merged with `--assert-category`; a flag wins.                    |
-| `output`           | `string[]`               | `["terminal", "html", "json"]` | Report formats: `terminal`, `html`, `json`, `md`.                                         |
+| `output`           | `string[]`               | `["terminal", "html", "json"]` | Report formats: `terminal`, `html`, `json`, `md`, `portable`.                             |
 | `outputDir`        | `string`                 | `"./reports"`                  | Where report files go.                                                                    |
 | `timeout`          | `number` (seconds)       | `180`                          | Scan budget; `0` disables it. `--timeout` overrides it.                                   |
 | `pageType`         | `PageType`               | detected                       | Type of the target URL. `--page-type` overrides it.                                       |
