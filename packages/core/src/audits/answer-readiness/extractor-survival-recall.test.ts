@@ -249,7 +249,11 @@ describe("ExtractorSurvivalRecallAudit", () => {
     const result = audit.audit(
       page(article(`<section id="how-we-work">${tabs}</section>`)),
     );
-    expect(result.status).toBe(CheckStatus.Fail);
+    // The aggressive extractor keeps the tabs, so only Readability-based
+    // pipelines lose the copy: a warning, not a failure.
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.details?.["readabilityOnly"]).toBe(true);
+    expect(result.found).toContain("This is a warning, not a failure");
     expect(result.found).toContain(
       "Readability loses 3 spans in #how-we-work: inside <button> elements",
     );
@@ -280,5 +284,48 @@ describe("ExtractorSurvivalRecallAudit", () => {
     const lines = (result.found ?? "").split("\n");
     expect(lines.filter((line) => line.includes("div.promo"))).toHaveLength(1);
     expect(lines.some((line) => line.includes("4 spans"))).toBe(true);
+  });
+
+  // Readability keeps the article but its clean-up pass removes blocks with
+  // little running prose. Those spans are not "outside the article": the
+  // evidence names the clean-up, and the fix asks for prose, not a move.
+  it("names Readability's clean-up for cards removed inside the kept article", async () => {
+    const cards = [1, 2, 3]
+      .map(
+        (n) =>
+          `<div class="card"><img src="/k${n}.jpg" alt=""><img src="/k${n}b.jpg" alt=""><h3>Kettle guide ${n}</h3><div>How to pick kettle number ${n} well.</div><a href="/guide-${n}">Read guide ${n} now</a></div>`,
+      )
+      .join("");
+    const result = audit.audit(
+      page(
+        article(
+          `<section id="guides"><div class="grid">${cards}</div></section>`,
+        ),
+      ),
+    );
+    const found = result.found ?? "";
+    expect(found).toContain(
+      "Readability loses 3 spans in #guides: in a block with little running prose, which Readability's clean-up removes",
+    );
+    expect(found).not.toContain("outside the one block");
+    expect(result.remediation).toContain("as sentences in a paragraph");
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  // Copy that repeats a JSON-LD string is still on the page in the JSON-LD
+  // when an extractor strips it, so it is reported but does not fail the page.
+  it("reports but does not count structured-data strings lost with the footer", async () => {
+    const jsonLd = `<script type="application/ld+json">${JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      address: "12 Copper Lane, Kettle Town, United Kingdom",
+      slogan: "Copper kettles made by hand since 1952",
+    })}</script>`;
+    const footer =
+      "<footer><p>12 Copper Lane, Kettle Town, United Kingdom</p><p>Copper kettles made by hand since 1952</p></footer>";
+    const result = audit.audit(page(article() + footer, jsonLd));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["jsonLdSpansLost"]).toBe(2);
+    expect(result.found).toContain("JSON-LD still carries");
   });
 });

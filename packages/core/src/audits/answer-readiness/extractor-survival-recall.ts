@@ -293,8 +293,64 @@ const FIX_CONTAINER =
   "Move the facts out of footers, asides and blocks named promo, related or sidebar, or repeat them in the main content.";
 const FIX_OUTSIDE =
   "Readability keeps one block of the page and drops the rest. Keep the facts an answer should quote inside one <main> or <article>, or repeat them in the block that holds most of the prose.";
+const FIX_CLEANUP =
+  "Write the facts as sentences in a paragraph of their section, not only in tabs, cards, badges or other widgets: Readability's clean-up keeps paragraphs and removes blocks made mostly of links, images or controls.";
 const FIX_DECLINED =
   "Give the page one block of continuous prose, so Readability has an article to keep.";
+
+/**
+ * Share of an element's words above which Readability kept the element.
+ * Readability's clean-up removes some blocks inside the article it keeps, so
+ * a kept element still misses a few words.
+ */
+const KEPT_SHARE = 0.5;
+
+/** Words shorter than this are too common to show that an element survived. */
+const SHARE_WORD_MIN = 4;
+
+/** Where a span Readability lost sat, relative to the article it kept. */
+enum Placement {
+  /** Inside the kept article; the clean-up pass removed its block. */
+  Cleanup = "cleanup",
+  /** Outside the one block Readability kept. */
+  Outside = "outside",
+}
+
+/**
+ * Where a span Readability lost sat relative to the article Readability kept.
+ *
+ * Readability picks one block as the article, then its clean-up pass
+ * (`_cleanConditionally`) removes blocks inside that article with little
+ * running prose: tab strips, cards, badges, link lists. Telling the two apart
+ * matters for the fix. A span outside the kept block needs moving; a span
+ * removed by the clean-up needs writing as prose where it already is.
+ */
+function readabilityPlacement(
+  $: CheerioAPI,
+  el: Element,
+  readabilityText: string,
+  cache: Map<Element, number>,
+): Placement {
+  const share = (node: Element): number => {
+    const known = cache.get(node);
+    if (known !== undefined) return known;
+    const words = normalizeText(readerText($, node))
+      .split(" ")
+      .filter((word) => word.length >= SHARE_WORD_MIN);
+    const value =
+      words.length === 0
+        ? 0
+        : words.filter((word) => readabilityText.includes(word)).length /
+          words.length;
+    cache.set(node, value);
+    return value;
+  };
+  for (const node of $(el).parents().toArray() as Element[]) {
+    if (node.tagName === "html") break;
+    if (share(node) >= KEPT_SHARE) return Placement.Cleanup;
+  }
+  return Placement.Outside;
+}
 
 /** The element an extractor deletes outright that holds `el`, if any. */
 function strippingAncestor(
@@ -355,6 +411,7 @@ function causeOf(
   lostByAggressive: boolean,
   readabilityDeclined: boolean,
   pageChars: number,
+  placement: () => Placement,
 ): Cause {
   const readabilityCulprit = lostByReadability
     ? strippingAncestor($, span.el, true, pageChars)
@@ -379,6 +436,14 @@ function causeOf(
       key: "declined",
       label: "Readability declines the page and returns no article at all",
       fix: FIX_DECLINED,
+    };
+  }
+  if (lostByReadability && placement() === Placement.Cleanup) {
+    return {
+      key: "cleanup",
+      label:
+        "in a block with little running prose, which Readability's clean-up removes from the article it keeps",
+      fix: FIX_CLEANUP,
     };
   }
   if (lostByReadability) {
@@ -476,10 +541,17 @@ export class ExtractorSurvivalRecallAudit extends Audit {
     const keptByReadability = (span: KeySpan): boolean =>
       survives(readabilityText, span) ||
       (span.kind === "h1" && survives(readabilityTitle, span));
-    const readabilityKept = spans.filter(keptByReadability);
-    const aggressiveKept = spans.filter((span) => survives(aggressive, span));
-    const readabilityRecall = readabilityKept.length / spans.length;
-    const aggressiveRecall = aggressiveKept.length / spans.length;
+
+    // A structured-data string is still on the page when its visible copy is
+    // stripped: the JSON-LD carries it to every reader that parses it. Its loss
+    // is reported, but the status rests on the facts only the prose carries.
+    const proseSpans = spans.filter((span) => span.kind !== "json-ld");
+    const statusSpans = proseSpans.length > 0 ? proseSpans : spans;
+    const readabilityRecall =
+      statusSpans.filter(keptByReadability).length / statusSpans.length;
+    const aggressiveRecall =
+      statusSpans.filter((span) => survives(aggressive, span)).length /
+      statusSpans.length;
     const recall = Math.min(readabilityRecall, aggressiveRecall);
 
     const dropped = spans.filter(
@@ -492,6 +564,7 @@ export class ExtractorSurvivalRecallAudit extends Audit {
 
     const pageChars = visibleText(page.$).replace(/\s+/g, "").length;
     const readabilityDeclined = readability === null;
+    const shareCache = new Map<Element, number>();
     const groups = new Map<
       string,
       { who: string; place: string; cause: Cause; spans: KeySpan[] }
@@ -506,6 +579,8 @@ export class ExtractorSurvivalRecallAudit extends Audit {
         lostByAggressive,
         readabilityDeclined,
         pageChars,
+        () =>
+          readabilityPlacement(page.$, span.el, readabilityText, shareCache),
       );
       const who =
         lostByReadability && lostByAggressive
@@ -552,8 +627,23 @@ export class ExtractorSurvivalRecallAudit extends Audit {
         : textRatio > LEAKAGE_RATIO
           ? `The aggressive extractor keeps ${Math.round(textRatio * 100)}% of the page's text, so navigation and other chrome reach what an agent embeds.`
           : "";
-    const summary = `Readability keeps ${readabilityKept.length} of ${spans.length} key spans; the aggressive (Firecrawl/Jina-style) extractor keeps ${aggressiveKept.length} of ${spans.length}.`;
-    const found = [summary, ...groupLines, ratioNote]
+    const jsonLdLost = dropped.filter((span) => span.kind === "json-ld").length;
+    const jsonLdNote =
+      jsonLdLost > 0 && proseSpans.length > 0
+        ? `Another ${jsonLdLost} lost ${jsonLdLost === 1 ? "span is a structured-data string" : "spans are structured-data strings"} the page's JSON-LD still carries; ${jsonLdLost === 1 ? "it is" : "they are"} listed above but ${jsonLdLost === 1 ? "does" : "do"} not count toward the result.`
+        : "";
+    // Readability extracts one article. On a page built from sections and
+    // widgets, such as a home or landing page, it is expected to drop some of
+    // them, and pipelines built on main-content stripping still read the
+    // facts. Losing facts to Readability alone is a warning; losing them to
+    // the aggressive extractor too is a failure.
+    const readabilityOnly =
+      readabilityRecall < RECALL_FLOOR && aggressiveRecall >= RECALL_FLOOR;
+    const capNote = readabilityOnly
+      ? `This is a warning, not a failure: the aggressive extractor keeps ${Math.round(aggressiveRecall * 100)}% of the facts, so only Readability-based pipelines lose them.`
+      : "";
+    const summary = `Readability keeps ${statusSpans.filter(keptByReadability).length} of ${statusSpans.length} key spans; the aggressive (Firecrawl/Jina-style) extractor keeps ${statusSpans.filter((span) => survives(aggressive, span)).length} of ${statusSpans.length}.`;
+    const found = [summary, ...groupLines, jsonLdNote, ratioNote, capNote]
       .filter((line) => line !== "")
       .join("\n");
     const fixes = [...new Set(ordered.map((group) => group.cause.fix))];
@@ -568,6 +658,9 @@ export class ExtractorSurvivalRecallAudit extends Audit {
         } — it lives in ${span.chain}`,
     );
     const expected = `At least ${RECALL_FLOOR * 100}% of key spans surviving both extractors`;
+    const statusDropped = dropped.filter((span) =>
+      statusSpans.includes(span),
+    ).length;
     const details = {
       keySpans: spans.length,
       spanKinds: [...new Set(spans.map((span) => span.kind))],
@@ -575,13 +668,15 @@ export class ExtractorSurvivalRecallAudit extends Audit {
       readabilityRecall: Number(readabilityRecall.toFixed(3)),
       aggressiveRecall: Number(aggressiveRecall.toFixed(3)),
       textRatio: Number(textRatio.toFixed(3)),
+      jsonLdSpansLost: jsonLdLost,
+      readabilityOnly,
       droppedSpans: lines.slice(0, 100).map((line) => line.slice(0, 1000)),
     };
 
-    if (recall < RECALL_FLOOR) {
+    if (aggressiveRecall < RECALL_FLOOR) {
       return {
         ...this.fail(
-          `${dropped.length} of ${spans.length} key spans do not survive the extractors an agent uses.`,
+          `${statusDropped} of ${statusSpans.length} key spans do not survive the extractors an agent uses.`,
           expected,
           found,
           fix,
@@ -595,7 +690,9 @@ export class ExtractorSurvivalRecallAudit extends Audit {
     if (recall < WARN_FLOOR) {
       return {
         ...this.warn(
-          `${dropped.length} of ${spans.length} key spans are lost by one of the two extractors.`,
+          readabilityOnly
+            ? `${statusDropped} of ${statusSpans.length} key spans are lost by Readability; the aggressive extractor keeps them.`
+            : `${statusDropped} of ${statusSpans.length} key spans are lost by one of the two extractors.`,
           expected,
           found,
           fix,
@@ -608,7 +705,9 @@ export class ExtractorSurvivalRecallAudit extends Audit {
 
     return {
       ...this.pass(
-        `All ${spans.length} key spans survive both extractors.`,
+        statusDropped === 0
+          ? `All ${statusSpans.length} key spans survive both extractors.`
+          : `${statusSpans.length - statusDropped} of ${statusSpans.length} key spans survive both extractors.`,
         expected,
         found,
         page.url,
