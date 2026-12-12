@@ -182,7 +182,7 @@ export function generateMarkdownSummary(report: ScanReport): string {
       ? `_Not scored_ — ${view.unscoredReason ?? "this scan obtained too little evidence to judge the site."}`
       : `**\`${view.overallScore}/100\`** *(${view.scoreTier})*`
   }  
-**Pages Audited:** \`${view.pagesScanned.length}\` | **Duration:** \`${(view.durationMs / 1000).toFixed(1)}s\`
+${view.pageSampleLabel ? `**Page sample:** ${view.pageSampleLabel}` : `**Pages Audited:** \`${view.pagesScanned.length}\``} | **Duration:** \`${(view.durationMs / 1000).toFixed(1)}s\`
 ${conditionsBlock(view)}${notAssessedLine(view)}
 
 | Category | Score | Breakdown |

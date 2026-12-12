@@ -296,7 +296,7 @@ async function audit(targetUrl?: string) {
         : `\x1b[1mOVERALL AGENT READINESS:\x1b[0m \x1b[1m${view.overallScore}/100\x1b[0m (${view.scoreTier?.toUpperCase()})`,
     );
     console.log(
-      `Target: ${report.url} | Pages: ${view.pagesScanned.length} | Duration: ${(view.durationMs / 1000).toFixed(1)}s`,
+      `Target: ${report.url} | ${view.pageSampleLabel ?? `Pages: ${view.pagesScanned.length}`} | Duration: ${(view.durationMs / 1000).toFixed(1)}s`,
     );
     if (view.conditions) {
       const cond = view.conditions;

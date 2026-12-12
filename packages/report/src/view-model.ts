@@ -14,6 +14,7 @@ import {
   isCategoryAssessed,
   isInformative,
   isObsolete,
+  AttemptOutcome,
   AuditTier,
   CheckPriority,
   CheckStatus,
@@ -153,6 +154,8 @@ export interface ReportView {
   recommendations: CheckRecommendation[];
   coverage: CoverageView;
   pagesScanned: ScanReport["pagesScanned"];
+  /** Read and attempted page counts, when the report records outcomes. */
+  pageSampleLabel?: string;
   pageScope?: PageScopeView;
   durationMs: number;
   wafProtection?: import("@forkpoint/agent-lighthouse-core").WafProtection;
@@ -373,6 +376,10 @@ export function buildReportView(
   };
 
   const pageScope = buildPageScope(report, allChecks);
+  const attempts = pageScope?.attempts;
+  const pageSampleLabel = attempts?.length
+    ? `${attempts.filter((attempt) => attempt.outcome === AttemptOutcome.Read).length} of ${attempts.length} sampled ${attempts.length === 1 ? "page" : "pages"} read`
+    : undefined;
   const vitals = report.readinessVitals ?? {
     commerce: 0,
     content: 0,
@@ -410,6 +417,7 @@ export function buildReportView(
     recommendations,
     coverage,
     pagesScanned: report.pagesScanned ?? [],
+    ...(pageSampleLabel && { pageSampleLabel }),
     ...(pageScope !== undefined && { pageScope }),
     durationMs: report.durationMs ?? 0,
     ...(report.wafProtection !== undefined && {
