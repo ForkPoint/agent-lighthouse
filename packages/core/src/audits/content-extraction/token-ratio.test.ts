@@ -54,13 +54,27 @@ describe("TokenRatioAudit", () => {
   it("ignores inline script and style weight in the content measure", () => {
     const text = "visible words only ".repeat(100);
     const script = `<script>${"var x = 1;".repeat(20000)}</script>`;
-    const html = `<html><body><main><p>${text}</p>${script}</main></body></html>`;
-    const ctx = mockCheckContext([
-      mockPageContext("https://example.com/", html, 0),
-    ]);
-    const result = audit.audit(ctx);
-    // script is excluded from clean text but counted in raw HTML -> low ratio -> fail
+    const style = `<style>${".product{display:block}".repeat(50)}</style>`;
+    const measure = (assets: string) =>
+      audit.audit(
+        mockCheckContext([
+          mockPageContext(
+            "https://example.com/",
+            `<html><body><main><p>${text}</p>${assets}</main></body></html>`,
+            0,
+          ),
+        ]),
+      );
+    const lean = measure("");
+    const result = measure(script + style);
+    expect(lean.status).toBe(CheckStatus.Pass);
     expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["contentTokens"]).toBe(
+      lean.details?.["contentTokens"],
+    );
+    expect(Number(result.details?.["deliveredTokens"])).toBeGreaterThan(
+      Number(lean.details?.["deliveredTokens"]),
+    );
   });
 
   it("returns na when the body is empty", () => {

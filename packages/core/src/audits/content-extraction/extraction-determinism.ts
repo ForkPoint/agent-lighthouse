@@ -144,8 +144,16 @@ export class ExtractionDeterminismAudit extends Audit {
       densityText(html),
     ];
     const sets = extractions.map((extraction) => shingles(extraction.text));
+    if (sets.every((set) => set.size === 0)) {
+      return this.notApplicable(
+        "No extractor produced words the audit can compare.",
+        expected,
+        "All three outputs had no word shingles.",
+        page.url,
+      );
+    }
 
-    let worst = { pair: "", similarity: 1, a: 0, b: 1 };
+    let worst = { similarity: 1, a: 0, b: 1 };
     for (let i = 0; i < extractions.length; i += 1) {
       for (let j = i + 1; j < extractions.length; j += 1) {
         const similarity = jaccard(
@@ -153,33 +161,28 @@ export class ExtractionDeterminismAudit extends Audit {
           sets[j] as Set<string>,
         );
         if (similarity < worst.similarity) {
-          worst = {
-            pair: `${extractions[i]?.source} vs ${extractions[j]?.source}`,
-            similarity,
-            a: i,
-            b: j,
-          };
+          worst = { similarity, a: i, b: j };
         }
       }
     }
 
-    const onlyA = difference(
-      sets[worst.a] as Set<string>,
-      sets[worst.b] as Set<string>,
-    );
-    const onlyB = difference(
-      sets[worst.b] as Set<string>,
-      sets[worst.a] as Set<string>,
-    );
+    const sourceA = extractions[worst.a]!.source;
+    const sourceB = extractions[worst.b]!.source;
+    const worstPair = `${sourceA} vs ${sourceB}`;
+    const setA = sets[worst.a]!;
+    const setB = sets[worst.b]!;
+    const onlyA = difference(setA, setB);
+    const onlyB = difference(setB, setA);
     const symmetricDifference = [...onlyA, ...onlyB].slice(0, DIFF_WORDS * 2);
 
-    const found = `Worst pair ${worst.pair} agrees at ${worst.similarity.toFixed(2)}. Only in ${
-      extractions[worst.a]?.source
-    }: ${onlyA.join(" | ") || "nothing"}. Only in ${extractions[worst.b]?.source}: ${
-      onlyB.join(" | ") || "nothing"
-    }.`;
+    const emptySource =
+      setA.size === 0 ? sourceA : setB.size === 0 ? sourceB : undefined;
+    const comparison = emptySource
+      ? `${emptySource} produced no comparable text.`
+      : `Only in ${sourceA}: ${onlyA.join(" | ") || "nothing"}. Only in ${sourceB}: ${onlyB.join(" | ") || "nothing"}.`;
+    const found = `Worst pair ${worstPair} has ${worst.similarity.toFixed(2)} overlap. ${comparison}`;
     const details = {
-      worstPair: worst.pair,
+      worstPair,
       worstPairSimilarity: Number(worst.similarity.toFixed(3)),
       readabilityChars: readability.text.length,
       symmetricDifference: symmetricDifference.map((word) =>
@@ -190,7 +193,9 @@ export class ExtractionDeterminismAudit extends Audit {
     if (worst.similarity < DISAGREEMENT_FLOOR) {
       return {
         ...this.fail(
-          `Two extractors read this page as different articles (${worst.similarity.toFixed(2)} overlap).`,
+          emptySource
+            ? `${emptySource} produced no comparable text (0.00 overlap).`
+            : `Two extractors read this page as different articles (${worst.similarity.toFixed(2)} overlap).`,
           expected,
           found,
           "Put the article in one container and keep link-heavy blocks out of it.",

@@ -56,9 +56,11 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 - The three extractors are `@mozilla/readability` over jsdom, a semantic-container selector, and a text-density scorer written in place. The proposal named `linkedom` and `defuddle`. jsdom was already a dependency.
 - The semantic selector takes the first non-empty `main` or `[role=main]`. For `article` it takes the element with the most chrome-stripped text, and only when that holds at least 20% of the body's text. Otherwise it falls back to the body.
+- The density extractor removes scripts and other chrome from the body fallback, just as it does from a selected content block.
 - Two conditions fail before any comparison: Readability declines the document, or returns fewer than 500 characters (its `charThreshold`).
 - `isProbablyReaderable` is not called. `parse()` answers the same question definitively.
 - Agreement is pairwise Jaccard over five-word shingles. The 0.6 to 0.8 warn band is this implementation's.
+- If all three outputs have no word shingles, there is no comparison to score. If only some outputs have no word shingles, the failing pair identifies which extractor produced no comparable text.
 - The applicability gate measures the page's whole visible text. Asking an extractor would decide the question with the tool under test.
 - Only the entry page is compared.
 
