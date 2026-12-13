@@ -410,10 +410,10 @@ export function generateHtmlReport(report: ScanReport): string {
             <p class="report-target text-sm text-slate-400 mt-1.5">
               Website <a href="${escapeHtml(report.url)}" target="_blank" rel="noopener noreferrer" class="text-indigo-400 hover:underline font-mono font-medium">${escapeHtml(report.url)}</a>
             </p>
-            <div class="report-meta flex items-center gap-3 text-xs text-slate-500 mt-2">
+            <div class="report-meta flex flex-wrap items-center gap-3 text-xs text-slate-500 mt-2">
               <span>Duration: ${(view.durationMs / 1000).toFixed(1)}s</span>
               <span>•</span>
-              <span>Pages: ${view.pagesScanned.length} scanned</span>
+              <span class="font-semibold text-slate-300">${escapeHtml(view.pageSampleLabel ?? `Pages: ${view.pagesScanned.length} scanned`)}</span>
               ${
                 view.coverage.skippedNoEvidence > 0
                   ? `<span>•</span>

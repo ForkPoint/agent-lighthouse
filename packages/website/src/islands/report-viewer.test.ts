@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { ReportShapeError, summarize, scoreClass } from "./report-viewer";
+import {
+  ReportShapeError,
+  scanLine,
+  summarize,
+  scoreClass,
+} from "./report-viewer";
 import {
   AttemptOutcome,
   AuditTier,
@@ -50,6 +55,27 @@ const REPORT = {
 };
 
 describe("summarize", () => {
+  it("uses recorded outcomes for the page sample beside the score", () => {
+    const summary = summarize({
+      ...REPORT,
+      pageAttempts: [
+        { outcome: AttemptOutcome.Read },
+        { outcome: AttemptOutcome.Unread },
+        { outcome: AttemptOutcome.Unread },
+      ],
+    });
+    expect(summary.score).toBe(74);
+    expect(scanLine(summary)).toBe("1 of 3 sampled pages read in 4.2s");
+  });
+
+  it("falls back to the scanned count when an outcome is missing", () => {
+    const summary = summarize({
+      ...REPORT,
+      pageAttempts: [{ outcome: AttemptOutcome.Read }, {}],
+    });
+    expect(scanLine(summary)).toBe("2 pages scanned in 4.2s");
+  });
+
   it("reads a real scan report", () => {
     const summary = summarize(REPORT);
 

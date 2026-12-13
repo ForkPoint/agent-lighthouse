@@ -1,4 +1,5 @@
 import {
+  AttemptOutcome,
   AuditTier,
   CheckStatus,
   ScoreDisplayMode,
@@ -54,6 +55,7 @@ export interface ReportSummary {
   tier: string;
   /** How many pages the scan covered. */
   pages: number;
+  pageSampleLabel?: string;
   durationMs: number;
   categories: CategorySummary[];
   /** Recorded v7 scope only; omitted for older reports. */
@@ -89,6 +91,18 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
+}
+
+/** Old and partial reports may lack a complete set of attempt outcomes. */
+function pageSampleLabel(value: unknown): string | undefined {
+  if (!Array.isArray(value) || !value.length) return undefined;
+  let read = 0;
+  for (const attempt of value) {
+    const outcome = asRecord(attempt)?.["outcome"];
+    if (outcome === AttemptOutcome.Read) read++;
+    else if (outcome !== AttemptOutcome.Unread) return undefined;
+  }
+  return `${read} of ${value.length} sampled ${value.length === 1 ? "page" : "pages"} read`;
 }
 
 /** Check current report field names without trusting the uploaded values. */
@@ -258,8 +272,10 @@ export function summarize(report: unknown): ReportSummary {
   const duration = asNumber(reportField(record, "durationMs")) ?? 0;
 
   const scope = pageScopeText(record);
+  const sampleLabel = pageSampleLabel(reportField(record, "pageAttempts"));
   return {
     ...(scope ? { pageScopeText: scope } : {}),
+    ...(sampleLabel ? { pageSampleLabel: sampleLabel } : {}),
     url:
       asText(reportField(record, "url")) ??
       asText(record["targetUrl"]) ??
@@ -293,10 +309,12 @@ export function formatDuration(ms: number): string {
 
 /** The line under the target: how much was scanned, and how long it took. */
 export function scanLine(summary: ReportSummary): string {
-  const pages = summary.pages === 1 ? "1 page" : `${summary.pages} pages`;
+  const pages =
+    summary.pageSampleLabel ??
+    (summary.pages === 1 ? "1 page scanned" : `${summary.pages} pages scanned`);
   return summary.durationMs > 0
-    ? `${pages} scanned in ${formatDuration(summary.durationMs)}`
-    : `${pages} scanned`;
+    ? `${pages} in ${formatDuration(summary.durationMs)}`
+    : pages;
 }
 
 /** A `<div>` with a class and text, the shape most of this panel is made of. */

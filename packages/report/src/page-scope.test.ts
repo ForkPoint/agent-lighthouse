@@ -115,6 +115,24 @@ function report(): ScanReport {
 }
 
 describe("page scope reports", () => {
+  it("shows page coverage with the score when part of the sample is unread", () => {
+    const r = report();
+    r.pageAttempts!.unshift({
+      url: detected,
+      pageType: PageType.Article,
+      source: PageTypeSource.Detected,
+      outcome: AttemptOutcome.Read,
+      status: 200,
+    });
+    const label = "1 of 2 sampled pages read";
+    expect(buildReportView(r)).toMatchObject({
+      overallScore: 100,
+      pageSampleLabel: label,
+    });
+    expect(generateHtmlReport(r)).toContain(label);
+    expect(generateMarkdownSummary(r)).toContain(label);
+  });
+
   it("names the URL that answered after a redirect", () => {
     const text = formatPageScope({
       pages: [],
@@ -221,7 +239,11 @@ describe("page scope reports", () => {
     delete r.pagesScanned[0]!.classification;
     delete r.categories[0]!.checks[0]!.coverage;
     delete r.categories[0]!.checks[0]!.advisoryResults;
-    expect(buildReportView(r).pageScope).toBeUndefined();
+    const view = buildReportView(r);
+    expect(view.pageScope).toBeUndefined();
+    expect(view.pageSampleLabel).toBeUndefined();
+    expect(generateHtmlReport(r)).toContain("Pages: 1 scanned");
+    expect(generateMarkdownSummary(r)).toContain("**Pages Audited:** `1`");
     expect(generateHtmlReport(r)).not.toContain("Unread URLs");
     expect(generateMarkdownSummary(r)).not.toContain("Unread URLs");
   });
