@@ -53,7 +53,11 @@ const VALID_INPUT_TYPES = [
   "button",
 ];
 
-const vnodeCache = new WeakMap<AnyNode, VNode>();
+let vnodeCache = new WeakMap<AnyNode, VNode>();
+
+export function resetVNodeCache(): void {
+  vnodeCache = new WeakMap();
+}
 
 /** Wrap a real DOM node, exposing the VirtualNode surface. */
 export class VNode {

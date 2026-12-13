@@ -65,47 +65,65 @@ export function stopsPropagation(el: Element): boolean {
 
 /** A declaration block that sets the hand cursor, whatever else it carries. */
 const CURSOR_POINTER = /(^|;)\s*cursor\s*:\s*pointer\b/;
+const SIMPLE_CLASS_SELECTOR = /^\.(-?[a-zA-Z_][a-zA-Z0-9_-]*)$/;
 
 /**
- * Does anything about this element advertise that clicking it does something?
+ * Prepare an element predicate for one page survey with fixed CSS input.
  *
  * Three independent signals, any one of which is enough: an inline handler
  * attribute, a class or `data-*` name from the clickability vocabulary, or a
  * stylesheet rule that gives it the hand cursor. The CSS arm is why the
  * caller passes the rules the css-rules gatherer collected.
  */
-export function hasClickSignal(
-  el: Element,
+export function createClickSignalMatcher(
   $: CheerioAPI,
   rules: readonly CssRule[] = [],
-): boolean {
-  const attribs = el.attribs ?? {};
-
-  if (hasInlineHandler(el)) return true;
-
-  const names = [
-    attribs["class"] ?? "",
-    ...Object.keys(attribs).filter((k) => k.startsWith("data-")),
-  ];
-  for (const name of names) {
-    for (const token of name.split(/\s+/)) {
-      if (token && CLICKABILITY_CLASS_RE.test(token)) return true;
-    }
-  }
-
+): (el: Element) => boolean {
+  // One fixed stylesheet per survey. Index ordinary single-class selectors,
+  // but leave complex or context-sensitive selectors to Cheerio's .is().
+  const classes = new Set<string>();
+  const selectors = new Set<string>();
+  const options = $.root().options;
   for (const rule of rules) {
     if (!CURSOR_POINTER.test(rule.declarations)) continue;
-    // A stylesheet may carry selectors cheerio cannot parse (vendor
-    // pseudo-elements, `:has()` in older builds). One of those must not take
-    // the audit down, so an unparseable selector is skipped, not fatal.
-    try {
-      if ($(el).is(rule.selector)) return true;
-    } catch {
-      continue;
-    }
+    const simpleClass = options.quirksMode
+      ? undefined
+      : SIMPLE_CLASS_SELECTOR.exec(rule.selector)?.[1];
+    if (simpleClass) classes.add(simpleClass);
+    else selectors.add(rule.selector);
   }
 
-  return false;
+  return (el: Element): boolean => {
+    const attribs = el.attribs ?? {};
+
+    if (hasInlineHandler(el)) return true;
+
+    for (const token of (attribs["class"] ?? "").split(/\s+/)) {
+      if (classes.has(token) || CLICKABILITY_CLASS_RE.test(token)) return true;
+    }
+    for (const name of Object.keys(attribs)) {
+      if (
+        name.startsWith("data-") &&
+        name.split(/\s+/).some((token) => CLICKABILITY_CLASS_RE.test(token))
+      )
+        return true;
+    }
+
+    if (selectors.size === 0) return false;
+    const element = $(el);
+    for (const selector of selectors) {
+      // A stylesheet may carry selectors cheerio cannot parse (vendor
+      // pseudo-elements, `:has()` in older builds). One of those must not take
+      // the audit down, so an unparseable selector is skipped, not fatal.
+      try {
+        if (element.is(selector)) return true;
+      } catch {
+        continue;
+      }
+    }
+
+    return false;
+  };
 }
 
 /** Collapse whitespace and trim, the way an accessible name is computed. */

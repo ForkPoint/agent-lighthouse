@@ -462,7 +462,11 @@ function cacheIdRefs(
 }
 
 // Per-document cache of id-ref maps.
-const idRefsByRoot = new WeakMap<object, Map<string, AnyNode[]>>();
+let idRefsByRoot = new WeakMap<object, Map<string, AnyNode[]>>();
+
+export function resetAccessibleRefs(): void {
+  idRefsByRoot = new WeakMap();
+}
 
 export function getAccessibleRefs(node: VNode | AnyNode): AnyNode[] {
   const dom = (node instanceof VNode ? node.actualNode : node) as unknown as {

@@ -525,9 +525,6 @@ const RULE_BY_ID = new Map(RULES.map((r) => [r.id, r]));
 interface RawCheckResult {
   result: boolean | undefined;
   data: unknown;
-  related: (VNode | AnyNode)[];
-  vNode: VNode;
-  node: AnyNode;
 }
 
 function runCheck(
@@ -536,7 +533,9 @@ function runCheck(
   vNode: VNode,
 ): RawCheckResult {
   const def: CheckDef | undefined = checks[checkId];
-  const builder = new CheckBuilder();
+  // Rule results aggregate status, data and failing targets. They never
+  // consume the check-level lists of related nodes.
+  const builder = new CheckBuilder(false);
   let result: boolean | undefined;
   try {
     // An unknown check id leaves the result undetermined, as a throwing check does.
@@ -548,9 +547,6 @@ function runCheck(
   return {
     result,
     data: builder._data,
-    related: builder._related,
-    vNode,
-    node,
   };
 }
 
@@ -627,7 +623,7 @@ function qsa(doc: Document, selector: string): AnyNode[] {
 }
 
 /** Run a single rule against a document, returning its status + failing nodes. */
-export function runRule(rule: RuleDef, doc: Document): RuleResult {
+function evaluateRule(rule: RuleDef, doc: Document): RuleResult {
   const candidates = qsa(doc, rule.selector).filter((node) => {
     const vNode = toVNode(node);
     if (rule.matches && !rule.matches(node, vNode)) return false;
@@ -718,19 +714,33 @@ export function runRule(rule: RuleDef, doc: Document): RuleResult {
   return { status: RuleStatus.Inapplicable, nodes: [] };
 }
 
-/** Run the given rule ids against a document. */
+function withDocument<T>(doc: Document, run: () => T): T {
+  setDocument(doc);
+  try {
+    return run();
+  } finally {
+    setDocument();
+  }
+}
+
+export function runRule(rule: RuleDef, doc: Document): RuleResult {
+  return withDocument(doc, () => evaluateRule(rule, doc));
+}
+
+/** Run the given rule ids against a document, sharing one set of DOM indexes. */
 export function runRules(
   doc: Document,
   ruleIds: string[],
 ): Record<string, RuleResult> {
-  setDocument(doc);
-  const out: Record<string, RuleResult> = {};
-  for (const id of ruleIds) {
-    const rule = RULE_BY_ID.get(id);
-    if (!rule) continue;
-    out[id] = runRule(rule, doc);
-  }
-  return out;
+  return withDocument(doc, () => {
+    const out: Record<string, RuleResult> = {};
+    for (const id of ruleIds) {
+      const rule = RULE_BY_ID.get(id);
+      if (!rule) continue;
+      out[id] = evaluateRule(rule, doc);
+    }
+    return out;
+  });
 }
 
 // Extend RawCheckResult typing for the `_removed` flag set above.
