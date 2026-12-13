@@ -100,6 +100,7 @@ import { RequestAbortSource } from "./request-diagnostics";
 import { runA11yForHtml } from "./audits/operability-safety/runner";
 import { runAudits } from "./audit-runner";
 import type { AuditRunResult } from "./audit-runner";
+import { hydratePortableReport, toPortableReport } from "./portable-report";
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -156,6 +157,30 @@ beforeEach(() => {
   h.robotsConnectFailures = 0;
   h.stopFromCall = 0;
   defaultOriginCache.clear();
+});
+
+describe("portable scan output", () => {
+  it.each([true, false])(
+    "round-trips an offline scan (origin readable: %s)",
+    async (readable) => {
+      const url = "https://example.com/";
+      if (readable) {
+        set(
+          url,
+          `<html><body><main><h1>Example store</h1><p>${"Product information and shipping details. ".repeat(120)}</p></main></body></html>`,
+        );
+        set("https://example.com/robots.txt", "User-agent: *\nAllow: /");
+      }
+      const report = await runScan(url, { enforceEvidenceGate: false });
+      if (readable) expect(report.overallScore).toEqual(expect.any(Number));
+      else expect(report.overallScore).toBeNull();
+
+      const original = JSON.stringify(report);
+      const portable = toPortableReport(report);
+      expect(portable.byteLength).toBeLessThan(Buffer.byteLength(original));
+      expect(hydratePortableReport(portable)).toEqual(JSON.parse(original));
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------

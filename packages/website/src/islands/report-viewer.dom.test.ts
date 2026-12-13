@@ -26,7 +26,7 @@ const fixture = `
   <section>
     <div id="report-dropzone" class="border-dashed border-border-subtle">
       <label for="report-file">Report JSON</label>
-      <input id="report-file" type="file" accept="application/json,.json" />
+      <input id="report-file" type="file" accept="application/json,.json,application/gzip,application/x-gzip,.gz" />
     </div>
     <p id="report-status" aria-live="polite"></p>
     <div id="report-output" hidden></div>

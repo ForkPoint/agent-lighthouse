@@ -91,7 +91,7 @@ const h2 = 'text-2xl font-bold tracking-tight text-ink';
       <div class={sectionHead}>
         <h2 id="viewer-heading" class={h2}>View a scan report</h2>
         <p class="mt-1 text-sm text-muted">
-          Already ran a command-line scan? Open its JSON file to see a score summary. Your file stays in your browser. Use the HTML report for full findings and fix guidance.
+          Open a JSON (.json) or gzip-compressed JSON (.json.gz) report to see a score summary. Your file stays in your browser. Use the HTML report for full findings and fix guidance.
         </p>
       </div>
 
@@ -106,12 +106,12 @@ const h2 = 'text-2xl font-bold tracking-tight text-ink';
         class="rounded-2xl border-2 border-dashed border-border-subtle bg-surface-raised p-5 text-center transition-colors sm:p-6"
       >
         <label for="report-file" class="block text-sm font-semibold text-ink">
-          Choose or drop an <code class="font-mono text-accent">agent-lighthouse-report.json</code>
+          Choose or drop a report
         </label>
         <input
           id="report-file"
           type="file"
-          accept="application/json,.json"
+          accept="application/json,.json,application/gzip,application/x-gzip,.gz"
           class="mx-auto mt-4 block w-full max-w-md text-sm text-body file:mr-3 file:rounded-lg file:border-0 file:bg-brand file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-brand-soft"
         />
       </div>

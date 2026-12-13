@@ -35,6 +35,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+import { gunzipSync } from "node:zlib";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const PACKAGES = ["core", "report", "mcp", "server", "cli"];
@@ -128,12 +130,23 @@ function checkCli(app) {
   const out = join(app, "out");
   const scan = run(
     bin,
-    [TARGET, "-o", "json", "-d", out, "--silent", "--log-level", "silent"],
+    [
+      TARGET,
+      "-o",
+      "json,portable",
+      "-d",
+      out,
+      "--silent",
+      "--log-level",
+      "silent",
+    ],
     { cwd: app },
   );
   const reports = existsSync(out)
     ? readdirSync(out).filter((file) => file.endsWith(".json"))
     : [];
+  const gzipPath = join(out, "agent-lighthouse-report.json.gz");
+  check("agent-lighthouse writes a .json.gz report", existsSync(gzipPath));
   check(
     "agent-lighthouse scans a refused target and writes a JSON report",
     scan.status === 0 && reports.length === 1,
@@ -146,6 +159,14 @@ function checkCli(app) {
       typeof report.url === "string" && report.url.startsWith(TARGET),
       String(report.url),
     );
+    if (existsSync(gzipPath)) {
+      const compressed = readFileSync(gzipPath);
+      const unpacked = JSON.parse(gunzipSync(compressed).toString("utf8"));
+      check(
+        "portable gzip contains the ordinary scan report",
+        isDeepStrictEqual(unpacked, report),
+      );
+    }
   }
 }
 

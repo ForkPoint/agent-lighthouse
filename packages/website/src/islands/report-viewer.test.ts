@@ -1,6 +1,8 @@
-import { describe, it, expect } from "vitest";
+import { gzipSync } from "node:zlib";
+import { describe, it, expect, vi } from "vitest";
 import {
   ReportShapeError,
+  readReport,
   scanLine,
   summarize,
   scoreClass,
@@ -13,7 +15,9 @@ import {
   CoverageProvenance,
   PageType,
   PageTypeSource,
+  PORTABLE_REPORT_MAX_REPORT_BYTES,
   ScoreTier,
+  toPortableReport,
 } from "@forkpoint/agent-lighthouse-core";
 
 /**
@@ -53,6 +57,63 @@ const REPORT = {
   durationMs: 4200,
   scannedAt: "2026-08-23T10:00:00.000Z",
 };
+
+describe("opening portable files", () => {
+  const portable = toPortableReport({
+    scanId: REPORT.scanId,
+    url: REPORT.url,
+    domain: REPORT.domain,
+    overallScore: REPORT.overallScore,
+    scoreTier: REPORT.scoreTier,
+    categories: [],
+    topPasses: [],
+    topFails: [],
+    recommendations: [],
+    pagesScanned: [{ url: REPORT.url, pageType: PageType.Homepage }],
+    durationMs: REPORT.durationMs,
+    scannedAt: REPORT.scannedAt,
+  });
+  const file = (bytes: BlobPart) =>
+    new File([bytes], "agent-lighthouse-report.json.gz");
+
+  it("decompresses a valid portable report locally", async () => {
+    await expect(readReport(file(portable))).resolves.toMatchObject({
+      url: REPORT.url,
+      score: REPORT.overallScore,
+      pages: 1,
+    });
+  });
+
+  it("reports malformed gzip and malformed report content", async () => {
+    await expect(readReport(file(portable.subarray(0, -4)))).rejects.toThrow(
+      "gzip-compressed JSON (.json.gz)",
+    );
+    const invalidReport = gzipSync('{"overallScore":500}');
+    await expect(readReport(file(invalidReport))).rejects.toThrow(
+      "invalid scan report",
+    );
+  });
+
+  it("cancels decompression at the output limit", async () => {
+    const oversized = gzipSync(
+      Buffer.alloc(PORTABLE_REPORT_MAX_REPORT_BYTES + 1),
+    );
+    await expect(readReport(file(oversized))).rejects.toThrow(
+      "decompressed report exceeds the 32 MiB limit",
+    );
+  });
+
+  it("explains how to open portable reports on browsers without decompression", async () => {
+    vi.stubGlobal("DecompressionStream", undefined);
+    try {
+      await expect(readReport(file(portable))).rejects.toThrow(
+        "Decompress the .json.gz file",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
 
 describe("summarize", () => {
   it("uses recorded outcomes for the page sample beside the score", () => {

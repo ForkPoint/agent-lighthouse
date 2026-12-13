@@ -44,7 +44,7 @@ Flags that take a value accept `--flag value` and `--flag=value`. In the space f
 | `--categories <list>`        | all eight              | Scan only these comma-separated category ids.                           |
 | `--page-type <type>`         | detected               | Declare the target page's type.                                         |
 | `--experimental`             | off                    | Also run experimental-tier audits. They are reported, never scored.     |
-| `-o`, `--output <formats>`   | `terminal,html,json`   | Report formats: `terminal`, `html`, `json`, `md`.                       |
+| `-o`, `--output <formats>`   | `terminal,html,json`   | Report formats: `terminal`, `html`, `json`, `md`, `portable`.           |
 | `-d`, `--output-dir <path>`  | `./reports`            | Where report files go. Created if missing.                              |
 | `-v`, `--view`               | off                    | Open the HTML report in the default browser.                            |
 | `--timeout <seconds>`        | `180`                  | Wall-clock budget for the scan. `0` disables it.                        |
@@ -94,11 +94,26 @@ Experimental audits are excluded by default. They carry weight 0, so this flag n
 
 `markdown` is accepted for `md`. `terminal` prints to stdout; the others write files into the output directory:
 
-| Format | File                           |
-| :----- | :----------------------------- |
-| `json` | `agent-lighthouse-report.json` |
-| `html` | `agent-lighthouse-report.html` |
-| `md`   | `agent-lighthouse-report.md`   |
+| Format     | File                              |
+| :--------- | :-------------------------------- |
+| `json`     | `agent-lighthouse-report.json`    |
+| `html`     | `agent-lighthouse-report.html`    |
+| `md`       | `agent-lighthouse-report.md`      |
+| `portable` | `agent-lighthouse-report.json.gz` |
+
+Portable output is the complete JSON scan report compressed with standard
+gzip. It preserves recorded scores, finding details and audit metadata.
+Open the `.json.gz` file locally in the website's report inspector or
+decompress it with an archive tool. To extract a copy on the command line,
+run `gzip -dc agent-lighthouse-report.json.gz > agent-lighthouse-report.json`
+in a directory where that JSON filename is available.
+
+In Node, pass the bytes returned by `readFileSync(path)` to
+`hydratePortableReport` from `@forkpoint/agent-lighthouse-core` or
+`@forkpoint/agent-lighthouse-report`. The reader validates the original report
+and accepts up to 8 MiB compressed and 32 MiB after decompression. The
+inspector applies the same limits to gzip files and decompresses them within
+your browser. The gzip file carries the same scan data as ordinary JSON.
 
 Repeat runs overwrite them. `--view` opens nothing when `html` is not in the list.
 
