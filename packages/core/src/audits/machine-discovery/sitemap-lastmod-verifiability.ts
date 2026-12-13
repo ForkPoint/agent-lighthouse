@@ -1,3 +1,4 @@
+import { destinationKey } from "#core/url-utils";
 import { isObject } from "#core/json-utils";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 21).
 // Evidence dossier: docs/evidence/audits/machine-discovery/sitemap-lastmod-verifiability.md
@@ -166,9 +167,7 @@ function signalsFromFetch(result: FetchResult): PageSignals {
 /** Compare-safe key: the same document must not look like two URLs. */
 function urlKey(raw: string): string | undefined {
   try {
-    const url = new URL(raw);
-    const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    return `${host}${url.pathname.replace(/\/+$/, "").toLowerCase()}`;
+    return destinationKey(new URL(raw));
   } catch {
     return undefined;
   }

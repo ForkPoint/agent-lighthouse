@@ -1,4 +1,8 @@
-import { isSameSite, destinationKey } from "#core/url-utils";
+import {
+  isSameSite,
+  destinationKey,
+  stripTrailingSlashes,
+} from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -13,7 +17,7 @@ import {
 } from "#core/types";
 
 function isRoot(url: URL): boolean {
-  return url.pathname.replace(/\/+$/, "") === "";
+  return stripTrailingSlashes(url.pathname) === "";
 }
 
 /**

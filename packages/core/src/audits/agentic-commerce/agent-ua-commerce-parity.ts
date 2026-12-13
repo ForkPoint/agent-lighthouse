@@ -5,6 +5,7 @@
 // ranges. The one that matters for commerce is ChatGPT-User: the shopper's own
 // agent, fetching the PDP at the moment of the question. A WAF that answers it
 // with a challenge is invisible to any audit that only reads robots.txt.
+import { stripTrailingSlashes } from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -167,14 +168,16 @@ export class AgentUaCommerceParityAudit extends Audit {
     const homeUrl = `${ctx.baseUrl}/`;
     // One key per URL, so the homepage and a trailing-slash variant of it are
     // probed and reported once.
-    const keyOf = (url: string): string => url.replace(/\/+$/, "");
     // The homepage is always a target, so the two sampled pages are the first
     // two other scanned pages.
     const pdps: string[] = [];
     for (const page of ctx.pages) {
       if (pdps.length >= MAX_PDPS) break;
-      const key = keyOf(page.url);
-      if (key === keyOf(homeUrl) || pdps.some((url) => keyOf(url) === key))
+      const key = stripTrailingSlashes(page.url);
+      if (
+        key === stripTrailingSlashes(homeUrl) ||
+        pdps.some((url) => stripTrailingSlashes(url) === key)
+      )
         continue;
       pdps.push(page.url);
     }
@@ -187,7 +190,13 @@ export class AgentUaCommerceParityAudit extends Audit {
 
     const targets: string[] = [];
     const add = (url: string | undefined): void => {
-      if (url && !targets.some((target) => keyOf(target) === keyOf(url)))
+      if (
+        url &&
+        !targets.some(
+          (target) =>
+            stripTrailingSlashes(target) === stripTrailingSlashes(url),
+        )
+      )
         targets.push(url);
     };
     for (const url of [homeUrl, ...pdps, cartUrl]) add(url);

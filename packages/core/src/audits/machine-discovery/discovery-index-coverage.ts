@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -35,7 +36,7 @@ function coverageKey(rawUrl: string, base?: string): string | null {
     } catch {
       decoded = url.pathname;
     }
-    let path = decoded.replace(/\/+$/, "");
+    let path = stripTrailingSlashes(decoded);
     path = path.toLowerCase();
     return `${host}${path}`;
   } catch {

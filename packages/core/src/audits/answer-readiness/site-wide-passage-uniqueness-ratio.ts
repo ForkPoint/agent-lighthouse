@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -67,7 +68,7 @@ function canonicalOf(page: PageContext): string {
 
 /** Two URLs pointing at the same document, ignoring the trailing slash. */
 function sameUrl(a: string, b: string): boolean {
-  return a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
+  return stripTrailingSlashes(a) === stripTrailingSlashes(b);
 }
 
 /**

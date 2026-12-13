@@ -1,3 +1,4 @@
+import { stripTrailingSlashes } from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
@@ -99,7 +100,7 @@ export function classifyDisclosure(raw: string): DisclosureVerdict {
   const value = raw.trim();
   if (value === "") return { kind: "free-text" };
 
-  const trimmed = value.replace(/\/+$/, "");
+  const trimmed = stripTrailingSlashes(value);
   const hadSlash = trimmed !== value;
   const httpsBase = DIGITAL_SOURCE_BASE.replace("http://", "https://");
 
