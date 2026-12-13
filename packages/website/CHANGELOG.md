@@ -1,5 +1,18 @@
 # @forkpoint/agent-lighthouse-website
 
+## 0.0.43
+
+### Patch Changes
+
+- f5eca71: Add compact and portable scan reports via `toPortableReport`, `hydratePortableReport`, and the CLI `--output portable` format.
+
+  - Save the complete report as standard gzip-compressed JSON (`.json.gz`), preserving recorded scores, audit metadata and findings.
+  - Validate the report and enforce compressed and expanded size limits when reading it.
+  - Open gzip reports locally in the website's report inspector.
+
+- Updated dependencies [f5eca71]
+  - @forkpoint/agent-lighthouse-core@10.10.0
+
 ## 0.0.42
 
 ### Patch Changes
