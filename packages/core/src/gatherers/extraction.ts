@@ -208,10 +208,12 @@ export function densityText(html: string): Extracted {
   }
 
   if (!best) {
-    const text = flatten($("body").text());
+    const body = $("body")[0];
+    if (!body) return empty("density");
+    const { clone, text } = withoutChrome($, body);
     return text === ""
       ? empty("density")
-      : { text, html: $("body").html() ?? "", title: "", source: "density" };
+      : { text, html: clone.html() ?? "", title: "", source: "density" };
   }
 
   const clone = $(best.el).clone();

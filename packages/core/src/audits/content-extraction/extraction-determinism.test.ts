@@ -58,6 +58,34 @@ describe("ExtractionDeterminismAudit", () => {
     ).toBeGreaterThanOrEqual(0.8);
   });
 
+  it("keeps script-heavy body fallback comparable to the other extractors", () => {
+    const result = audit.audit(
+      page(
+        `<p>${prose("copper")}</p><script>window.config = "${prose("ceramic", 200)}";</script>`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["worstPairSimilarity"]).toBe(1);
+    expect(result.details?.["worstPair"]).toBe("readability vs semantic");
+    expect(result.found).toContain("readability vs semantic");
+  });
+
+  it("explains when a semantic container has no comparable words", () => {
+    const result = audit.audit(
+      page(
+        `<main><p>${"! ".repeat(20)}</p></main><article><p>${prose("copper")}</p></article>`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["worstPairSimilarity"]).toBe(0);
+    expect(result.found).toContain("semantic produced no comparable text");
+  });
+
+  it("does not award agreement when no extractor returns comparable words", () => {
+    const result = audit.audit(page(`<main><p>${"! ".repeat(600)}</p></main>`));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
   it("fails when one extractor returns a different article", async () => {
     const result = audit.audit(
       page(
