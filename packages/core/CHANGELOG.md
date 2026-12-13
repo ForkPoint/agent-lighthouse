@@ -1,5 +1,20 @@
 # @forkpoint/agent-lighthouse-core
 
+## 10.9.0
+
+### Minor Changes
+
+- 13e0ac7: Reports of a homepage fetch held back by the request scheduler now name the
+  triggering response when it is known. Scheduler state and fetch results carry
+  optional stop details. The diagnostic includes the responding host and a
+  public endpoint label, omitting arbitrary paths, credentials, query strings
+  and fragments.
+
+### Patch Changes
+
+- d769985: Correct extraction determinism verdicts when the density extractor falls back to the body on pages with inline scripts or other chrome. Report when an extractor produced no comparable words, and decline to score agreement when all outputs lack words.
+- 31d54f4: Recognize product listings when a grid wraps several independent cards in one row. Keep card purchase controls separate from the page's own controls and exclude navigation and recommendation panels from the new grid detection.
+
 ## 10.8.0
 
 ### Minor Changes
