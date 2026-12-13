@@ -194,6 +194,44 @@ describe("shared request pacing", () => {
     ]);
   });
 
+  it("preserves the first stopping response across later answers and recovery", async () => {
+    const scheduler = createRequestScheduler();
+    scheduler.observe(
+      "https://www.example.com/robots.txt?key=private",
+      429,
+      undefined,
+    );
+    scheduler.observe("https://example.com/later", 200, undefined);
+    const saved = scheduler.exportState();
+    expect(saved).toMatchObject([
+      {
+        stopReason: HostStopReason.TooManyRequests,
+        stopLocation: "www.example.com/robots.txt",
+        lastStatus: 200,
+      },
+    ]);
+
+    const resumed = createRequestScheduler({ state: saved });
+    await expect(resumed.acquire("https://example.com/")).rejects.toMatchObject(
+      {
+        reason: HostStopReason.TooManyRequests,
+        stopLocation: "www.example.com/robots.txt",
+      },
+    );
+  });
+
+  it("keeps credentials and arbitrary paths out of persisted stop locations", () => {
+    const scheduler = createRequestScheduler();
+    scheduler.observe(
+      "https://user:password@www.example.com/private-token?key=value#fragment",
+      403,
+      undefined,
+    );
+    expect(scheduler.exportState()[0]?.stopLocation).toBe(
+      "another path on www.example.com",
+    );
+  });
+
   it("stops a host whose Retry-After outlasts the cap instead of waiting", async () => {
     const scheduler = createRequestScheduler({ maxRetryAfterMs: 1_000 });
     scheduler.observe("https://example.com", 503, "120");

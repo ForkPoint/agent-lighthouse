@@ -1,6 +1,11 @@
 import { vi } from "vitest";
 import type { PageOverride } from "./types";
-import { createFetcher, type FetchResult } from "./fetcher";
+import {
+  createFetcher,
+  createFetcherWith,
+  type FetchResult,
+  type HttpExchange,
+} from "./fetcher";
 import { createRequestScheduler } from "./request-scheduler";
 
 // ── Mocks ────────────────────────────────────────────────────────
@@ -91,6 +96,7 @@ import { defaultConfig } from "./audit-config";
 import { SCAN_TIMEOUT_MS } from "./constants";
 import { DOM_WORK_LIMITS } from "./contracts";
 import { HOST_STOPPED_MESSAGE } from "./request-scheduler";
+import { RequestAbortSource } from "./request-diagnostics";
 import { runA11yForHtml } from "./audits/operability-safety/runner";
 import { runAudits } from "./audit-runner";
 import type { AuditRunResult } from "./audit-runner";
@@ -587,6 +593,54 @@ describe("runScan — origin homepage evidence", () => {
 describe("runScan — a scheduler stop during the audits", () => {
   const url = "https://example.com/";
   const FULL_HTML = `<html><body><main><h1>Kettles</h1><p>${"copper kettle ".repeat(60)}</p></main></body></html>`;
+
+  it.each([403, 429])(
+    "names the redirected robots response that stopped the homepage on HTTP %s",
+    async (statusCode) => {
+      const requestScheduler = createRequestScheduler();
+      const exchanges: HttpExchange[] = [];
+      const redirected = "https://www.example.com/robots.txt?private=example";
+      const robots = "https://example.com/robots.txt";
+      const transport = vi.fn(async (target: string) => ({
+        statusCode: target === robots ? 302 : statusCode,
+        headers: target === robots ? { location: redirected } : {},
+        body: {
+          async *[Symbol.asyncIterator]() {
+            yield new Uint8Array();
+          },
+          async dump() {},
+        },
+      }));
+      const fetcher = createFetcherWith(
+        {
+          requestScheduler,
+          requestDiagnostics: true,
+          readyRequestScheduling: true,
+          onExchange: (exchange) => exchanges.push(exchange),
+        },
+        transport,
+      );
+      const report = await runScan(url, { fetcher, requestScheduler });
+
+      expect(report.overallScore).toBeNull();
+      expect(report.scanValidity?.unscoredReason).toContain(
+        `The scheduler held back a homepage request after HTTP ${statusCode} at www.example.com/robots.txt.`,
+      );
+      expect(report.scanValidity?.unscoredReason).not.toContain("private");
+      expect(transport.mock.calls.map(([target]) => target)).toEqual([
+        robots,
+        redirected,
+      ]);
+      const homepage = exchanges.find(
+        (exchange) => exchange.request.url === url,
+      );
+      expect(homepage?.diagnostics).toMatchObject({
+        abortSource: RequestAbortSource.Scheduler,
+        created: false,
+        responseHeaders: false,
+      });
+    },
+  );
 
   it("reports no stop when every request was sent", async () => {
     set(url, FULL_HTML);

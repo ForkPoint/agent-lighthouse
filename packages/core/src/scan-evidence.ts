@@ -19,6 +19,7 @@ import { getRenderedText } from "./parser";
 import type { CheerioAPI } from "cheerio";
 import { isTag, isText, type AnyNode } from "domhandler";
 import { registrableOf } from "./gatherers/domains";
+import { HostStopReason } from "./contracts";
 
 export type { EvidenceKey };
 
@@ -163,6 +164,20 @@ function originReachable(
   requestedUrl: string,
   result: FetchResult,
 ): { met: boolean; reason?: string } {
+  if (result.schedulerStop) {
+    const { reason, location } = result.schedulerStop;
+    const at = location === undefined ? "" : ` at ${location}`;
+    const response = {
+      [HostStopReason.Forbidden]: `HTTP 403${at}`,
+      [HostStopReason.TooManyRequests]: `HTTP 429${at}`,
+      [HostStopReason.Unavailable]: `a second consecutive HTTP 503${at}`,
+      [HostStopReason.RetryAfterTooLong]: `HTTP 503${at} with a Retry-After beyond the scheduler's wait limit`,
+    }[reason];
+    return {
+      met: false,
+      reason: `The scheduler held back a homepage request after ${response}.`,
+    };
+  }
   if (result.error) {
     return {
       met: false,
