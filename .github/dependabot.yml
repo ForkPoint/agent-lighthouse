@@ -49,6 +49,22 @@ updates:
       - "javascript"
     # Keep major upgrades in groups with separate migration and validation needs.
     groups:
+      # Keep type-aware rule changes independent of runtime updates.
+      lint-minor-and-patch:
+        patterns:
+          - "oxlint"
+          - "oxlint-tsgolint"
+        update-types:
+          - "minor"
+          - "patch"
+      dom-minor-and-patch:
+        patterns:
+          - "cheerio"
+          - "domhandler"
+          - "parse5-htmlparser2-tree-adapter"
+        update-types:
+          - "minor"
+          - "patch"
       minor-and-patch:
         patterns:
           - "*"

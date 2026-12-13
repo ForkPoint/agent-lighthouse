@@ -1,5 +1,6 @@
 import v8 from "node:v8";
 import { runInNewContext } from "node:vm";
+import { Element } from "domhandler";
 import { describe, expect, it } from "vitest";
 import { parseHtml } from "./parser";
 import { parsePageContext } from "./page-context";
@@ -134,6 +135,16 @@ describe("depth checked while parse5 builds the tree", () => {
     const html =
       "<p>a<span>b<p>c</p><template><div>t</div></template><svg><style>s</style></svg>";
     expect(parseBoundedHtml(html).html()).toBe(parseHtml(html).html());
+  });
+
+  it("uses the same element class for bounded and ordinary Cheerio trees", () => {
+    for (const parse of [parseBoundedHtml, parseHtml]) {
+      const $ = parse(
+        "<main><label for='q'>Search</label><input id='q'></main>",
+      );
+      expect($("label")[0]).toBeInstanceOf(Element);
+      expect($("#q")[0]).toBeInstanceOf(Element);
+    }
   });
 });
 

@@ -46,16 +46,22 @@ interface Section {
 /** A GFM-ish serialization of a table or list, for pricing it as one atom. */
 function serializeAtomic($: CheerioAPI, el: Element): string {
   if (el.tagName.toLowerCase() === "table") {
-    return ($(el).find("tr").toArray() as Element[])
+    return $(el)
+      .find("tr")
+      .toArray()
       .map(
         (row) =>
-          `| ${($(row).find("th, td").toArray() as Element[])
+          `| ${$(row)
+            .find("th, td")
+            .toArray()
             .map((cell) => $(cell).text().replace(/\s+/g, " ").trim())
             .join(" | ")} |`,
       )
       .join("\n");
   }
-  return ($(el).find("li").toArray() as Element[])
+  return $(el)
+    .find("li")
+    .toArray()
     .map(
       (li, index) =>
         `${index + 1}. ${$(li).text().replace(/\s+/g, " ").trim()}`,
@@ -120,12 +126,12 @@ export class SectionSplitRiskProfileAudit extends Audit {
       );
     }
 
-    const headings = container.find("h2, h3").toArray() as Element[];
+    const headings = container.find("h2, h3").toArray();
     const h2Count = container.find("h2").length;
     const sections: Section[] = [];
 
     for (const heading of headings) {
-      const nodes = $(heading).nextUntil("h1, h2, h3").toArray() as Element[];
+      const nodes = $(heading).nextUntil("h1, h2, h3").toArray();
       const text =
         `${$(heading).text()} ${nodes.map((node) => $(node).text()).join(" ")}`
           .replace(/\s+/g, " ")

@@ -166,9 +166,10 @@ function isControl(
  */
 function wrapsControl(el: Element, $: CheerioAPI): boolean {
   if (hasInlineHandler(el)) return false;
-  return ($(el).find(`${NATIVE_CONTROL}, [role]`).toArray() as Element[]).some(
-    (child) => isControl(child, $, NATIVE_CONTROL, HELD_CONTROL_ROLES),
-  );
+  return $(el)
+    .find(`${NATIVE_CONTROL}, [role]`)
+    .toArray()
+    .some((child) => isControl(child, $, NATIVE_CONTROL, HELD_CONTROL_ROLES));
 }
 
 /** Controls whose clicks an inner element's clicks reach and are announced as. */
@@ -184,9 +185,10 @@ const ANCESTOR_ROLES = new Set(ACTION_ROLES);
  */
 function insideControl(el: Element, $: CheerioAPI): boolean {
   if (stopsPropagation(el)) return false;
-  return (
-    $(el).parents(`${NATIVE_ANCESTOR}, [role]`).toArray() as Element[]
-  ).some((parent) => isControl(parent, $, NATIVE_ANCESTOR, ANCESTOR_ROLES));
+  return $(el)
+    .parents(`${NATIVE_ANCESTOR}, [role]`)
+    .toArray()
+    .some((parent) => isControl(parent, $, NATIVE_ANCESTOR, ANCESTOR_ROLES));
 }
 
 /** The role attribute, once `presentation`/`none` are treated as no role. */

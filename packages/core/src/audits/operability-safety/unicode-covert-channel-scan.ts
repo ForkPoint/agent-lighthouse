@@ -63,7 +63,7 @@ const LETTER = /\p{L}|\p{N}/u;
 const PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
 
 /** Scripts whose shaping legitimately uses ZWJ and ZWNJ. */
-const JOINING_SCRIPT = /[؀-ۿऀ-෿က-႟]/;
+const JOINING_SCRIPT = /[\u0600-\u06ff]|[\u0900-\u0dff]|[\u1000-\u109f]/;
 
 /** How much of a decoded payload to print. */
 const MAX_PAYLOAD = 120;

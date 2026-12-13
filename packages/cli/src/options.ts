@@ -148,12 +148,7 @@ export function resolveUrl(
 
 /** Whether a string parses as an absolute URL. */
 export function isValidUrl(url: string): boolean {
-  try {
-    void new URL(url);
-    return true;
-  } catch {
-    return false;
-  }
+  return URL.canParse(url);
 }
 
 /** Validate both CLI text and numeric config thresholds before a scan starts. */

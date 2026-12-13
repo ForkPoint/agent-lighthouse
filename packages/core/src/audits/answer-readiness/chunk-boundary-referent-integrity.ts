@@ -1,4 +1,3 @@
-import type { Element } from "domhandler";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -115,7 +114,7 @@ function chunksOf(page: PageContext): Chunk[] {
 
   for (const node of container
     .find("h2, h3, p, li, td, dd, blockquote")
-    .toArray() as Element[]) {
+    .toArray()) {
     const tag = node.tagName.toLowerCase();
     const text = page.$(node).text().replace(/\s+/g, " ").trim();
     if (tag === "h2" || tag === "h3") {

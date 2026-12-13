@@ -134,7 +134,9 @@ function answerAfter(page: PageContext, heading: Element): string | undefined {
   const next = $(heading).next();
   if (next.length === 0 || next.is("h1,h2,h3,h4,h5,h6")) return undefined;
 
-  const leaves = (next.find(BLOCK_SELECTOR).toArray() as Element[])
+  const leaves = next
+    .find(BLOCK_SELECTOR)
+    .toArray()
     .filter((el) => $(el).find(BLOCK_SELECTOR).length === 0)
     .filter((el) => !notRendered($, el))
     .map((el) => normalize($(el).text()))
