@@ -1,5 +1,18 @@
 # @forkpoint/agent-lighthouse-core
 
+## 10.9.1
+
+### Patch Changes
+
+- fab98df: Recognize inline `document.modelContext` tool descriptors and the documented legacy `navigator.modelContext` forms. Parse JavaScript without executing it so comments, examples, nested properties and script data blocks cannot supply tool names. The audit remains experimental and non-scoring.
+- f584986: Index simple cursor-pointer classes once per page in the ghost-clickable and stateful-control audits. Preserve element-relative matching for complex selectors.
+
+  Use per-run ID and explicit-label indexes in accessibility checks. Preserve label order and selector behavior for unusual IDs. Rebuild indexes when a rule is rerun against an edited DOM.
+
+  Index explicit form labels in form extraction and form actionability. Keep the first label for the audit and reuse combined label text for repeated field IDs during extraction.
+
+- 8892383: Use the same DOM element implementation for bounded HTML parsing and Cheerio lookups. The parser and audit helpers now agree on the element and node types they exchange.
+
 ## 10.9.0
 
 ### Minor Changes
