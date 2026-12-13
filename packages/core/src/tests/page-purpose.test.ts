@@ -324,6 +324,44 @@ describe("classification evidence", () => {
       ).toMatchObject({ type: "category" });
     },
   );
+  it("counts independent cards inside a single grid wrapper", () => {
+    const card =
+      '<li><div class="product-card"><span class="price">20</span><button class="add-to-cart">Buy</button></div></li>';
+    expect(
+      evidence(
+        "/browse/desks",
+        `<main><h1>Desks</h1><div class="product-grid-container"><div><ul class="product-grid">${card.repeat(3)}</ul></div></div></main>`,
+      ),
+    ).toMatchObject({
+      type: PageType.Category,
+      signals: expect.arrayContaining(["product-grid"]),
+    });
+  });
+  it.each([
+    '<nav><div class="product-grid"><div>CARDS</div></div></nav>',
+    '<div class="product-grid-section"><div>CARDS</div></div>',
+    '<div class="product-listing-pd-component"><div>CARDS</div></div>',
+  ])("does not promote a supporting panel to a grid: %s", (panel) => {
+    const cards = '<div class="product-card">Related</div>'.repeat(3);
+    const schema =
+      '<script type="application/ld+json">{"@type":"Product","name":"Desk"}</script>';
+    expect(
+      evidence("/desk", schema + panel.replace("CARDS", cards)),
+    ).toMatchObject({
+      type: PageType.Product,
+      confidence: ClassificationConfidence.Strong,
+    });
+  });
+  it("keeps the main buy controls beside a nested recommendation grid", () => {
+    const card =
+      '<div class="product-card"><span class="price">20</span></div>';
+    expect(
+      evidence(
+        "/desk",
+        `<main><div class="product-grid-container"><section><h1>Desk</h1><span class="price">40</span><button class="add-to-cart">Buy</button><aside>${card.repeat(3)}</aside></section></div></main>`,
+      ),
+    ).toMatchObject({ type: PageType.Product, signals: ["purchase-controls"] });
+  });
   it("keeps the controls of a card that holds the page title", () => {
     const related =
       '<div class="product-card"><span class="price">5</span><button class="add-to-cart">Add</button></div>';

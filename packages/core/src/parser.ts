@@ -702,8 +702,9 @@ export function classifyPage(
       "locale-root",
     ]);
 
-  const product = productSignals(pathname, $, structuredData, meta);
-  const category = categorySignals(pathname, $, structuredData);
+  const cards = outermostCards($);
+  const product = productSignals(pathname, $, structuredData, meta, cards);
+  const category = categorySignals(pathname, $, structuredData, cards);
   const article: string[] = [];
   if ((meta["og:type"] ?? "").trim().toLowerCase() === "article")
     article.push("article-open-graph");
@@ -960,8 +961,37 @@ function inSecondaryRegion($: CheerioAPI, el: Element): boolean {
 function outermostCards($: CheerioAPI): Element[] {
   const matches = $(LISTING_CARD_SELECTOR).toArray();
   const set = new Set(matches);
+  // A grid's direct child may wrap a whole row or a second grid. Prefer
+  // independent cards inside it only when they establish a primary grid.
+  // Count whole card tokens so tile-image, tile-price etc. cannot form a grid.
+  const explicit =
+    ".product-card, .product-item, .product-tile, [data-product-id]";
+  const wrappers = new Set(
+    matches.filter(
+      (el) =>
+        !$(el).is(PRODUCT_CARD_SELECTOR) &&
+        ($(el).parent().attr("class") ?? "")
+          .split(/\s+/)
+          .some((token) => PRODUCT_GRID_TOKEN.test(token)) &&
+        !$(el).closest("nav, header, footer, [role=navigation]").length,
+    ),
+  );
+  const counts = new Map<Element, number>();
+  const cards = new Set(wrappers.size ? $(explicit).toArray() : []);
+  for (const card of cards) {
+    const parents = $(card).parents().toArray();
+    if (parents.some((p) => cards.has(p)) || inSecondaryRegion($, card))
+      continue;
+    for (const parent of parents) {
+      if (!wrappers.has(parent)) continue;
+      const count = (counts.get(parent) ?? 0) + 1;
+      counts.set(parent, count);
+      if (count === 3) set.delete(parent);
+    }
+  }
   return matches.filter(
     (el) =>
+      set.has(el) &&
       !$(el)
         .parents()
         .toArray()
@@ -974,8 +1004,8 @@ function outermostCards($: CheerioAPI): Element[] {
  * card class (`product-tile-image`, `product-tile-price`), so only the
  * outermost match counts, and cards in a secondary region do not count.
  */
-function primaryProductCards($: CheerioAPI): Element[] {
-  return outermostCards($).filter((el) => !inSecondaryRegion($, el));
+function primaryProductCards($: CheerioAPI, cards: Element[]): Element[] {
+  return cards.filter((el) => !inSecondaryRegion($, el));
 }
 
 /**
@@ -985,9 +1015,9 @@ function primaryProductCards($: CheerioAPI): Element[] {
  * main section carrying `data-product-id`, is the page's own product, and so
  * is a card that holds the page's visible `<h1>`.
  */
-function listingCards($: CheerioAPI): Element[] {
-  const primary = primaryProductCards($);
-  const secondary = outermostCards($).filter((el) => inSecondaryRegion($, el));
+function listingCards($: CheerioAPI, cards: Element[]): Element[] {
+  const primary = primaryProductCards($, cards);
+  const secondary = cards.filter((el) => inSecondaryRegion($, el));
   const holdsTitle = (card: Element) =>
     $(card)
       .find("h1")
@@ -1003,6 +1033,7 @@ function productSignals(
   $: CheerioAPI,
   jsonLd: object[],
   meta: Record<string, string>,
+  candidates: Element[],
 ): string[] {
   const signals: string[] = [];
   // One top-level product entity describes the page; several describe a list.
@@ -1034,7 +1065,7 @@ function productSignals(
   // HTML signals: add-to-cart button/form, price elements. A buy button
   // inside a listing card or a recommendation rail buys that card's item,
   // not the page's, so only a control outside both counts.
-  const cards = listingCards($);
+  const cards = listingCards($, candidates);
   const ownControl = (el: Element) =>
     !cards.some((card) => card === el || $(card).find(el).length > 0) &&
     !inSecondaryRegion($, el);
@@ -1056,6 +1087,7 @@ function categorySignals(
   pathname: string,
   $: CheerioAPI,
   jsonLd: object[],
+  cards: Element[],
 ): string[] {
   const signals: string[] = [];
   // JSON-LD CollectionPage or ItemList schema
@@ -1074,7 +1106,7 @@ function categorySignals(
   }
 
   // HTML signals: product grid/list with multiple product cards
-  const productCards = primaryProductCards($);
+  const productCards = primaryProductCards($, cards);
   if (productCards.length >= 3) {
     signals.push("product-grid");
   }
