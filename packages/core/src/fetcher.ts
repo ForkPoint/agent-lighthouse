@@ -72,6 +72,8 @@ export interface FetchOptions {
   url: string;
   timeout?: number;
   followRedirects?: boolean;
+  /** Additional caller policy for each redirect. The public-address check still applies. */
+  allowRedirect?: (target: URL) => boolean;
   acceptHeader?: string;
   method?: HttpMethod;
   body?: string;
@@ -921,11 +923,15 @@ export function createFetcherWith(
         }
 
         gateArmed ??= await isSafeUrl(targetUrl);
-        if (gateArmed && !(await isSafeUrl(next))) {
+        const denied =
+          options.allowRedirect && !options.allowRedirect(new URL(next));
+        if (denied || (gateArmed && !(await isSafeUrl(next)))) {
           if (!ready) await response.body.dump();
           log.warn(
             { [LogField.Url]: targetUrl, redirectTo: next },
-            "Refusing redirect out of public address space",
+            denied
+              ? "Redirect excluded by request policy"
+              : "Refusing redirect out of public address space",
           );
           const refusedMs = replayedTiming?.totalMs ?? elapsed();
           if (open) report(open, refusedMs, refusedMs);

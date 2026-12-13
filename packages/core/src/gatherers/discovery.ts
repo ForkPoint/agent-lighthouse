@@ -23,6 +23,7 @@ export function sharedProbeUrl(
   options: {
     method?: HttpMethod;
     followRedirects?: boolean;
+    allowRedirect?: (target: URL) => boolean;
     headers?: Record<string, string>;
   } = {},
 ): Promise<FetchResult | undefined> {
@@ -38,7 +39,8 @@ export function sharedProbeUrl(
     ? `|${JSON.stringify(Object.entries(options.headers).sort(([a], [b]) => a.localeCompare(b)))}`
     : "";
   const cacheKey = `${options.method ?? "GET"}|${options.followRedirects ?? false}|${url}${headerKey}`;
-  let hit = cache.get(cacheKey);
+  // A probe governed by a caller-specific policy must never reuse an unrestricted chain.
+  let hit = options.allowRedirect ? undefined : cache.get(cacheKey);
   if (!hit) {
     hit = withLogContext({ [LogField.Gatherer]: "discovery" }, async () => {
       if (!(await isSafeUrl(url))) return undefined;
@@ -47,13 +49,16 @@ export function sharedProbeUrl(
           url,
           method: options.method ?? HttpMethod.Get,
           followRedirects: options.followRedirects ?? false,
+          ...(options.allowRedirect && {
+            allowRedirect: options.allowRedirect,
+          }),
           ...(options.headers ? { headers: options.headers } : {}),
         });
       } catch {
         return undefined;
       }
     });
-    cache.set(cacheKey, hit);
+    if (!options.allowRedirect) cache.set(cacheKey, hit);
   }
   return hit;
 }

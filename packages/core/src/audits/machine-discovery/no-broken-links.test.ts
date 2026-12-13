@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { NoBrokenLinksAudit } from "./no-broken-links";
 import { AuditResultSchema } from "#core/schemas";
 import {
-  mockCheckContext,
+  mockCheckContext as makeContext,
   mockPageContext,
   mockFetchResult,
 } from "#core/__tests__/test-utils";
@@ -10,6 +10,20 @@ import { CheckStatus } from "#core/types";
 import { FETCHER_REDIRECT_LIMIT } from "#core/scan-evidence";
 
 vi.mock("#core/fetcher", () => ({ isSafeUrl: async () => true }));
+
+const robotsUrl = "https://example.com/robots.txt";
+function mockCheckContext(
+  pages: Parameters<typeof makeContext>[0],
+  rules = "User-agent: *\nAllow: /",
+) {
+  return makeContext(pages, {
+    "/robots.txt": {
+      ...mockFetchResult(rules, 200, "text/plain"),
+      url: robotsUrl,
+      finalUrl: robotsUrl,
+    },
+  });
+}
 
 function fetchStub(statusByUrl: Record<string, number>) {
   return async ({ url }: { url: string }) => {
@@ -25,6 +39,61 @@ describe("NoBrokenLinksAudit", () => {
 
   const twoLinks =
     '<html><body><a href="/a">A</a><a href="/b">B</a></body></html>';
+
+  it("checks robots rules before requesting links or following redirects", async () => {
+    const html = [
+      "/private",
+      "/%70rivate",
+      "/private%2Fchild",
+      "/shop?secret=yes",
+      "https://other.example.com/link",
+      "/open",
+    ]
+      .map((href) => `<a href="${href}">Details</a>`)
+      .join("");
+    const ctx = mockCheckContext(
+      [mockPageContext("https://example.com/", html)],
+      "User-agent: *\nDisallow: /private\nDisallow: /shop?secret",
+    );
+    const probe = vi.fn<typeof ctx.fetch>(async ({ allowRedirect }) => {
+      expect(allowRedirect?.(new URL("https://example.com/private"))).toBe(
+        false,
+      );
+      expect(allowRedirect?.(new URL("https://example.com/public"))).toBe(true);
+      return mockFetchResult("", 404);
+    });
+    ctx.fetch = probe;
+    const result = await audit.audit(ctx);
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(probe.mock.calls[0]?.[0].url).toBe("https://example.com/open");
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("5/6");
+  });
+
+  it("does not probe links when robots permissions could not be read", async () => {
+    const ctx = makeContext([
+      mockPageContext("https://example.com/", twoLinks),
+    ]);
+    const probe = vi.fn(fetchStub({}));
+    ctx.fetch = probe;
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.NotApplicable);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it("allows links after an observed robots 404", async () => {
+    const ctx = makeContext(
+      [mockPageContext("https://example.com/", twoLinks)],
+      {
+        "/robots.txt": {
+          ...mockFetchResult("", 404),
+          url: robotsUrl,
+          finalUrl: robotsUrl,
+        },
+      },
+    );
+    ctx.fetch = fetchStub({});
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
+  });
 
   it("passes when all sampled internal links return 200", async () => {
     const ctx = mockCheckContext([

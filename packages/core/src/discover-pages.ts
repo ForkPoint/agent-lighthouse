@@ -1,12 +1,9 @@
+import { scannerPath, scannerPermission } from "./gatherers/scanner-path";
 import type { DomPageContext } from "./check-context";
-import { SCANNER_USER_AGENT } from "./constants";
 import type { FetchResult } from "./fetcher";
-import { ExpectedKind, isRealFile } from "./gatherers/fetch-classify";
-import { isPathAllowed, parseRobots } from "./gatherers/robots";
 import { flatSitemapLocations, sitemapSiteRoot } from "./gatherers/sitemap";
 import { PageType } from "./types";
 
-const SCANNER_TOKEN = SCANNER_USER_AGENT.split("/")[0]!;
 const MAX_LINKS = 2_000;
 const MAX_URL_LENGTH = 2_048;
 const SITEMAP_PATHS = ["/sitemap.xml", "/sitemap-index.xml"];
@@ -37,17 +34,6 @@ function candidateType(path: string): PageType | undefined {
   return undefined;
 }
 
-function isRobotsResponseForOrigin(
-  robots: FetchResult,
-  origin: string,
-): boolean {
-  const isRobotsUrl = (raw: string) => {
-    const url = URL.parse(raw);
-    return url?.origin === origin && url.pathname === "/robots.txt";
-  };
-  return isRobotsUrl(robots.url) || isRobotsUrl(robots.finalUrl);
-}
-
 /**
  * Select at most one known path pattern per page type, preferring links on
  * the answered homepage. No discovery-specific request or index walk happens here.
@@ -60,16 +46,8 @@ export function discoverRepresentativePages(
 ): string[] {
   const base = URL.parse(answeredUrl);
   if (!base || base.username || base.password) return [];
-  const robots = rootFiles["/robots.txt"];
-  if (
-    !robots ||
-    robots.error ||
-    !isRobotsResponseForOrigin(robots, base.origin)
-  )
-    return [];
-  const absent = robots.status === 404 || robots.status === 410;
-  if (!absent && !isRealFile(robots, ExpectedKind.Text)) return [];
-  const groups = absent ? [] : parseRobots(robots.body);
+  const permitted = scannerPermission(rootFiles["/robots.txt"]);
+  if (!permitted) return [];
 
   const siteRoot = sitemapSiteRoot({
     url: base.href,
@@ -91,23 +69,12 @@ export function discoverRepresentativePages(
     ) {
       return;
     }
-    // Compare both the literal request path and unreserved percent-escapes.
-    // Encoded separators can be rewritten as a different path by servers.
-    if (/%(?:2f|5c)/i.test(url.pathname)) return;
-    const path = url.pathname.replace(/%[\da-f]{2}/gi, (escaped) => {
-      const character = String.fromCharCode(
-        Number.parseInt(escaped.slice(1), 16),
-      );
-      return /^[\w.~-]$/.test(character) ? character : escaped;
-    });
+    const path = scannerPath(url.pathname);
+    if (path === undefined) return;
     const type = candidateType(path.replace(/\/$/, ""));
     if (type === undefined || selected.has(type)) return;
     url.hash = "";
-    if (
-      seenUrls.has(url.href.replace(/\/$/, "")) ||
-      !isPathAllowed(groups, SCANNER_TOKEN, url.pathname) ||
-      !isPathAllowed(groups, SCANNER_TOKEN, path)
-    ) {
+    if (seenUrls.has(url.href.replace(/\/$/, "")) || !permitted(url)) {
       return;
     }
     selected.set(type, url.href);

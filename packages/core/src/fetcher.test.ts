@@ -831,6 +831,24 @@ describe("createFetcher redirect handling", () => {
     mockLookup.mockReset();
   });
 
+  it("checks caller permission at every redirect before sending the next request", async () => {
+    mockLookup.mockResolvedValue({ address: "93.184.216.34", family: 4 });
+    mockRequest
+      .mockResolvedValueOnce(
+        mockResponse(302, "", { location: "/next" }) as never,
+      )
+      .mockResolvedValueOnce(
+        mockResponse(302, "", { location: "/private" }) as never,
+      );
+    const result = await createFetcher().fetch({
+      url: "https://example.com/start",
+      allowRedirect: (target) => target.pathname !== "/private",
+    });
+    expect(result.status).toBe(0);
+    expect(result.finalUrl).toBe("https://example.com/next");
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+  });
+
   it("refuses to follow a redirect that leaves public address space", async () => {
     mockRequest
       .mockResolvedValueOnce(

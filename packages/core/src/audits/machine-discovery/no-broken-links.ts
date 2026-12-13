@@ -1,3 +1,4 @@
+import { scannerPermission } from "#core/gatherers/scanner-path";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { RedirectFailure } from "#core/types";
 import { Audit } from "#core/audit";
@@ -57,12 +58,15 @@ export class NoBrokenLinksAudit extends Audit {
       );
     }
 
+    const permitted = scannerPermission(ctx.rootFiles["/robots.txt"]);
     const domain = ctx.domain;
     const internalUrls = new Set<string>();
 
     for (const page of ctx.pages) {
       const $ = page.$;
+      if (internalUrls.size >= 20) break;
       $("a[href]").each((_, el) => {
+        if (internalUrls.size >= 20) return false;
         /* v8 ignore next -- a[href] selector guarantees attr is always a string */
         const href = $(el).attr("href") ?? "";
         try {
@@ -78,6 +82,7 @@ export class NoBrokenLinksAudit extends Audit {
         } catch {
           // Skip invalid URLs
         }
+        return undefined;
       });
     }
 
@@ -96,10 +101,15 @@ export class NoBrokenLinksAudit extends Audit {
     }
 
     // Sample up to 20 internal links to avoid excessive fetching
-    const urlsToCheck = Array.from(internalUrls).slice(0, 20);
+    const urlsToCheck = Array.from(internalUrls);
     const results = await Promise.all(
-      urlsToCheck.map((url) =>
-        sharedProbeUrl(ctx, url, { followRedirects: true }),
+      urlsToCheck.map(async (url) =>
+        permitted?.(new URL(url))
+          ? sharedProbeUrl(ctx, url, {
+              followRedirects: true,
+              allowRedirect: permitted,
+            })
+          : undefined,
       ),
     );
     const observed = results
