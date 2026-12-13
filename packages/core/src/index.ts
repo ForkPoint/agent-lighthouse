@@ -153,6 +153,7 @@ export {
   weightForGrade,
 } from "./scorer";
 export { extractProductFieldVerification } from "./product-fields";
+export { toPortableReport, hydratePortableReport } from "./portable-report";
 
 // Types & Schemas
 export * from "./contracts";

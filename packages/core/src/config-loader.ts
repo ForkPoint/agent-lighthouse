@@ -6,7 +6,13 @@ import { LogField, logger } from "./logger";
 
 const log = logger.child({ [LogField.Component]: "config" });
 
-export const OUTPUT_FORMATS = ["terminal", "html", "json", "md"] as const;
+export const OUTPUT_FORMATS = [
+  "terminal",
+  "html",
+  "json",
+  "md",
+  "portable",
+] as const;
 
 export type OutputFormat = (typeof OUTPUT_FORMATS)[number];
 
@@ -25,7 +31,7 @@ export interface AgentLighthouseConfig {
   minScore?: number;
   /** Per-category minimum score assertions */
   assertCategories?: Record<string, number>;
-  /** Output report formats (terminal, html, json, md) */
+  /** Output report formats */
   output?: Array<OutputFormat>;
   /** Output directory for reports */
   outputDir?: string;

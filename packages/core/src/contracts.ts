@@ -578,6 +578,9 @@ export interface ScanReport {
   pageIdentity?: ScanPageIdentity;
 }
 
+export const PORTABLE_REPORT_MAX_COMPRESSED_BYTES = 8 * 1024 * 1024;
+export const PORTABLE_REPORT_MAX_REPORT_BYTES = 32 * 1024 * 1024;
+
 export interface ScanConditions {
   url: string;
   pageType: {

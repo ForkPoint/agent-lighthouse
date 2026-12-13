@@ -5,6 +5,8 @@ import {
   ScoreDisplayMode,
   type ScanReport,
   getScoreTier,
+  PORTABLE_REPORT_MAX_COMPRESSED_BYTES,
+  PORTABLE_REPORT_MAX_REPORT_BYTES,
   ScoreTier,
 } from "@forkpoint/agent-lighthouse-core/contracts";
 import { clampScore } from "./badge-generator";
@@ -25,8 +27,8 @@ import { clampScore } from "./badge-generator";
  *    and a file that is not a report ends as a sentence the reader can act on
  *    rather than as a stack trace in a console they never open.
  *
- * The file never leaves the browser: it is read with `File.text()`, and nothing
- * here fetches, evals, or uploads.
+ * The file never leaves the browser. The inspector reads, validates and
+ * decompresses report contents locally.
  */
 
 /** One category row of the summary. */
@@ -80,11 +82,9 @@ const MAX_TEXT = 300;
 export const MAX_CATEGORIES = 100;
 
 /**
- * The largest file the viewer opens. A full 100-page report is a few hundred
- * kilobytes; this leaves an order of magnitude of headroom and still refuses
- * the multi-gigabyte file that would otherwise be read into a string.
+ * Cap file reads before any JSON parsing or decompression.
  */
-export const MAX_REPORT_BYTES = 8 * 1024 * 1024;
+export const MAX_REPORT_BYTES = PORTABLE_REPORT_MAX_COMPRESSED_BYTES;
 
 /** A plain object, or nothing. Arrays are not records here. */
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -455,13 +455,82 @@ export function renderSummary(summary: ReportSummary): DocumentFragment {
   return fragment;
 }
 
+async function readPortableReport(file: File): Promise<ReportSummary> {
+  if (typeof DecompressionStream !== "function")
+    throw new ReportShapeError(
+      "This browser cannot open gzip reports. Decompress the .json.gz file and choose the resulting .json file.",
+    );
+  let offset = 0;
+  const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(controller) {
+      // Feed bounded pieces so cancellation can stop further input reads.
+      if (offset >= file.size) {
+        controller.close();
+        return;
+      }
+      const end = Math.min(offset + 4096, file.size);
+      const data = await file.slice(offset, end).arrayBuffer();
+      controller.enqueue(new Uint8Array(data));
+      offset = end;
+    },
+  });
+  let report: unknown;
+  try {
+    const reader = stream
+      .pipeThrough(new DecompressionStream("gzip"))
+      .getReader();
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    const chunks: string[] = [];
+    let size = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > PORTABLE_REPORT_MAX_REPORT_BYTES) {
+          throw new ReportShapeError(
+            "The decompressed report exceeds the 32 MiB limit.",
+          );
+        }
+        chunks.push(decoder.decode(value, { stream: true }));
+      }
+      chunks.push(decoder.decode());
+    } finally {
+      await reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    }
+    report = JSON.parse(chunks.join(""));
+  } catch (error) {
+    if (error instanceof ReportShapeError) throw error;
+    throw new ReportShapeError(
+      "The report could not be opened as gzip-compressed JSON (.json.gz).",
+    );
+  }
+  // The schemas entry has no Node dependencies.
+  const { ScanReportSchema } =
+    await import("@forkpoint/agent-lighthouse-core/schemas");
+  const checked = ScanReportSchema.safeParse(report);
+  if (!checked.success)
+    throw new ReportShapeError(
+      "The portable file contains an invalid scan report.",
+    );
+  return summarize(checked.data);
+}
+
 /** Read one chosen file into a summary, or throw a sentence explaining why not. */
 export async function readReport(file: File): Promise<ReportSummary> {
   if (file.size > MAX_REPORT_BYTES) {
-    const mb = (file.size / 1024 / 1024).toFixed(1);
+    const mb = (file.size / 1_000_000).toFixed(1);
     throw new ReportShapeError(
-      `That file is ${mb} MB. Reports are a few hundred kilobytes, so it was not opened.`,
+      `That file is ${mb} MB and exceeds the viewer limit. Use the CLI HTML report or open the file with the SDK.`,
     );
+  }
+  if (
+    file.name.toLowerCase().endsWith(".gz") ||
+    file.type === "application/gzip" ||
+    file.type === "application/x-gzip"
+  ) {
+    return readPortableReport(file);
   }
 
   let parsed: unknown;
