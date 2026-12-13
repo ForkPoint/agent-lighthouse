@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -16,10 +17,6 @@ import {
   ScoreDisplayMode,
   HttpMethod,
 } from "#core/types";
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
 
 export class OpenApiServersAudit extends Audit {
   static override meta: AuditMeta = {

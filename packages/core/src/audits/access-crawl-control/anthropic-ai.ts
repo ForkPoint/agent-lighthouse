@@ -2,12 +2,7 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import type { CheckContext } from "#core/check-context";
 import type { CrawlerBot } from "./_robots-txt-helpers";
 import { CrawlerBotAudit } from "./_crawler-bot-audit";
-import {
-  parseRobotsFile,
-  hasNamedGroup,
-  isPathAllowed,
-  matchesUserAgent,
-} from "#core/gatherers/robots";
+import { matchesUserAgent } from "#core/gatherers/robots";
 import { weightForGrade } from "#core/scorer";
 import {
   AuditTier,
@@ -92,29 +87,10 @@ export class AnthropicAudit extends CrawlerBotAudit {
    * stays for the legacy-token note and the ClaudeBot-specific failure text.
    */
   override audit(ctx: CheckContext): AuditResult {
-    const robotsFile = ctx.rootFiles["/robots.txt"];
-    const expected = `robots.txt rules that leave ${TOKEN} able to fetch /`;
-
-    if (!robotsFile || robotsFile.status !== 200 || !robotsFile.body) {
-      return this.notApplicable(
-        `No robots.txt to read, so there are no crawl rules to evaluate for ${TOKEN}.`,
-        expected,
-        "No robots.txt found",
-      );
-    }
-
-    const { groups, sitemaps } = parseRobotsFile(robotsFile.body);
-
-    // A 200 that carries no groups, no sitemaps and no directives is a soft 404
-    // — an HTML error page served at /robots.txt — not a permissive rules file.
-    if (groups.length === 0 && sitemaps.length === 0) {
-      return this.notApplicable(
-        `The response at /robots.txt carries no crawl rules, so there is nothing to evaluate for ${TOKEN}.`,
-        expected,
-        "robots.txt contains no user-agent groups and no directives",
-      );
-    }
-
+    const expected = `robots.txt rules leave ${TOKEN} able to fetch /`;
+    const access = this.rootAccess(ctx, TOKEN, TOKEN, expected);
+    if (!access.ok) return access.result;
+    const { groups, named, hasCatchAll, allowed } = access;
     const legacyTokens = LEGACY_TOKENS.filter((token) =>
       groups.some((group) => matchesUserAgent(group.userAgent, token)),
     );
@@ -127,9 +103,6 @@ export class AnthropicAudit extends CrawlerBotAudit {
           " names only ClaudeBot, Claude-User and Claude-SearchBot, so this group is not a documented" +
           " Anthropic access control and does not affect this result.";
 
-    const named = hasNamedGroup(groups, TOKEN);
-    const hasCatchAll = groups.some((group) => group.userAgent.trim() === "*");
-    const allowed = isPathAllowed(groups, TOKEN, "/");
     const details = {
       namedGroup: named,
       hasCatchAll,

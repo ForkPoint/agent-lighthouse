@@ -1,3 +1,5 @@
+import { mediaType } from "#core/gatherers/fetch-classify";
+import { isObject, tryParseJson } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -14,23 +16,6 @@ import {
   ScoreDisplayMode,
   HttpMethod,
 } from "#core/types";
-
-function tryParseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
-
-/** Strip the parameters off a media type: `application/json; charset=utf-8`. */
-function mediaType(contentType: string | undefined): string {
-  return (contentType ?? "").split(";")[0]!.trim().toLowerCase();
-}
 
 function isHtml(result: FetchResult): boolean {
   return mediaType(result.contentType) === "text/html";

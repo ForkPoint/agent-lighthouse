@@ -1,3 +1,4 @@
+import { matchesType } from "#core/schema-fields";
 import type { Cheerio, CheerioAPI } from "cheerio";
 import type { Element } from "domhandler";
 import type { AuditMeta, AuditResult } from "#core/types";
@@ -14,13 +15,6 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
-
-function matchesType(schema: Record<string, unknown>, type: string): boolean {
-  const t = schema["@type"];
-  if (typeof t === "string") return t === type;
-  if (Array.isArray(t)) return t.includes(type);
-  return false;
-}
 
 const BREADCRUMB_TOKEN = /(?:^|[^a-z])breadcrumbs?(?:[^a-z]|$)/i;
 // State and toggle classes name a breadcrumb feature, not a trail:

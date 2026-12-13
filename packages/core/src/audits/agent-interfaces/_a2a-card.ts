@@ -1,3 +1,4 @@
+import { isObject, tryParseJson } from "#core/json-utils";
 /**
  * Shared reader for the A2A Agent Card at `/.well-known/agent-card.json`.
  *
@@ -69,18 +70,6 @@ export type AgentCardRead =
       legacy: boolean;
       card: Record<string, unknown>;
     };
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
-
-function tryParseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
 
 /** True when an object carries at least one key only an A2A card uses. */
 function looksLikeA2aCard(val: Record<string, unknown>): boolean {

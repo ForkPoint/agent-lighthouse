@@ -1,3 +1,5 @@
+import { enumName, declaredTypes } from "#core/schema-fields";
+import { firstObject } from "#core/json-utils";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 18).
 // Evidence dossier: docs/evidence/audits/agentic-commerce/checkout-offer-field-mapping.md
 //
@@ -45,23 +47,6 @@ const AVAILABILITY_MAP: Record<string, string> = {
 const GTIN_KEYS = ["gtin", "gtin8", "gtin12", "gtin13", "gtin14"] as const;
 const GTIN_LENGTHS = new Set([8, 12, 13, 14]);
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function typesOf(node: Record<string, unknown>): string[] {
-  const raw = node["@type"];
-  if (typeof raw === "string") return [raw];
-  if (Array.isArray(raw))
-    return raw.filter((t): t is string => typeof t === "string");
-  return [];
-}
-
-function first(value: unknown): Record<string, unknown> | undefined {
-  if (Array.isArray(value)) return value.find(isObject);
-  return isObject(value) ? value : undefined;
-}
-
 function text(value: unknown): string | undefined {
   // `image: ["https://...", ...]` is a valid list; the first entry is the image.
   if (Array.isArray(value)) {
@@ -73,17 +58,10 @@ function text(value: unknown): string | undefined {
   }
   if (typeof value === "string" && value.trim()) return value.trim();
   if (typeof value === "number") return String(value);
-  const node = first(value);
+  const node = firstObject(value);
   if (node && typeof node["name"] === "string" && node["name"].trim())
     return node["name"].trim();
   return undefined;
-}
-
-/** The bare enum name, whether it arrived bare or as a schema.org URL. */
-function enumName(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const parts = value.split("/");
-  return parts[parts.length - 1] || undefined;
 }
 
 /**
@@ -178,10 +156,10 @@ function assess(
   } else row.image_url = image;
 
   // ── price ───────────────────────────────────────────────────
-  const offer = first(product["offers"] ?? product["offer"]);
+  const offer = firstObject(product["offers"] ?? product["offer"]);
   if (!offer) {
     problems.push("no Offer on the Product");
-  } else if (typesOf(offer).includes("AggregateOffer")) {
+  } else if (declaredTypes(offer).includes("AggregateOffer")) {
     problems.push(
       "the Product carries an AggregateOffer, so its price is not a single resolvable number",
     );
@@ -211,7 +189,7 @@ function assess(
 
     // The feed ignores a sale price that is not strictly below the regular
     // price, so the row carries the regular price instead of the page's.
-    const spec = first(offer["priceSpecification"]);
+    const spec = firstObject(offer["priceSpecification"]);
     const listFromSpec =
       spec &&
       typeof spec["priceType"] === "string" &&

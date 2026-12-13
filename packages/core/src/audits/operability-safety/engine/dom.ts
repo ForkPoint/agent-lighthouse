@@ -79,7 +79,7 @@ export function getResolvedRefs(
 
 // ── visibility primitives ────────────────────────────────────────
 
-function nativelyHidden(vNode: VNode): boolean {
+export function nativelyHidden(vNode: VNode): boolean {
   return ["style", "script", "noscript", "template"].includes(
     vNode.props.nodeName,
   );

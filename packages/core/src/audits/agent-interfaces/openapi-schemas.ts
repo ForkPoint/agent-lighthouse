@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -17,10 +18,6 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
 
 /** Shared `expected` line, used by every branch below. */
 const EXPECTED =

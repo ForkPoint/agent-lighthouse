@@ -7,7 +7,11 @@ import {
   PageTypeSource,
   EvidenceKey,
 } from "@forkpoint/agent-lighthouse-core";
-import { formatPageScope, formatAuditScope } from "./page-scope";
+import {
+  formatPageScope,
+  formatAuditScope,
+  escapeScopeHtml as escapeHtml,
+} from "./page-scope";
 import { describeRequestStop } from "./request-stop";
 import type { CheckResult, ScanReport } from "@forkpoint/agent-lighthouse-core";
 import {
@@ -17,13 +21,7 @@ import {
   obsoleteTally,
 } from "./notices";
 import { buildReportView } from "./view-model";
-import {
-  describeScanAccess,
-  evidenceLimitLines,
-  FIX_ORDER_NOTE,
-  prioritizedActions,
-  sampleCoverageLines,
-} from "./findings";
+import { buildFindingSummary } from "./findings";
 import { PROJECT_URL, REPORT_ICON, REPORT_ICON_URL } from "./brand";
 
 declare const __PACKAGE_VERSION__: string;
@@ -230,10 +228,14 @@ function renderOptionalGuidanceSection(checks: CheckResult[]): string {
  */
 export function generateHtmlReport(report: ScanReport): string {
   const view = buildReportView(report);
-  const access = describeScanAccess(view.wafProtection);
-  const evidenceLimits = evidenceLimitLines(view);
-  const sampleLimits = sampleCoverageLines(view);
-  const actions = prioritizedActions(view);
+  const {
+    access,
+    evidenceLimits,
+    sampleLimits,
+    actions,
+    coveragePercent,
+    orderNote,
+  } = buildFindingSummary(view);
 
   const allRenderedChecks = [
     ...view.categories.flatMap((cat) => cat.checks),
@@ -432,7 +434,7 @@ export function generateHtmlReport(report: ScanReport): string {
                 Origin: <strong class="${view.conditions.origin.cached ? "text-amber-400" : "text-emerald-400"}">${view.conditions.origin.cached ? "cached" : "fresh"}</strong> (${escapeHtml(view.conditions.origin.readAt)})
               </span>
               <span class="px-2.5 py-1 rounded-md bg-slate-950/70 border border-slate-800 text-slate-300 font-mono">
-                Coverage: <strong class="text-slate-100">${view.conditions.coverage.assessedMass}/${view.conditions.coverage.registryMass}</strong> mass (${view.conditions.coverage.registryMass > 0 ? Math.round((view.conditions.coverage.assessedMass / view.conditions.coverage.registryMass) * 100) : 0}%)
+                Coverage: <strong class="text-slate-100">${view.conditions.coverage.assessedMass}/${view.conditions.coverage.registryMass}</strong> mass (${coveragePercent}%)
               </span>
               <span class="px-2.5 py-1 rounded-md bg-slate-950/70 border border-slate-800 text-slate-300 font-mono">
                 Unscored: <strong class="text-slate-300">${view.conditions.unscored.totalCount}</strong> (${view.conditions.unscored.informativeCount} advisory, ${view.conditions.unscored.gatedCount} gated)
@@ -547,7 +549,7 @@ export function generateHtmlReport(report: ScanReport): string {
       actions.length
         ? `<section aria-label="Prioritized actions" class="mb-8 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-200">
       <h2 class="text-lg font-bold">Prioritized actions</h2>
-      <p class="mt-2 text-sm text-slate-300">${escapeHtml(FIX_ORDER_NOTE)}</p>
+      <p class="mt-2 text-sm text-slate-300">${escapeHtml(orderNote)}</p>
       <ol class="mt-4 list-decimal space-y-3 pl-5">
         ${actions.map((action) => `<li><strong>${escapeHtml(action.title)}</strong><p class="text-xs text-slate-300">${escapeHtml(action.basis)}</p>${action.impact ? `<p class="mt-1 text-xs text-slate-300">${escapeHtml(action.impact)}</p>` : ""}<p class="mt-1 text-sm">${escapeHtml(action.guidance)}</p></li>`).join("")}
       </ol>
@@ -722,13 +724,4 @@ export function generateHtmlReport(report: ScanReport): string {
   </script>
 </body>
 </html>`;
-}
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
 }

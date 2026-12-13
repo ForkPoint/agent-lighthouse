@@ -1,3 +1,5 @@
+import { mediaType } from "#core/gatherers/fetch-classify";
+import { isObject } from "#core/json-utils";
 // Redemption rewrite landed 2026-08-22 (Plan 4, Task 16). The audit probed a
 // hardcoded `${baseUrl}/api/` with OPTIONS and failed the site at `high`
 // priority when no ACAO came back — about routes that, on an API living at
@@ -44,15 +46,6 @@ const PROBE_ORIGIN = "https://example.invalid";
 
 /** How many endpoints to probe. Two is enough to tell a policy from an accident. */
 const MAX_TARGETS = 2;
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
-
-/** Strip the parameters off a media type: `application/json; charset=utf-8`. */
-function mediaType(contentType: string | undefined): string {
-  return (contentType ?? "").split(";")[0]!.trim().toLowerCase();
-}
 
 /** A 200 that is not an HTML soft-404 — the rule every well-known probe needs. */
 function servedAsData(result: FetchResult | undefined): result is FetchResult {

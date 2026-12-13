@@ -1,3 +1,4 @@
+import { isObject, tryParseJson } from "#core/json-utils";
 /**
  * Shared reader for the Universal Commerce Protocol business profile at
  * `/.well-known/ucp`.
@@ -52,18 +53,6 @@ export type UcpRead =
       profile: Record<string, unknown>;
       ucp: Record<string, unknown>;
     };
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
-
-function tryParseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
 
 /** Read the site's UCP business profile. */
 export function readUcpProfile(ctx: Pick<CheckContext, "rootFiles">): UcpRead {

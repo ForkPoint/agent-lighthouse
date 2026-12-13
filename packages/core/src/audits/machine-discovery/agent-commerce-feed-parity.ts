@@ -1,3 +1,5 @@
+import { declaredTypes } from "#core/schema-fields";
+import { firstObject, isObject } from "#core/json-utils";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 22).
 // Evidence dossier: docs/evidence/audits/machine-discovery/agent-commerce-feed-parity.md
 //
@@ -99,23 +101,6 @@ const AGENT_COMMERCE_ONLY: Field[] = [
   "image",
 ];
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function typesOf(node: Record<string, unknown>): string[] {
-  const raw = node["@type"];
-  if (typeof raw === "string") return [raw];
-  if (Array.isArray(raw))
-    return raw.filter((t): t is string => typeof t === "string");
-  return [];
-}
-
-function first(value: unknown): Record<string, unknown> | undefined {
-  if (Array.isArray(value)) return value.find(isObject);
-  return isObject(value) ? value : undefined;
-}
-
 /**
  * A text value out of any shape schema.org allows for it: a string, a number,
  * an object with a `name`, or an array of those (the first usable entry wins).
@@ -181,7 +166,7 @@ function offerPrice(
   if (!Array.isArray(variants)) return undefined;
   for (const variant of variants) {
     if (!isObject(variant)) continue;
-    const variantOffer = first(variant["offers"] ?? variant["offer"]);
+    const variantOffer = firstObject(variant["offers"] ?? variant["offer"]);
     if (variantOffer?.["price"] !== undefined) return variantOffer["price"];
   }
   return undefined;
@@ -248,14 +233,14 @@ function alpha2(value: unknown): string | undefined {
     const trimmed = value.trim().toUpperCase();
     return /^[A-Z]{2}$/.test(trimmed) ? trimmed : undefined;
   }
-  const node = first(value);
+  const node = firstObject(value);
   if (!node) return undefined;
   return (
     alpha2(node["addressCountry"]) ??
     alpha2(node["identifier"]) ??
     alpha2(node["name"]) ??
-    alpha2(first(node["address"])?.["addressCountry"]) ??
-    alpha2(first(node["shippingDestination"])?.["addressCountry"])
+    alpha2(firstObject(node["address"])?.["addressCountry"]) ??
+    alpha2(firstObject(node["shippingDestination"])?.["addressCountry"])
   );
 }
 
@@ -300,7 +285,7 @@ function productNode(
   for (const node of flattenJsonLd(jsonLd)) {
     if (
       isObject(node) &&
-      typesOf(node).some((type) => PRODUCT_TYPES.includes(type))
+      declaredTypes(node).some((type) => PRODUCT_TYPES.includes(type))
     )
       return node;
   }
@@ -592,7 +577,7 @@ export class AgentCommerceFeedParityAudit extends Audit {
     );
 
     // ── offer ───────────────────────────────────────────────────
-    const offer = first(product["offers"] ?? product["offer"]);
+    const offer = firstObject(product["offers"] ?? product["offer"]);
     if (!offer) {
       defects.push(
         "no Offer on the Product, so there is no price, availability or seller to send",
@@ -637,7 +622,7 @@ export class AgentCommerceFeedParityAudit extends Audit {
       // A seller written as `{ "@id": … }` names the store elsewhere in the
       // graph. Resolve it; a reference to a node the page never defines is
       // still no seller_name, and the message says which reference dangles.
-      const sellerRef = first(offer["seller"]);
+      const sellerRef = firstObject(offer["seller"]);
       const rawSellerId = sellerRef?.["@id"];
       const sellerId =
         typeof rawSellerId === "string" ? rawSellerId : undefined;
@@ -693,7 +678,7 @@ export class AgentCommerceFeedParityAudit extends Audit {
     // ── condition ───────────────────────────────────────────────
     const condition =
       text(product["itemCondition"]) ??
-      text(first(product["offers"])?.["itemCondition"]);
+      text(firstObject(product["offers"])?.["itemCondition"]);
     mark(
       "condition",
       Boolean(condition) &&

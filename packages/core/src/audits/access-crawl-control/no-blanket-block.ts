@@ -1,7 +1,7 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
-import { parseRobotsFile, isPathAllowed } from "#core/gatherers/robots";
+import { readRobotsPermissions, isPathAllowed } from "#core/gatherers/robots";
 import { weightForGrade } from "#core/scorer";
 import {
   AuditTier,
@@ -41,27 +41,15 @@ export class NoBlanketBlockAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    const robotsFile = ctx.rootFiles["/robots.txt"];
-
     const expected = "The wildcard group allows access to /";
-    if (!robotsFile || robotsFile.status !== 200) {
+    const read = readRobotsPermissions(ctx.rootFiles["/robots.txt"]);
+    if (!read.ok)
       return this.notApplicable(
         "The scan could not verify the wildcard rule in robots.txt.",
         expected,
-        robotsFile && robotsFile.status > 0
-          ? `robots.txt returned HTTP ${robotsFile.status}`
-          : "The scan recorded no response for robots.txt",
+        read.found,
       );
-    }
-
-    const { groups, sitemaps } = parseRobotsFile(robotsFile.body);
-    if (!groups.length && !sitemaps.length) {
-      return this.notApplicable(
-        "The response at /robots.txt contains no recognizable crawl rules or sitemap.",
-        expected,
-        "No user-agent groups or sitemap directives",
-      );
-    }
+    const { groups } = read;
     // Group selection and longest-match resolution both come from the shared
     // RFC 9309 gatherer: `isPathAllowed` picks the `*` groups itself, so the
     // audit no longer filters and flattens the rule list by hand.

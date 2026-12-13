@@ -282,8 +282,7 @@ const BASELINE: Record<string, Record<string, Row>> = {
     empty: {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "The response at /robots.txt contains no recognizable crawl rules or sitemap.",
+      message: "The scan could not verify the wildcard rule in robots.txt.",
       found: "No user-agent groups or sitemap directives",
       priority: CheckPriority.Critical,
       details: "{}",
@@ -291,8 +290,7 @@ const BASELINE: Record<string, Record<string, Row>> = {
     "html-error-page": {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "The response at /robots.txt contains no recognizable crawl rules or sitemap.",
+      message: "The scan could not verify the wildcard rule in robots.txt.",
       found: "No user-agent groups or sitemap directives",
       priority: CheckPriority.Critical,
       details: "{}",
@@ -785,8 +783,8 @@ const BASELINE: Record<string, Record<string, Row>> = {
       status: CheckStatus.NotApplicable,
       score: 0,
       message:
-        "No robots.txt to read, so there are no directives to evaluate for YouBot or AI2Bot.",
-      found: "No robots.txt found",
+        "The scan could not verify the robots.txt rules for YouBot or AI2Bot.",
+      found: "The scan recorded no response for robots.txt",
       priority: CheckPriority.Medium,
       details: "{}",
     },
@@ -794,8 +792,8 @@ const BASELINE: Record<string, Record<string, Row>> = {
       status: CheckStatus.NotApplicable,
       score: 0,
       message:
-        "No robots.txt to read, so there are no directives to evaluate for YouBot or AI2Bot.",
-      found: "No robots.txt found",
+        "The scan could not verify the robots.txt rules for YouBot or AI2Bot.",
+      found: "robots.txt returned HTTP 500",
       priority: CheckPriority.Medium,
       details: "{}",
     },
@@ -803,8 +801,8 @@ const BASELINE: Record<string, Record<string, Row>> = {
       status: CheckStatus.NotApplicable,
       score: 0,
       message:
-        "No robots.txt to read, so there are no directives to evaluate for YouBot or AI2Bot.",
-      found: "No robots.txt found",
+        "The scan could not verify the robots.txt rules for YouBot or AI2Bot.",
+      found: "No user-agent groups or sitemap directives",
       priority: CheckPriority.Medium,
       details: "{}",
     },
@@ -812,8 +810,8 @@ const BASELINE: Record<string, Record<string, Row>> = {
       status: CheckStatus.NotApplicable,
       score: 0,
       message:
-        "The response at /robots.txt carries no crawl rules, so there is nothing to evaluate for YouBot or AI2Bot.",
-      found: "robots.txt contains no user-agent groups and no directives",
+        "The scan could not verify the robots.txt rules for YouBot or AI2Bot.",
+      found: "No user-agent groups or sitemap directives",
       priority: CheckPriority.Medium,
       details: "{}",
     },
@@ -981,36 +979,32 @@ const BASELINE: Record<string, Record<string, Row>> = {
     missing: {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "No robots.txt to read, so there are no crawl rules to evaluate for GPTBot.",
-      found: "No robots.txt found",
+      message: "The scan could not verify the robots.txt rules for GPTBot.",
+      found: "The scan recorded no response for robots.txt",
       priority: CheckPriority.Medium,
       details: "{}",
     },
     "non-200": {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "No robots.txt to read, so there are no crawl rules to evaluate for GPTBot.",
-      found: "No robots.txt found",
+      message: "The scan could not verify the robots.txt rules for GPTBot.",
+      found: "robots.txt returned HTTP 500",
       priority: CheckPriority.Medium,
       details: "{}",
     },
     empty: {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "No robots.txt to read, so there are no crawl rules to evaluate for GPTBot.",
-      found: "No robots.txt found",
+      message: "The scan could not verify the robots.txt rules for GPTBot.",
+      found: "No user-agent groups or sitemap directives",
       priority: CheckPriority.Medium,
       details: "{}",
     },
     "html-error-page": {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "The response at /robots.txt carries no crawl rules, so there is nothing to evaluate for GPTBot.",
-      found: "robots.txt contains no user-agent groups and no directives",
+      message: "The scan could not verify the robots.txt rules for GPTBot.",
+      found: "No user-agent groups or sitemap directives",
       priority: CheckPriority.Medium,
       details: "{}",
     },
@@ -1156,36 +1150,32 @@ const BASELINE: Record<string, Record<string, Row>> = {
     missing: {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "No robots.txt to read, so there are no crawl rules to evaluate for ClaudeBot.",
-      found: "No robots.txt found",
+      message: "The scan could not verify the robots.txt rules for ClaudeBot.",
+      found: "The scan recorded no response for robots.txt",
       priority: CheckPriority.Medium,
       details: "{}",
     },
     "non-200": {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "No robots.txt to read, so there are no crawl rules to evaluate for ClaudeBot.",
-      found: "No robots.txt found",
+      message: "The scan could not verify the robots.txt rules for ClaudeBot.",
+      found: "robots.txt returned HTTP 500",
       priority: CheckPriority.Medium,
       details: "{}",
     },
     empty: {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "No robots.txt to read, so there are no crawl rules to evaluate for ClaudeBot.",
-      found: "No robots.txt found",
+      message: "The scan could not verify the robots.txt rules for ClaudeBot.",
+      found: "No user-agent groups or sitemap directives",
       priority: CheckPriority.Medium,
       details: "{}",
     },
     "html-error-page": {
       status: CheckStatus.NotApplicable,
       score: 0,
-      message:
-        "The response at /robots.txt carries no crawl rules, so there is nothing to evaluate for ClaudeBot.",
-      found: "robots.txt contains no user-agent groups and no directives",
+      message: "The scan could not verify the robots.txt rules for ClaudeBot.",
+      found: "No user-agent groups or sitemap directives",
       priority: CheckPriority.Medium,
       details: "{}",
     },

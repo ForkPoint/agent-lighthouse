@@ -65,10 +65,10 @@ export function rankFixes(checks: CheckResult[]): CheckResult[] {
     );
 }
 
-export const FIX_ORDER_NOTE =
+const FIX_ORDER_NOTE =
   "Ordered by audit priority. Ties favor failed checks, complete recorded coverage and stronger published evidence. Findings apply to the observed sample.";
 
-export function prioritizedActions(view: ReportView) {
+function prioritizedActions(view: ReportView) {
   return view.topFixes
     .filter((check) => check.fix.trim())
     .slice(0, 5)
@@ -92,7 +92,7 @@ export function prioritizedActions(view: ReportView) {
 }
 
 /** Describe access observed by this scan without extrapolating to other clients. */
-export function describeScanAccess(waf: ReportView["wafProtection"]) {
+function describeScanAccess(waf: ReportView["wafProtection"]) {
   if (!waf?.isBlocked) return undefined;
   if (
     waf.isRateLimit ||
@@ -117,7 +117,7 @@ export function describeScanAccess(waf: ReportView["wafProtection"]) {
   };
 }
 
-export function sampleCoverageLines(view: ReportView): string[] {
+function sampleCoverageLines(view: ReportView): string[] {
   const attempts = view.pageScope?.attempts;
   const unread = attempts?.filter((a) => a.outcome === AttemptOutcome.Unread);
   if (attempts && attempts.length === 0)
@@ -138,7 +138,7 @@ export function sampleCoverageLines(view: ReportView): string[] {
   ];
 }
 
-export function evidenceLimitLines(view: ReportView): string[] {
+function evidenceLimitLines(view: ReportView): string[] {
   const { skippedNoEvidence, noEvidenceReasons, errored } = view.coverage;
   const examples = view.categories
     .flatMap((category) => category.notApplicable)
@@ -172,4 +172,21 @@ export function evidenceLimitLines(view: ReportView): string[] {
       : []),
     ...examples,
   ];
+}
+
+/** All renderers use the same evidence, action order and coverage math.
+ * Output escaping and layout belong to each renderer. */
+export function buildFindingSummary(view: ReportView) {
+  const coverage = view.conditions?.coverage;
+  return {
+    access: describeScanAccess(view.wafProtection),
+    sampleLimits: sampleCoverageLines(view),
+    evidenceLimits: evidenceLimitLines(view),
+    actions: prioritizedActions(view),
+    orderNote: FIX_ORDER_NOTE,
+    coveragePercent:
+      coverage && coverage.registryMass > 0
+        ? Math.round((coverage.assessedMass / coverage.registryMass) * 100)
+        : 0,
+  };
 }

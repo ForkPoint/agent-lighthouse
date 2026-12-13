@@ -2,11 +2,12 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
+import { isObject } from "#core/json-utils";
 import {
+  toolCoveragePercent,
   discoverMcpEndpoint,
   listTools,
   signInMessage,
-  isObject,
 } from "#core/gatherers/mcp";
 import {
   AuditTier,
@@ -42,11 +43,6 @@ const SAMPLE = `{"tools":[
 function hasBooleanHint(tool: Record<string, unknown>, key: string): boolean {
   const annotations = tool["annotations"];
   return isObject(annotations) && typeof annotations[key] === "boolean";
-}
-
-/** Percentage to one decimal, with an empty denominator counting as complete. */
-function pct(part: number, total: number): number {
-  return total === 0 ? 100 : Math.round((part / total) * 1000) / 10;
 }
 
 export class McpToolAnnotationCoverageAudit extends Audit {
@@ -156,10 +152,22 @@ export class McpToolAnnotationCoverageAudit extends Audit {
     const details = {
       tools: total,
       fullyAnnotated,
-      readOnlyHintCoverage: pct(counts["readOnlyHint"] ?? 0, total),
-      destructiveHintCoverage: pct(counts["destructiveHint"] ?? 0, total),
-      openWorldHintCoverage: pct(counts["openWorldHint"] ?? 0, total),
-      idempotentHintCoverage: pct(counts["idempotentHint"] ?? 0, total),
+      readOnlyHintCoverage: toolCoveragePercent(
+        counts["readOnlyHint"] ?? 0,
+        total,
+      ),
+      destructiveHintCoverage: toolCoveragePercent(
+        counts["destructiveHint"] ?? 0,
+        total,
+      ),
+      openWorldHintCoverage: toolCoveragePercent(
+        counts["openWorldHint"] ?? 0,
+        total,
+      ),
+      idempotentHintCoverage: toolCoveragePercent(
+        counts["idempotentHint"] ?? 0,
+        total,
+      ),
       unannotatedTools: unannotated.slice(0, MAX_SHOWN),
       incompleteTools: incomplete.slice(0, MAX_SHOWN),
       pagesTruncated: truncated,

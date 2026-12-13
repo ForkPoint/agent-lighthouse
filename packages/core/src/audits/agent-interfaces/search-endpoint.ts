@@ -1,3 +1,5 @@
+import { matchesType } from "#core/schema-fields";
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -12,18 +14,6 @@ import {
   NoticeKind,
   ScoreDisplayMode,
 } from "#core/types";
-
-/** `@type` is legally a string or an array of strings; compare against both. */
-function hasType(node: Record<string, unknown>, type: string): boolean {
-  const t = node["@type"];
-  if (typeof t === "string") return t === type;
-  if (Array.isArray(t)) return t.includes(type);
-  return false;
-}
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
 
 function asArray(value: unknown): unknown[] {
   if (value === undefined || value === null) return [];
@@ -53,7 +43,7 @@ function findSearchAction(
       unknown
     >[];
     for (const node of nodes) {
-      if (!hasType(node, "SearchAction")) continue;
+      if (!matchesType(node, "SearchAction")) continue;
       const urlTemplate = asArray(node["target"])
         .map((target) =>
           isObject(target) && typeof target["urlTemplate"] === "string"

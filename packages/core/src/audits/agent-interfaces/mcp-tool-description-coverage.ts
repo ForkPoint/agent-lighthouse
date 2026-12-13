@@ -2,13 +2,14 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
+import { isObject } from "#core/json-utils";
 import {
+  toolCoveragePercent,
   discoverMcpEndpoint,
   discoverProbe,
   listTools,
   signInMessage,
   parseRpcResponse,
-  isObject,
 } from "#core/gatherers/mcp";
 import {
   AuditTier,
@@ -127,11 +128,6 @@ export function collectLeaves(
     });
   }
   return leaves;
-}
-
-/** Percentage, with an empty denominator counting as complete. */
-function pct(part: number, total: number): number {
-  return total === 0 ? 100 : Math.round((part / total) * 1000) / 10;
 }
 
 const EXPECTED =
@@ -274,12 +270,15 @@ export class McpToolDescriptionCoverageAudit extends Audit {
       if (typeof value === "string") instructionsLength = value.trim().length;
     }
 
-    const toolCoverage = pct(
+    const toolCoverage = toolCoveragePercent(
       tools.length - undescribedTools.length,
       tools.length,
     );
-    const paramCoverage = pct(leafDescribed, leafCount);
-    const requiredCoverage = pct(requiredDescribed, requiredCount);
+    const paramCoverage = toolCoveragePercent(leafDescribed, leafCount);
+    const requiredCoverage = toolCoveragePercent(
+      requiredDescribed,
+      requiredCount,
+    );
     const details = {
       tools: tools.length,
       parameters: leafCount,
@@ -287,9 +286,12 @@ export class McpToolDescriptionCoverageAudit extends Audit {
       toolDescriptionCoverage: toolCoverage,
       paramDescriptionCoverage: paramCoverage,
       requiredParamDescriptionCoverage: requiredCoverage,
-      constrainedStringRatio: pct(stringConstrained, stringCount),
-      outputSchemaCoverage: pct(withOutputSchema, tools.length),
-      titleCoverage: pct(withTitle, tools.length),
+      constrainedStringRatio: toolCoveragePercent(
+        stringConstrained,
+        stringCount,
+      ),
+      outputSchemaCoverage: toolCoveragePercent(withOutputSchema, tools.length),
+      titleCoverage: toolCoveragePercent(withTitle, tools.length),
       instructionsLength,
       stubDescriptions: stubTools.length,
       undescribedTools: undescribedTools.slice(0, MAX_SHOWN),

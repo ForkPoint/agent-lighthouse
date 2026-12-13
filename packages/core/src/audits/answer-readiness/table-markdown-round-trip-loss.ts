@@ -1,4 +1,5 @@
-import type { AnyNode, Element } from "domhandler";
+import { isElement } from "#core/dom-visibility";
+import type { Element } from "domhandler";
 import type { CheerioAPI } from "cheerio";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
@@ -106,12 +107,7 @@ function buildGrid($: CheerioAPI, table: Element): Cell[][] {
 
   rows.forEach((tr, rowIndex) => {
     let column = 0;
-    const cells = $(tr)
-      .children("th, td")
-      .toArray()
-      // `type` is domelementtype's string enum, installed twice; compare its value.
-      // oxlint-disable-next-line typescript/no-unsafe-enum-comparison
-      .filter((cell): cell is Element => cell.type === "tag");
+    const cells = $(tr).children("th, td").toArray().filter(isElement);
     for (const node of cells) {
       while (grid[rowIndex]?.[column] !== undefined) column += 1;
       const colspan = Math.min(
@@ -208,13 +204,6 @@ function diff(grid: Cell[][], reparsed: string[][]): string[] {
     }
   }
   return lost;
-}
-
-/** True when the node is an element rather than text or a comment. */
-function isElement(node: AnyNode): node is Element {
-  // `type` is domelementtype's string enum, installed twice; compare its value.
-  // oxlint-disable-next-line typescript/no-unsafe-enum-comparison
-  return node.type === "tag";
 }
 
 export class TableMarkdownRoundTripLossAudit extends Audit {

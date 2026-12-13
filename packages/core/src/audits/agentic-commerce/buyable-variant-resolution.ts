@@ -1,3 +1,5 @@
+import { schemaText, declaredTypes } from "#core/schema-fields";
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -47,33 +49,16 @@ export interface VariantEvidence {
   detail: string;
 }
 
-function isObj(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function typesOf(node: Record<string, unknown>): string[] {
-  const raw = node["@type"];
-  return (Array.isArray(raw) ? raw : [raw]).filter(
-    (t): t is string => typeof t === "string",
-  );
-}
-
-function str(value: unknown): string | undefined {
-  if (typeof value === "string" && value.trim() !== "") return value.trim();
-  if (typeof value === "number") return String(value);
-  return undefined;
-}
-
 /** The variant identifier schema.org accepts: sku, or any gtin flavour. */
 function identifierOf(node: Record<string, unknown>): string | undefined {
   return (
-    str(node["sku"]) ??
-    str(node["gtin"]) ??
-    str(node["gtin13"]) ??
-    str(node["gtin12"]) ??
-    str(node["gtin8"]) ??
-    str(node["gtin14"]) ??
-    str(node["mpn"])
+    schemaText(node["sku"]) ??
+    schemaText(node["gtin"]) ??
+    schemaText(node["gtin13"]) ??
+    schemaText(node["gtin12"]) ??
+    schemaText(node["gtin8"]) ??
+    schemaText(node["gtin14"]) ??
+    schemaText(node["mpn"])
   );
 }
 
@@ -81,20 +66,20 @@ function identifierOf(node: Record<string, unknown>): string | undefined {
 function offersOf(node: Record<string, unknown>): Record<string, unknown>[] {
   const raw = node["offers"];
   const list = Array.isArray(raw) ? raw : [raw];
-  return list.filter(isObj);
+  return list.filter(isObject);
 }
 
 /** Which of price, priceCurrency and availability this offer set is missing. */
 function missingOfferFields(offers: Record<string, unknown>[]): string[] {
   if (offers.length === 0) return ["offers"];
   const plain =
-    offers.find((offer) => !typesOf(offer).includes("AggregateOffer")) ??
+    offers.find((offer) => !declaredTypes(offer).includes("AggregateOffer")) ??
     offers[0]!;
   const missing: string[] = [];
-  if (str(plain["price"]) === undefined) missing.push("offers.price");
-  if (str(plain["priceCurrency"]) === undefined)
+  if (schemaText(plain["price"]) === undefined) missing.push("offers.price");
+  if (schemaText(plain["priceCurrency"]) === undefined)
     missing.push("offers.priceCurrency");
-  if (str(plain["availability"]) === undefined)
+  if (schemaText(plain["availability"]) === undefined)
     missing.push("offers.availability");
   return missing;
 }
@@ -252,13 +237,13 @@ export class BuyableVariantResolutionAudit extends Audit {
       pagesWithVariants += 1;
 
       const nodes = allJsonLdNodes(page.structuredData ?? page.jsonLd).filter(
-        isObj,
+        isObject,
       );
       const groups = nodes.filter((node) =>
-        typesOf(node).includes("ProductGroup"),
+        declaredTypes(node).includes("ProductGroup"),
       );
       const products = nodes.filter((node) =>
-        typesOf(node).includes("Product"),
+        declaredTypes(node).includes("Product"),
       );
       const label = page.url;
 
@@ -269,11 +254,11 @@ export class BuyableVariantResolutionAudit extends Audit {
 
       for (const group of groups) {
         const variants = Array.isArray(group["hasVariant"])
-          ? (group["hasVariant"] as unknown[]).filter(isObj)
+          ? (group["hasVariant"] as unknown[]).filter(isObject)
           : [];
         markupCount = Math.max(markupCount, variants.length);
         const problems: string[] = [];
-        if (str(group["productGroupID"]) === undefined)
+        if (schemaText(group["productGroupID"]) === undefined)
           problems.push("productGroupID");
         if (group["variesBy"] === undefined) problems.push("variesBy");
         if (variants.length === 0) problems.push("hasVariant");
@@ -316,10 +301,12 @@ export class BuyableVariantResolutionAudit extends Audit {
 
       // Nothing resolved. Say which of the two failures this page is.
       const allOffers = nodes.filter((node) =>
-        typesOf(node).some((t) => t === "Offer" || t === "AggregateOffer"),
+        declaredTypes(node).some(
+          (t) => t === "Offer" || t === "AggregateOffer",
+        ),
       );
       const aggregateOnly = allOffers.every((offer) =>
-        typesOf(offer).includes("AggregateOffer"),
+        declaredTypes(offer).includes("AggregateOffer"),
       );
 
       // A ProductGroup that exists but does not resolve gets the field-level
@@ -337,7 +324,7 @@ export class BuyableVariantResolutionAudit extends Audit {
       } else if (aggregateOnly && allOffers.length > 0) {
         const range = allOffers[0]!;
         failures.push(
-          `${label} shows ${evidence.count} variant(s) (${evidence.detail}) but publishes only an AggregateOffer (${str(range["lowPrice"]) ?? "?"}–${str(range["highPrice"]) ?? "?"}), so no single price can be quoted for any of them`,
+          `${label} shows ${evidence.count} variant(s) (${evidence.detail}) but publishes only an AggregateOffer (${schemaText(range["lowPrice"]) ?? "?"}–${schemaText(range["highPrice"]) ?? "?"}), so no single price can be quoted for any of them`,
         );
       } else if (allOffers.length === 1) {
         failures.push(

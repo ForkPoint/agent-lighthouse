@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 21).
 // Evidence dossier: docs/evidence/audits/machine-discovery/sitemap-lastmod-verifiability.md
 //
@@ -62,10 +63,6 @@ const NO_SIGNAL_SHARE = 0.5;
 
 /** Meta names that carry a page-level modification time. */
 const META_KEYS = ["article:modified_time", "last-modified", "og:updated_time"];
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function parseTime(value: unknown): number | undefined {
   if (typeof value !== "string" || !value.trim()) return undefined;

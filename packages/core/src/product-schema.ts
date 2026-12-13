@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import { allJsonLdNodes, topLevelJsonLd } from "#core/parser";
 
 type SchemaNode = Record<string, unknown>;
@@ -24,10 +25,6 @@ const GROUP_ONLY = new Set([
   "variesBy",
 ]);
 
-function isNode(value: unknown): value is SchemaNode {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 /** Every schema.org type a node declares, without the vocabulary prefix. */
 export function typesOf(node: SchemaNode): string[] {
   const declared = node["@type"];
@@ -47,7 +44,7 @@ function isProduct(node: SchemaNode): boolean {
  * declared elsewhere in the graph instead of nesting it.
  */
 function dereference(value: unknown, byId: Map<unknown, SchemaNode>): unknown {
-  if (!isNode(value) || value["@type"] !== undefined) return value;
+  if (!isObject(value) || value["@type"] !== undefined) return value;
   return byId.get(value["@id"]) ?? value;
 }
 
@@ -77,7 +74,7 @@ function refersTo(value: unknown, group: SchemaNode): boolean {
   if (value === group) return true;
   const id = group["@id"];
   if (id === undefined) return false;
-  return value === id || (isNode(value) && value["@id"] === id);
+  return value === id || (isObject(value) && value["@id"] === id);
 }
 
 /**
@@ -97,7 +94,7 @@ function refersTo(value: unknown, group: SchemaNode): boolean {
  * they name.
  */
 export function resolveProducts(blocks: object[]): SchemaNode[] {
-  const nodes = allJsonLdNodes(blocks).filter(isNode);
+  const nodes = allJsonLdNodes(blocks).filter(isObject);
   // Only a node with a type is a definition; `{"@id": ...}` is a reference.
   const byId = new Map<unknown, SchemaNode>();
   for (const node of nodes)
@@ -108,7 +105,7 @@ export function resolveProducts(blocks: object[]): SchemaNode[] {
   const groupOf = new Map<SchemaNode, SchemaNode>();
   for (const group of groups) {
     for (const variant of dereferenceAll(group["hasVariant"], byId))
-      if (isNode(variant) && isProduct(variant) && !groupOf.has(variant))
+      if (isObject(variant) && isProduct(variant) && !groupOf.has(variant))
         groupOf.set(variant, group);
   }
   for (const node of nodes) {

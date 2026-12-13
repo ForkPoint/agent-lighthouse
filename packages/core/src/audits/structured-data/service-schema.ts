@@ -1,3 +1,4 @@
+import { matchesAnyType, allSchemas } from "#core/schema-fields";
 // Split landed 2026-08-22 (Plan 4, Task 9): the Product half of v1 3.8
 // (service-product-schema) moved into structured-data/advanced-product-details;
 // what is left here is the Service half, narrowed to Service/ProfessionalService.
@@ -7,7 +8,7 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import { weightForGrade } from "#core/scorer";
-import { flattenJsonLd } from "#core/parser";
+
 import {
   AuditTier,
   CheckPriority,
@@ -19,22 +20,6 @@ import {
 
 /** Service plus the legacy ProfessionalService shape retained for compatibility. */
 const SERVICE_TYPES = ["Service", "ProfessionalService"];
-
-function matchesAnyType(
-  schema: Record<string, unknown>,
-  types: string[],
-): boolean {
-  return types.some((t) => {
-    const st = schema["@type"];
-    if (typeof st === "string") return st === t;
-    if (Array.isArray(st)) return st.includes(t);
-    return false;
-  });
-}
-
-function allSchemas(ctx: CheckContext): object[] {
-  return ctx.pages.flatMap((p) => flattenJsonLd(p.structuredData ?? p.jsonLd));
-}
 
 /**
  * Coverage fields, not mandatory Schema.org properties or consumer
@@ -93,7 +78,7 @@ export class ServiceSchemaAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    const services = allSchemas(ctx).filter((s) =>
+    const services = allSchemas(ctx.pages).filter((s) =>
       matchesAnyType(s as Record<string, unknown>, SERVICE_TYPES),
     );
 

@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -45,10 +46,6 @@ const META_KEYS = [
 /** A page that declares itself noindex is advertised but not indexable. */
 const NOINDEX =
   /<meta[^>]+name=["']?robots["']?[^>]+content=["'][^"']*noindex/i;
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * Every modification time a page publishes, in UTC.

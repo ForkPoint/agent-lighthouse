@@ -3,12 +3,12 @@ import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
 import { isSafeUrl } from "#core/url-utils";
+import { isObject } from "#core/json-utils";
 import {
   discoverMcpEndpoint,
   parseRpcResponse,
   rpcRequest,
   mcpFetch,
-  isObject,
   MCP_PROTOCOL_VERSION as PROTOCOL_VERSION,
 } from "#core/gatherers/mcp";
 import {

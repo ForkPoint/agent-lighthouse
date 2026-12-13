@@ -1,3 +1,4 @@
+import { isObject, tryParseJson } from "#core/json-utils";
 import { cacheOwner } from "./cache-owner";
 import type { CheckContext } from "#core/check-context";
 import type { FetchResult } from "#core/fetcher";
@@ -24,18 +25,6 @@ export const MCP_PROTOCOL_VERSION = "2026-07-28";
  * transport answers 406 Not Acceptable when either is missing.
  */
 export const MCP_ACCEPT = "application/json, text/event-stream";
-
-export function tryParseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
-
-export function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
 
 /**
  * Either a usable endpoint, or the reason the site's own declaration is
@@ -477,4 +466,9 @@ export async function listTools(
     pages,
     ...(signInStatus !== undefined ? { signInStatus } : {}),
   };
+}
+
+/** Tool coverage to one decimal. An empty set counts as complete. */
+export function toolCoveragePercent(part: number, total: number): number {
+  return total === 0 ? 100 : Math.round((part / total) * 1000) / 10;
 }

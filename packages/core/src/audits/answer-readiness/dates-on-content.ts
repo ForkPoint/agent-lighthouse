@@ -1,3 +1,5 @@
+import { DATE_PATTERN, isArticleContentPage } from "./_article-content";
+import { findJsonLdDate } from "#core/schema-fields";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -18,57 +20,6 @@ import {
  * text scan can walk every occurrence; every use resets `lastIndex` first.
  */
 const UPDATED_PATTERN = /\b(?:last\s+)?(?:updated|modified|revised)\b/gi;
-
-// Broad visible-date matcher. Covers: numeric DD/MM/YYYY & ISO YYYY-MM-DD
-// (with optional time component, e.g. 2025-04-02T10:00:00Z — the old trailing
-// \b broke right before the "T"), "Month DD, YYYY", UK/EU "DD Month YYYY",
-// bare "Month YYYY", the 4-letter "Sept" abbreviation, and relative phrases
-// ("3 days ago"). Kept identical across dates-on-content / last-updated /
-// publication-date so the three freshness audits agree.
-const DATE_PATTERN =
-  /\b(?:\d{4}[/-]\d{1,2}[/-]\d{1,2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?)?|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\s+\d{4}|(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\s+\d{4}|\d+\s+(?:day|week|month|year)s?\s+ago)\b/i;
-
-/**
- * Only run freshness checks on genuine article pages. Excludes XML sitemaps
- * (Shopify exposes `…/sitemap_products_1.xml` as an ordinary page) and other
- * non-HTML interstitials, which have no meaningful publication date.
- */
-export function isArticleContentPage(p: PageContext): boolean {
-  let pathname = "";
-  try {
-    pathname = new URL(p.url).pathname.toLowerCase();
-  } catch {
-    pathname = "";
-  }
-  if (pathname.endsWith(".xml")) return false;
-  /* v8 ignore next -- FetchResult.body is typed as required string; null guard is defensive */
-  const head = (p.fetchResult.body ?? "")
-    .slice(0, 256)
-    .trimStart()
-    .toLowerCase();
-  if (
-    head.startsWith("<?xml") ||
-    head.startsWith("<urlset") ||
-    head.startsWith("<sitemapindex")
-  ) {
-    return false;
-  }
-  return true;
-}
-
-/** Pull a publication/modification date from JSON-LD, robust to nesting. */
-export function findJsonLdDate(jsonLd: object[]): string | null {
-  for (const node of flattenJsonLd(jsonLd)) {
-    const n = node as Record<string, unknown>;
-    const v =
-      n["datePublished"] ??
-      n["dateModified"] ??
-      n["uploadDate"] ??
-      n["dateCreated"];
-    if (typeof v === "string" && v.trim()) return v.trim();
-  }
-  return null;
-}
 
 /**
  * Resolve a date from structured sources, in priority order:

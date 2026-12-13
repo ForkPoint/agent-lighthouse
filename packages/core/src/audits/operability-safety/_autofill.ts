@@ -1,3 +1,4 @@
+import { resolves, collectIds } from "#core/html-labels";
 // Shared survey for the two autofill-token audits. The credential audit
 // (form-autofill-token-coverage) and the profile audit
 // (profile-autofill-token-coverage) read the same fields and split them by
@@ -6,7 +7,7 @@
 // docs/evidence/audits/operability-safety/.
 import type { Cheerio, CheerioAPI } from "cheerio";
 import type { Element } from "domhandler";
-import type { CheckContext, PageContext } from "#core/check-context";
+import type { CheckContext } from "#core/check-context";
 import { Audit } from "#core/audit";
 import type { AuditResult } from "#core/types";
 import { CheckPriority } from "#core/types";
@@ -273,20 +274,6 @@ function bareToken(value: string | undefined): string | undefined {
   if (!value) return undefined;
   const parts = value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return parts.length ? parts[parts.length - 1] : undefined;
-}
-
-function collectIds(page: PageContext): Set<string> {
-  const ids = new Set<string>();
-  page.$("[id]").each((_, el) => {
-    const id = page.$(el).attr("id");
-    if (id) ids.add(id);
-  });
-  return ids;
-}
-
-function resolves(value: string | undefined, ids: Set<string>): boolean {
-  if (!value) return false;
-  return value.split(/\s+/).some((token) => token && ids.has(token));
 }
 
 interface FieldReading {

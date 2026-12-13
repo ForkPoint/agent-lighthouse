@@ -10,7 +10,7 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext, PageContext } from "#core/check-context";
-import { accessibleName, isElement } from "./_agent-affordances";
+import { hintFor, accessibleName, isElement } from "./_agent-affordances";
 import {
   AuditTier,
   CheckPriority,
@@ -71,16 +71,6 @@ interface Finding {
   /** The discrete control that is missing — the remediation, in one phrase. */
   missing: string;
   hint: string;
-}
-
-/** A short, stable label for the element, for the evidence line. */
-function hintFor(tag: string, attribs: Record<string, string>): string {
-  const id = attribs["id"] ? `#${attribs["id"]}` : "";
-  const cls = attribs["class"]
-    ? `.${attribs["class"].split(/\s+/).filter(Boolean).join(".")}`
-    : "";
-  const role = attribs["role"] ? ` role="${attribs["role"]}"` : "";
-  return `<${tag}${id}${cls}${role}>`;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -11,10 +12,6 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 import { NO_UCP_PROFILE, UCP_PATH, readUcpProfile, ucpBindings } from "./_ucp";
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
 
 function isAbsoluteHttps(url: string): boolean {
   try {

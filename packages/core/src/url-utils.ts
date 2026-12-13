@@ -74,3 +74,17 @@ export function isPrivateIp(ip: string): boolean {
 }
 
 export { isSafeUrl } from "./fetcher";
+
+/** Audit comparison only. Ignore www, query, fragment, case and trailing slashes. Never use as a fetch identity or security boundary. */
+export function destinationKey(url: URL): string {
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const path = url.pathname.replace(/\/+$/, "").toLowerCase();
+  return `${host}${path}`;
+}
+
+/** Treat subdomains and the www alias as the same site for link analysis only. */
+export function isSameSite(url: URL, domain: string): boolean {
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const site = domain.toLowerCase().replace(/^www\./, "");
+  return host === site || host.endsWith(`.${site}`);
+}

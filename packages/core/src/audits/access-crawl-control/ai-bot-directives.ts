@@ -1,7 +1,10 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
-import { parseRobotsFile, type RobotsGroup } from "#core/gatherers/robots";
+import {
+  readRobotsPermissions,
+  type RobotsGroup,
+} from "#core/gatherers/robots";
 import { isAllowed } from "./_robots-txt-helpers";
 import { weightForGrade } from "#core/scorer";
 import { BotToken } from "#core/bot-registry";
@@ -150,32 +153,14 @@ export class AiBotDirectivesAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    const robotsFile = ctx.rootFiles["/robots.txt"];
-
-    // Absent artifact, absent verdict. With no robots.txt every bot may fetch
-    // everything (RFC 9309 §2.3.1.3), the same access an open catch-all
-    // grants, so there is no rule to grade and no cost to report.
-    if (!robotsFile || robotsFile.status !== 200 || !robotsFile.body) {
+    const read = readRobotsPermissions(ctx.rootFiles["/robots.txt"]);
+    if (!read.ok)
       return this.notApplicable(
-        "No robots.txt to read, so there are no directives to evaluate for YouBot or AI2Bot.",
+        "The scan could not verify the robots.txt rules for YouBot or AI2Bot.",
         EXPECTED,
-        "No robots.txt found",
+        read.found,
       );
-    }
-
-    // Parsed once for all five bots; the v1 audits re-parsed per bot.
-    const { groups, sitemaps } = parseRobotsFile(robotsFile.body);
-
-    // A 200 that carries no groups, no sitemaps and no directives is a soft 404
-    // — an HTML error page served at /robots.txt — not a permissive rules file.
-    if (groups.length === 0 && sitemaps.length === 0) {
-      return this.notApplicable(
-        "The response at /robots.txt carries no crawl rules, so there is nothing to evaluate for YouBot or AI2Bot.",
-        EXPECTED,
-        "robots.txt contains no user-agent groups and no directives",
-      );
-    }
-
+    const { groups } = read;
     const rows = DIRECTIVE_BOTS.map((bot) => ({
       bot,
       stance: stanceFor(groups, bot),

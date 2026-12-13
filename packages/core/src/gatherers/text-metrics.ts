@@ -96,3 +96,18 @@ export function sentences(text: string): string[] {
   }
   return out;
 }
+
+const SHINGLE_N = DEFAULT_SHINGLE;
+/** Only complete ASCII five-word windows count for payload duplication. Unlike shingles(), short fragments contribute no matches. */
+export function asciiShingles(text: string): Set<string> {
+  const words = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const out = new Set<string>();
+  for (let i = 0; i + SHINGLE_N <= words.length; i += 1) {
+    out.add(words.slice(i, i + SHINGLE_N).join(" "));
+  }
+  return out;
+}

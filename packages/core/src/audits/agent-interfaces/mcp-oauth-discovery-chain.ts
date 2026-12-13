@@ -11,12 +11,11 @@ import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
 import { isSafeUrl } from "#core/url-utils";
+import { stringMembers, tryParseJson, isObject } from "#core/json-utils";
 import {
   discoverMcpEndpoint,
   discoverProbe,
   mcpFetch,
-  tryParseJson,
-  isObject,
 } from "#core/gatherers/mcp";
 import {
   AuditTier,
@@ -121,12 +120,6 @@ async function firstJson(
     if (doc) return doc;
   }
   return undefined;
-}
-
-function strings(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((v): v is string => typeof v === "string")
-    : [];
 }
 
 const EXPECTED =
@@ -278,7 +271,7 @@ export class McpOauthDiscoveryChainAudit extends Audit {
       );
     }
 
-    const servers = strings(prm.value["authorization_servers"]);
+    const servers = stringMembers(prm.value["authorization_servers"]);
     const rawServers = prm.value["authorization_servers"];
     if (!Array.isArray(rawServers) || servers.length === 0) {
       musts.push(
@@ -315,7 +308,7 @@ export class McpOauthDiscoveryChainAudit extends Audit {
       );
     }
 
-    const scopes = strings(prm.value["scopes_supported"]);
+    const scopes = stringMembers(prm.value["scopes_supported"]);
     if (!Array.isArray(prm.value["scopes_supported"])) {
       shoulds.push(
         "the PRM carries no `scopes_supported`, which RFC 9728 recommends",
@@ -360,7 +353,9 @@ export class McpOauthDiscoveryChainAudit extends Audit {
           musts.push(`authorization server "${issuer}" declares no \`${key}\``);
         }
       }
-      const methods = strings(doc.value["code_challenge_methods_supported"]);
+      const methods = stringMembers(
+        doc.value["code_challenge_methods_supported"],
+      );
       if (!methods.includes("S256")) {
         shoulds.push(
           `authorization server "${issuer}" does not advertise \`S256\` in \`code_challenge_methods_supported\`, and MCP clients use PKCE with S256`,

@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
@@ -31,10 +32,6 @@ const RANK_ORDER: Record<string, number> = {
 /** Types whose sameAs is an identity claim rather than a reading list. */
 const IDENTITY_TYPES =
   /^(Organization|Corporation|NewsMediaOrganization|LocalBusiness|Person|Brand)$/;
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** The Wikidata Q-id a URL names, if it names one. */
 export function wikidataId(raw: string): string | undefined {

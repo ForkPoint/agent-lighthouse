@@ -1,3 +1,5 @@
+import { declaredTypes } from "#core/schema-fields";
+import { isObject } from "#core/json-utils";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 24).
 // Evidence dossier: docs/evidence/audits/access-crawl-control/bot-content-delta-declared.md
 //
@@ -19,7 +21,7 @@ import {
 import { DomWorkLimitError, parseBoundedHtml } from "#core/dom-work";
 import { siteSitemapTree, sampleEntries } from "#core/gatherers/sitemap";
 import {
-  AI_CRAWLER_UAS,
+  crawlerLabel,
   sharedUaProbes,
   type UaProbe,
   BlockClass,
@@ -75,18 +77,6 @@ const CREATIVE_WORKS = new Set([
   "Report",
 ]);
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function typesOf(node: Record<string, unknown>): string[] {
-  const raw = node["@type"];
-  if (typeof raw === "string") return [raw];
-  if (Array.isArray(raw))
-    return raw.filter((t): t is string => typeof t === "string");
-  return [];
-}
-
 /** schema.org booleans arrive as booleans and as the strings "False"/"false". */
 function isFalse(value: unknown): boolean {
   if (typeof value === "boolean") return !value;
@@ -138,7 +128,7 @@ function declaration(body: string): Declaration {
   const $ = parseHtml(body);
   for (const node of flattenJsonLd(extractJsonLd($))) {
     if (!isObject(node)) continue;
-    if (!typesOf(node).some((type) => CREATIVE_WORKS.has(type))) continue;
+    if (!declaredTypes(node).some((type) => CREATIVE_WORKS.has(type))) continue;
     if (!isFalse(node["isAccessibleForFree"])) continue;
 
     const parts = Array.isArray(node["hasPart"])
@@ -146,7 +136,7 @@ function declaration(body: string): Declaration {
       : [node["hasPart"]];
     for (const raw of parts) {
       if (!isObject(raw)) continue;
-      if (!typesOf(raw).includes("WebPageElement")) continue;
+      if (!declaredTypes(raw).includes("WebPageElement")) continue;
       if (!isFalse(raw["isAccessibleForFree"])) continue;
       const selector =
         typeof raw["cssSelector"] === "string" ? raw["cssSelector"].trim() : "";
@@ -163,10 +153,6 @@ function declaration(body: string): Declaration {
     }
   }
   return { declared: false };
-}
-
-function labelFor(token: string): string {
-  return AI_CRAWLER_UAS.find((agent) => agent.token === token)?.label ?? token;
 }
 
 /**
@@ -319,7 +305,7 @@ export class BotContentDeltaDeclaredAudit extends Audit {
     let declared = 0;
 
     for (const probe of comparable) {
-      const label = labelFor(probe.token);
+      const label = crawlerLabel(probe.token);
       const ratio = probe.probeText.length / probe.baselineText.length;
       const similarity = jaccard(
         shingles(probe.baselineText),

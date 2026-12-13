@@ -1,3 +1,4 @@
+import { resolves, collectIds } from "#core/html-labels";
 // Redemption rewrite landed 2026-08-22 (Plan 4, Task 16). The audit used to
 // count any input carrying an `aria-describedby` that resolved, and PASS the
 // whole site on the first one — one password-strength hint passed a 200-field
@@ -16,7 +17,7 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
-import type { CheckContext, PageContext } from "#core/check-context";
+import type { CheckContext } from "#core/check-context";
 import {
   AuditTier,
   CheckPriority,
@@ -59,30 +60,6 @@ interface Field {
 interface Survey {
   invalid: Field[];
   required: Field[];
-}
-
-/**
- * Every `id` present in the document, as a set.
- *
- * The old code built `[id="${id}"]` selectors out of page content: an id
- * containing `]`, a backslash or a newline produced a malformed selector, so
- * cheerio either threw or silently matched nothing and a valid reference was
- * recorded as a miss. Collecting the ids once and testing membership cannot be
- * broken by the value of an attribute.
- */
-function collectIds(page: PageContext): Set<string> {
-  const ids = new Set<string>();
-  page.$("[id]").each((_, el) => {
-    const id = page.$(el).attr("id");
-    if (id) ids.add(id);
-  });
-  return ids;
-}
-
-/** True when at least one token of an IDREFS attribute resolves to a real node. */
-function resolves(value: string | undefined, ids: Set<string>): boolean {
-  if (!value) return false;
-  return value.split(/\s+/).some((token) => token && ids.has(token));
 }
 
 function survey(ctx: CheckContext): Survey {

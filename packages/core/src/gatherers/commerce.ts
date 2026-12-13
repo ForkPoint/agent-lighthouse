@@ -1,3 +1,4 @@
+import { trimmedString } from "#core/json-utils";
 import type { Cheerio, CheerioAPI } from "cheerio";
 import type { Element } from "domhandler";
 import { allJsonLdNodes } from "#core/parser";
@@ -199,12 +200,6 @@ function asNumber(value: unknown): number | undefined {
   return undefined;
 }
 
-function asString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() !== ""
-    ? value.trim()
-    : undefined;
-}
-
 /** Every Offer or AggregateOffer the page's JSON-LD declares. */
 export function offerNodes(jsonLd: object[]): OfferInfo[] {
   const out: OfferInfo[] = [];
@@ -221,24 +216,24 @@ export function offerNodes(jsonLd: object[]): OfferInfo[] {
     const info: OfferInfo = {};
     const price = asNumber(record["price"]);
     if (price !== undefined) info.price = price;
-    const currency = asString(record["priceCurrency"]);
+    const currency = trimmedString(record["priceCurrency"]);
     if (currency !== undefined) info.priceCurrency = currency;
-    const availability = asString(record["availability"]);
+    const availability = trimmedString(record["availability"]);
     if (availability !== undefined) info.availability = availability;
-    const until = asString(record["priceValidUntil"]);
+    const until = trimmedString(record["priceValidUntil"]);
     if (until !== undefined) info.priceValidUntil = until;
-    const sku = asString(record["sku"]);
+    const sku = trimmedString(record["sku"]);
     if (sku !== undefined) info.sku = sku;
     const gtin =
-      asString(record["gtin"]) ??
-      asString(record["gtin13"]) ??
-      asString(record["gtin12"]) ??
-      asString(record["gtin8"]) ??
-      asString(record["gtin14"]);
+      trimmedString(record["gtin"]) ??
+      trimmedString(record["gtin13"]) ??
+      trimmedString(record["gtin12"]) ??
+      trimmedString(record["gtin8"]) ??
+      trimmedString(record["gtin14"]);
     if (gtin !== undefined) info.gtin = gtin;
-    const url = asString(record["url"]);
+    const url = trimmedString(record["url"]);
     if (url !== undefined) info.url = url;
-    const id = asString(record["@id"]);
+    const id = trimmedString(record["@id"]);
     if (id !== undefined) info.id = id;
 
     if (types.includes("AggregateOffer")) {

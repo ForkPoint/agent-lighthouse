@@ -1,3 +1,4 @@
+import { isSameSite, destinationKey } from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -20,26 +21,6 @@ const LINK_BAR = 2;
 
 /** `/blog/page/2`-style pagination is navigation, not a topical cross-link. */
 const PAGINATION = /\/(page|pagina|seite)\/\d+$/;
-
-/**
- * One comparison key per destination: host without `www.`, lower-cased path
- * with no trailing slash, no query and no fragment.
- *
- * Without it, `/about`, `/about/` and `/about?utm_source=nav` counted as three
- * distinct destinations, and a site scanned as `www.example.com` treated its
- * own bare-host links as external (review findings 1.15 and 10.11).
- */
-function destinationKey(url: URL): string {
-  const host = url.hostname.toLowerCase().replace(/^www\./, "");
-  const path = url.pathname.replace(/\/+$/, "").toLowerCase();
-  return `${host}${path}`;
-}
-
-function isSameSite(url: URL, domain: string): boolean {
-  const host = url.hostname.toLowerCase().replace(/^www\./, "");
-  const site = domain.toLowerCase().replace(/^www\./, "");
-  return host === site || host.endsWith(`.${site}`);
-}
 
 /**
  * Distinct internal destinations linked from a page's own content.

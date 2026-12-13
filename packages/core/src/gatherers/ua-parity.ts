@@ -579,3 +579,17 @@ export function sharedUaFetch(
   }
   return pending;
 }
+
+/** Display the registered crawler label, falling back to the token. */
+export function crawlerLabel(token: string): string {
+  return AI_CRAWLER_UAS.find((agent) => agent.token === token)?.label ?? token;
+}
+
+/** Use the root when a probe URL has no parseable path. */
+export function probePath(url: string): string {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return "/";
+  }
+}

@@ -14,6 +14,7 @@ import type { CheckContext } from "#core/check-context";
 import { collectPageCss } from "#core/gatherers/css-rules";
 import { detailLines } from "#core/detail-lines";
 import {
+  hintFor,
   NATIVE_INTERACTIVE,
   STATE_CLASS_RE,
   createClickSignalMatcher,
@@ -106,16 +107,6 @@ function stateClassToken(attribs: Record<string, string>): string {
 /** True when the element already publishes its state to a snapshot. */
 function publishesState(attribs: Record<string, string>): boolean {
   return STATE_ATTRIBUTES.some((name) => attribs[name] !== undefined);
-}
-
-/** A short, stable label for the element, for the evidence line. */
-function hintFor(tag: string, attribs: Record<string, string>): string {
-  const id = attribs["id"] ? `#${attribs["id"]}` : "";
-  const cls = attribs["class"]
-    ? `.${attribs["class"].split(/\s+/).filter(Boolean).join(".")}`
-    : "";
-  const role = attribs["role"] ? ` role="${attribs["role"]}"` : "";
-  return `<${tag}${id}${cls}${role}>`;
 }
 
 async function survey(ctx: CheckContext): Promise<Survey> {

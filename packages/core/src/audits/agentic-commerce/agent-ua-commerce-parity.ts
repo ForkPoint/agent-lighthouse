@@ -15,7 +15,8 @@ import {
   hasNamedGroup,
 } from "#core/gatherers/robots";
 import {
-  AI_CRAWLER_UAS,
+  probePath,
+  crawlerLabel,
   sharedUaProbes,
   type UaProbe,
   BlockClass,
@@ -64,18 +65,6 @@ const AMBIGUITY =
 /** Where the merchant's allowlist should come from: addresses, not UA strings. */
 const CIDR_SOURCES =
   "Allowlist the published address ranges from https://openai.com/searchbot.json and https://openai.com/chatgpt-user.json rather than trusting the User-Agent string.";
-
-function labelFor(token: string): string {
-  return AI_CRAWLER_UAS.find((agent) => agent.token === token)?.label ?? token;
-}
-
-function pathOf(url: string): string {
-  try {
-    return new URL(url).pathname;
-  } catch {
-    return "/";
-  }
-}
 
 /**
  * The single decisive reason this probe differs, or undefined when it does not.
@@ -243,7 +232,7 @@ export class AgentUaCommerceParityAudit extends Audit {
             .slice(0, MAX_SHOWN)
             .map(
               (probe) =>
-                `the ${labelFor(probe.token)} request to ${probe.url} ${causeOfError(probe.evidence)}`,
+                `the ${crawlerLabel(probe.token)} request to ${probe.url} ${causeOfError(probe.evidence)}`,
             )
             .join(
               "; ",
@@ -258,7 +247,7 @@ export class AgentUaCommerceParityAudit extends Audit {
     for (const probe of comparable) {
       const reason = reasonFor(probe);
       if (!reason) continue;
-      const line = `A request naming ${labelFor(probe.token)} gets ${reason.text} at ${probe.url}`;
+      const line = `A request naming ${crawlerLabel(probe.token)} gets ${reason.text} at ${probe.url}`;
       if (reason.hard) {
         probeFindings += 1;
         findings.push(line);
@@ -276,9 +265,9 @@ export class AgentUaCommerceParityAudit extends Audit {
     const commercePaths = [...pdps, ...(cartReachable ? [cartUrl] : [])];
     for (const token of TOKENS) {
       for (const url of commercePaths) {
-        if (isPathAllowed(groups, token, pathOf(url))) continue;
+        if (isPathAllowed(groups, token, probePath(url))) continue;
         findings.push(
-          `robots.txt disallows ${labelFor(token)} at ${url} — commerce-fatal: the offer cannot be read or transacted from an answer`,
+          `robots.txt disallows ${crawlerLabel(token)} at ${url} — commerce-fatal: the offer cannot be read or transacted from an answer`,
         );
       }
     }
@@ -293,7 +282,7 @@ export class AgentUaCommerceParityAudit extends Audit {
       ? " robots.txt disallows GPTBot while admitting OAI-SearchBot: opting out of training while staying in search is a deliberate posture, and this audit scores nothing against it."
       : "";
 
-    const found = `${targets.length} commerce target(s) probed from the scanner's address with the ${TOKENS.map(labelFor).join(" and ")} User-Agents; ${comparable.length - unassessed.length} comparable probe(s); ${findings.length} finding(s); ${refusals.length} ambiguous refusal(s); ${unassessed.length} not assessed`;
+    const found = `${targets.length} commerce target(s) probed from the scanner's address with the ${TOKENS.map(crawlerLabel).join(" and ")} User-Agents; ${comparable.length - unassessed.length} comparable probe(s); ${findings.length} finding(s); ${refusals.length} ambiguous refusal(s); ${unassessed.length} not assessed`;
 
     if (findings.length > 0) {
       const shown = findings.slice(0, MAX_SHOWN).join("; ");

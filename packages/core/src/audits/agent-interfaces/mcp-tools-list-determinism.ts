@@ -9,13 +9,13 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
+import { isObject } from "#core/json-utils";
 import {
   discoverMcpEndpoint,
   discoverProbe,
   parseRpcResponse,
   postRpcRaw,
   discoverParams,
-  isObject,
   listTools,
   signInMessage,
   MCP_PROTOCOL_VERSION,

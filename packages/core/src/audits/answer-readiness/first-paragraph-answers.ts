@@ -2,7 +2,7 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
-import { isArticleContentPage } from "./dates-on-content";
+import { isArticleContentPage } from "./_article-content";
 import {
   AuditTier,
   CheckPriority,

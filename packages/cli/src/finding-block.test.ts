@@ -10,7 +10,10 @@ import {
   WafProvider,
   type ScanReport,
 } from "@forkpoint/agent-lighthouse-core";
-import { buildReportView } from "@forkpoint/agent-lighthouse-report";
+import {
+  buildReportView,
+  buildFindingSummary,
+} from "@forkpoint/agent-lighthouse-report";
 import { findingLines } from "./finding-block";
 
 describe("terminal findings", () => {
@@ -82,7 +85,9 @@ describe("terminal findings", () => {
         },
       ],
     };
-    const output = findingLines(buildReportView(report)).join("\n");
+    const output = findingLines(
+      buildFindingSummary(buildReportView(report)),
+    ).join("\n");
     expect(output).toContain("Scan rate limited");
     expect(output).toContain(
       "1 sampled page was unavailable for page analysis (1 HTTP 429).",

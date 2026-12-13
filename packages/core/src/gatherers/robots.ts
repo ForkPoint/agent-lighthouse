@@ -1,3 +1,5 @@
+import type { FetchResult } from "#core/fetcher";
+import { hasHttpResponse } from "#core/probe-evidence";
 import { stripBom, normalizeNewlines } from "./fetch-classify";
 
 export const RobotsRuleType = {
@@ -35,6 +37,35 @@ export interface RobotsFile {
    * is exactly why a site can advertise a sitemap its own rules forbid.
    */
   sitemaps: string[];
+}
+
+type PermissionRead =
+  { ok: true; groups: RobotsGroup[] } | { ok: false; found: string };
+
+const permissionReads = new WeakMap<
+  FetchResult,
+  { body: string; read: PermissionRead }
+>();
+
+/** Permission audits share one parse of the root response, even across scoped
+ * contexts. A sitemap-only file is recognizable. An HTML fallback is not. */
+export function readRobotsPermissions(
+  file: FetchResult | undefined,
+): PermissionRead {
+  if (!hasHttpResponse(file))
+    return { ok: false, found: "The scan recorded no response for robots.txt" };
+  if (file.status !== 200)
+    return { ok: false, found: `robots.txt returned HTTP ${file.status}` };
+
+  const cached = permissionReads.get(file);
+  if (cached?.body === file.body) return cached.read;
+  const { groups, sitemaps } = parseRobotsFile(file.body);
+  const read: PermissionRead =
+    groups.length || sitemaps.length
+      ? { ok: true, groups }
+      : { ok: false, found: "No user-agent groups or sitemap directives" };
+  permissionReads.set(file, { body: file.body, read });
+  return read;
 }
 
 /** RFC 9309 §2.4: parsers must handle at least 500 KiB; we stop there. */

@@ -1,3 +1,4 @@
+import { asciiShingles } from "#core/gatherers/text-metrics";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 12).
 // Evidence dossier: docs/evidence/audits/content-extraction/css-hidden-ghost-content.md
 //
@@ -34,8 +35,7 @@ const HIDDEN_SHARE_FLOOR = 0.15;
 const HIDDEN_TOKEN_FLOOR = 1000;
 /** The sr-only clip idiom is legitimate assistive text below this length. */
 const SR_ONLY_CHARS = 120;
-/** Word count of a shingle used for the duplication comparison. */
-const SHINGLE_N = 5;
+
 /** Above this shingle overlap, hidden text is a copy of visible text. */
 const DUPLICATE_OVERLAP = 0.8;
 
@@ -99,20 +99,6 @@ interface Survey {
 
 function $el($: PageContext["$"], el: unknown) {
   return $(el as never);
-}
-
-/** Five-word shingles, punctuation and case folded away. */
-function shingles(text: string): Set<string> {
-  const words = text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  const out = new Set<string>();
-  for (let i = 0; i + SHINGLE_N <= words.length; i += 1) {
-    out.add(words.slice(i, i + SHINGLE_N).join(" "));
-  }
-  return out;
 }
 
 function overlap(part: Set<string>, whole: Set<string>): number {
@@ -268,7 +254,7 @@ async function survey(ctx: CheckContext): Promise<Survey> {
       if (!hasHiddenAncestor) outermost.add(el);
     }
 
-    const visible = shingles(visibleText(page, outermost));
+    const visible = asciiShingles(visibleText(page, outermost));
     for (const el of outermost) {
       const { selector, technique } = candidates.get(el)!;
       const text = $el($, el).text().replace(/\s+/g, " ").trim();
@@ -278,7 +264,7 @@ async function survey(ctx: CheckContext): Promise<Survey> {
         selector,
         technique,
         chars: text.length,
-        duplicate: overlap(shingles(text), visible) > DUPLICATE_OVERLAP,
+        duplicate: overlap(asciiShingles(text), visible) > DUPLICATE_OVERLAP,
         contradictory: CONTRADICTION.test(text),
       });
     }

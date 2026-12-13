@@ -1,3 +1,4 @@
+import { isObject, tryParseJson } from "#core/json-utils";
 /**
  * Shared reader for the ARD capability manifest at `/.well-known/ard.json`
  * or `/.well-known/ai-catalog.json`.
@@ -112,18 +113,6 @@ export type ArdRead =
       missing: string[];
       found: string;
     };
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
-
-function tryParseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
 
 /** A string that carries information — whitespace-only is not a value. */
 export function nonEmptyString(val: unknown): string | undefined {
