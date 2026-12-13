@@ -84,6 +84,7 @@ na   0.6 access-crawl-control/ai-bot-directives
 na   0.6 access-crawl-control/ai-usage-signal-coherence-across-channels
 na   0.6 access-crawl-control/aipref-content-usage-declaration-validity
 na   0.6 access-crawl-control/machine-actionable-402-paid-access
+na   0.6 access-crawl-control/no-blanket-block
 na   0.6 access-crawl-control/rsl-licensing-terms-conformance
 na   0.6 access-crawl-control/web-bot-auth-request-tolerance
 na   0.6 agent-interfaces/a2a-agent-card
@@ -219,7 +220,6 @@ pass 1   operability-safety/invisible-instruction-scan
 pass 1   operability-safety/no-blocking-captcha
 warn 0   answer-readiness/brand-name
 warn 0   answer-readiness/og-image-alt
-warn 0.6 access-crawl-control/no-blanket-block
 warn 0.6 agentic-commerce/offer-truth-consistency
 warn 0.6 content-extraction/sequential-headings
 warn 0.6 machine-discovery/discovery-index-coverage

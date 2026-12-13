@@ -33,7 +33,13 @@ sources:
 
 ## What it checks
 
-A blanket Disallow: / under User-agent: * blocks every crawler, including all AI agents. Your site becomes invisible to AI search engines, ChatGPT Browse, Perplexity, and others.
+Can a crawler governed by the wildcard group in robots.txt fetch the site root? A crawler with a matching named group follows that group instead. A site may intentionally restrict access.
+
+## How it scores
+
+A wildcard rule that denies access to `/` fails. A file with a user-agent group or sitemap directive passes if the wildcard rules allow the root. The check uses the most specific matching rule and resolves ties in favor of Allow.
+
+The check is not applicable when the scan has no response, the response status differs from HTTP 200, or the body has no user-agent groups or sitemap directives. A failed read cannot establish whether a file exists or what it permits.
 
 ## Evidence
 

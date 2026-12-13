@@ -259,37 +259,41 @@ describe("robots.txt consumers — shared-gatherer differential", () => {
 // agent-governance row now counts ClaudeBot beside GPTBot, and its
 // anthropic-ai row reads ClaudeBot's own group. The thin-both warning on
 // `youbot-and-ai2bot-explicit` now names the thin side. No other rows moved.
+// The wildcard audit declines missing, non-200, empty and HTML-only responses.
+// Both root blocks still fail and describe only the wildcard group.
 const BASELINE: Record<string, Record<string, Row>> = {
   "no-blanket-block": {
     missing: {
-      status: CheckStatus.Warn,
-      score: 0.5,
-      message: "No robots.txt found — cannot verify crawler permissions.",
-      found: "No robots.txt found",
-      priority: CheckPriority.Medium,
+      status: CheckStatus.NotApplicable,
+      score: 0,
+      message: "The scan could not verify the wildcard rule in robots.txt.",
+      found: "The scan recorded no response for robots.txt",
+      priority: CheckPriority.Critical,
       details: "{}",
     },
     "non-200": {
-      status: CheckStatus.Warn,
-      score: 0.5,
-      message: "No robots.txt found — cannot verify crawler permissions.",
-      found: "No robots.txt found",
-      priority: CheckPriority.Medium,
+      status: CheckStatus.NotApplicable,
+      score: 0,
+      message: "The scan could not verify the wildcard rule in robots.txt.",
+      found: "robots.txt returned HTTP 500",
+      priority: CheckPriority.Critical,
       details: "{}",
     },
     empty: {
-      status: CheckStatus.Warn,
-      score: 0.5,
-      message: "No robots.txt found — cannot verify crawler permissions.",
-      found: "No robots.txt found",
-      priority: CheckPriority.Medium,
+      status: CheckStatus.NotApplicable,
+      score: 0,
+      message:
+        "The response at /robots.txt contains no recognizable crawl rules or sitemap.",
+      found: "No user-agent groups or sitemap directives",
+      priority: CheckPriority.Critical,
       details: "{}",
     },
     "html-error-page": {
-      status: CheckStatus.Pass,
-      score: 1,
-      message: "No blanket Disallow: / found for User-agent: *.",
-      found: "Wildcard user-agent does not block all paths",
+      status: CheckStatus.NotApplicable,
+      score: 0,
+      message:
+        "The response at /robots.txt contains no recognizable crawl rules or sitemap.",
+      found: "No user-agent groups or sitemap directives",
       priority: CheckPriority.Critical,
       details: "{}",
     },
@@ -305,8 +309,8 @@ const BASELINE: Record<string, Record<string, Row>> = {
       status: CheckStatus.Fail,
       score: 0,
       message:
-        "User-agent: * has Disallow: / — this blocks all crawlers including AI agents.",
-      found: "User-agent: * contains Disallow: /",
+        "The wildcard group in robots.txt blocks access to the site root. Named groups may allow it.",
+      found: "The wildcard rules disallow /",
       priority: CheckPriority.Critical,
       details: "{}",
     },
@@ -322,8 +326,8 @@ const BASELINE: Record<string, Record<string, Row>> = {
       status: CheckStatus.Fail,
       score: 0,
       message:
-        "User-agent: * has Disallow: / — this blocks all crawlers including AI agents.",
-      found: "User-agent: * contains Disallow: /",
+        "The wildcard group in robots.txt blocks access to the site root. Named groups may allow it.",
+      found: "The wildcard rules disallow /",
       priority: CheckPriority.Critical,
       details: "{}",
     },

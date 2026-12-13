@@ -39,22 +39,52 @@ describe("NoBlanketBlockAudit", () => {
     });
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("blocks all crawlers");
+    expect(result.message).toContain("wildcard");
   });
 
-  it("warns when robots.txt is missing", () => {
-    const ctx = mockCheckContext([], {});
-    const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toContain("No robots.txt found");
+  it("declines an unrecorded read without prescribing a file", () => {
+    const result = audit.audit(mockCheckContext([], {}));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("no response");
+    expect(result.remediation).toBeUndefined();
   });
 
-  it("warns when robots.txt returns non-200", () => {
-    const ctx = mockCheckContext([], {
-      "/robots.txt": mockFetchResult("", 500),
-    });
-    const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Warn);
+  it.each([0, 403, 404, 429, 500])(
+    "declines status %i even with a rule in the body",
+    (status) => {
+      const result = audit.audit(
+        mockCheckContext([], {
+          "/robots.txt": mockFetchResult("User-agent: *\nDisallow: /", status),
+        }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toContain(status ? `HTTP ${status}` : "no response");
+      expect(result.remediation).toBeUndefined();
+    },
+  );
+
+  it.each(["", "  ", "<html>Missing</html>", "# no rules"])(
+    "declines a response with no parseable directives (%s)",
+    (body) => {
+      const result = audit.audit(
+        mockCheckContext([], {
+          "/robots.txt": mockFetchResult(body, 200),
+        }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    },
+  );
+
+  it.each([
+    "Sitemap: https://example.org/map.xml",
+    "User-agent: ExampleBot\nDisallow: /",
+  ])("accepts a file without a wildcard block (%s)", (body) => {
+    const result = audit.audit(
+      mockCheckContext([], {
+        "/robots.txt": mockFetchResult(body, 200),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
   });
 
   // The scan may hold a readable page that is not this site's — a broker's

@@ -902,7 +902,7 @@
       "category": "access-crawl-control",
       "slug": "no-blanket-block",
       "title": "No blanket AI block",
-      "purpose": "A blanket Disallow: / under User-agent: * blocks every crawler, including all AI agents. Your site becomes invisible to AI search engines, ChatGPT Browse, Perplexity, and others.",
+      "purpose": "Checks whether the wildcard group in robots.txt prevents crawlers that use it from fetching the site root.",
       "features": [
         "crawler-permissions",
         "critical",
