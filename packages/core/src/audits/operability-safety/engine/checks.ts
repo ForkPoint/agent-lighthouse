@@ -7,6 +7,7 @@
 import { ariaAttrs, ariaRoles } from "./standards";
 import {
   VNode,
+  resetVNodeCache,
   getNodeFromTree,
   tokenList,
   parseTabindex,
@@ -36,6 +37,7 @@ import {
   arialabelText,
   arialabelledbyText,
   label,
+  resetAccessibleRefs,
 } from "./aria";
 import {
   isVisibleToScreenReaders,
@@ -58,9 +60,68 @@ import {
 import * as tableUtils from "./table";
 
 // Document context for the two checks that read `document` globally.
-let currentDocument: Document;
-export function setDocument(doc: Document): void {
+let currentDocument: Document | undefined;
+const ATTRIBUTE_SELECTORS = { id: "[id]", for: "label[for]" } as const;
+interface AttributeIndex {
+  exact: Map<string, AnyNode[]>;
+  selectorFallback: Map<string, AnyNode[]>;
+}
+type RootAttributeIndexes = Partial<
+  Record<keyof typeof ATTRIBUTE_SELECTORS, AttributeIndex>
+>;
+let attributeIndexes = new WeakMap<object, RootAttributeIndexes>();
+export function setDocument(doc?: Document): void {
   currentDocument = doc;
+  // Evaluate synchronously over a fixed document. A later pass may reuse
+  // that document after editing its nodes or their relationships.
+  attributeIndexes = new WeakMap();
+  ariaOwnsIndexByRoot = new WeakMap();
+  resetAccessibleRefs();
+  resetVNodeCache();
+}
+
+function getAttributeIndex(
+  root: Document | DocumentFragment,
+  attribute: keyof typeof ATTRIBUTE_SELECTORS,
+): AttributeIndex {
+  let indexes = attributeIndexes.get(root);
+  if (!indexes) {
+    indexes = {};
+    attributeIndexes.set(root, indexes);
+  }
+  const cached = indexes[attribute];
+  if (cached) return cached;
+
+  const exact = new Map<string, AnyNode[]>();
+  for (const node of root.querySelectorAll(ATTRIBUTE_SELECTORS[attribute])) {
+    const id = node.getAttribute(attribute)!;
+    const group = exact.get(id);
+    if (group) group.push(node);
+    else exact.set(id, [node]);
+  }
+  const index = { exact, selectorFallback: new Map<string, AnyNode[]>() };
+  indexes[attribute] = index;
+  return index;
+}
+
+function matchingAttribute(
+  root: Document | DocumentFragment,
+  attribute: keyof typeof ATTRIBUTE_SELECTORS,
+  value: string,
+): AnyNode[] {
+  const index = getAttributeIndex(root, attribute);
+  // CSS.escape substitutes U+FFFD for NUL. Keep the selector engine's own
+  // behavior for supplementary characters and unmatched UTF-16 surrogates.
+  const key = value.replaceAll("\0", "\uFFFD");
+  if (!/[\uD800-\uDFFF]/.test(key)) return index.exact.get(key) ?? [];
+  const cached = index.selectorFallback.get(key);
+  if (cached) return cached;
+  const selector = ATTRIBUTE_SELECTORS[attribute].slice(0, -1);
+  const matches = Array.from(
+    root.querySelectorAll(`${selector}="${escapeSelector(value)}"]`),
+  );
+  index.selectorFallback.set(key, matches);
+  return matches;
 }
 
 // ── check result builder ─────────────────────────────────────────
@@ -68,11 +129,13 @@ export function setDocument(doc: Document): void {
 export class CheckBuilder {
   _data: unknown = null;
   _related: (VNode | AnyNode)[] = [];
+  constructor(readonly collectRelated = true) {}
   data(d: unknown): void {
     this._data = d;
   }
   relatedNodes(nodes: (VNode | AnyNode) | (VNode | AnyNode)[]): void {
-    this._related = Array.isArray(nodes) ? nodes : [nodes];
+    if (this.collectRelated)
+      this._related = Array.isArray(nodes) ? nodes : [nodes];
   }
 }
 
@@ -653,7 +716,7 @@ function getMissingContext(
 // *every* aria-required-parent candidate; in jsdom (JS `querySelector`, not
 // native) that went quadratic and froze scans at 40% "Analyzing pages" on large
 // storefronts (~40s for one 8k-node page). Index lookups make it linear.
-const ariaOwnsIndexByRoot = new WeakMap<object, Map<string, AnyNode[]>>();
+let ariaOwnsIndexByRoot = new WeakMap<object, Map<string, AnyNode[]>>();
 
 function getAriaOwnsIndex(root: AnyNode): Map<string, AnyNode[]> {
   const cached = ariaOwnsIndexByRoot.get(root);
@@ -751,22 +814,20 @@ const duplicateId: EvaluateFn = function (node) {
     ) || ""
   ).trim();
   if (!id) return true;
-  const root = getRootNode(node) as unknown as {
-    querySelectorAll: (s: string) => ArrayLike<AnyNode>;
-  };
-  const matchingNodes = Array.from(
-    root.querySelectorAll(`[id="${escapeSelector(id)}"]`),
-  ).filter((foundNode) => foundNode !== node);
-  if (matchingNodes.length) this.relatedNodes(matchingNodes);
+  const matches = matchingAttribute(getRootNode(node), "id", id);
+  const hasDuplicate =
+    matches.length > 1 || (matches.length === 1 && matches[0] !== node);
+  if (hasDuplicate && this.collectRelated)
+    this.relatedNodes(matches.filter((foundNode) => foundNode !== node));
   this.data(id);
-  return matchingNodes.length === 0;
+  return !hasDuplicate;
 };
 
 const duplicateIdAfter: AfterFn = function (results) {
-  const uniqueIds: unknown[] = [];
+  const uniqueIds = new Set<unknown>();
   return results.filter((r) => {
-    if (uniqueIds.indexOf(r.data) === -1) {
-      uniqueIds.push(r.data);
+    if (!uniqueIds.has(r.data)) {
+      uniqueIds.add(r.data);
       return true;
     }
     return false;
@@ -975,6 +1036,7 @@ const tdHeadersAttr: EvaluateFn = function (node) {
 };
 
 const html5Scope: EvaluateFn = function (node) {
+  if (!currentDocument) return undefined;
   if (!isHTML5(currentDocument)) return true;
   return (
     (node as unknown as { nodeName: string }).nodeName.toUpperCase() === "TH"
@@ -993,6 +1055,7 @@ const scopeValue: EvaluateFn = function (node, options) {
 // ── shared ───────────────────────────────────────────────────────
 
 const docHasTitle: EvaluateFn = function () {
+  if (!currentDocument) return undefined;
   const title = currentDocument.title;
   return !!sanitize(title);
 };
@@ -1139,12 +1202,12 @@ const implicitLabel: EvaluateFn = function (_node, _options, virtualNode) {
 const explicitLabel: EvaluateFn = function (_node, _options, virtualNode) {
   if (!virtualNode.attr("id")) return false;
   if (!virtualNode.actualNode) return undefined;
-  const root = getRootNode(virtualNode.actualNode) as unknown as {
-    querySelectorAll: (s: string) => ArrayLike<AnyNode>;
-  };
-  const id = escapeSelector(virtualNode.attr("id") as string);
-  const labels = Array.from(root.querySelectorAll(`label[for="${id}"]`));
-  this.relatedNodes(labels);
+  const labels = matchingAttribute(
+    getRootNode(virtualNode.actualNode),
+    "for",
+    virtualNode.attr("id") as string,
+  );
+  if (this.collectRelated) this.relatedNodes(labels.slice());
   if (!labels.length) return false;
   try {
     return labels.some((labelNode) => {
@@ -1166,15 +1229,12 @@ const explicitLabel: EvaluateFn = function (_node, _options, virtualNode) {
 const hiddenExplicitLabel: EvaluateFn = function (node, _options, virtualNode) {
   if (virtualNode.hasAttr("id")) {
     if (!virtualNode.actualNode) return undefined;
-    const root = getRootNode(node) as unknown as {
-      querySelector: (s: string) => AnyNode | null;
-    };
-    const id = escapeSelector(
-      (node as unknown as { getAttribute: (a: string) => string }).getAttribute(
-        "id",
-      ),
+    const id = String(
+      (
+        node as unknown as { getAttribute: (a: string) => string | null }
+      ).getAttribute("id"),
     );
-    const labelNode = root.querySelector(`label[for="${id}"]`);
+    const labelNode = matchingAttribute(getRootNode(node), "for", id)[0];
     if (labelNode && !isVisibleToScreenReaders(labelNode)) {
       let name: string;
       try {

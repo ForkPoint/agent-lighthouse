@@ -53,6 +53,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 - The audit sits in `operability-safety`. The proposal's `agent-operability` domain is a research grouping, not a category.
 - The state-class vocabulary and the click-signal test live in `_agent-affordances.ts`, shared with `ghost-clickable-element-ratio` so the two cannot drift.
+- Each page survey selects cursor-pointer rules once and indexes simple class selectors. Complex selectors are still matched against each current element to preserve their scope.
 - Native state counts as introspectable without ARIA: `<details>`, `<select>` and checkbox or radio inputs expose `open`, `selected` and `checked` in the DOM.
 - A `<summary>` raises no finding of its own. Its state belongs to its parent `<details>`.
 - A disclosure trigger is a clickable element with `aria-controls`, or one immediately followed by an element whose class matches `/accordion|collapse|panel|details-content/`. The wider "sits before a collapsible panel" would need layout.

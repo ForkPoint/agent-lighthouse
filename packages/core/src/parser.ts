@@ -4,6 +4,7 @@ import type { AnyNode, Element } from "domhandler";
 import type { PageClassification } from "./types";
 import { hiddenFromReaders } from "./dom-visibility";
 import { flattenStrings } from "./dom-work";
+import { createExplicitLabelLookup } from "./html-labels";
 import { ClassificationConfidence, PageType, PageTypeSource } from "./types";
 
 export function parseHtml(html: string): CheerioAPI {
@@ -525,6 +526,7 @@ export function extractForms($: CheerioAPI): Array<{
     required: boolean;
   }>;
 }> {
+  const labels = createExplicitLabelLookup($);
   const forms: Array<{
     action: string;
     method: string;
@@ -546,13 +548,7 @@ export function extractForms($: CheerioAPI): Array<{
       .find("input, select, textarea")
       .each((_j, inputEl) => {
         const id = $(inputEl).attr("id");
-        let label: string | undefined;
-        if (id) {
-          const labelEl = $(`label[for="${escapeAttrValue(id)}"]`);
-          if (labelEl.length) {
-            label = labelEl.text().trim();
-          }
-        }
+        const label = labels.text(id);
         /* v8 ignore next -- matched form controls always expose `tagName`; the `?? 'input'` guard is unreachable. */
         const tagName = $(inputEl).prop("tagName")?.toLowerCase() ?? "input";
         inputs.push({
