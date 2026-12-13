@@ -114,7 +114,9 @@ function describe(el: Element): string {
 
 /** The chain of ancestors above an element, outermost first. */
 function chainOf($: CheerioAPI, el: Element): string {
-  const parents = ($(el).parents().toArray() as Element[])
+  const parents = $(el)
+    .parents()
+    .toArray()
     .filter((parent) => !["html", "body"].includes(parent.tagName))
     .reverse()
     .map(describe);
@@ -193,7 +195,7 @@ function keySpans(page: PageContext): KeySpan[] {
   const h1 = $("h1").first();
   if (h1.length) push("h1", h1[0] as Element, h1.text());
 
-  for (const heading of $("h2, h3").toArray() as Element[]) {
+  for (const heading of $("h2, h3").toArray()) {
     const following = $(heading).nextUntil("h1, h2, h3").toArray();
     // The needle is matched against extractor output read with `.text()`,
     // which fuses adjacent blocks, so it is built the same way. The quoted
@@ -252,7 +254,7 @@ function clip(text: string, max: number): string {
  */
 function placeOf($: CheerioAPI, el: Element): string {
   let firstId: string | undefined;
-  for (const node of [el, ...($(el).parents().toArray() as Element[])]) {
+  for (const node of [el, ...$(el).parents().toArray()]) {
     const tag = node.tagName;
     if (tag === "main" || tag === "body" || tag === "html") break;
     const id = node.attribs?.["id"];
@@ -345,7 +347,7 @@ function readabilityPlacement(
     cache.set(node, value);
     return value;
   };
-  for (const node of $(el).parents().toArray() as Element[]) {
+  for (const node of $(el).parents().toArray()) {
     if (node.tagName === "html") break;
     if (share(node) >= KEPT_SHARE) return Placement.Cleanup;
   }
@@ -359,7 +361,7 @@ function strippingAncestor(
   readability: boolean,
   pageChars: number,
 ): Element | undefined {
-  for (const node of [el, ...($(el).parents().toArray() as Element[])]) {
+  for (const node of [el, ...$(el).parents().toArray()]) {
     const tag = node.tagName;
     if (readability) {
       if (READABILITY_STRIP_TAGS.has(tag)) return node;

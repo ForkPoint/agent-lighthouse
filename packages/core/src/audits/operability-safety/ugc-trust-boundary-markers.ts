@@ -132,7 +132,7 @@ function boundaryFor(
   const issues: string[] = [];
   let bounded = false;
 
-  for (const node of [el, ...($(el).parents().toArray() as Element[])]) {
+  for (const node of [el, ...$(el).parents().toArray()]) {
     if (node.attribs?.["data-nosnippet"] === undefined) continue;
     if (NOSNIPPET_TAGS.has(node.tagName)) {
       bounded = true;
@@ -143,7 +143,7 @@ function boundaryFor(
     );
   }
 
-  const links = $(el).find("a[href]").toArray() as Element[];
+  const links = $(el).find("a[href]").toArray();
   const marked = links.filter((a) =>
     /\b(ugc|nofollow)\b/i.test(a.attribs?.["rel"] ?? ""),
   );
@@ -174,8 +174,10 @@ function survivingMarkup(
       return "";
     }
   })();
-  const foreignImage = (scope.find("img[src]").toArray() as Element[]).some(
-    (img) => {
+  const foreignImage = scope
+    .find("img[src]")
+    .toArray()
+    .some((img) => {
       const src = img.attribs?.["src"] ?? "";
       if (!/^https?:/i.test(src)) return false;
       try {
@@ -183,8 +185,7 @@ function survivingMarkup(
       } catch {
         return false;
       }
-    },
-  );
+    });
   if (foreignImage) issues.push("a cross-origin image survived");
 
   return issues;
@@ -195,13 +196,16 @@ function regionsOf(page: PageContext): Region[] {
   const $ = page.$;
   const elements = new Set<Element>($(REGION_SELECTORS).toArray() as Element[]);
 
-  const forms = ($("form").toArray() as Element[]).filter((form) => {
-    if (/wp-comments-post\.php/i.test(form.attribs?.["action"] ?? ""))
-      return true;
-    return ($(form).find("textarea[name]").toArray() as Element[]).some(
-      (area) => UGC_FIELD_RE.test(area.attribs?.["name"] ?? ""),
-    );
-  });
+  const forms = $("form")
+    .toArray()
+    .filter((form) => {
+      if (/wp-comments-post\.php/i.test(form.attribs?.["action"] ?? ""))
+        return true;
+      return $(form)
+        .find("textarea[name]")
+        .toArray()
+        .some((area) => UGC_FIELD_RE.test(area.attribs?.["name"] ?? ""));
+    });
   for (const form of forms) elements.add(form);
 
   const regions: Region[] = [];
@@ -226,7 +230,7 @@ function regionsOf(page: PageContext): Region[] {
 
   // A hosted comment system renders its thread after load, so the served DOM
   // carries the embed and nothing to contain.
-  for (const script of $("script[src]").toArray() as Element[]) {
+  for (const script of $("script[src]").toArray()) {
     const src = script.attribs?.["src"] ?? "";
     const vendor = EMBED_VENDORS.find((v) => v.pattern.test(src));
     if (!vendor) continue;

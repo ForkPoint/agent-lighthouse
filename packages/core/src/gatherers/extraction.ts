@@ -157,7 +157,7 @@ export function semanticText(html: string): Extracted {
   const body = bodyNode ? withoutChrome($, bodyNode) : undefined;
 
   let largest: { clone: Cheerio<Element>; text: string } | undefined;
-  for (const el of $("article").toArray() as Element[]) {
+  for (const el of $("article").toArray()) {
     const candidate = withoutChrome($, el);
     if (!largest || candidate.text.length > largest.text.length)
       largest = candidate;
@@ -195,9 +195,7 @@ function density(
 export function densityText(html: string): Extracted {
   if (!html.trim()) return empty("density");
   const $ = parseHtml(html);
-  const candidates = $(
-    "main, article, section, div, td",
-  ).toArray() as Element[];
+  const candidates = $("main, article, section, div, td").toArray();
 
   let best: { el: Element; score: number } | undefined;
   for (const el of candidates) {

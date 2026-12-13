@@ -660,7 +660,6 @@ export function runRule(rule: RuleDef, doc: Document): RuleResult {
     // duplicate-id-after FILTERS; unique-frame-title-after rewrites results in
     // place. Map results back by reference, and drop nodes removed by filtering.
     const kept = new Set(reduced);
-    let ri = 0;
     for (const [i, p] of perNode.entries()) {
       const entry = list[i];
       const raw = checkResultOf(p.byCheck, cid);
@@ -670,7 +669,6 @@ export function runRule(rule: RuleDef, doc: Document): RuleResult {
         raw._removed = true;
       }
     }
-    void ri;
   }
 
   let sawFail = false;
