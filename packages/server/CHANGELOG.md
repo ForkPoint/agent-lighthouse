@@ -1,5 +1,14 @@
 # @forkpoint/agent-lighthouse-server
 
+## 10.9.0
+
+### Patch Changes
+
+- Updated dependencies [d769985]
+- Updated dependencies [31d54f4]
+- Updated dependencies [13e0ac7]
+  - @forkpoint/agent-lighthouse-core@10.9.0
+
 ## 10.8.0
 
 ### Patch Changes

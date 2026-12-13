@@ -1,5 +1,15 @@
 # @forkpoint/agent-lighthouse-website
 
+## 0.0.41
+
+### Patch Changes
+
+- 93735b8: Show how many sampled pages were read beside the overall score in terminal, HTML, Markdown and the report inspector. Older reports still show their recorded scanned page count.
+- Updated dependencies [d769985]
+- Updated dependencies [31d54f4]
+- Updated dependencies [13e0ac7]
+  - @forkpoint/agent-lighthouse-core@10.9.0
+
 ## 0.0.40
 
 ### Patch Changes
