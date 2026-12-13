@@ -67,7 +67,44 @@ describe("NoBrokenLinksAudit", () => {
     expect(probe).toHaveBeenCalledTimes(1);
     expect(probe.mock.calls[0]?.[0].url).toBe("https://example.com/open");
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("5/6");
+    expect(result.message).toContain("Excluded 5");
+  });
+
+  it("fills the sample with distinct permitted links after excluded candidates", async () => {
+    const links = ["private", "open"].flatMap((prefix) =>
+      Array.from(
+        { length: 25 },
+        (_, i) => `<a href="/${prefix}/${i}">More</a>`,
+      ),
+    );
+    const ctx = mockCheckContext(
+      [mockPageContext("https://example.com/", links.join(""))],
+      "User-agent: *\nDisallow: /private",
+    );
+    const probe = vi.fn(fetchStub({}));
+    ctx.fetch = probe;
+    const result = await audit.audit(ctx);
+    expect(probe.mock.calls.map(([r]) => r.url)).toEqual(
+      Array.from({ length: 20 }, (_, i) => `https://example.com/open/${i}`),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("Excluded 25");
+    expect(result.message).toContain("All 20 sampled");
+  });
+
+  it("does not pass a sample when an allowed link redirects to a blocked path", async () => {
+    const ctx = mockCheckContext(
+      [mockPageContext("https://example.com/", twoLinks)],
+      "User-agent: *\nDisallow: /private",
+    );
+    ctx.fetch = async ({ url, allowRedirect }) =>
+      url.endsWith("/a") &&
+      !allowRedirect?.(new URL("https://example.com/private"))
+        ? mockFetchResult("", 0)
+        : mockFetchResult("", 200);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("Incomplete coverage");
   });
 
   it("does not probe links when robots permissions could not be read", async () => {
