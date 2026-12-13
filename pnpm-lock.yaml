@@ -87,6 +87,9 @@ importers:
       '@mozilla/readability':
         specifier: ^0.6.0
         version: 0.6.0
+      acorn:
+        specifier: 8.19.0
+        version: 8.19.0
       ajv:
         specifier: ^8.20.0
         version: 8.20.0

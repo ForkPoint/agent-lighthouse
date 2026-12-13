@@ -6410,9 +6410,19 @@
       "url": "https://webmachinelearning.github.io/webmcp/",
       "publisher": "W3C Web Machine Learning Community Group",
       "type": "spec",
-      "keyFindings": "Checked as an adjacent agent-facing standard: defines in-page tool registration and form-synthesized tools only. No site-navigation manifest, no .well-known or root JSON discovery file of any kind.",
-      "verified": "2026-08-21",
-      "accessed": "2026-08-21"
+      "keyFindings": "Defines ModelContext on Document. registerTool takes a ModelContextTool descriptor and optional registration options. Tool registration and discovery are in-page.",
+      "verified": "2026-12-13",
+      "accessed": "2026-12-13"
+    },
+    {
+      "id": "webmcp-legacy-navigator-draft",
+      "title": "WebMCP February 2026 draft",
+      "url": "https://github.com/webmachinelearning/webmcp/blob/41dd8292ac19db6a43ea58aefc8fcb4662742411/index.bs",
+      "publisher": "W3C Web Machine Learning Community Group",
+      "type": "spec",
+      "keyFindings": "The earlier Navigator.modelContext surface used registerTool with one descriptor and provideContext with an options dictionary containing tool descriptors.",
+      "verified": "2026-12-13",
+      "accessed": "2026-12-13"
     },
     {
       "id": "webstatus-declarative-webmcp",
