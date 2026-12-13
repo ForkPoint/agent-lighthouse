@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/webmcp-registered-tools.t
 slug: webmcp-registered-tools
 evidence_grade: B
 disposition: "kept — manifest check replaced by runtime registered-tools detection 2026-08-22 (Plan 4, Task 16)"
-reviewed: 2026-08-22
+reviewed: 2026-12-13
 recommended_tier: scored
 tier_rationale: "Recommended scored before the Plan 4 rewrite. Ships experimental: WebMCP is an origin-trial feature, and the rewrite left one signal whose consumer is still behind that trial (contradiction sweep Task 10, 2026-08-24)."
 consumers:
@@ -20,6 +20,7 @@ signals:
 sources:
   - iana-well-known-uris
   - webmcp-spec-no-nav
+  - webmcp-legacy-navigator-draft
   - probe-zapier-webmcp-manifest
   - probe-cloudflare-mcp-json
   - freecodecamp-webmcp-zero-adoption
@@ -33,17 +34,19 @@ sources:
 
 # webmcp-registered-tools (`5.20`)
 
-> agent-interfaces · source `webmcp-registered-tools.ts` · evidence grade **B** · tier **experimental** (weight 0) · rewritten from an invented `/.well-known/webmcp` manifest check to runtime `navigator.modelContext` detection — see below
+> agent-interfaces · source `webmcp-registered-tools.ts` · evidence grade **B** · tier **experimental** (weight 0) · rewritten from an invented `/.well-known/webmcp` manifest check to inline registration observation — see below
 
 ## What it checks
 
-WebMCP lets a page register agent-callable tools at runtime through `navigator.modelContext`, which is what Chrome exposes to an in-browser agent and what Google Lighthouse reports as "Registered WebMCP tools". This scanner has no JavaScript runtime, so it reports the registrations visible in the served document and treats silence as unknown rather than as absence.
+The current WebMCP draft exposes `document.modelContext`. An earlier draft used `navigator.modelContext`. The scanner parses served inline JavaScript to find literal names in tool descriptors passed to those interfaces.
 
-A tool name found in an inline `navigator.modelContext` registration passes. A reference to `navigator.modelContext` with no readable tool name warns. No registration in the served document is not applicable, because a tool registered from an external script is invisible here. The audit never fails.
+A literal name found in a supported inline call passes. A reference to either surface with no readable tool name warns. Without either kind of evidence, the audit is not applicable. The audit never fails.
 
 The audit does not read a `/.well-known/webmcp` manifest. The WebMCP specification defines no manifest, so an earlier version's demand for one was dropped. The grade-D evidence below is the record of why.
 
 ## Evidence
+
+The [WebMCP draft specification](https://webmachinelearning.github.io/webmcp/) (verified 2026-12-13) defines `ModelContext` on `Document`. Its `registerTool` method takes a tool descriptor. The [February 2026 draft](https://github.com/webmachinelearning/webmcp/blob/41dd8292ac19db6a43ea58aefc8fcb4662742411/index.bs) (verified 2026-12-13) shows the older `Navigator` surface, including `registerTool` and `provideContext`.
 
 ### Signal: webmcp-well-known-manifest — grade D (agent-action-surfaces)
 
@@ -51,7 +54,7 @@ The audit does not read a `/.well-known/webmcp` manifest. The WebMCP specificati
 
 **Evidence:** The idea is intuitively appealing — WebMCP tools are only visible after page load, so a pre-navigation index would help — and two real deployments exist: zapier.com/.well-known/webmcp (verified 2026-08-20) and cloudflare.com's mcp.json points at a /.well-known/webmcp.json. So the practice is being invented in the wild.
 
-**Counter-evidence:** There is no standard for it and every deployment is a different private schema. The WebMCP spec defines no manifest format at all — tools are registered imperatively in JavaScript, and the declarative HTML-form path in §4.3 is marked 'entirely a TODO'. `webmcp` is not in the IANA Well-Known URIs registry. Zapier's document self-identifies as `"spec": "zapier-webmcp-discovery/1"` — a vendor-versioned format of one — and its own description concedes the tools 'are not HTTP endpoints', so the manifest cannot be acted on remotely; an agent must still navigate to the page. The freeCodeCamp author shipped exactly this manifest on citability.dev and recorded zero agent calls five days later. Auditing for an undefined file with no schema and no consumer would generate advice no one can act on correctly.
+**Counter-evidence:** There is no standard for it and every deployment is a different private schema. The WebMCP spec defines no manifest format at all — tools are registered imperatively in JavaScript, and the declarative HTML-form path in §4.3 was marked 'entirely a TODO' at the August review. `webmcp` is not in the IANA Well-Known URIs registry. Zapier's document self-identifies as `"spec": "zapier-webmcp-discovery/1"` — a vendor-versioned format of one — and its own description concedes the tools 'are not HTTP endpoints', so the manifest cannot be acted on remotely; an agent must still navigate to the page. The freeCodeCamp author shipped exactly this manifest on citability.dev and recorded zero agent calls five days later. Auditing for an undefined file with no schema and no consumer would generate advice no one can act on correctly.
 
 ### Signal: agent-surface-soft-404-validation — grade A (agent-action-surfaces)
 
@@ -66,12 +69,17 @@ The audit does not read a `/.well-known/webmcp` manifest. The WebMCP specificati
 - The audit does not read `/.well-known/webmcp`. The manifest has no spec, and the path is not in the orchestrator's `rootFilePaths`.
 - Neither signal in `## Evidence` grades this mechanism. The grade-D manifest signal was dropped with the manifest check. The grade-A soft-404 rule has no well-known path to apply to here; `openapi-exists` applies it.
 - The B rests on Google Lighthouse 13.3+, which reports "Registered WebMCP tools" from a live browser. The tier is `experimental` because this scanner has no JavaScript runtime.
-- `navigator.modelContext` must appear in an inline script before anything is reported.
-- Tool names come from `registerTool("name", …)` and from a `name:` key inside the arguments of `registerTool`, `registerTools` or `provideContext`, found by a paren-depth walk. Names are deduplicated across pages.
+- The parser recognizes direct calls, including the `window`, `globalThis` and `self` forms, optional chaining and literal bracket notation.
+- Names come from the descriptor passed as the first argument of `registerTool` or from direct entries in the `tools` array passed to legacy `navigator.modelContext.provideContext`. Names are deduplicated across pages. Comments, strings containing sample code, nested properties and additional call arguments supply no names.
+- Classic and module scripts are parsed without execution. JSON and other script data blocks are skipped. The parser reads up to 128 Ki UTF-16 code units per candidate script and up to 512 Ki per page. Scripts that do not parse supply no evidence.
 - External scripts are not fetched. A tool registered from a bundle is invisible, so silence is `na`, not absence.
 - A site whose only WebMCP markup is `<form toolname>` is `na`. `webmcp-declarative-forms` owns that path.
 - The audit never fails.
 
+## Limits
+
+The audit observes source syntax. It cannot confirm which branch runs, whether a name resolves to the browser's global, whether a descriptor is valid or whether a browser registers the tool. Aliased contexts and dynamic names may be invisible. External code and older API compatibility need browser verification.
+
 ## Deferred
 
-- With a headless-browser gatherer, read `navigator.modelContext.getTools()` after load, collapse the `warn` and `na` branches, and re-examine the tier.
+- With a headless-browser gatherer, read the browser's supported `modelContext.getTools()` after load, collapse the `warn` and `na` branches, and re-examine the tier.

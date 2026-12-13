@@ -21,93 +21,370 @@ const script = (js: string) => `<script>${js}</script>`;
 
 describe("WebmcpRegisteredToolsAudit", () => {
   const audit = new WebmcpRegisteredToolsAudit();
+  it("attributes a pass to the page with a named registration", () => {
+    const registrationUrl = "https://example.com/shop";
+    const result = audit.audit(
+      mockCheckContext([
+        page(script("if (document.modelContext) init();")),
+        page(
+          script('document.modelContext.registerTool({ name: "search" });'),
+          registrationUrl,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.pageUrl).toBe(registrationUrl);
+  });
 
   it("returns na on an empty site", async () => {
     await expectNotApplicableOnEmpty(audit);
   });
 
-  describe("imperative registration detection", () => {
-    it("passes on a registerTool call and names the tool", () => {
-      const result = audit.audit(
-        mockCheckContext([
-          page(
-            script(`navigator.modelContext.registerTool({
+  describe.each(["document", "navigator"])(
+    "imperative registration through %s",
+    (receiver) => {
+      it("passes on a registerTool call and names the tool", () => {
+        const result = audit.audit(
+          mockCheckContext([
+            page(
+              script(`${receiver}.modelContext.registerTool({
               name: "search_products",
               description: "Search the catalog",
               inputSchema: { type: "object" },
             });`),
+            ),
+          ]),
+        );
+        expect(result.status).toBe(CheckStatus.Pass);
+        expect(result.found).toContain("search_products");
+      });
+
+      it("warns when a registerTool call lacks a descriptor", () => {
+        const result = audit.audit(
+          mockCheckContext([
+            page(
+              script(`${receiver}.modelContext.registerTool("get_status", fn)`),
+            ),
+          ]),
+        );
+        expect(result.status).toBe(CheckStatus.Warn);
+      });
+
+      it("deduplicates a tool registered on more than one page", () => {
+        const js = script(
+          `${receiver}.modelContext.registerTool({ name: "search" });`,
+        );
+        const result = audit.audit(
+          mockCheckContext([page(js), page(js, "https://example.com/shop")]),
+        );
+        expect(result.status).toBe(CheckStatus.Pass);
+        expect(result.found).toContain("1 tool");
+      });
+
+      it("warns when the API is referenced but no tool name is observable", () => {
+        const result = audit.audit(
+          mockCheckContext([
+            page(script(`if (${receiver}.modelContext) { init(); }`)),
+          ]),
+        );
+        expect(result.status).toBe(CheckStatus.Warn);
+        expect(result.message).toContain("modelContext");
+      });
+
+      it("ignores a script that never touches the WebMCP context", () => {
+        const result = audit.audit(
+          mockCheckContext([
+            page(script('window.registerTool({ name: "not_webmcp" });')),
+          ]),
+        );
+        expect(result.status).toBe(CheckStatus.NotApplicable);
+      });
+
+      it("does not read external script bodies it never fetched", () => {
+        const result = audit.audit(
+          mockCheckContext([page('<script src="/bundle.js"></script>')]),
+        );
+        expect(result.status).toBe(CheckStatus.NotApplicable);
+        expect(result.message).toContain("cannot execute");
+      });
+    },
+  );
+
+  it("reads direct descriptors from legacy navigator.modelContext.provideContext", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(`navigator.modelContext.provideContext({
+            "tools": [
+              { "name": 'add_to_cart', description: 'Add an item' },
+              { name: 'checkout', description: 'Check out' },
+              { inputSchema: { name: "schema_only" } },
+              dynamicTool,
+            ],
+            other: { name: "not_a_tool" }
+          });`),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "2 tools named in inline WebMCP registrations: add_to_cart, checkout",
+    );
+  });
+
+  it.each([
+    'document.modelContext.provideContext({tools:[{name:"legacy_only"}]})',
+    'document.modelContext.registerTools([{name:"unknown_method"}])',
+    'navigator.modelContext.registerTools([{name:"unknown_method"}])',
+  ])(
+    "warns on a registration form outside the documented API (%s)",
+    (source) => {
+      const result = audit.audit(mockCheckContext([page(script(source))]));
+      expect(result.status).toBe(CheckStatus.Warn);
+    },
+  );
+
+  it.each([
+    "mydocument.modelContext",
+    "$document.modelContext",
+    "примерdocument.modelContext",
+    "application. document.modelContext",
+    "application.window.document.modelContext",
+    "document.modelContextFactory",
+  ])("ignores an unrelated receiver: %s", (receiver) => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(script(`${receiver}.registerTool({ name: "other" });`)),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not credit unrelated registration calls alongside a feature probe", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(`
+            if (document.modelContext) {
+              registry.registerTool({ name: "unrelated_object" });
+              registerTool("unrelated_string", handler);
+            }
+          `),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("reads a global-qualified, optional-chained registration", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(
+            'globalThis.document?.modelContext?.registerTool?.({ name: "owned" });',
           ),
-        ]),
-      );
-      expect(result.status).toBe(CheckStatus.Pass);
-      expect(result.found).toContain("search_products");
-    });
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("owned");
+  });
 
-    it("reads tools out of a provideContext call", () => {
-      const result = audit.audit(
-        mockCheckContext([
-          page(
-            script(`navigator.modelContext.provideContext({
-              tools: [
-                { name: 'add_to_cart', description: 'Add an item' },
-                { name: 'checkout', description: 'Check out' },
-              ],
-            });`),
+  it.each([
+    '// document.modelContext.registerTool({name: "comment"})',
+    '/* document.modelContext.registerTool({name: "comment"}) */',
+    "const example = 'document.modelContext.registerTool({name:\"quoted\"})';",
+    'const template = `document.modelContext.registerTool({name:"template"})`;',
+    'const pattern = /document.modelContext.registerTool({name:"regex"})/;',
+    'document.modelContext.registerTool({name: "unfinished"',
+    'document.modelContext.registerTool({name: "closed"}); const broken =',
+  ])("ignores examples and malformed JavaScript (%s)", (source) => {
+    const result = audit.audit(mockCheckContext([page(script(source))]));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it.each([
+    "application/json",
+    "application/ld+json",
+    "importmap",
+    "text/plain",
+  ])("ignores modelContext source in %s data blocks", (type) => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          `<script type="${type}">document.modelContext.registerTool({name:"inert"})</script>`,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("observes quoted descriptor keys without reading callbacks or schema properties", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(`document.modelContext.registerTool({
+            description: "Search the catalog )",
+            "name": "tool_search",
+            inputSchema: { name: "schema_only" },
+            execute() { return { name: "callback_only" }; },
+          }, { name: "options_only" });`),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "1 tool named in inline WebMCP registrations: tool_search",
+    );
+  });
+
+  it("warns when only a nested callback or schema names a tool", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(`document.modelContext.registerTool({
+            inputSchema: { name: "schema_only" },
+            execute() { return { name: "callback_only" }; },
+          });`),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("reads minified module scripts with optional calls and comments", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          '<script type="module">import "/module.js";self?.document?.modelContext/*feature*/?.registerTool?.({"name":"module_tool"});</script>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("module_tool");
+  });
+
+  it("reads a grouped optional member called with a descriptor", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(
+            '(document.modelContext?.registerTool)?.({name:"grouped_call"});',
           ),
-        ]),
-      );
-      expect(result.status).toBe(CheckStatus.Pass);
-      expect(result.found).toContain("add_to_cart");
-      expect(result.found).toContain("checkout");
-    });
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("grouped_call");
+  });
 
-    it("accepts a bare string first argument to registerTool", () => {
+  it("ignores an inline script in an inert template", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          '<template><script>document.modelContext.registerTool({name:"inert"});</script></template>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("reads literal bracket notation and decodes string escapes", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(
+            String.raw`window["document"]["modelContext"]["registerTool"]({["name"]:` +
+              "`static\\u005fbrackets`});",
+          ),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("static_brackets");
+  });
+
+  it.each([
+    '{name: "old", name: dynamic}',
+    '{name: "old", ...override}',
+    '{name: "old", [computed]: "maybe"}',
+    "{name: `dynamic_${suffix}`}",
+  ])(
+    "warns when the final descriptor name cannot be read statically (%s)",
+    (descriptor) => {
       const result = audit.audit(
         mockCheckContext([
-          page(script(`navigator.modelContext.registerTool("get_status", fn)`)),
-        ]),
-      );
-      expect(result.status).toBe(CheckStatus.Pass);
-      expect(result.found).toContain("get_status");
-    });
-
-    it("deduplicates a tool registered on more than one page", () => {
-      const js = script(
-        'navigator.modelContext.registerTool({ name: "search" });',
-      );
-      const result = audit.audit(
-        mockCheckContext([page(js), page(js, "https://example.com/shop")]),
-      );
-      expect(result.status).toBe(CheckStatus.Pass);
-      expect(result.found).toContain("1 tool");
-    });
-
-    it("warns when the API is referenced but no tool name is observable", () => {
-      const result = audit.audit(
-        mockCheckContext([
-          page(script("if (navigator.modelContext) { init(); }")),
+          page(script(`document.modelContext.registerTool(${descriptor});`)),
         ]),
       );
       expect(result.status).toBe(CheckStatus.Warn);
-      expect(result.message).toContain("navigator.modelContext");
-    });
+    },
+  );
 
-    it("ignores a script that never touches navigator.modelContext", () => {
-      const result = audit.audit(
-        mockCheckContext([
-          page(script('window.registerTool({ name: "not_webmcp" });')),
-        ]),
-      );
-      expect(result.status).toBe(CheckStatus.NotApplicable);
-    });
+  it("reads the final name after a spread or an earlier name", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(
+            'document.modelContext.registerTool({name: "old", ...shared, "name": "new"});',
+          ),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "1 tool named in inline WebMCP registrations: new",
+    );
+  });
 
-    it("does not read external script bodies it never fetched", () => {
-      const result = audit.audit(
-        mockCheckContext([page('<script src="/bundle.js"></script>')]),
-      );
-      expect(result.status).toBe(CheckStatus.NotApplicable);
-      expect(result.message).toContain("cannot execute");
-    });
+  it("skips oversized and excessively nested scripts without hiding later evidence", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(
+            `/*${"x".repeat(128 * 1024)}*/ document.modelContext.registerTool({name:"oversized"});`,
+          ) +
+            script(
+              `${"(".repeat(10_000)}document.modelContext.registerTool({name:"nested"})${")".repeat(10_000)}`,
+            ) +
+            script('document.modelContext.registerTool({name:"observed"});'),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "1 tool named in inline WebMCP registrations: observed",
+    );
+  });
+
+  it("keeps warning attribution on the first real reference", () => {
+    const referencePageUrl = "https://example.com/feature";
+    const result = audit.audit(
+      mockCheckContext([
+        page(script('// document.modelContext.registerTool({name:"example"})')),
+        page(script("if (document.modelContext) init();"), referencePageUrl),
+        page(
+          script("document.modelContext.getTools();"),
+          "https://example.com/other",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.pageUrl).toBe(referencePageUrl);
+  });
+
+  it("deduplicates a tool observed through current and legacy contexts", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(script('document.modelContext.registerTool({ name: "search" });')),
+        page(
+          script('navigator.modelContext.registerTool({ name: "search" });'),
+          "https://example.com/shop",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("1 tool");
   });
 
   describe("non-double-counting with webmcp-declarative-forms", () => {
