@@ -12,6 +12,8 @@ import {
   AuditTier,
   CheckPriority,
   CheckStatus,
+  CoverageProvenance,
+  EvidenceGrade,
   EvidenceKey,
   NoticeKind,
   PageType,
@@ -398,6 +400,61 @@ describe("buildReportView", () => {
     );
     expect(v.topFixes.map((c) => c.id)).toEqual(["norm-fail"]);
     expect(v.topPasses.map((c) => c.id)).toEqual(["norm-pass"]);
+  });
+
+  it("ranks ties by verdict and available evidence without changing the report", () => {
+    const scoped = {
+      provenance: CoverageProvenance.All,
+      selectedUrls: [],
+      inputUrls: [],
+      unreadUrls: [],
+    };
+    const r = report([
+      cat({
+        id: "agent-interfaces",
+        checks: [
+          check({
+            id: "warning",
+            status: CheckStatus.Warn,
+            coverage: scoped,
+            evidenceGrade: EvidenceGrade.A,
+          }),
+          check({
+            id: "partial",
+            status: CheckStatus.Fail,
+            coverage: { ...scoped, unsentUrls: ["https://example.com/held"] },
+            evidenceGrade: EvidenceGrade.A,
+          }),
+          check({
+            id: "recorded-b",
+            status: CheckStatus.Fail,
+            coverage: scoped,
+            evidenceGrade: EvidenceGrade.B,
+          }),
+          check({
+            id: "recorded-a",
+            status: CheckStatus.Fail,
+            coverage: scoped,
+            evidenceGrade: EvidenceGrade.A,
+          }),
+          check({ id: "legacy", status: CheckStatus.Fail }),
+          check({
+            id: "experimental",
+            status: CheckStatus.Fail,
+            tier: AuditTier.Experimental,
+          }),
+        ],
+      }),
+    ]);
+    const original = structuredClone(r);
+    expect(buildReportView(r).topFixes.map((c) => c.id)).toEqual([
+      "recorded-a",
+      "recorded-b",
+      "legacy",
+      "partial",
+      "warning",
+    ]);
+    expect(r).toEqual(original);
   });
 
   it("honours topN for topFixes / topPasses", () => {

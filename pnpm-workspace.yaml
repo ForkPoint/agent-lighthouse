@@ -14,10 +14,22 @@ overrides:
   "undici@>=7.0.0 <7.30.1": "7.30.1"
   "ip-address@<10.7.4": "10.7.4"
   "fast-uri@>=3.0.0 <3.1.9": "3.1.9"
-  "hono@<4.13.11": "4.13.11"
+  "hono@<4.13.16": "4.13.16"
+  "@hono/node-server@>=2.0.0 <2.1.6": "2.1.6"
+  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
+  "css-what@<8.1.0": "8.1.0"
+  # The bounded tree adapter and ordinary Cheerio trees must share node classes.
+  "domhandler@>=5.0.0 <6.0.0": "6.0.1"
   "devalue@<5.9.3": "5.9.3"
   "proxy-addr@<2.0.8": "2.0.8"
   "qs@<6.16.0": "6.16.0"
   "js-yaml@>=4.0.0 <4.3.2": "4.3.2"
   "smol-toml@<1.9.0": "1.9.0"
   "source-map-js@<1.2.2": "1.2.2"
+
+# Astro's WASM bridge uses @emnapi/core 1.11.3. Keep its peer runtime
+# separate from the optional resolver binding that loads the 2.x beta.
+packageExtensions:
+  "@astrojs/astro2tsx@0.1.3":
+    dependencies:
+      "@emnapi/runtime": "1.11.3"

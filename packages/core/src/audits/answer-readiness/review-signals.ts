@@ -3,13 +3,13 @@ import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext, PageContext } from "#core/check-context";
 import { flattenJsonLd } from "#core/parser";
+import { hiddenFromReaders, readerText } from "#core/dom-visibility";
 import {
   AuditTier,
   CheckPriority,
   EvidenceGrade,
   EvidenceKey,
   FixEffort,
-  PageType,
   ScoreDisplayMode,
 } from "#core/types";
 
@@ -39,17 +39,17 @@ function statesZeroReviews(record: Record<string, unknown>): boolean {
   return false;
 }
 
-/**
- * Page text with script/style noise stripped, collapsed to single spaces.
- *
- * The "N reviews" test ran against raw `body.text()`, so an inline JSON payload
- * carrying `"1234 reviews"` counted as visible review UI. Sibling audits in
- * this category already clone-and-strip; this one now does too.
- */
-function readableText(page: PageContext): string {
-  const body = page.$("body").clone();
-  body.find("script, style, noscript, template").remove();
-  return body.text().replace(/\s+/g, " ").trim();
+function showsReviewCount(page: PageContext): boolean {
+  // Match a readable count label. A number mentioned in surrounding prose
+  // or delivered only in inline JSON is not evidence of a review interface.
+  return page
+    .$("p, a, button, span, [role=status]")
+    .toArray()
+    .some((el) => {
+      const text = readerText(page.$, el).replace(/\s+/g, " ").trim();
+      const match = /^(\d[\d,]*)\s+reviews?(?: from .+)?$/i.exec(text);
+      return match !== null && Number(match[1]!.replaceAll(",", "")) > 0;
+    });
 }
 
 /**
@@ -195,12 +195,15 @@ function countQuotations(p: PageContext): {
     within
       .find(selector)
       .toArray()
-      .some((el) => $(el).text().trim() !== "");
+      .some((el) => readerText($, el).trim() !== "");
 
   $("blockquote").each((_, el) => {
+    if (hiddenFromReaders($, el)) return;
     const quote = $(el);
-    // An empty <blockquote> is a spacer or a lazy-loading placeholder, not a quote.
-    if (!quote.text().trim()) return;
+    // Attribution alone may be the only text in a placeholder quote.
+    const body = quote.clone();
+    body.find("cite, footer").remove();
+    if (!readerText($, body[0]!).trim()) return;
 
     const figure = quote.parent().is("figure") ? quote.parent() : undefined;
     const hasAttribution =
@@ -238,11 +241,10 @@ export class ReviewSignalsAudit extends Audit {
       EvidenceKey.RenderedBody,
       EvidenceKey.SampleAdequate,
     ],
-    applicablePageTypes: [PageType.Homepage, PageType.Product],
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        'AI generative engines use reviews and testimonials as social proof when recommending your product or service. Without machine-readable review signals, agents have no evidence to cite when users ask "is this product any good?".',
+        "Machine-readable review data can support eligible review-rich results. Attributed quotations identify the source of a testimonial.",
       fix: "Add Review or AggregateRating JSON-LD schema, and attribute testimonial quotes with <blockquote> plus <cite>, <footer> or a <figcaption> — an unattributed pull-quote is decoration, not social proof.",
       code: '<blockquote cite="https://example.com/review">\n  <p>"Great product -- reduced our deployment time by 50%."</p>\n  <footer>- <cite>Jane Smith, CEO at Company</cite></footer>\n</blockquote>',
       effort: FixEffort.Moderate,
@@ -253,7 +255,7 @@ export class ReviewSignalsAudit extends Audit {
 
   audit(ctx: CheckContext): AuditResult {
     const expected =
-      "On a homepage or product page: JSON-LD Review/AggregateRating carrying a rating or a non-zero review count, or a <blockquote> quotation with attribution";
+      "Review or rating structured data with values, or a quotation with attribution, when those signals exist on the sampled pages";
 
     if (ctx.pages.length === 0) {
       return this.notApplicable(
@@ -262,15 +264,6 @@ export class ReviewSignalsAudit extends Audit {
         "No pages scanned",
       );
     }
-
-    // The review-vocabulary evidence is commerce-scoped: Google's review rich
-    // results are entity markup and OpenAI's review_count/star_rating are
-    // product-feed fields. A blog post's star-rating div or an inline JSON
-    // payload reading "1,234 reviews" is not evidence about either. The
-    // quotation branch is deliberately not scoped this way — its GEO
-    // measurement is about generative-answer citation on content generally, so
-    // confining it to commerce pages would narrow past its own evidence.
-    const commerce = ctx.pages;
 
     // Machine-readable social proof: what an agent consumer can actually read.
     const strong: string[] = [];
@@ -300,7 +293,7 @@ export class ReviewSignalsAudit extends Audit {
       unattributed += quotes.unattributed;
     }
 
-    for (const p of commerce) {
+    for (const p of ctx.pages) {
       const reviewNodes = findReviewNodes(p.jsonLd);
       if (reviewNodes.length > 0)
         noteStrong(`JSON-LD ${reviewNodes.join(", ")}`, p.url);
@@ -315,12 +308,15 @@ export class ReviewSignalsAudit extends Audit {
           '[class*="yotpo"],[class*="okendo"],[class*="jdgm"],[class*="judgeme"],[class*="loox"],[class*="stamped"],[class*="star-rating"]',
         )
         .toArray()
-        .filter(
-          (el) => p.$(el).text().trim() !== "" || p.$(el).children().length > 0,
+        .some(
+          (el) =>
+            !hiddenFromReaders(p.$, el) &&
+            (readerText(p.$, el).trim() !== "" ||
+              (p.$(el).attr("aria-label") ?? "").trim() !== ""),
         );
-      if (widget.length > 0) {
+      if (widget) {
         noteWeak("review widget markup", p.url);
-      } else if (/\b\d[\d,]*\s+reviews?\b/i.test(readableText(p))) {
+      } else if (showsReviewCount(p)) {
         noteWeak('"N reviews" text', p.url);
       }
     }
@@ -341,32 +337,25 @@ export class ReviewSignalsAudit extends Audit {
 
     if (weak.length > 0) {
       return this.warn(
-        `Review signals found but not machine-readable: ${weak.join("; ")}.`,
+        `Review UI found without review structured data: ${weak.join("; ")}.`,
         expected,
         [...weak, pullQuotes].filter(Boolean).join("; "),
         {
           priority: CheckPriority.Medium,
           description:
-            "The page shows review UI, but nothing an agent can read: client-injected widget markup or a visible review count. Add Review/AggregateRating structured data server-side, and attribute testimonial quotes with <cite>, <footer> or a <figcaption>.",
+            "The sampled page shows review UI. If this page qualifies for review-rich results, add structured data that matches the real reviews shown on the page.",
           code: '<script type="application/ld+json">\n{"@context":"https://schema.org","@type":"Product","aggregateRating":{"@type":"AggregateRating","ratingValue":"4.5","reviewCount":"120"}}\n</script>',
         },
         weakUrl,
       );
     }
 
-    return this.fail(
+    return this.notApplicable(
       pullQuotes
-        ? "No review or testimonial signals found. Attribution is what separates a testimonial from decoration."
-        : "No review or testimonial signals found.",
+        ? "Unattributed quotations were found on the sampled pages. No review or rating was detected."
+        : "No review or testimonial signals were found on the sampled pages.",
       expected,
       pullQuotes ? `${pullQuotes}, no attribution` : "Not found",
-      {
-        priority: CheckPriority.Medium,
-        description:
-          'AI generative engines use reviews and testimonials as social proof when recommending your product or service. Attributed quotations and Review/AggregateRating schema make social proof machine-readable, giving agents concrete evidence to cite when users ask "is X any good?".',
-        code: '<blockquote cite="https://example.com/review">\n  <p>"Great product — reduced our deployment time by 50%."</p>\n  <footer>- <cite>Jane Smith, CEO at Company</cite></footer>\n</blockquote>',
-      },
-      (commerce[0] ?? ctx.pages[0])!.url,
     );
   }
 }

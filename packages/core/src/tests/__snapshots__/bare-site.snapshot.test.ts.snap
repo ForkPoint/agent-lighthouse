@@ -1,10 +1,8 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`a bare but real site > is told this, and only this 1`] = `
-"fail 0   agent-interfaces/ai-catalog-exists
-fail 0   answer-readiness/author-page
+"fail 0   answer-readiness/author-page
 fail 0   answer-readiness/author-same-as
-fail 0   answer-readiness/faq-sections
 fail 0   answer-readiness/named-author
 fail 0   answer-readiness/question-headings
 fail 0   operability-safety/contact-form
@@ -13,7 +11,6 @@ fail 0.6 answer-readiness/last-modified-schema
 fail 0.6 answer-readiness/meta-description
 fail 0.6 answer-readiness/og-type
 fail 0.6 answer-readiness/publication-date
-fail 0.6 answer-readiness/review-signals
 fail 0.6 answer-readiness/specific-numbers
 fail 0.6 answer-readiness/trust-signals
 fail 0.6 content-extraction/content-depth
@@ -40,6 +37,7 @@ na   0   access-crawl-control/content-signals
 na   0   access-crawl-control/crawl-delay
 na   0   access-crawl-control/tdm-rep
 na   0   agent-interfaces/agents-json
+na   0   agent-interfaces/ai-catalog-exists
 na   0   agent-interfaces/ai-plugin-json
 na   0   agent-interfaces/cors-api-routes
 na   0   agent-interfaces/mcp-discovery
@@ -53,6 +51,7 @@ na   0   answer-readiness/about-credentials
 na   0   answer-readiness/comparison-tables
 na   0   answer-readiness/direct-definitions
 na   0   answer-readiness/external-citations
+na   0   answer-readiness/faq-sections
 na   0   answer-readiness/meta-author
 na   0   answer-readiness/unique-data
 na   0   answer-readiness/unique-meta
@@ -102,6 +101,7 @@ na   0.6 agentic-commerce/buyable-variant-resolution
 na   0.6 agentic-commerce/cart-handoff-reachability
 na   0.6 agentic-commerce/ucp-profile
 na   0.6 answer-readiness/chunk-boundary-referent-integrity
+na   0.6 answer-readiness/review-signals
 na   0.6 answer-readiness/section-split-risk-profile
 na   0.6 answer-readiness/site-wide-passage-uniqueness-ratio
 na   0.6 answer-readiness/table-markdown-round-trip-loss
@@ -193,18 +193,18 @@ na   1   structured-data/local-business-schema
 na   1   structured-data/review-schema
 pass 0   answer-readiness/descriptive-urls
 pass 0   answer-readiness/first-paragraph-answers
+pass 0   content-extraction/extraction-determinism
 pass 0   content-extraction/figure-figcaption
+pass 0   content-extraction/token-ratio
 pass 0.6 access-crawl-control/https-enabled
 pass 0.6 answer-readiness/content-without-clickthrough
 pass 0.6 answer-readiness/extractor-survival-recall
 pass 0.6 content-extraction/data-tables
-pass 0.6 content-extraction/extraction-determinism
 pass 0.6 content-extraction/fake-headings
 pass 0.6 content-extraction/preamble-tax
 pass 0.6 content-extraction/server-rendered
 pass 0.6 content-extraction/server-responsiveness
 pass 0.6 content-extraction/single-h1
-pass 0.6 content-extraction/token-ratio
 pass 0.6 operability-safety/third-party-dom-write-blast-radius
 pass 0.6 operability-safety/unicode-covert-channel-scan
 pass 0.6 operability-safety/unsafe-agent-triggerable-affordances

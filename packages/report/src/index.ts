@@ -31,6 +31,13 @@ export type {
 } from "./page-scope";
 
 export { formatBrowserAssessment } from "./browser-assessment";
+export {
+  describeScanAccess,
+  evidenceLimitLines,
+  FIX_ORDER_NOTE,
+  prioritizedActions,
+  sampleCoverageLines,
+} from "./findings";
 
 export {
   NOTICE_LABELS,

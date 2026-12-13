@@ -655,12 +655,13 @@ describe("agent-interfaces/ai-catalog-exists", () => {
     expect(result.message).toContain(cause);
   });
 
-  it("still fails when both paths answer 404", async () => {
+  it("reports optional absence when both catalog paths answer 404", async () => {
     const { ctx, fetcher } = liveContext(() => ({ status: 404 }), HOME_PAGE);
     await readRootFiles(ctx, fetcher, CATALOG_PATHS);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("HTTP 404");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("No optional AI catalog");
+    expect(result.found).toContain("HTTP 404");
   });
 
   it("names a transport failure on one path", async () => {

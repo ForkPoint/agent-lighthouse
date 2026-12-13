@@ -6,6 +6,7 @@ import type {
 } from "@forkpoint/agent-lighthouse-core";
 import { generateMarkdownSummary } from "./markdown-generator";
 import {
+  AttemptOutcome,
   AuditTier,
   CheckPriority,
   CheckStatus,
@@ -17,6 +18,7 @@ import {
   ScoreDisplayMode,
   ScoreTier,
   TAG_SCAN_ERROR,
+  WafProvider,
 } from "@forkpoint/agent-lighthouse-core";
 
 function check(over: Partial<CheckResult> = {}): CheckResult {
@@ -67,6 +69,52 @@ function report(categories: CategoryResult[]): ScanReport {
 }
 
 describe("generateMarkdownSummary", () => {
+  it("renders distinct access, sample, and action rows", () => {
+    const r = report([
+      cat({
+        id: "agent-interfaces",
+        checks: [
+          check({
+            id: "scan-error",
+            status: CheckStatus.NotApplicable,
+            tags: [TAG_SCAN_ERROR],
+            fix: "No pseudo-fix.",
+          }),
+          check({
+            id: "warning",
+            status: CheckStatus.Warn,
+            title: "Warning",
+            fix: "Review the warning.",
+          }),
+        ],
+      }),
+    ]);
+    r.wafProtection = {
+      isBlocked: true,
+      provider: WafProvider.ConnectionDrop,
+      statusCode: 0,
+      name: "Connection drop",
+      reason: "Timed out before a response",
+    };
+    r.pageAttempts = [
+      {
+        url: r.url,
+        status: 0,
+        outcome: AttemptOutcome.Unread,
+        source: PageTypeSource.Detected,
+        pageType: PageType.Homepage,
+      },
+    ];
+    const md = generateMarkdownSummary(r);
+    expect(md).toContain("**Homepage response unavailable**");
+    expect(md).toContain("0 of 1 sampled page read");
+    expect(md).toContain("1 audit was not assessed because of scanner errors.");
+    expect(md).toContain("#### Prioritized actions");
+    expect(md).toContain("warning to review");
+    expect(md).toContain("Review the warning.");
+    expect(md).not.toContain("No pseudo-fix.");
+  });
+
   it.each([
     [0, "🔴"],
     [49, "🔴"],
@@ -123,10 +171,10 @@ describe("generateMarkdownSummary", () => {
         },
       });
       expect(md).toContain(
-        `**${count} audit${count === 1 ? "" : "s"} not assessed:**`,
+        `${count} ${count === 1 ? "audit was" : "audits were"} not assessed because the scan lacked evidence.`,
       );
       expect(md).toContain(
-        "this scan did not obtain the evidence they need. The homepage answered HTTP 403.",
+        "the scan lacked evidence. The homepage answered HTTP 403.",
       );
     },
   );
@@ -146,7 +194,7 @@ describe("generateMarkdownSummary", () => {
       ]),
     );
     expect(md).toContain(
-      "**1 audit not assessed:** this scan did not obtain the evidence they need.\n",
+      "1 audit was not assessed because the scan lacked evidence.\n",
     );
     expect(md).not.toContain("undefined");
   });

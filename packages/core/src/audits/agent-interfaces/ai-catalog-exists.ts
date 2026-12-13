@@ -95,7 +95,7 @@ export class AiCatalogExistsAudit extends Audit {
     title: "AI Catalog exists",
     failureTitle: "AI Catalog exists",
     description:
-      "The AI catalog is the ARD discovery manifest that tells AI agents which MCP servers, agent cards, skills and API descriptions your site offers. Hugging Face's hf-discover resolves it at /.well-known/ai-catalog.json and reads its entries; without it, agents must probe endpoints to work out what your site can do.",
+      "Checks the two well-known paths for an optional AI Catalog or Agent Resource Discovery manifest. Hugging Face's hf-discover reads entries from /.well-known/ai-catalog.json.",
     scoreDisplayMode: ScoreDisplayMode.Informative,
     weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     evidenceGrade: EvidenceGrade.C,
@@ -110,7 +110,7 @@ export class AiCatalogExistsAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "Without an AI catalog, agents must probe multiple endpoints to discover your services. This wastes time, increases error rates, and often results in agents skipping your site entirely in favor of competitors with a machine-readable capability manifest.",
+        "A catalog can help clients that support it discover your published agent interfaces.",
       fix: "Serve the manifest at /.well-known/ard.json (the ARD v0.91 path) and at /.well-known/ai-catalog.json (the path hf-discover and the MCP Server Card extension read). ARD requires an entries array where each entry has an identifier, displayName, type and either a url or inline data; a host object naming your site and a specVersion are recommended. Optionally advertise it with a <link> element or HTTP Link header, but serve it at a well-known path, which is the only location a documented consumer resolves.",
       code: SAMPLE,
       effort: FixEffort.Easy,
@@ -155,6 +155,14 @@ export class AiCatalogExistsAudit extends Audit {
           `${read.found}; advertised at ${ad.href}`,
           this.recommendation(),
           ad.pageUrl,
+        );
+      }
+
+      if (read.reason === "absent") {
+        return this.notApplicable(
+          "No optional AI catalog was found at the well-known paths.",
+          EXPECTED,
+          read.found,
         );
       }
 

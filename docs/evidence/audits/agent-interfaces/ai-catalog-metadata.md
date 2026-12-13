@@ -46,7 +46,7 @@ Complete metadata helps AI agents understand who owns the service, when it was l
 
 - The manifest comes from the shared `_ard.ts` reader: `/.well-known/ard.json` or `/.well-known/ai-catalog.json`, with only `entries` required (ARD v0.91 — https://github.com/ards-project/ard-spec/blob/main/spec/ard.md, verified 2026-10-18). A manifest with no `host` object is graded on its entries alone; the `host.displayName` warning fires only when a `host` object is present but unnamed. Before 2026-10-18 a manifest without `host` or `specVersion` was rejected upstream and this audit returned `notApplicable`.
 
-- No manifest, or a manifest with no entries, is `na`. `ai-catalog-exists` already scores the absence.
+- No manifest, or a manifest with no entries, is `na`. The catalog is optional. `ai-catalog-exists` reports its presence and any problems found at the well-known paths.
 - Blank strings and empty arrays do not count as metadata.
 - `updatedAt` is read per entry. `trustManifest` is read on the host or on any entry. A root-level copy of either is ignored. Both are bonuses and never gate the result.
 - `host.identifier` is reported, not required. ARD §4.3 makes only `displayName` mandatory.

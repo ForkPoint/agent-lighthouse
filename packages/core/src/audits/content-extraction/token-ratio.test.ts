@@ -8,7 +8,7 @@ import {
   mockPageContext,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
-import { CheckPriority, CheckStatus } from "#core/types";
+import { AuditTier, CheckStatus } from "#core/types";
 
 describe("TokenRatioAudit", () => {
   const audit = new TokenRatioAudit();
@@ -24,7 +24,7 @@ describe("TokenRatioAudit", () => {
     expect(result.displayValue).toContain("%");
   });
 
-  it("warns when content share is between 5% and 15%", () => {
+  it("reports a content share between the former 5% and 15% thresholds", () => {
     const text = "some real content here. ".repeat(10); // ~240 chars of text
     const padding = `<div class="${"a".repeat(40)}"></div>`.repeat(50); // ~2.5k chars of markup, no text
     const html = `<html><body><main><p>${text}</p>${padding}</main></body></html>`;
@@ -32,11 +32,14 @@ describe("TokenRatioAudit", () => {
       mockPageContext("https://example.com/", html, 0),
     ]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.priority).toBe(CheckPriority.High);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(parseFloat(result.displayValue!)).toBeGreaterThan(5);
+    expect(parseFloat(result.displayValue!)).toBeLessThan(15);
+    expect(TokenRatioAudit.meta.tier).toBe(AuditTier.Informative);
+    expect(TokenRatioAudit.meta.weight).toBe(0);
   });
 
-  it("fails when tiny text is buried in huge markup padding", () => {
+  it("reports less than 5% content without penalizing the page", () => {
     const padding =
       `<div class="${"a".repeat(200)}" data-x="${"b".repeat(200)}"><span></span></div>`.repeat(
         100,
@@ -46,9 +49,8 @@ describe("TokenRatioAudit", () => {
       mockPageContext("https://example.com/", html, 0),
     ]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.displayValue).toContain("%");
-    expect(result.priority).toBe(CheckPriority.High);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(parseFloat(result.displayValue!)).toBeLessThan(5);
   });
 
   it("ignores inline script and style weight in the content measure", () => {
@@ -68,7 +70,7 @@ describe("TokenRatioAudit", () => {
     const lean = measure("");
     const result = measure(script + style);
     expect(lean.status).toBe(CheckStatus.Pass);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.details?.["contentTokens"]).toBe(
       lean.details?.["contentTokens"],
     );
@@ -83,6 +85,15 @@ describe("TokenRatioAudit", () => {
     ]);
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("counts a commented-out script only in the comment bucket", () => {
+    const body = `<html><body><main><p>${"words here ".repeat(80)}</p></main><!--<script>${"var x=1;".repeat(50)}</script>--></body></html>`;
+    const details = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com/", body)]),
+    ).details;
+    expect(details?.["script"]).toBe(0);
+    expect(Number(details?.["comment"])).toBeGreaterThan(0);
   });
   // The signal-density fold: BPE tokens, not characters. Base64 tokenizes far
   // worse than prose of the same length, and the ratio must show that.

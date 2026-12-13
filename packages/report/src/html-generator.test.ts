@@ -7,7 +7,9 @@ import type {
 } from "@forkpoint/agent-lighthouse-core";
 import { generateHtmlReport } from "./html-generator";
 import {
+  AttemptOutcome,
   AuditTier,
+  EvidenceGrade,
   NoticeKind,
   CheckPriority,
   CheckStatus,
@@ -16,6 +18,8 @@ import {
   ScoreDisplayMode,
   ScoreTier,
   TAG_SCAN_ERROR,
+  TAG_SKIPPED_NO_EVIDENCE,
+  WafProvider,
 } from "@forkpoint/agent-lighthouse-core";
 
 // ── Fixtures ────────────────────────────────────────────────────
@@ -70,6 +74,113 @@ function report(
     ...over,
   };
 }
+
+describe("actionable evidence", () => {
+  it("shows failed checks, warnings, rate limits and coverage as separate findings", () => {
+    const r = report(
+      [
+        cat({
+          id: "agent-interfaces",
+          checks: [
+            check({
+              id: "warn",
+              title: "Verify warning",
+              status: CheckStatus.Warn,
+              fix: "Review warning guidance.",
+            }),
+            check({
+              id: "fail",
+              title: "Observed <defect>",
+              status: CheckStatus.Fail,
+              evidenceGrade: EvidenceGrade.A,
+              impact: "Agents can miss this navigation element.",
+              fix: "Apply <fix>.",
+            }),
+            check({
+              id: "unread",
+              status: CheckStatus.NotApplicable,
+              tags: [TAG_SKIPPED_NO_EVIDENCE],
+              fix: "Do not prescribe this.",
+            }),
+            check({
+              id: "robots-unverified",
+              title: "Wildcard crawl rules",
+              status: CheckStatus.NotApplicable,
+              priority: CheckPriority.Critical,
+              explanation:
+                "The scan could not verify the wildcard rule in robots.txt.",
+              fix: "Do not remove the wildcard rule.",
+            }),
+          ],
+        }),
+      ],
+      {
+        wafProtection: {
+          isBlocked: true,
+          isRateLimit: true,
+          provider: WafProvider.RateLimited,
+          statusCode: 429,
+          name: "Rate limit",
+          reason: "HTTP 429 at robots.txt",
+        },
+        pageAttempts: [
+          {
+            url: "https://x.test/",
+            pageType: PageType.Homepage,
+            source: PageTypeSource.Detected,
+            outcome: AttemptOutcome.Read,
+            status: 200,
+          },
+          {
+            url: "https://x.test/article",
+            pageType: PageType.Article,
+            source: PageTypeSource.Declared,
+            outcome: AttemptOutcome.Unread,
+            status: 0,
+          },
+        ],
+      },
+    );
+    const dom = new JSDOM(generateHtmlReport(r));
+    const document = dom.window.document;
+    expect(
+      document.querySelector('[aria-label="Scan access"]')?.textContent,
+    ).toContain("Scan rate limited");
+    expect(
+      document.querySelector('[aria-label="Audit evidence"]')?.textContent,
+    ).toContain("1 audit was not assessed because the scan lacked evidence.");
+    expect(
+      document.querySelector('[aria-label="Audit evidence"]')?.textContent,
+    ).toContain(
+      "Wildcard crawl rules · The scan could not verify the wildcard rule in robots.txt.",
+    );
+    expect(
+      document.querySelector('[aria-label="Page scope"]')?.textContent,
+    ).toContain(
+      "1 sampled page was unavailable for page analysis (1 without a recorded HTTP response).",
+    );
+    expect(document.body.textContent).not.toContain("HTTP 0");
+    expect(document.body.textContent).not.toContain("cannot access or index");
+    const rows = [
+      ...document.querySelectorAll('[aria-label="Prioritized actions"] ol li'),
+    ];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain("Observed <defect>");
+    expect(rows[0]?.textContent).toContain(
+      "failed check · published evidence grade A",
+    );
+    expect(rows[0]?.textContent).toContain(
+      "Agents can miss this navigation element.",
+    );
+    expect(rows[1]?.textContent).toContain("warning to review");
+    expect(document.querySelector("defect, fix")).toBeNull();
+    expect(document.body.textContent).not.toContain("Do not prescribe this.");
+    expect(document.body.textContent).not.toContain(
+      "Do not remove the wildcard rule.",
+    );
+    dom.window.close();
+  });
+});
 
 const NOT_A_FACTOR_LINK =
   "https://github.com/ForkPoint/agent-lighthouse/blob/main/docs/evidence/sunset/not-a-factor.md#accessibilityskip-nav";

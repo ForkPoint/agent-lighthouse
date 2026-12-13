@@ -1,4 +1,5 @@
 import { buildPageScope, type PageScopeView } from "./page-scope";
+import { rankFixes } from "./findings";
 import { noticedChecks } from "./notices";
 import type {
   CategoryResult,
@@ -147,7 +148,7 @@ export interface ReportView {
    * these so the qualifier still reaches the owner.
    */
   notices: CheckResult[];
-  /** Highest-priority failing checks (a.k.a. topFails). */
+  /** Highest-priority scored failures and warnings. */
   topFixes: CheckResult[];
   /** Highest-weight passing checks. */
   topPasses: CheckResult[];
@@ -329,23 +330,7 @@ export function buildReportView(
     erroredChecks,
   };
 
-  // Top fixes: highest-priority non-passing assessed checks. Informative checks
-  // are advisory-only and never surface as a fix or a highlighted pass.
-  const order: Record<string, number> = {
-    critical: 0,
-    high: 1,
-    medium: 2,
-    low: 3,
-  };
-  const topFixes = allChecks
-    .filter(
-      (c) =>
-        (c.status === CheckStatus.Fail || c.status === CheckStatus.Warn) &&
-        !isInformative(c),
-    )
-    .slice()
-    .sort((a, b) => (order[a.priority] ?? 3) - (order[b.priority] ?? 3))
-    .slice(0, topN);
+  const topFixes = rankFixes(allChecks).slice(0, topN);
 
   // Top passes: highest category-weight passing checks.
   const topPasses = allChecks

@@ -76,9 +76,10 @@ describe("ExtractionDeterminismAudit", () => {
         `<main><p>${"! ".repeat(20)}</p></main><article><p>${prose("copper")}</p></article>`,
       ),
     );
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.details?.["worstPairSimilarity"]).toBe(0);
-    expect(result.found).toContain("semantic produced no comparable text");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["worstPair"]).toBe("readability vs density");
+    expect(result.found).toContain("No comparable words from semantic");
+    expect(result.displayValue).toContain("2/3 extractors");
   });
 
   it("does not award agreement when no extractor returns comparable words", () => {
@@ -86,29 +87,30 @@ describe("ExtractionDeterminismAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("fails when one extractor returns a different article", async () => {
+  it("reports low agreement when one extractor returns a different article", async () => {
     const result = audit.audit(
       page(
         `<main><p>${prose("copper", 2)}</p></main><div class="feature"><p>${prose("ceramic", 40)}</p></div>`,
       ),
     );
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(Number(result.details?.["worstPairSimilarity"])).toBeLessThan(0.6);
     expect(result.found).toContain("ceramic");
   });
 
-  // The most widely deployed extractor giving an agent nothing is the finding.
-  it("fails outright when readability declines the document", async () => {
+  it("still measures the other extractors when Readability declines a selection page", async () => {
     const options = Array.from(
       { length: 40 },
       (_v, i) =>
         `<option>Kettle option number ${i} in this long list of choices</option>`,
     ).join("");
     const result = audit.audit(page(`<select>${options}</select>`));
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.found).toContain("declined");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("No comparable words from readability");
+    expect(result.details?.["worstPair"]).toBe("semantic vs density");
   });
 
-  it("fails when readability returns less than its own 500-character threshold", async () => {
+  it("compares short text that Readability actually returned", async () => {
     const nav = Array.from(
       { length: 30 },
       (_v, i) => `<a href="/c/${i}">Category number ${i}</a>`,
@@ -116,8 +118,9 @@ describe("ExtractionDeterminismAudit", () => {
     const result = audit.audit(
       page(`<nav>${nav}</nav><main><p>A short line about kettles.</p></main>`),
     );
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.found).toContain("500");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["readabilityChars"]).toBeGreaterThan(0);
+    expect(result.details?.["readabilityChars"]).toBeLessThan(500);
   });
 
   it("reports the symmetric difference of the worst-disagreeing pair", async () => {
@@ -130,10 +133,11 @@ describe("ExtractionDeterminismAudit", () => {
     expect(Array.isArray(result.details?.["symmetricDifference"])).toBe(true);
   });
 
-  it("registers as a scored grade-B audit with high priority", () => {
+  it("registers the grade-B measurement as informative with zero weight", () => {
     const { meta } = ExtractionDeterminismAudit;
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
-    expect(meta.tier).toBe(AuditTier.Scored);
+    expect(meta.tier).toBe(AuditTier.Informative);
+    expect(meta.weight).toBe(0);
     expect(meta.defaultPriority).toBe(CheckPriority.High);
   });
 
@@ -184,13 +188,13 @@ describe("ExtractionDeterminismAudit", () => {
 
   // True positive: an article that is a real share of the page and disagrees
   // with the density block is still reported.
-  it("still fails when the page's one article disagrees with the largest prose block", async () => {
+  it("names the pair when the page's article disagrees with the largest prose block", async () => {
     const result = audit.audit(
       page(
         `<article><h1>Kettles</h1><p>${prose("copper", 10)}</p></article><div class="feature"><p>${prose("ceramic", 30)}</p></div>`,
       ),
     );
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.details?.["worstPair"]).toBe("semantic vs density");
   });
 });

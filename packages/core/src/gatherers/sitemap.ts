@@ -145,6 +145,17 @@ function parseSitemap(result: FetchResult | undefined): ParsedSitemap {
   return empty;
 }
 
+/** Reuse a small, already-read sitemap without walking child files. */
+export function flatSitemapLocations(
+  result: FetchResult,
+  limit: number,
+): string[] {
+  if (result.body.length > 512 * 1024) return [];
+  return parseSitemap(result)
+    .entries.slice(0, limit)
+    .map((entry) => entry.loc);
+}
+
 /**
  * Walk a site's sitemap roots and collect their `<url>` rows.
  *

@@ -98,7 +98,7 @@ export function formatPageScope(scope: PageScopeView): string {
   }
   for (const attempt of scope.attempts ?? []) {
     lines.push(
-      `Fetch: ${attempt.url}${attempt.finalUrl ? ` (redirected to ${attempt.finalUrl})` : ""} — ${attempt.outcome}, HTTP ${attempt.status}; ${attempt.pageType} (${attempt.source})`,
+      `Fetch: ${attempt.url}${attempt.finalUrl ? ` (redirected to ${attempt.finalUrl})` : ""} — ${attempt.outcome}, ${attempt.status > 0 ? `HTTP ${attempt.status}` : "no recorded HTTP response"}; ${attempt.pageType} (${attempt.source})`,
     );
   }
   return lines.join("\n");
@@ -117,6 +117,11 @@ export function formatAuditScope(audit: AuditScopeView): string {
           ["Selected URLs", a.coverage.selectedUrls],
           ["Input URLs", a.coverage.inputUrls],
           ["Unread URLs", a.coverage.unreadUrls],
+          ...(a.coverage.unsentUrls?.length
+            ? ([
+                ["Requests held back by the scheduler", a.coverage.unsentUrls],
+              ] as const)
+            : []),
         ] as const) {
           lines.push(
             `${label}: ${urls.length ? "\n  " + urls.join("\n  ") : "none"}`,
