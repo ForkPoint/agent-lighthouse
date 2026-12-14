@@ -18,10 +18,8 @@ import { SCRIPT_ELEMENTS, STYLE_ELEMENTS } from "#core/raw-html";
  * Where the delivered tokens went.
  *
  * `structure` is the residual — tags, attribute names, whitespace and whatever
- * the four measured buckets do not account for — so the buckets always sum to
- * the delivered count and the report never has to explain a missing remainder.
- * BPE counts of substrings do not add up to the count of the whole string, so
- * the residual absorbs that boundary effect too, and is clamped at zero.
+ * the four estimated buckets do not account for. Separately tokenizing
+ * substrings is approximate, so the estimates are bound by the delivered count.
  */
 interface TokenBuckets {
   script: number;
@@ -31,18 +29,41 @@ interface TokenBuckets {
   structure: number;
 }
 
-/** Token cost of every node matching `selector`, markup included. */
-function bucketOf(html: string, pattern: RegExp): number {
-  let total = 0;
-  for (const match of html.matchAll(pattern)) total += countTokens(match[0]);
-  return total;
+// Scan disjoint spans: a commented-out script belongs to the comment, and
+// comment-like text inside a real script belongs to the script.
+const INLINE_BUCKET_SPANS = new RegExp(
+  `(?<comment><!--[\\s\\S]*?-->)|(?<script>${SCRIPT_ELEMENTS.source})|(?<style>${STYLE_ELEMENTS.source})`,
+  "gi",
+);
+
+function tokenBuckets(
+  html: string,
+  delivered: number,
+  content: number,
+): TokenBuckets {
+  const text = Math.min(delivered, content);
+  const buckets = {
+    script: 0,
+    style: 0,
+    comment: 0,
+    text,
+    structure: delivered - text,
+  };
+  for (const match of html.matchAll(INLINE_BUCKET_SPANS)) {
+    const key = match.groups?.["comment"]
+      ? "comment"
+      : match.groups?.["script"]
+        ? "script"
+        : "style";
+    const tokens = Math.min(buckets.structure, countTokens(match[0]));
+    buckets[key] += tokens;
+    buckets.structure -= tokens;
+  }
+  return buckets;
 }
 
-/** Below 5% content, the page is almost entirely markup noise. */
-const FAIL_RATIO = 0.05;
-
-/** Below 15% content, agents waste most of their context on boilerplate. */
-const WARN_RATIO = 0.15;
+const EXPECTED =
+  "The ratio of extracted main-content tokens to delivered HTML tokens";
 
 export class TokenRatioAudit extends Audit {
   static override meta: AuditMeta = {
@@ -51,11 +72,11 @@ export class TokenRatioAudit extends Audit {
     title: "Lean token-to-content ratio",
     failureTitle: "Lean token-to-content ratio",
     description:
-      "AI agents pay for every token of raw HTML they download, but only the main content carries meaning. This audit counts both sides with a real BPE tokenizer (`o200k_base`): the numerator is the text `@mozilla/readability` extracts — the extractor most of the industry deploys — and the denominator is the whole delivered document. The result is a signal-density index, and the report breaks the denominator into script, style, comment, content and structure tokens so the finding names the bucket to attack. A ratio under 5% means an agent parses 20 tokens of noise for every token of content; under 15% still wastes most of the context window on boilerplate.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+      "Measures extracted main-content tokens relative to the delivered HTML, using the o200k_base tokenizer. Reports the extractor and estimated script, style, comment, content and structure token counts.",
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.B, AuditTier.Informative),
     evidenceGrade: EvidenceGrade.B,
-    tier: AuditTier.Scored,
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/content-extraction/token-ratio.md",
     requires: [
       EvidenceKey.OriginReachable,
@@ -66,8 +87,8 @@ export class TokenRatioAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "When less than 15% of your HTML is actual content, AI agents burn most of their context window and token budget on markup noise: inline scripts, CSS, SVG sprites, tracking tags, and deeply nested divs. The useful text that remains gets weaker attention from the model, and pages with extreme bloat may be truncated before the real content is even read.",
-      fix: "Move inline scripts and styles to external cached files, remove unused framework boilerplate and hidden DOM subtrees, flatten excessive wrapper divs, and serve content in semantic HTML rather than JSON blobs that need client-side hydration. Aim for at least 15% of the raw HTML weight to be visible content text.",
+        "Pipelines that ingest raw HTML pay for more tokens than readers that extract main content first. The impact depends on the pipeline and its context limit.",
+      fix: "When raw HTML is costly for your target pipeline, inspect the largest token buckets and remove unused markup or inline assets.",
       code: '<!-- Before: content buried in markup noise -->\n<div class="w1"><div class="w2"><div class="w3">\n  <script>/* 50KB of hydration data */</script>\n  <p>Buy our product</p>\n</div></div></div>\n\n<!-- After: lean, content-first markup -->\n<main>\n  <h1>Our product</h1>\n  <p>Buy our product. It solves your problem by...</p>\n</main>\n<script src="/app.js" defer></script>',
       effort: FixEffort.Moderate,
       tags: ["tokens", "performance", "content", "context-window"],
@@ -93,24 +114,11 @@ export class TokenRatioAudit extends Audit {
     const contentTokens = countTokens(extracted.text);
     const deliveredTokens = countTokens(rawHtml);
 
-    const script = bucketOf(rawHtml, SCRIPT_ELEMENTS);
-    const style = bucketOf(rawHtml, STYLE_ELEMENTS);
-    const comment = bucketOf(rawHtml, /<!--[\s\S]*?-->/g);
-    const buckets: TokenBuckets = {
-      script,
-      style,
-      comment,
-      text: contentTokens,
-      structure: Math.max(
-        0,
-        deliveredTokens - script - style - comment - contentTokens,
-      ),
-    };
+    const buckets = tokenBuckets(rawHtml, deliveredTokens, contentTokens);
 
     const ratio = deliveredTokens === 0 ? 0 : contentTokens / deliveredTokens;
     const pct = `${(ratio * 100).toFixed(1)}%`;
     const displayValue = `${pct} content (${contentTokens} of ${deliveredTokens} o200k tokens, extracted by ${extracted.source})`;
-    const expected = `At least ${(WARN_RATIO * 100).toFixed(0)}% of the delivered tokens are main-content tokens`;
     const details = {
       ...buckets,
       deliveredTokens,
@@ -118,30 +126,12 @@ export class TokenRatioAudit extends Audit {
       extractor: extracted.source,
     };
 
-    if (ratio >= WARN_RATIO) {
+    if (contentTokens === 0) {
       return {
-        ...this.pass(
-          `Homepage is ${pct} content by token weight — markup overhead is within a healthy range.`,
-          expected,
+        ...this.notApplicable(
+          "The extractors returned no readable main content.",
+          EXPECTED,
           displayValue,
-          page.url,
-        ),
-        displayValue,
-        details,
-      };
-    }
-
-    if (ratio >= FAIL_RATIO) {
-      return {
-        ...this.warn(
-          `Homepage is only ${pct} content by token weight — agents spend most of their context on markup noise.`,
-          expected,
-          displayValue,
-          {
-            priority: CheckPriority.High,
-            description:
-              "AI agents pay for every token of raw HTML they download, but only the visible text carries meaning. A content share under 15% means most of the context window is consumed by scripts, styles, and wrapper markup instead of your actual content. Move inline assets to external files, remove unused boilerplate, and flatten markup.",
-          },
           page.url,
         ),
         displayValue,
@@ -150,15 +140,10 @@ export class TokenRatioAudit extends Audit {
     }
 
     return {
-      ...this.fail(
-        `Homepage is only ${pct} content by token weight — the page is almost entirely markup noise.`,
-        expected,
+      ...this.pass(
+        `The extracted main content uses ${pct} as many tokens as the delivered HTML.`,
+        EXPECTED,
         displayValue,
-        {
-          priority: CheckPriority.High,
-          description:
-            "AI agents pay for every token of raw HTML they download, but only the visible text carries meaning. A content share under 5% means an agent parses more than 20 tokens of noise for every token of content, and the page may be truncated before the real content is read. Move inline assets to external files, remove unused boilerplate, and flatten markup.",
-        },
         page.url,
       ),
       displayValue,

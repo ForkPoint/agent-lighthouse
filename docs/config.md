@@ -44,6 +44,8 @@ All three are JSON. An auto-discovered file that fails to parse logs a warning, 
 
 The CLI does not read a `categories` key. Use `--categories`.
 
+Omitting `pages` allows a default homepage scan to [discover a small page sample](./cli.md#what-a-scan-reads). Set `pages` to an array of URLs and their types to use an explicit sample, or to `[]` or `null` to keep the target scope.
+
 `defineConfig` from `@forkpoint/agent-lighthouse-core` types a config object in TypeScript. The CLI reads JSON only, so write the object out as JSON for it to use.
 
 ## The eight categories

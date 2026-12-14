@@ -1,3 +1,4 @@
+import { matchesAnyType } from "#core/schema-fields";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -31,17 +32,6 @@ const PRODUCT_TYPES = [
   "MobileApplication",
   "WebApplication",
 ];
-
-function matchesAnyType(
-  schema: Record<string, unknown>,
-  types: string[],
-): boolean {
-  const st = schema["@type"];
-  if (typeof st === "string") return types.includes(st);
-  if (Array.isArray(st))
-    return st.some((t) => typeof t === "string" && types.includes(t));
-  return false;
-}
 
 function asArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;

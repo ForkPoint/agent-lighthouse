@@ -1,3 +1,5 @@
+import { schemaText, declaredTypes } from "#core/schema-fields";
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -77,36 +79,19 @@ function splitCandidates(candidates: PriceCandidate[]): {
   };
 }
 
-function isObj(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function typesOf(node: Record<string, unknown>): string[] {
-  const raw = node["@type"];
-  return (Array.isArray(raw) ? raw : [raw]).filter(
-    (t): t is string => typeof t === "string",
-  );
-}
-
-function str(value: unknown): string | undefined {
-  if (typeof value === "string" && value.trim() !== "") return value.trim();
-  if (typeof value === "number") return String(value);
-  return undefined;
-}
-
 /** Two Product nodes sharing a url or @id but disagreeing about the offer. */
 export function duplicateConflicts(nodes: Record<string, unknown>[]): string[] {
   const byKey = new Map<string, Set<string>>();
 
   for (const node of nodes) {
-    if (!typesOf(node).includes("Product")) continue;
-    const key = str(node["url"]) ?? str(node["@id"]);
+    if (!declaredTypes(node).includes("Product")) continue;
+    const key = schemaText(node["url"]) ?? schemaText(node["@id"]);
     if (key === undefined) continue;
     const offers = (
       Array.isArray(node["offers"]) ? node["offers"] : [node["offers"]]
-    ).filter(isObj);
+    ).filter(isObject);
     for (const offer of offers) {
-      const fingerprint = `${str(offer["price"]) ?? "?"} ${str(offer["availability"]) ?? "?"}`;
+      const fingerprint = `${schemaText(offer["price"]) ?? "?"} ${schemaText(offer["availability"]) ?? "?"}`;
       const seen = byKey.get(key) ?? new Set<string>();
       seen.add(fingerprint);
       byKey.set(key, seen);
@@ -192,7 +177,7 @@ export class OfferTruthConsistencyAudit extends Audit {
 
     for (const page of productPages) {
       const nodes = allJsonLdNodes(page.structuredData ?? page.jsonLd).filter(
-        isObj,
+        isObject,
       );
       const offers = offerNodes(page.structuredData ?? page.jsonLd);
       const priced = offers.find((offer) => offer.price !== undefined);

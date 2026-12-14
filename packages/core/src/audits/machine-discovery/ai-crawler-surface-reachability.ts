@@ -21,7 +21,7 @@ import {
   RobotsRuleType,
 } from "#core/gatherers/robots";
 import { siteSitemapTree, sampleEntries } from "#core/gatherers/sitemap";
-import { BotToken } from "#core/bot-registry";
+import { crawlerNames, BotToken } from "#core/bot-registry";
 import {
   AuditTier,
   CheckPriority,
@@ -71,8 +71,7 @@ const FEED_TYPES = new Set([
 const SAMPLE_SIZE = 50;
 /** Below this share of the sample a crawler cannot see the site through its sitemap. */
 const COVERAGE_FLOOR = 0.5;
-/** How many crawler names a single finding lists before it summarises. */
-const MAX_NAMED = 4;
+
 /** A token no group can name, used to ask what the `*` rules alone would say. */
 const WILDCARD_BASELINE = "agent-lighthouse-wildcard-baseline";
 
@@ -153,11 +152,6 @@ function record(
     return;
   }
   into.set(key, { url, rulePath, bots: [bot] });
-}
-
-function nameList(bots: string[]): string {
-  if (bots.length <= MAX_NAMED) return bots.join(", ");
-  return `${bots.slice(0, MAX_NAMED).join(", ")} and ${bots.length - MAX_NAMED} more`;
 }
 
 const EXPECTED =
@@ -287,19 +281,19 @@ export class AiCrawlerSurfaceReachabilityAudit extends Audit {
     const problems: string[] = [];
     for (const block of sitemapBlocks.values()) {
       problems.push(
-        `robots.txt advertises "Sitemap: ${block.url}" but "Disallow: ${block.rulePath}" blocks that path for ${block.bots.length} panel crawler(s) (${nameList(block.bots)})`,
+        `robots.txt advertises "Sitemap: ${block.url}" but "Disallow: ${block.rulePath}" blocks that path for ${block.bots.length} panel crawler(s) (${crawlerNames(block.bots)})`,
       );
     }
     for (const block of feedBlocks.values()) {
       problems.push(
-        `${block.url} is advertised by <link rel="alternate"> but "Disallow: ${block.rulePath}" blocks it for ${block.bots.length} panel crawler(s) (${nameList(block.bots)})`,
+        `${block.url} is advertised by <link rel="alternate"> but "Disallow: ${block.rulePath}" blocks it for ${block.bots.length} panel crawler(s) (${crawlerNames(block.bots)})`,
       );
     }
     problems.push(...starved);
 
     const optOutNote =
       optOut.length > 0
-        ? ` ${optOut.length} crawler(s) are blocked outright by a named group (${nameList(optOut)}); that is a deliberate opt-out, not a defect, and this audit scores nothing for them.`
+        ? ` ${optOut.length} crawler(s) are blocked outright by a named group (${crawlerNames(optOut)}); that is a deliberate opt-out, not a defect, and this audit scores nothing for them.`
         : "";
 
     const found = `${samplePaths.length} sampled sitemap URL(s) of ${tree.entries.length} listed; ${declared.length} advertised sitemap(s); ${feeds.length} advertised feed(s); ${UA_PANEL.length} crawlers checked; ${problems.length} problem(s)`;

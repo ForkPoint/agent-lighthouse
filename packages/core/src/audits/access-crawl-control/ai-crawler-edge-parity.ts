@@ -1,3 +1,4 @@
+import { crawlerNames } from "#core/bot-registry";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 23).
 // Evidence dossier: docs/evidence/audits/access-crawl-control/ai-crawler-edge-parity.md
 // Folded twin: docs/evidence/merged/access-crawl-control/ai-crawler-edge-parity.md
@@ -18,6 +19,8 @@ import type { CheckContext } from "#core/check-context";
 import { parseRobots, isPathAllowed } from "#core/gatherers/robots";
 import { siteSitemapTree, sampleEntries } from "#core/gatherers/sitemap";
 import {
+  probePath,
+  crawlerLabel,
   AI_CRAWLER_UAS,
   sharedUaProbes,
   type UaProbe,
@@ -38,8 +41,6 @@ import { isRootArtifact } from "#core/gatherers/root-files";
 const MAX_SITEMAP_PROBES = 2;
 /** How many findings a message lists before it summarises. */
 const MAX_SHOWN = 5;
-/** How many crawler names one finding lists before it counts the rest. */
-const MAX_NAMED = 4;
 
 /**
  * How one differing probe is reported: a finding the site's own answer decides,
@@ -88,18 +89,6 @@ const AMBIGUITY =
 const SCOPE =
   "These probes come from the scanner's address without the crawler's published IP range or Web Bot Auth signature, so they show how the site answers a request that names the crawler, not what the real crawler receives.";
 
-function labelFor(token: string): string {
-  return AI_CRAWLER_UAS.find((agent) => agent.token === token)?.label ?? token;
-}
-
-function pathOf(url: string): string {
-  try {
-    return new URL(url).pathname;
-  } catch {
-    return "/";
-  }
-}
-
 /**
  * Group findings by URL and cause, so one line covers every crawler that hit
  * the same wall. Listing them per crawler would fill the message with six
@@ -117,17 +106,12 @@ function group(
   else into.set(key, { url, cause, labels: [label] });
 }
 
-function nameList(labels: string[]): string {
-  if (labels.length <= MAX_NAMED) return labels.join(", ");
-  return `${labels.slice(0, MAX_NAMED).join(", ")} and ${labels.length - MAX_NAMED} more`;
-}
-
 function lines(
   groups: Map<string, { url: string; cause: string; labels: string[] }>,
 ): string[] {
   return [...groups.values()].map(
     ({ url, cause, labels }) =>
-      `${labels.length} crawler User-Agent(s) (${nameList(labels)}) at ${url}: ${cause}`,
+      `${labels.length} crawler User-Agent(s) (${crawlerNames(labels)}) at ${url}: ${cause}`,
   );
 }
 
@@ -241,7 +225,7 @@ export class AiCrawlerEdgeParityAudit extends Audit {
         unreadable.add(probe.url);
         continue;
       }
-      const label = labelFor(probe.token);
+      const label = crawlerLabel(probe.token);
       const entry = perCrawler.get(label) ?? { blocked: 0, probed: 0 };
       entry.probed += 1;
       if (!isBlocked(probe)) {
@@ -253,7 +237,7 @@ export class AiCrawlerEdgeParityAudit extends Audit {
 
       // A crawler robots.txt turns away is not owed a 200. Consistent is not a
       // defect, whatever the edge answered.
-      if (!isPathAllowed(groups, probe.token, pathOf(probe.url))) {
+      if (!isPathAllowed(groups, probe.token, probePath(probe.url))) {
         consistent.push(`${label} at ${probe.url}`);
         continue;
       }

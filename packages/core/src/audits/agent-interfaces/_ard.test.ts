@@ -15,6 +15,7 @@ const ctxWith = (
   contentType = "application/ai-catalog+json",
 ) =>
   mockCheckContext([], {
+    "/.well-known/ard.json": mockFetchResult("", 404),
     "/.well-known/ai-catalog.json": mockFetchResult(body, status, contentType),
   });
 
@@ -49,7 +50,7 @@ describe("readAiCatalog", () => {
   // An HTML page at a well-known path is a catch-all route answering for a
   // file that does not exist: absent, as isRootArtifact rules everywhere else.
   it.each([
-    ["absent", undefined],
+    ["unread", undefined],
     ["absent", "<!doctype html><html></html>"],
     ["not-json", "nope {{{"],
     ["shape", JSON.stringify({ services: [] })],

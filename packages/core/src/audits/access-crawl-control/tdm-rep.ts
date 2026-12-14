@@ -1,3 +1,5 @@
+import { mediaType } from "#core/gatherers/fetch-classify";
+import { isObject } from "#core/json-utils";
 // Redemption rewrite landed 2026-08-22 (Plan 4, Task 16). The audit was
 // internally incoherent for a tool that measures agent outcomes: it PASSED
 // identically for `tdm-reservation="1"` (rights RESERVED, mining denied) and
@@ -48,15 +50,6 @@ function describeReservation(value: string): string | undefined {
   if (v === "1") return "rights reserved — mining denied by default";
   if (v === "0") return "mining explicitly permitted";
   return undefined;
-}
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
-
-/** Strip the parameters off a media type: `application/json; charset=utf-8`. */
-function mediaType(contentType: string | undefined): string {
-  return (contentType ?? "").split(";")[0]!.trim().toLowerCase();
 }
 
 /** The keys a TDM-Rep policy entry carries. */

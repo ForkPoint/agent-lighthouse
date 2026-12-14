@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import type { AuditMeta, AuditResult } from "#core/types";
@@ -35,10 +36,6 @@ function isUri(value: string): boolean {
 const MAX_ISSUES = 40;
 const EXPECTED =
   "Declared UCP capabilities and payment handlers match their published business-profile declaration schema for the selected protocol version";
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 /** A local declaration check, never a fetch of a merchant-provided schema. */
 class DeclarationCheck {

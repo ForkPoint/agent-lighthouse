@@ -2,11 +2,7 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import type { CheckContext } from "#core/check-context";
 import type { CrawlerBot } from "./_robots-txt-helpers";
 import { CrawlerBotAudit } from "./_crawler-bot-audit";
-import {
-  parseRobotsFile,
-  hasNamedGroup,
-  isPathAllowed,
-} from "#core/gatherers/robots";
+
 import { weightForGrade } from "#core/scorer";
 import {
   AuditTier,
@@ -70,32 +66,11 @@ export class MetaExternalAgentAudit extends CrawlerBotAudit {
    * stays for the Meta-specific failure text and its `details`.
    */
   override audit(ctx: CheckContext): AuditResult {
-    const robotsFile = ctx.rootFiles["/robots.txt"];
-    const expected = `robots.txt rules that leave ${TOKEN} able to fetch /`;
+    const expected = `robots.txt rules leave ${TOKEN} able to fetch /`;
+    const access = this.rootAccess(ctx, TOKEN, TOKEN, expected);
+    if (!access.ok) return access.result;
+    const { named, hasCatchAll, allowed } = access;
 
-    if (!robotsFile || robotsFile.status !== 200 || !robotsFile.body) {
-      return this.notApplicable(
-        `No robots.txt to read, so there are no crawl rules to evaluate for ${TOKEN}.`,
-        expected,
-        "No robots.txt found",
-      );
-    }
-
-    const { groups, sitemaps } = parseRobotsFile(robotsFile.body);
-
-    // A 200 that carries no groups, no sitemaps and no directives is a soft 404
-    // — an HTML error page served at /robots.txt — not a permissive rules file.
-    if (groups.length === 0 && sitemaps.length === 0) {
-      return this.notApplicable(
-        `The response at /robots.txt carries no crawl rules, so there is nothing to evaluate for ${TOKEN}.`,
-        expected,
-        "robots.txt contains no user-agent groups and no directives",
-      );
-    }
-
-    const named = hasNamedGroup(groups, TOKEN);
-    const hasCatchAll = groups.some((group) => group.userAgent.trim() === "*");
-    const allowed = isPathAllowed(groups, TOKEN, "/");
     const details = { namedGroup: named, hasCatchAll, allowed };
 
     if (allowed) {

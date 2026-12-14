@@ -674,7 +674,7 @@ describe("publicDossier", () => {
         // unconsumed rewrites, each state how they score.
         // 203: dossiers that write `## How it scores` directly now publish it.
         // 204 since 2026-10-19: `mcp-tool-annotation-coverage`.
-        "How it scores": 206,
+        "How it scores": 207,
         // 70 since 2026-08-29: the four `openapi-*` content audits gained one,
         // to publish that an absent OpenAPI document is not a failure. 83 since
         // 2026-10-18 (9.0.0): five new audits and eight obsolete-tier rewrites

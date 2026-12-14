@@ -4,7 +4,7 @@ category: content-extraction
 source_file: packages/core/src/audits/content-extraction/extraction-determinism.ts
 slug: extraction-determinism
 evidence_grade: B
-tier: scored
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-08-20
 graduated: 2026-08-23
@@ -19,11 +19,11 @@ sources:
 
 # Extraction determinism (multi-extractor agreement)
 
-> Shipped in v2. Evidence grade **B** · scored tier · unique · implementation: `static-fetch`
+> Shipped in v2. Evidence grade **B** · informative tier · implementation: `static-fetch`
 
 ## What it checks
 
-Run three structurally different main-content extractors against the same HTML and score how much they agree. Report minimum pairwise Jaccard similarity over 5-gram shingles of the extracted text, plus title agreement and a hard flag when readability returns null or under its 500-char threshold. Pass ≥ 0.75 minimum pairwise agreement; warn 0.5-0.75; fail < 0.5 or any extractor returning nothing. Output the diff of what one extractor kept and another dropped — that diff is the deliverable.
+Runs three main-content extractors against the same HTML. For outputs with comparable words, it reports the lowest pairwise Jaccard similarity over five-word shingles and shows examples of text each extractor kept. It names any extractor that returned no comparable words.
 
 ## Claimed mechanism (falsifiable)
 
@@ -44,24 +44,22 @@ There is no single 'the content of this page'; there is whatever the fetching ag
 - **[Web Almanac 2024 — Markup](https://almanac.httparchive.org/en/2024/markup)** — HTTP Archive (dataset, URL verified 2026-08-20)
   - The median mobile page carries 594 elements, and the 90th percentile 1,716. Median HTML transfer size is 33 kB on desktop and 32 kB on mobile, and 10.5% of mobile pages serve HTML uncompressed. 86% of mobile pages contain at least one HTML comment, and 26% still ship IE conditional comments. SVG is present on 51.6% of pages. Population baseline for calibrating per-page token budgets and for the claim that dead markup ships at scale.
 
-## Example failure
+## Example finding
 
-A product page wraps the description in <div class="pdp-col"> siblings alongside a 'customers also bought' grid with equal text volume and no <main>. Readability returns the recommendations carousel, the semantic extractor returns null and falls back to the whole body, the density extractor returns the spec table. Minimum pairwise agreement 0.21 — three answer engines quoting three different pages under the same URL.
+A product page has its description and recommendations in sibling blocks. The report shows a lowest pairwise overlap of 0.21 and examples of the words each extractor kept. Review the examples to see whether either output missed important product facts.
 
-## Scoring
+## How it scores
 
-Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+This grade-B measurement is informative and has zero score weight. Extractors can disagree, and the published benchmarks do not establish a minimum acceptable overlap for different page purposes or for these particular extractors.
 
 ## Implementation deviations
 
 - The three extractors are `@mozilla/readability` over jsdom, a semantic-container selector, and a text-density scorer written in place. The proposal named `linkedom` and `defuddle`. jsdom was already a dependency.
 - The semantic selector takes the first non-empty `main` or `[role=main]`. For `article` it takes the element with the most chrome-stripped text, and only when that holds at least 20% of the body's text. Otherwise it falls back to the body.
 - The density extractor removes scripts and other chrome from the body fallback, just as it does from a selected content block.
-- Two conditions fail before any comparison: Readability declines the document, or returns fewer than 500 characters (its `charThreshold`).
-- `isProbablyReaderable` is not called. `parse()` answers the same question definitively.
-- Agreement is pairwise Jaccard over five-word shingles. The 0.6 to 0.8 warn band is this implementation's.
-- If all three outputs have no word shingles, there is no comparison to score. If only some outputs have no word shingles, the failing pair identifies which extractor produced no comparable text.
-- The applicability gate measures the page's whole visible text. Asking an extractor would decide the question with the tool under test.
+- Any Readability result carrying comparable words is included, even below 500 characters. A decline is reported alongside the other extractors' results.
+- Agreement is pairwise Jaccard over five-word shingles. Only pairs with words in both outputs are compared. Fewer than two comparable outputs returns not applicable.
+- Removed the former 0.6 and 0.8 scoring cutoffs and the 200-character applicability floor.
 - Only the entry page is compared.
 
 ## Deferred

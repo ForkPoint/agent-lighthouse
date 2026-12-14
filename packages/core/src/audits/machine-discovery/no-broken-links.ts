@@ -1,3 +1,4 @@
+import { scannerPermission } from "#core/gatherers/scanner-path";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { RedirectFailure } from "#core/types";
 import { Audit } from "#core/audit";
@@ -13,6 +14,8 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
+
+const SAMPLE_LIMIT = 20;
 
 export class NoBrokenLinksAudit extends Audit {
   static override meta: AuditMeta = {
@@ -57,12 +60,18 @@ export class NoBrokenLinksAudit extends Audit {
       );
     }
 
+    const permitted = scannerPermission(ctx.rootFiles["/robots.txt"]);
     const domain = ctx.domain;
+    // Only eligible URLs consume slots. A failure after selection still
+    // leaves a hole in the sample, including a redirect we cannot follow.
     const internalUrls = new Set<string>();
+    const excluded = new Set<string>();
 
     for (const page of ctx.pages) {
       const $ = page.$;
+      if (internalUrls.size >= SAMPLE_LIMIT) break;
       $("a[href]").each((_, el) => {
+        if (internalUrls.size >= SAMPLE_LIMIT) return false;
         /* v8 ignore next -- a[href] selector guarantees attr is always a string */
         const href = $(el).attr("href") ?? "";
         try {
@@ -73,14 +82,28 @@ export class NoBrokenLinksAudit extends Audit {
           ) {
             // Normalize: remove hash, keep path + query
             resolved.hash = "";
-            internalUrls.add(resolved.href);
+            if (internalUrls.has(resolved.href) || excluded.has(resolved.href))
+              return undefined;
+            if (permitted?.(resolved)) internalUrls.add(resolved.href);
+            else excluded.add(resolved.href);
           }
         } catch {
           // Skip invalid URLs
         }
+        return undefined;
       });
     }
 
+    const exclusions = excluded.size
+      ? ` Excluded ${excluded.size} internal link(s) without confirmed robots permission.`
+      : "";
+    if (internalUrls.size === 0 && excluded.size > 0) {
+      return this.notApplicable(
+        `No internal links were eligible for probing.${exclusions}`,
+        "Internal links with confirmed robots permission",
+        "No eligible links",
+      );
+    }
     if (internalUrls.size === 0) {
       return this.warn(
         "No internal links found to validate.",
@@ -95,11 +118,13 @@ export class NoBrokenLinksAudit extends Audit {
       );
     }
 
-    // Sample up to 20 internal links to avoid excessive fetching
-    const urlsToCheck = Array.from(internalUrls).slice(0, 20);
+    const urlsToCheck = Array.from(internalUrls);
     const results = await Promise.all(
       urlsToCheck.map((url) =>
-        sharedProbeUrl(ctx, url, { followRedirects: true }),
+        sharedProbeUrl(ctx, url, {
+          followRedirects: true,
+          ...(permitted && { allowRedirect: permitted }),
+        }),
       ),
     );
     const observed = results
@@ -123,12 +148,13 @@ export class NoBrokenLinksAudit extends Audit {
       );
     const unavailable = urlsToCheck.length - observed.length;
     const coverage =
-      unavailable > 0
+      exclusions +
+      (unavailable > 0
         ? ` Incomplete coverage: ${unavailable}/${urlsToCheck.length} sampled link(s) could not be assessed.`
-        : "";
+        : "");
     if (observed.length === 0) {
       return this.notApplicable(
-        `Incomplete evidence: none of the ${urlsToCheck.length} sampled internal links had an HTTP response.`,
+        `Incomplete evidence: none of the ${urlsToCheck.length} sampled internal links had an HTTP response.${exclusions}`,
         "Observed HTTP responses for sampled internal links",
         `0/${urlsToCheck.length} HTTP responses; links were not assessed`,
       );
@@ -190,8 +216,8 @@ export class NoBrokenLinksAudit extends Audit {
       .join(", ");
     return this.pass(
       allOk
-        ? `All ${urlsToCheck.length} sampled internal link(s) return HTTP 200.`
-        : `All ${urlsToCheck.length} sampled internal link(s) returned non-error HTTP responses (${observedStatuses}).`,
+        ? `All ${urlsToCheck.length} sampled internal link(s) return HTTP 200.${exclusions}`
+        : `All ${urlsToCheck.length} sampled internal link(s) returned non-error HTTP responses (${observedStatuses}).${exclusions}`,
       "No sampled internal link returns an HTTP error",
       `${urlsToCheck.length} link(s) checked; observed HTTP ${observedStatuses}`,
     );

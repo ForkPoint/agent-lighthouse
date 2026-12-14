@@ -7,7 +7,11 @@ import {
   PageTypeSource,
   EvidenceKey,
 } from "@forkpoint/agent-lighthouse-core";
-import { formatPageScope, formatAuditScope } from "./page-scope";
+import {
+  formatPageScope,
+  formatAuditScope,
+  escapeScopeHtml as escapeHtml,
+} from "./page-scope";
 import { describeRequestStop } from "./request-stop";
 import type { CheckResult, ScanReport } from "@forkpoint/agent-lighthouse-core";
 import {
@@ -17,9 +21,11 @@ import {
   obsoleteTally,
 } from "./notices";
 import { buildReportView } from "./view-model";
+import { buildFindingSummary } from "./findings";
 import { PROJECT_URL, REPORT_ICON, REPORT_ICON_URL } from "./brand";
 
 declare const __PACKAGE_VERSION__: string;
+declare const __REPORT_CSS__: string;
 
 const REPORT_VERSION =
   typeof __PACKAGE_VERSION__ === "string" ? __PACKAGE_VERSION__ : "unknown";
@@ -133,10 +139,13 @@ function renderCheck(c: CheckResult): string {
                       }
 
                       ${
-                        c.fix
+                        c.fix &&
+                        (c.status === CheckStatus.Fail ||
+                          c.status === CheckStatus.Warn ||
+                          c.details?.["optionalGuidance"] === true)
                           ? `
                         <div class="bg-indigo-50/50 dark:bg-indigo-950/20 p-3 rounded-lg border border-indigo-200/50 dark:border-indigo-900/30">
-                          <strong class="text-indigo-900 dark:text-indigo-300 block mb-1">${c.details?.["optionalGuidance"] === true ? "Optional choices and verification:" : "How to Fix:"}</strong>
+                          <strong class="text-indigo-900 dark:text-indigo-300 block mb-1">${c.details?.["optionalGuidance"] === true ? "Optional choices and verification" : c.status === CheckStatus.Warn ? "What to review" : "Suggested fix"}</strong>
                           <span>${escapeHtml(c.fix)}</span>
                         </div>
                       `
@@ -219,6 +228,14 @@ function renderOptionalGuidanceSection(checks: CheckResult[]): string {
  */
 export function generateHtmlReport(report: ScanReport): string {
   const view = buildReportView(report);
+  const {
+    access,
+    evidenceLimits,
+    sampleLimits,
+    actions,
+    coveragePercent,
+    orderNote,
+  } = buildFindingSummary(view);
 
   const allRenderedChecks = [
     ...view.categories.flatMap((cat) => cat.checks),
@@ -347,27 +364,8 @@ export function generateHtmlReport(report: ScanReport): string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Agent Lighthouse Report — ${escapeHtml(report.domain)}</title>
   <link rel="icon" type="image/svg+xml" href="${REPORT_ICON_URL}">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            brand: {
-              500: '#6366f1',
-              600: '#4f46e5',
-            }
-          },
-          fontFamily: {
-            sans: ['Avenir Next', 'Segoe UI', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'Menlo', 'monospace'],
-          }
-        }
-      }
-    }
-  </script>
   <style>
+    ${typeof __REPORT_CSS__ === "string" ? __REPORT_CSS__ : ""}
     body { font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif; background: #080e1c; }
     .gauge-svg text { font-family: inherit; font-weight: 800; }
     .report-brand { display: flex; align-items: center; gap: 18px; color: #f5f7ff; text-decoration: none; }
@@ -436,7 +434,7 @@ export function generateHtmlReport(report: ScanReport): string {
                 Origin: <strong class="${view.conditions.origin.cached ? "text-amber-400" : "text-emerald-400"}">${view.conditions.origin.cached ? "cached" : "fresh"}</strong> (${escapeHtml(view.conditions.origin.readAt)})
               </span>
               <span class="px-2.5 py-1 rounded-md bg-slate-950/70 border border-slate-800 text-slate-300 font-mono">
-                Coverage: <strong class="text-slate-100">${view.conditions.coverage.assessedMass}/${view.conditions.coverage.registryMass}</strong> mass (${view.conditions.coverage.registryMass > 0 ? Math.round((view.conditions.coverage.assessedMass / view.conditions.coverage.registryMass) * 100) : 0}%)
+                Coverage: <strong class="text-slate-100">${view.conditions.coverage.assessedMass}/${view.conditions.coverage.registryMass}</strong> mass (${coveragePercent}%)
               </span>
               <span class="px-2.5 py-1 rounded-md bg-slate-950/70 border border-slate-800 text-slate-300 font-mono">
                 Unscored: <strong class="text-slate-300">${view.conditions.unscored.totalCount}</strong> (${view.conditions.unscored.informativeCount} advisory, ${view.conditions.unscored.gatedCount} gated)
@@ -507,23 +505,23 @@ export function generateHtmlReport(report: ScanReport): string {
 
 
     ${
-      view.wafProtection?.isBlocked
+      access
         ? `
-    <!-- WAF / Bot Wall Alert Banner -->
-    <div class="bg-red-950/70 border-2 border-red-500/80 rounded-2xl p-5 mb-8 text-red-100 flex items-start gap-4 shadow-xl">
-      <div class="text-3xl">🛡️</div>
-      <div>
-        <div class="flex items-center gap-2">
-          <h3 class="text-base font-bold text-red-200">Bot Defense Wall Detected (${escapeHtml(view.wafProtection.name)})</h3>
-          <span class="text-[10px] uppercase font-bold tracking-wider bg-red-500/20 text-red-300 px-2 py-0.5 rounded border border-red-500/40">Access Blocked</span>
-        </div>
-        <p class="text-xs text-red-300/90 mt-1.5 leading-relaxed font-medium">
-          <strong>Diagnosis:</strong> ${escapeHtml(view.wafProtection.reason)}.<br>
-          This website is actively dropping, challenging, or blocking automated crawler requests. AI search agents (like ChatGPT, Claude, and Perplexity) cannot access or index pages on this storefront unless allowlisted in your firewall/CDN settings.
-        </p>
-      </div>
-    </div>
+    <section aria-label="Scan access" class="mb-8 rounded-2xl border border-amber-700 bg-slate-900 p-5 text-slate-100">
+      <h2 class="text-base font-bold text-amber-300">${escapeHtml(access.title)}</h2>
+      <p class="mt-2 text-sm">${escapeHtml(access.reason)}</p>
+      <p class="mt-2 text-sm text-slate-300">${escapeHtml(access.next)}</p>
+    </section>
     `
+        : ""
+    }
+
+    ${
+      evidenceLimits.length
+        ? `<section aria-label="Audit evidence" class="mb-8 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-200">
+      <h2 class="text-base font-bold">Checks without a verdict</h2>
+      ${evidenceLimits.map((line) => `<p class="mt-2 text-sm">${escapeHtml(line)}</p>`).join("")}
+    </section>`
         : ""
     }
 
@@ -534,7 +532,8 @@ export function generateHtmlReport(report: ScanReport): string {
       <p class="text-base font-semibold">${pages.length} ${pages.length === 1 ? "page" : "pages"}${pageTypeSummary ? ` · ${escapeHtml(pageTypeSummary)}` : ""}</p>
       ${pages.length ? `<p class="mt-2 text-sm text-slate-400">${escapeHtml(classificationSummary)}</p>` : ""}
       ${coverageLimit ? `<div class="mt-4 border-l-2 border-amber-400 pl-3"><h3 class="text-sm font-semibold text-amber-300">Coverage limit</h3><p class="mt-1 text-sm">${escapeHtml(coverageLimit)}</p></div>` : ""}
-      <p class="text-sm text-slate-400 mt-3">Results cover this sample, not every page on the site.</p>
+      ${sampleLimits.map((line) => `<p class="mt-2 text-sm text-slate-300">${escapeHtml(line)}</p>`).join("")}
+      <p class="text-sm text-slate-400 mt-3">Results apply to this page sample.</p>
       <details class="mt-5 border-t border-slate-700 pt-4"><summary class="cursor-pointer font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400">Technical details</summary>
       <p class="text-xs text-slate-400 my-3">A successful HTTP response does not prove that the page has readable content. Origin evidence may also support a result. Each audit counts toward the score at most once.</p>
       <pre class="text-xs whitespace-pre-wrap break-words">${escapeHtml(formatPageScope(view.pageScope))}</pre>
@@ -542,6 +541,18 @@ export function generateHtmlReport(report: ScanReport): string {
       ${view.pageScope.audits.map((a) => `<details class="mt-3 border-t border-slate-700 pt-3"><summary class="cursor-pointer text-sm">${escapeHtml(a.title)} <span class="text-xs text-slate-400">[${escapeHtml(a.id)}] · ${escapeHtml(a.assessments.map((r) => `${r.advisory ? "advisory " : ""}${r.status}`).join(" / "))}</span></summary><pre class="mt-3 text-xs whitespace-pre-wrap break-words">${escapeHtml(formatAuditScope(a))}</pre></details>`).join("")}
       </details>
       </details>
+    </section>`
+        : ""
+    }
+
+    ${
+      actions.length
+        ? `<section aria-label="Prioritized actions" class="mb-8 rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-200">
+      <h2 class="text-lg font-bold">Prioritized actions</h2>
+      <p class="mt-2 text-sm text-slate-300">${escapeHtml(orderNote)}</p>
+      <ol class="mt-4 list-decimal space-y-3 pl-5">
+        ${actions.map((action) => `<li><strong>${escapeHtml(action.title)}</strong><p class="text-xs text-slate-300">${escapeHtml(action.basis)}</p>${action.impact ? `<p class="mt-1 text-xs text-slate-300">${escapeHtml(action.impact)}</p>` : ""}<p class="mt-1 text-sm">${escapeHtml(action.guidance)}</p></li>`).join("")}
+      </ol>
     </section>`
         : ""
     }
@@ -713,13 +724,4 @@ export function generateHtmlReport(report: ScanReport): string {
   </script>
 </body>
 </html>`;
-}
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
 }

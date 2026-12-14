@@ -94,3 +94,8 @@ export function isRealFile(
 ): boolean {
   return classifyFetch(result, expected) === FetchClass.Ok;
 }
+
+/** Normalize the media type without its parameters. */
+export function mediaType(contentType: string | undefined): string {
+  return (contentType ?? "").split(";")[0]!.trim().toLowerCase();
+}

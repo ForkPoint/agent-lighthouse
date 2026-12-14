@@ -1,3 +1,4 @@
+import { matchesAnyType } from "#core/schema-fields";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
@@ -14,18 +15,6 @@ import {
 } from "#core/types";
 
 const ARTICLE_TYPES = ["Article", "NewsArticle", "BlogPosting"];
-
-function matchesAnyType(
-  schema: Record<string, unknown>,
-  types: string[],
-): boolean {
-  return types.some((t) => {
-    const st = schema["@type"];
-    if (typeof st === "string") return st === t;
-    if (Array.isArray(st)) return st.includes(t);
-    return false;
-  });
-}
 
 function hasProps(obj: Record<string, unknown>, keys: string[]): string[] {
   return keys.filter((k) => !obj[k]);

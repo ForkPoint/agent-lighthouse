@@ -3,7 +3,7 @@ import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import type { CrawlerBot } from "./_robots-txt-helpers";
 import {
-  parseRobotsFile,
+  readRobotsPermissions,
   hasNamedGroup,
   isPathAllowed,
 } from "#core/gatherers/robots";
@@ -24,43 +24,47 @@ import { CheckPriority } from "#core/types";
 export abstract class CrawlerBotAudit extends Audit {
   protected abstract bot: CrawlerBot;
 
+  protected rootAccess(
+    ctx: CheckContext,
+    token: string,
+    label: string,
+    expected: string,
+  ) {
+    const read = readRobotsPermissions(ctx.rootFiles["/robots.txt"]);
+    if (!read.ok) {
+      return {
+        ok: false,
+        result: this.notApplicable(
+          `The scan could not verify the robots.txt rules for ${label}.`,
+          expected,
+          read.found,
+        ),
+      } as const;
+    }
+    const { groups } = read;
+    return {
+      ok: true,
+      groups,
+      named: hasNamedGroup(groups, token),
+      hasCatchAll: groups.some((group) => group.userAgent.trim() === "*"),
+      allowed: isPathAllowed(groups, token, "/"),
+    } as const;
+  }
+
   audit(ctx: CheckContext): AuditResult {
-    const robotsFile = ctx.rootFiles["/robots.txt"];
     const { bot } = this;
     const token = bot.botName;
     const expected = `No robots.txt rule that disallows / for ${token}`;
-
-    // Absent artifact, absent verdict. RFC 9309 §2.3.1.3 lets a crawler fetch
-    // anything when robots.txt is unavailable, so there is no rule to grade.
-    if (!robotsFile || robotsFile.status !== 200 || !robotsFile.body) {
-      return this.notApplicable(
-        `No robots.txt to read, so there are no crawl rules to evaluate for ${bot.displayName}.`,
-        expected,
-        "No robots.txt found",
-      );
-    }
-
-    const { groups, sitemaps } = parseRobotsFile(robotsFile.body);
-
-    // A 200 that carries no groups, no sitemaps and no directives is a soft 404
-    // — an HTML error page served at /robots.txt — not a permissive rules file.
-    if (groups.length === 0 && sitemaps.length === 0) {
-      return this.notApplicable(
-        `The response at /robots.txt carries no crawl rules, so there is nothing to evaluate for ${bot.displayName}.`,
-        expected,
-        "robots.txt contains no user-agent groups and no directives",
-      );
-    }
-
-    const named = hasNamedGroup(groups, token);
-    const hasCatchAll = groups.some((group) => group.userAgent.trim() === "*");
+    const access = this.rootAccess(ctx, token, bot.displayName, expected);
+    if (!access.ok) return access.result;
+    const { named, hasCatchAll, allowed } = access;
     // A usage-control token is read by its operator's other crawlers. No
     // request carries it, so the copy must not say it crawls.
     const tokenNote = bot.controlToken
       ? ` ${bot.displayName} is a usage-control token, not a crawler: no request carries it, and the rule governs how content its operator's crawlers fetch may be used.`
       : "";
 
-    if (isPathAllowed(groups, token, "/")) {
+    if (allowed) {
       const [message, found] = named
         ? [
             `${bot.displayName} is allowed by its own robots.txt group.`,

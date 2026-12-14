@@ -1,3 +1,4 @@
+import { asciiShingles } from "#core/gatherers/text-metrics";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 13).
 // Evidence dossier: docs/evidence/audits/content-extraction/hydration-payload-share.md
 //
@@ -29,8 +30,7 @@ const SHARE_FAIL = 0.3;
 const SHARE_WARN = 0.15;
 /** Above this fraction of repeated main-content shingles, the body ships twice. */
 const DUPLICATION_FAIL = 0.5;
-/** Word count of a shingle used for the duplication comparison. */
-const SHINGLE_N = 5;
+
 /** How much of one payload to scan for repeated strings. */
 const MAX_SCAN_CHARS = 512 * 1024;
 
@@ -60,20 +60,6 @@ interface Survey {
   payloads: Payload[];
   /** Fraction of main-content shingles that also appear inside the state. */
   duplication: number;
-}
-
-/** Five-word shingles, punctuation and case folded away. */
-function shingles(text: string): Set<string> {
-  const words = text
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  const out = new Set<string>();
-  for (let i = 0; i + SHINGLE_N <= words.length; i += 1) {
-    out.add(words.slice(i, i + SHINGLE_N).join(" "));
-  }
-  return out;
 }
 
 /**
@@ -183,7 +169,7 @@ function survey(ctx: CheckContext): Survey {
     const byName = new Map<string, Payload>();
     collect(page, byName);
     payloads.push(...byName.values());
-    for (const shingle of shingles(getMainContentText(page.$)))
+    for (const shingle of asciiShingles(getMainContentText(page.$)))
       mainShingles.add(shingle);
   }
 
@@ -193,7 +179,7 @@ function survey(ctx: CheckContext): Survey {
     const bKey = `${b.pageUrl}\n${b.name}`;
     return aKey < bKey ? -1 : aKey > bKey ? 1 : 0;
   });
-  const stateShingles = shingles(
+  const stateShingles = asciiShingles(
     payloads.map((p) => unescapedStrings(p.source)).join(" "),
   );
   let repeated = 0;

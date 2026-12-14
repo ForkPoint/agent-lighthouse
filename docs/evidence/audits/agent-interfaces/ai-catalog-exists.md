@@ -33,7 +33,7 @@ sources:
 
 ## What it checks
 
-The AI catalog is the central discovery file that tells AI agents what capabilities your site offers. Think of it as a table of contents for your APIs, tools, and services. Without it, agents must probe multiple endpoints to understand what your site can do.
+Looks for an optional discovery manifest at the ARD and AI Catalog well-known paths. Clients that support one of these paths can use the manifest to find published agent interfaces.
 
 ## Evidence
 
@@ -49,7 +49,11 @@ The AI catalog is the central discovery file that tells AI agents what capabilit
 
 ## Limits
 
-A well-known path whose request got no HTTP response, because it was not sent, timed out, failed in transport or ended in a redirect loop, is not read. When no manifest is found and a path was not read, the audit returns not applicable with the cause instead of reporting the catalog as absent. Both paths must answer without a manifest before absence is reported.
+A missing probe, transport error, redirect loop, access denial, or rate limit does not establish that the catalog is absent. When neither path returns a usable manifest and one could not be read, the result records the cause. The audit reports optional absence only when both paths provide negative evidence, such as a 404 or an HTML stand-in.
+
+## How it scores
+
+The audit is informative and does not affect the score. Absence of the optional catalog returns not applicable. A broken response that purports to serve a manifest is still reported.
 
 ## Implementation deviations
 
@@ -57,7 +61,7 @@ A well-known path whose request got no HTTP response, because it was not sent, t
 - The manifest is read at `/.well-known/ard.json` (ARD v0.91) and `/.well-known/ai-catalog.json` (hf-discover, MCP Server Cards). A valid manifest at either path passes. A manifest with entries wins over an empty one; `ard.json` wins a tie. When neither is valid, a present-but-broken file is reported ahead of a 404 at the other path.
 - A valid manifest with `entries: []` is a `warn`, not a pass. It advertises nothing.
 - A `rel="ai-catalog"` link or `Link` header is never a pass path. The one documented consumer resolves only the well-known path.
-- The advertisement turns absence (a 404 or an HTML soft-404) into a `warn`. A served but malformed manifest still fails, with the advertisement as context.
+- The advertisement turns confirmed absence into a `warn`. A served but malformed manifest still fails, with the advertisement as context.
 - The advertised href is never fetched. No consumer is documented to follow it.
 - `application/ai-catalog+json` is recommended, not required. The media type is unregistered.
-- `ctx.wafProtection` is unused. A WAF 403 on `/.well-known/*` reads as absence.
+- An HTTP 403, 429 or other failed status is unread evidence. A responding path with a valid manifest can still establish presence.

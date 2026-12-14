@@ -31,6 +31,7 @@ export type {
 } from "./page-scope";
 
 export { formatBrowserAssessment } from "./browser-assessment";
+export { buildFindingSummary } from "./findings";
 
 export {
   NOTICE_LABELS,

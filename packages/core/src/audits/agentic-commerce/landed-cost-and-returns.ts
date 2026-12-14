@@ -1,3 +1,5 @@
+import { enumName, declaredTypes } from "#core/schema-fields";
+import { firstObject, isObject } from "#core/json-utils";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 17).
 // Evidence dossier: docs/evidence/audits/agentic-commerce/landed-cost-and-returns.md
 //
@@ -27,30 +29,6 @@ const RETURN_CATEGORIES = new Set([
   "MerchantReturnUnlimitedWindow",
 ]);
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function typesOf(node: Record<string, unknown>): string[] {
-  const raw = node["@type"];
-  if (typeof raw === "string") return [raw];
-  if (Array.isArray(raw))
-    return raw.filter((t): t is string => typeof t === "string");
-  return [];
-}
-
-function first(value: unknown): Record<string, unknown> | undefined {
-  if (Array.isArray(value)) return value.find(isObject);
-  return isObject(value) ? value : undefined;
-}
-
-/** The bare enum name, whether it arrived bare or as a schema.org URL. */
-function enumName(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const parts = value.split("/");
-  return parts[parts.length - 1] || undefined;
-}
-
 function numberOf(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (
@@ -65,7 +43,7 @@ function numberOf(value: unknown): number | undefined {
 
 /** A QuantitativeValue in days, as the feed's positional string needs it. */
 function dayRange(value: unknown): { min: number; max: number } | undefined {
-  const node = first(value);
+  const node = firstObject(value);
   if (!node) return undefined;
   const unit =
     typeof node["unitCode"] === "string"
@@ -87,7 +65,7 @@ interface ShippingLeg {
 }
 
 function assessShipping(offer: Record<string, unknown>): ShippingLeg {
-  const details = first(offer["shippingDetails"]);
+  const details = firstObject(offer["shippingDetails"]);
   if (!details) {
     return {
       ok: false,
@@ -102,7 +80,7 @@ function assessShipping(offer: Record<string, unknown>): ShippingLeg {
   }
 
   const problems: string[] = [];
-  const rate = first(details["shippingRate"]);
+  const rate = firstObject(details["shippingRate"]);
   const price = rate ? numberOf(rate["value"]) : undefined;
   const currency =
     rate && typeof rate["currency"] === "string" ? rate["currency"] : undefined;
@@ -112,7 +90,7 @@ function assessShipping(offer: Record<string, unknown>): ShippingLeg {
     );
   }
 
-  const destination = first(details["shippingDestination"]);
+  const destination = firstObject(details["shippingDestination"]);
   const country =
     destination && typeof destination["addressCountry"] === "string"
       ? destination["addressCountry"]
@@ -121,7 +99,7 @@ function assessShipping(offer: Record<string, unknown>): ShippingLeg {
         : undefined;
   if (!country) problems.push("shippingDestination carries no addressCountry");
 
-  const delivery = first(details["deliveryTime"]);
+  const delivery = firstObject(details["deliveryTime"]);
   const handling = dayRange(delivery?.["handlingTime"]);
   const transit = dayRange(delivery?.["transitTime"]);
   if (!handling || !transit) {
@@ -229,13 +207,13 @@ function findOffer(
     // so an Offer from a related-products block is not read as this page's.
     const blocks = page.structuredData ?? page.jsonLd;
     for (const product of resolveProducts(blocks)) {
-      const offer = first(product["offers"]);
+      const offer = firstObject(product["offers"]);
       if (offer) return { offer, page };
     }
     for (const node of flattenJsonLd(blocks)) {
       if (!isObject(node)) continue;
-      if (typesOf(node).includes("Offer")) return { offer: node, page };
-      const offer = first(node["offers"]);
+      if (declaredTypes(node).includes("Offer")) return { offer: node, page };
+      const offer = firstObject(node["offers"]);
       if (offer) return { offer, page };
     }
   }
@@ -244,12 +222,12 @@ function findOffer(
 
 /** A returns policy declared anywhere: on the Offer, or on the Organization. */
 function findReturnPolicy(ctx: CheckContext, offer: Record<string, unknown>) {
-  const own = first(offer["hasMerchantReturnPolicy"]);
+  const own = firstObject(offer["hasMerchantReturnPolicy"]);
   if (own) return own;
   for (const page of ctx.pages) {
     for (const node of flattenJsonLd(page.structuredData ?? page.jsonLd)) {
       if (!isObject(node)) continue;
-      const policy = first(node["hasMerchantReturnPolicy"]);
+      const policy = firstObject(node["hasMerchantReturnPolicy"]);
       if (policy) return policy;
     }
   }

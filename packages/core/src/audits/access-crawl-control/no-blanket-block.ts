@@ -1,7 +1,7 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
-import { parseRobotsTxt, isPathAllowed } from "./_robots-txt-helpers";
+import { readRobotsPermissions, isPathAllowed } from "#core/gatherers/robots";
 import { weightForGrade } from "#core/scorer";
 import {
   AuditTier,
@@ -19,7 +19,7 @@ export class NoBlanketBlockAudit extends Audit {
     title: "No blanket AI block",
     failureTitle: "No blanket AI block",
     description:
-      "A blanket Disallow: / under User-agent: * blocks every crawler, including all AI agents. Your site becomes invisible to AI search engines, ChatGPT Browse, Perplexity, and others.",
+      "Checks whether the wildcard group in robots.txt prevents crawlers that use it from fetching the site root.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.B,
@@ -30,8 +30,8 @@ export class NoBlanketBlockAudit extends Audit {
     defaultPriority: CheckPriority.Critical,
     guidance: {
       impact:
-        "A blanket Disallow: / under User-agent: * blocks every crawler, including all AI agents. Your site becomes completely invisible to AI search engines, ChatGPT Browse, Perplexity, Claude, and all other AI-powered discovery tools.",
-      fix: "Replace the blanket Disallow: / with targeted path blocks for sensitive areas only. Allow the root path and block only private directories like /api/ and /admin/.",
+        "A wildcard block can prevent search crawlers from reading the homepage. Named groups may grant different access.",
+      fix: "If you want crawlers using the wildcard group to read the homepage, allow the root while retaining intentional path restrictions.",
       code: "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\nDisallow: /internal/",
       effort: FixEffort.Trivial,
       docsUrl:
@@ -41,23 +41,15 @@ export class NoBlanketBlockAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    const robotsFile = ctx.rootFiles["/robots.txt"];
-
-    if (!robotsFile || robotsFile.status !== 200 || !robotsFile.body) {
-      return this.warn(
-        "No robots.txt found — cannot verify crawler permissions.",
-        "User-agent: * does not Disallow: / entirely",
-        "No robots.txt found",
-        {
-          priority: CheckPriority.Medium,
-          description:
-            "Without a robots.txt file, there is no way to verify whether crawler permissions are correctly configured. Create a robots.txt file with explicit rules for AI crawlers.",
-          code: "User-agent: *\nAllow: /",
-        },
+    const expected = "The wildcard group allows access to /";
+    const read = readRobotsPermissions(ctx.rootFiles["/robots.txt"]);
+    if (!read.ok)
+      return this.notApplicable(
+        "The scan could not verify the wildcard rule in robots.txt.",
+        expected,
+        read.found,
       );
-    }
-
-    const groups = parseRobotsTxt(robotsFile.body);
+    const { groups } = read;
     // Group selection and longest-match resolution both come from the shared
     // RFC 9309 gatherer: `isPathAllowed` picks the `*` groups itself, so the
     // audit no longer filters and flattens the rule list by hand.
@@ -65,21 +57,20 @@ export class NoBlanketBlockAudit extends Audit {
 
     if (blocked) {
       return this.fail(
-        "User-agent: * has Disallow: / — this blocks all crawlers including AI agents.",
-        "User-agent: * does not Disallow: / entirely",
-        "User-agent: * contains Disallow: /",
+        "The wildcard group in robots.txt blocks access to the site root. Named groups may allow it.",
+        expected,
+        "The wildcard rules disallow /",
         {
           priority: CheckPriority.Critical,
           description:
-            "A blanket Disallow: / under User-agent: * blocks every crawler, including all AI agents. Your site becomes invisible to AI search engines, ChatGPT Browse, Perplexity, and others. Replace it with targeted path blocks for sensitive areas only.",
-          code: "User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin/\nDisallow: /internal/",
+            "Check whether the block is intentional. To let crawlers using the wildcard group read the homepage, allow the root while retaining any path restrictions.",
         },
       );
     }
 
     return this.pass(
       "No blanket Disallow: / found for User-agent: *.",
-      "User-agent: * does not Disallow: / entirely",
+      expected,
       "Wildcard user-agent does not block all paths",
     );
   }

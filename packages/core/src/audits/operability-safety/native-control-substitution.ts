@@ -1,3 +1,4 @@
+import { collectIds } from "#core/html-labels";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 8).
 // Evidence dossier: docs/evidence/audits/operability-safety/native-control-substitution.md
 //
@@ -63,15 +64,6 @@ interface Survey {
   controlsSeen: number;
   native: number;
   substitutions: Substitution[];
-}
-
-function collectIds(page: PageContext): Set<string> {
-  const ids = new Set<string>();
-  page.$("[id]").each((_, el) => {
-    const id = page.$(el).attr("id");
-    if (id) ids.add(id);
-  });
-  return ids;
 }
 
 const SAMPLE = `<!-- One agent call: selectOption('NL'). -->

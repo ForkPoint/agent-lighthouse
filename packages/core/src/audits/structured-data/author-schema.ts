@@ -1,8 +1,9 @@
+import { matchesAnyType, matchesType, allSchemas } from "#core/schema-fields";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import { weightForGrade } from "#core/scorer";
-import { flattenJsonLd } from "#core/parser";
+
 import {
   AuditTier,
   CheckPriority,
@@ -12,24 +13,6 @@ import {
   PageType,
   ScoreDisplayMode,
 } from "#core/types";
-
-function matchesType(schema: Record<string, unknown>, type: string): boolean {
-  const t = schema["@type"];
-  if (typeof t === "string") return t === type;
-  if (Array.isArray(t)) return t.includes(type);
-  return false;
-}
-
-function matchesAnyType(
-  schema: Record<string, unknown>,
-  types: string[],
-): boolean {
-  return types.some((t) => matchesType(schema, t));
-}
-
-function allSchemas(ctx: CheckContext): object[] {
-  return ctx.pages.flatMap((p) => flattenJsonLd(p.structuredData ?? p.jsonLd));
-}
 
 function hasProps(obj: Record<string, unknown>, keys: string[]): string[] {
   return keys.filter((k) => !obj[k]);
@@ -81,7 +64,7 @@ export class AuthorSchemaAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    const schemas = allSchemas(ctx);
+    const schemas = allSchemas(ctx.pages);
     const personSchemas = schemas.filter((s) =>
       matchesType(s as Record<string, unknown>, "Person"),
     );

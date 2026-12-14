@@ -1,3 +1,4 @@
+import { isObject, tryParseJson } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -15,18 +16,6 @@ import { isRootArtifact } from "#core/gatherers/root-files";
 
 /** The path the agents.json spec names for discovery. */
 const AGENTS_JSON_PATH = "/.well-known/agents.json";
-
-function tryParseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
 
 /**
  * The agents.json v0.1.0 document shape: an `info` object plus a `sources`

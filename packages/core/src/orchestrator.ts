@@ -17,6 +17,7 @@ import {
   READINESS_WEIGHTS,
   ORIGIN_EVIDENCE_VERSION,
   SCAN_TIMEOUT_MS,
+  SCANNER_USER_AGENT,
   TAG_SKIPPED_NO_EVIDENCE,
   TAG_SKIPPED_PAGE_TYPE,
   TAG_SKIPPED_SCAN_BUDGET,
@@ -45,6 +46,7 @@ import {
 } from "./scan-environment";
 import { UnreachableHosts, isConnectFailure } from "./unreachable-hosts";
 import { gatewayTarget } from "./gateway";
+import { discoverRepresentativePages } from "./discover-pages";
 import {
   OriginCache,
   defaultOriginCache,
@@ -81,7 +83,11 @@ import {
   GATED_MASS_UNSCORED_THRESHOLD,
 } from "./scorer";
 import { detectWafProtection } from "./waf-detector";
-import { buildScanEvidence, unjudgeableReason } from "./scan-evidence";
+import {
+  buildScanEvidence,
+  pageRendersText,
+  unjudgeableReason,
+} from "./scan-evidence";
 
 import type { FetchOptions, FetchResult } from "./fetcher";
 import {
@@ -103,6 +109,7 @@ export interface ScanOptions {
   /** Versioned, untrusted DOM snapshots associated with the target or declared pages. */
   snapshots?: BrowserSnapshots | undefined;
   onEvent?: ((event: ScanEvent) => void) | undefined;
+  /** Explicit page sample. An empty array disables automatic sampling. */
   pages?: PageOverride[] | null | undefined;
   /** Explicitly declared page type for the target URL. */
   pageType?: PageType | undefined;
@@ -252,6 +259,9 @@ const THROTTLE_STATUSES = new Set([428, 429]);
 const RATE_LIMIT_BACKOFF_MS = 5_000;
 /** A `Retry-After` longer than this is the site telling us to come back later. */
 const MAX_RETRY_AFTER_MS = 30_000;
+/** Small per-request allowance for optional homepage samples. */
+const DISCOVERY_TIMEOUT_MS = 4_000;
+const DISCOVERY_STOP_STATUSES = new Set([0, 401, 403, 407, 428, 429, 451, 503]);
 
 /** The result a request gets once the budget is gone: nothing was sent. */
 function unsentResult(url: string, error: string): FetchResult {
@@ -822,9 +832,35 @@ async function scanWithinBudget(
       "Requested page is a gateway; reading its target",
     );
     gatewayUrls.push(gatewayCandidate);
-    tracker.setPhaseTotal(2 + overrideUrls.length);
   }
 
+  const homepage =
+    firstParse && "page" in firstParse ? firstParse.page : undefined;
+  const discoveredUrls =
+    pageOverrides === undefined &&
+    options?.pageType === undefined &&
+    options?.snapshots === undefined &&
+    url === displayUrl &&
+    !fetchSignal.aborted &&
+    homepage?.pageType === PageType.Homepage &&
+    pageRendersText(homepage) &&
+    !detectWafProtection(displayUrl, pageResult, {}, 1)?.isBlocked &&
+    !Object.values(rootFiles).some(
+      (result) =>
+        THROTTLE_STATUSES.has(result.status) ||
+        result.error?.startsWith(HOST_STOPPED_MESSAGE),
+    )
+      ? discoverRepresentativePages(
+          homepage,
+          pageResult.finalUrl || displayUrl,
+          rootFiles,
+          seenUrls,
+        )
+      : [];
+  if (gatewayUrls.length || discoveredUrls.length)
+    tracker.setPhaseTotal(
+      1 + gatewayUrls.length + overrideUrls.length + discoveredUrls.length,
+    );
   const extraUrls = [...gatewayUrls, ...overrideUrls];
   const extraResults = await Promise.all(
     extraUrls.map((pageUrl) =>
@@ -834,6 +870,41 @@ async function scanWithinBudget(
       }),
     ),
   );
+  let added = 0;
+  for (const pageUrl of discoveredUrls) {
+    if (fetchSignal.aborted) break;
+    if (!(await isSafeUrl(pageUrl))) continue;
+    if (fetchSignal.aborted) break;
+    // Keep at least half the remaining budget for the rest of the scan.
+    const timeout = budget.limitMs
+      ? Math.min(
+          DISCOVERY_TIMEOUT_MS,
+          Math.floor((budget.limitMs - (scanNow() - start)) / 2),
+        )
+      : DISCOVERY_TIMEOUT_MS;
+    if (timeout < 1) break;
+    // Keep auto-sampling within the robots rules and origin we checked.
+    // Explicit and gateway requests keep their existing redirect behavior.
+    const result = await fetcher.fetch({
+      url: pageUrl,
+      signal: fetchSignal,
+      followRedirects: false,
+      timeout,
+      userAgent: SCANNER_USER_AGENT,
+    });
+    extraUrls.push(pageUrl);
+    extraResults.push(result);
+    added += 1;
+    tracker.unitDone(pageUrl);
+    if (
+      DISCOVERY_STOP_STATUSES.has(result.status) ||
+      detectWafProtection(pageUrl, result, {}, 1)?.isBlocked
+    ) {
+      break;
+    }
+  }
+  if (added < discoveredUrls.length)
+    tracker.setPhaseTotal(1 + extraUrls.length);
   tracker.phaseDone();
 
   const allPageResults = [pageResult, ...extraResults];

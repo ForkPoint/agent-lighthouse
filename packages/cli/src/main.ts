@@ -35,8 +35,10 @@ import {
 } from "./options";
 import { tierMarker } from "./tier-marker";
 import { noticeLines, obsoleteLines } from "./notice-block";
+import { findingLines } from "./finding-block";
 import {
   buildReportView,
+  buildFindingSummary,
   formatBrowserAssessment,
   generateHtmlReport,
   generateMarkdownSummary,
@@ -299,14 +301,10 @@ async function audit(targetUrl?: string) {
     console.log(
       `Target: ${report.url} | ${view.pageSampleLabel ?? `Pages: ${view.pagesScanned.length}`} | Duration: ${(view.durationMs / 1000).toFixed(1)}s`,
     );
+    const findings = buildFindingSummary(view);
     if (view.conditions) {
       const cond = view.conditions;
-      const pct =
-        cond.coverage.registryMass > 0
-          ? Math.round(
-              (cond.coverage.assessedMass / cond.coverage.registryMass) * 100,
-            )
-          : 0;
+      const pct = findings.coveragePercent;
       console.log(
         `Conditions: Page: \x1b[1m${cond.pageType.type}\x1b[0m (${cond.pageType.source}) | ` +
           `Origin: \x1b[1m${cond.origin.cached ? "cached" : "fresh"}\x1b[0m | ` +
@@ -320,32 +318,11 @@ async function audit(targetUrl?: string) {
         );
       }
     }
-    if (view.coverage.skippedNoEvidence > 0) {
-      // The count alone reads as a broken scanner; the reason makes it a fact
-      // about the scan.
-      console.log(
-        `\x1b[33m${view.coverage.skippedNoEvidence} audit(s) not assessed:\x1b[0m ` +
-          `this scan did not obtain the evidence they need. ${view.coverage.noEvidenceReasons.join(" ")}`,
-      );
-    }
     console.log(
       `\x1b[1m────────────────────────────────────────────────────────────────────────\x1b[0m\n`,
     );
 
-    if (report.wafProtection?.isBlocked) {
-      console.log(
-        `  \x1b[41m\x1b[37m\x1b[1m 🛡️  BOT PROTECTION WALL DETECTED: ${report.wafProtection.name.toUpperCase()} \x1b[0m`,
-      );
-      console.log(
-        `  \x1b[31m⚠️  Diagnosis: ${report.wafProtection.reason}\x1b[0m`,
-      );
-      console.log(
-        `  \x1b[90mThis storefront is actively dropping or challenging automated crawler connections.\x1b[0m`,
-      );
-      console.log(
-        `  \x1b[90mAI agents (GPTBot, Claude, Perplexity) cannot index or interact with this catalog.\x1b[0m\n`,
-      );
-    }
+    for (const line of findingLines(findings)) console.log(line);
 
     if (view.pageScope) {
       console.log(formatPageScope(view.pageScope));

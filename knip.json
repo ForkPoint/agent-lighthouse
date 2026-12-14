@@ -11,6 +11,7 @@
       "project": ["scripts/**/*.{ts,mjs}", "tests/**/*.ts"]
     },
     "packages/core": {
+      "entry": ["cheerio-types.d.ts"],
       "ignore": ["src/audits/proposed/**"]
     },
     "packages/website": {

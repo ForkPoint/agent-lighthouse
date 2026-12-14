@@ -1,3 +1,4 @@
+import { matchesAnyType, allSchemas } from "#core/schema-fields";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -12,22 +13,6 @@ import {
   PageType,
   ScoreDisplayMode,
 } from "#core/types";
-
-function matchesAnyType(
-  schema: Record<string, unknown>,
-  types: string[],
-): boolean {
-  return types.some((t) => {
-    const st = schema["@type"];
-    if (typeof st === "string") return st === t;
-    if (Array.isArray(st)) return st.includes(t);
-    return false;
-  });
-}
-
-function allSchemas(ctx: CheckContext): object[] {
-  return ctx.pages.flatMap((p) => flattenJsonLd(p.structuredData ?? p.jsonLd));
-}
 
 /** A structured PostalAddress block (JSON-LD, microdata, or RDFa). */
 function hasPostalAddressBlock(page: PageContext): boolean {
@@ -133,7 +118,7 @@ export class LocalBusinessSchemaAudit extends Audit {
       );
     }
 
-    const schemas = allSchemas(ctx);
+    const schemas = allSchemas(ctx.pages);
     const localSchemas = schemas.filter((s) =>
       matchesAnyType(s as Record<string, unknown>, [
         "LocalBusiness",

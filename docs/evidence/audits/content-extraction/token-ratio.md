@@ -6,7 +6,7 @@ slug: token-ratio
 evidence_grade: B
 disposition: "keep — fix required"
 reviewed: 2026-08-21
-recommended_tier: scored
+recommended_tier: informative
 consumers:
   - "Anthropic read_page (50,000-char cap, depth 15 default)"
   - Playwright MCP snapshot
@@ -44,7 +44,15 @@ sources:
 
 ## What it checks
 
-AI agents pay for every token of raw HTML they download, but only the visible text carries meaning. This audit compares the character weight of the raw HTML against the extracted main-content text to produce a "context bloat score": the share of the page that is actual content rather than markup, scripts, and styles. The ratio is evaluated on the homepage (the first crawled page), which is the entry point agents most often fetch. A ratio under 5% means an agent parses 20 tokens of noise for every token of content; under 15% still wastes most of the context window on boilerplate. Unlike content depth (which measures text volume), this measures how efficiently that text is packaged.
+Measures the extracted main-content tokens relative to the tokens in the delivered HTML on the first sampled page. It also shows estimated script, style, comment, content and structure token counts.
+
+## Limits
+
+The ratio describes this HTML and the extractor named in the finding. Readers that use another input format, such as a browser snapshot or server-delivered Markdown, may see different costs. Separately tokenizing substrings makes the bucket breakdown an estimate.
+
+## How it scores
+
+The measurement is advisory and has zero score weight. Evidence shows that extraction can change token cost. It establishes no general pass threshold or link between one ratio and successful agent use.
 
 ## Evidence
 
@@ -73,6 +81,6 @@ AI agents pay for every token of raw HTML they download, but only the visible te
 - This audit absorbed the Signal Density Index proposal, which measured the same quantity. Its record is in [merged/content-extraction/signal-density-index-content-tokens-delivered-tokens.md](../../merged/content-extraction/signal-density-index-content-tokens-delivered-tokens.md).
 - The ratio is `o200k_base` tokens, not characters. Base64, minified script and SVG path data tokenize far worse than prose.
 - The numerator is `@mozilla/readability`, falling back to the semantic container when Readability declines. `details.extractor` names which one produced the number.
-- `details` splits the denominator into `script`, `style`, `comment`, `text` and `structure` tokens. `structure` is the residual, so the buckets sum to the delivered count.
-- Thresholds: 15% or more passes, 5% or more warns, below 5% fails. The proposal's letter grades were not adopted.
+- `details` estimates the `script`, `style`, `comment`, `text` and `structure` token buckets. Inline spans do not overlap. The structure estimate is the residual, so the buckets sum to the delivered count.
+- Removed the former 5% and 15% cutoffs. The grade-B evidence supports the measurement. The informative tier keeps it available without treating those cutoffs as readiness requirements.
 - Only the entry page is measured.

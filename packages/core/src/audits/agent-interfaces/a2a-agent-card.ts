@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -43,10 +44,6 @@ const ARRAY_FIELDS = [
   "defaultOutputModes",
   "skills",
 ] as const;
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
 
 /** A string that carries information; whitespace-only is not a value. */
 function present(val: unknown): boolean {

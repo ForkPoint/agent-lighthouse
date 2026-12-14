@@ -1,3 +1,4 @@
+import { matchesType } from "#core/schema-fields";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -12,13 +13,6 @@ import {
   NoticeKind,
   ScoreDisplayMode,
 } from "#core/types";
-
-function matchesType(schema: Record<string, unknown>, type: string): boolean {
-  const t = schema["@type"];
-  if (typeof t === "string") return t === type;
-  if (Array.isArray(t)) return t.includes(type);
-  return false;
-}
 
 /** True when the page's structured data carries a HowTo node. */
 function hasHowTo(page: PageContext): boolean {

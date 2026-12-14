@@ -21,17 +21,21 @@ sources:
 
 Social proof an agent can actually read.
 
-| State                                                                                                                                                                                         | Result                    |
-| :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------ |
-| JSON-LD `Review`/`AggregateRating` carrying a rating value or a non-zero `reviewCount`/`ratingCount`, on a homepage or product page; or a `<blockquote>` with attribution on any scanned page | `pass`                    |
-| review UI with nothing machine-readable behind it — client-injected widget markup, or visible "N reviews" text — on a homepage or product page                                                | `warn`, priority `medium` |
-| none of the above                                                                                                                                                                             | `fail`, priority `medium` |
+| State                                                                                | Result                    |
+| :----------------------------------------------------------------------------------- | :------------------------ |
+| Substantive JSON-LD review or rating, or a readable quotation with attribution       | `pass`                    |
+| Review widget or readable positive review-count label without structured review data | `warn`, priority `medium` |
+| No review or rating signal in the sample                                             | `notApplicable`           |
 
 Attribution means a `cite` attribute naming a document, or a non-empty `<cite>`, `<footer>`, or `<figcaption>` in a wrapping `<figure>`.
 
-The review vocabulary is read only from homepage and product pages: that is the population Google's review rich results and OpenAI's `review_count`/`star_rating` cover. The quotation branch is not scoped that way, because its GEO measurement is about generative-answer citation on content generally.
+The audit looks for observed review or quotation evidence across the sampled pages. Plain storefronts and products with no reviews are outside the measured population.
 
 An empty `<blockquote>` is ignored. A node stating `reviewCount`/`ratingCount` of `0` is not social proof, and neither is the vocabulary without a value behind it — `"aggregateRating": {}`, `"aggregateRating": true` and a bare `{"@type":"Review"}` all count for nothing. An unattributed pull-quote is reported but sets no status.
+
+## Limits
+
+The audit does not authenticate a rating, check rich-result eligibility, or assess reviews beyond the sampled pages. OpenAI documents review fields for submitted product feeds. This audit reads on-page evidence only.
 
 ## Evidence
 
@@ -57,9 +61,9 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - Quotation counts are reported, never scored. Only the presence of an attributed quotation passes.
 - A rating node needs a rating value or a positive count. A review node needs a body, a named author or a rating.
 - A `cite` attribute counts only when it names a document. A value with unescaped whitespace is prose, not a reference.
-- The "N reviews" text test strips `script`, `style`, `noscript` and `template` first. A widget element must carry text or children.
+- A positive count is read from a standalone recognizable label. An incidental reference to a review count in prose does not count. A widget must be exposed to readers and carry content.
 - Detection runs per page, and the reported URL is the page the signal was found on.
-- The runner fires the audit only on homepage and product pages. The quotation branch is therefore never scored on a content-only scan, although its evidence is not commerce-specific. Widening the scope needs its own decision.
+- The runner can evaluate a content-only scan. The audit decides applicability from observed review and quotation evidence.
 - `findReviewNodes` is exported. `trust-signals` defers its social-proof factor to it.
 - `<aside>`, callouts and admonitions are not detected. They belong in a semantic-HTML audit.
 

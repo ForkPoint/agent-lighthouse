@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 11).
 // Evidence dossier: docs/evidence/audits/structured-data/claimreview-advisory.md
 //
@@ -27,10 +28,6 @@ interface ClaimReviewNode {
   url?: string;
   ratingLabel?: string;
   hasRating: boolean;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function typeOf(node: Record<string, unknown>): string[] {

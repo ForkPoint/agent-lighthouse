@@ -1,3 +1,5 @@
+import { ARTICLE_GRAPH_TYPES } from "./_article-content";
+import { graphNodesByType } from "#core/schema-fields";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -11,47 +13,6 @@ import {
   PageType,
   ScoreDisplayMode,
 } from "#core/types";
-
-/**
- * Walk all JSON-LD blocks (including @graph arrays) and return every
- * object whose @type matches at least one of the given types.
- */
-function findJsonLdByType(
-  jsonLd: object[],
-  types: string[],
-): Record<string, unknown>[] {
-  const results: Record<string, unknown>[] = [];
-  const lowerTypes = new Set(types.map((t) => t.toLowerCase()));
-
-  function walk(obj: unknown): void {
-    if (!obj || typeof obj !== "object") return;
-
-    if (Array.isArray(obj)) {
-      for (const item of obj) walk(item);
-      return;
-    }
-
-    const record = obj as Record<string, unknown>;
-
-    const objType = record["@type"];
-    if (objType) {
-      const typeArr = Array.isArray(objType) ? objType : [objType];
-      for (const t of typeArr) {
-        if (typeof t === "string" && lowerTypes.has(t.toLowerCase())) {
-          results.push(record);
-        }
-      }
-    }
-
-    // Recurse into @graph
-    if (record["@graph"] && Array.isArray(record["@graph"])) {
-      for (const item of record["@graph"]) walk(item);
-    }
-  }
-
-  for (const block of jsonLd) walk(block);
-  return results;
-}
 
 export class AuthorSameAsAudit extends Audit {
   static override meta: AuditMeta = {
@@ -102,12 +63,8 @@ export class AuthorSameAsAudit extends Audit {
     }
 
     for (const p of ctx.pages) {
-      const articles = findJsonLdByType(p.jsonLd, [
-        "Article",
-        "BlogPosting",
-        "NewsArticle",
-        "WebPage",
-        "TechArticle",
+      const articles = graphNodesByType(p.jsonLd, [
+        ...ARTICLE_GRAPH_TYPES,
         "Person",
       ]);
 

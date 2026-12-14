@@ -1,4 +1,4 @@
-import type { AnyNode, Element } from "domhandler";
+import type { Element } from "domhandler";
 import type { CheerioAPI } from "cheerio";
 import type { CssRule } from "#core/gatherers/css-rules";
 
@@ -180,13 +180,6 @@ export function accessibleName(el: Element, $: CheerioAPI): string {
   return "";
 }
 
-/** True when the node is an element rather than text or a comment. */
-export function isElement(node: AnyNode): node is Element {
-  // `type` is domelementtype's string enum, installed twice; compare its value.
-  // oxlint-disable-next-line typescript/no-unsafe-enum-comparison
-  return node.type === "tag";
-}
-
 /**
  * A selector matching one element by id, whatever characters the id uses.
  *
@@ -200,3 +193,15 @@ export function isElement(node: AnyNode): node is Element {
 export function idSelector(id: string): string {
   return `[id="${id.replace(/["\\]/g, "\\$&")}"]`;
 }
+
+/** A stable, compact element label for a finding. */
+export function hintFor(tag: string, attribs: Record<string, string>): string {
+  const id = attribs["id"] ? `#${attribs["id"]}` : "";
+  const cls = attribs["class"]
+    ? `.${attribs["class"].split(/\s+/).filter(Boolean).join(".")}`
+    : "";
+  const role = attribs["role"] ? ` role="${attribs["role"]}"` : "";
+  return `<${tag}${id}${cls}${role}>`;
+}
+
+export { isElement } from "#core/dom-visibility";

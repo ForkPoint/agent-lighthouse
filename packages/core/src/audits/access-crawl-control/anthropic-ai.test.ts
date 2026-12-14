@@ -134,7 +134,7 @@ describe("AnthropicAudit (ClaudeBot)", () => {
       const result = audit.audit(ctxFor(undefined));
       expect(result.status).toBe(CheckStatus.NotApplicable);
       expect(result.score).toBe(0);
-      expect(result.found).toBe("No robots.txt found");
+      expect(result.found).toBe("The scan recorded no response for robots.txt");
     });
 
     it("returns na on a non-200 response", () => {
@@ -150,7 +150,7 @@ describe("AnthropicAudit (ClaudeBot)", () => {
     it("returns na on an HTML error page served at /robots.txt", () => {
       const result = audit.audit(ctxFor("<html><body>Not found</body></html>"));
       expect(result.status).toBe(CheckStatus.NotApplicable);
-      expect(result.found).toContain("no user-agent groups");
+      expect(result.found).toContain("No user-agent groups");
     });
   });
 

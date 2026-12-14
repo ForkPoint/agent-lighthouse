@@ -50,8 +50,14 @@ const withCatalog = (
   contentType = "application/ai-catalog+json",
 ) =>
   mockCheckContext([], {
+    "/.well-known/ard.json": mockFetchResult("", 404),
     "/.well-known/ai-catalog.json": mockFetchResult(body, status, contentType),
   });
+
+const absentCatalogs = {
+  "/.well-known/ard.json": mockFetchResult("", 404),
+  "/.well-known/ai-catalog.json": mockFetchResult("", 404),
+};
 
 describe("AiCatalogExistsAudit", () => {
   const audit = new AiCatalogExistsAudit();
@@ -188,14 +194,32 @@ describe("AiCatalogExistsAudit", () => {
 
   // ── absence, soft-404 and malformed bodies ──
 
-  it("fails when the manifest is not fetched at all", () => {
+  it("leaves the manifest unassessed when neither path was fetched", () => {
     const result = audit.audit(mockCheckContext([], {}));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.found).toContain("Not fetched");
   });
 
-  it("fails when the manifest 404s", () => {
-    expect(audit.audit(withCatalog("", 404)).status).toBe(CheckStatus.Fail);
+  it("treats absence at both paths as optional", () => {
+    const result = audit.audit(withCatalog("", 404));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("optional AI catalog");
+  });
+
+  it.each([401, 403, 429, 503])(
+    "keeps an HTTP %i response distinct from absence",
+    (status) => {
+      const result = audit.audit(withCatalog("", status));
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain("not every well-known path was read");
+      expect(result.found).toContain(`HTTP ${status}`);
+    },
+  );
+
+  it("fails when a successful catalog response is empty", () => {
+    const result = audit.audit(withCatalog(""));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("not valid JSON");
   });
 
   it("fails when the manifest body is not valid JSON", () => {
@@ -208,8 +232,8 @@ describe("AiCatalogExistsAudit", () => {
     const result = audit.audit(
       withCatalog("<!doctype html><html></html>", 200, "text/html"),
     );
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("HTML");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("HTML");
     expect(result.message).not.toContain("not valid JSON");
   });
 
@@ -218,9 +242,7 @@ describe("AiCatalogExistsAudit", () => {
   it('warns when a rel="ai-catalog" link advertises a catalog the well-known path does not serve', () => {
     const ctx = mockCheckContext(
       [page('<link rel="ai-catalog" href="/ai-catalog.json">')],
-      {
-        "/.well-known/ai-catalog.json": mockFetchResult("", 404),
-      },
+      absentCatalogs,
     );
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Warn);
@@ -228,11 +250,12 @@ describe("AiCatalogExistsAudit", () => {
   });
 
   it('does not count a rel="ai-catalog" link with no href as an advertisement', () => {
-    const ctx = mockCheckContext([page('<link rel="ai-catalog">')], {
-      "/.well-known/ai-catalog.json": mockFetchResult("", 404),
-    });
+    const ctx = mockCheckContext(
+      [page('<link rel="ai-catalog">')],
+      absentCatalogs,
+    );
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.found).not.toContain("advertised");
   });
 
@@ -243,7 +266,7 @@ describe("AiCatalogExistsAudit", () => {
           '<link rel="Alternate AI-Catalog" type="application/ai-catalog+json" href="/c.json">',
         ),
       ],
-      { "/.well-known/ai-catalog.json": mockFetchResult("", 404) },
+      absentCatalogs,
     );
     expect(audit.audit(ctx).status).toBe(CheckStatus.Warn);
   });
@@ -251,9 +274,7 @@ describe("AiCatalogExistsAudit", () => {
   it("accepts an HTTP Link header advertising the catalog", () => {
     const p = page("");
     p.fetchResult.headers["link"] = '</ai-catalog.json>; rel="ai-catalog"';
-    const ctx = mockCheckContext([p], {
-      "/.well-known/ai-catalog.json": mockFetchResult("", 404),
-    });
+    const ctx = mockCheckContext([p], absentCatalogs);
     expect(audit.audit(ctx).status).toBe(CheckStatus.Warn);
   });
 
@@ -267,7 +288,7 @@ describe("AiCatalogExistsAudit", () => {
           1,
         ),
       ],
-      { "/.well-known/ai-catalog.json": mockFetchResult("", 404) },
+      absentCatalogs,
     );
     expect(audit.audit(ctx).status).toBe(CheckStatus.Warn);
   });
@@ -279,9 +300,9 @@ describe("AiCatalogExistsAudit", () => {
           '<link rel="alternate" type="application/json" href="/c.json" title="AI Catalog">',
         ),
       ],
-      { "/.well-known/ai-catalog.json": mockFetchResult("", 404) },
+      absentCatalogs,
     );
-    expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
   });
 
   it("reports the advertisement alongside a valid well-known manifest", () => {

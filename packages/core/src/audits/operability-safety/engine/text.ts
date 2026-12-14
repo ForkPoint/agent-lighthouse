@@ -17,6 +17,8 @@ import {
   namedFromContents,
 } from "./aria";
 import {
+  querySelectorAll,
+  nativelyHidden,
   isVisibleToScreenReaders,
   isVisibleOnScreen,
   isHiddenForEveryone,
@@ -79,16 +81,6 @@ function isAriaRange(vNode: VNode): boolean {
   return rangeRoles.includes(getExplicitRole(vNode) as string);
 }
 
-function qsa(vNode: VNode, selector: string): VNode[] {
-  const el = vNode.actualNode as unknown as {
-    querySelectorAll?: (s: string) => ArrayLike<AnyNode>;
-  };
-  if (typeof el.querySelectorAll !== "function") return [];
-  return Array.from(el.querySelectorAll(selector)).map((n) =>
-    getNodeFromTree(n),
-  );
-}
-
 // ── visibleVirtual ───────────────────────────────────────────────
 
 export function visibleVirtual(
@@ -140,7 +132,7 @@ function nativeTextboxValue(node: VNode): string {
 function nativeSelectValue(node: VNode): string {
   const { vNode } = nodeLookup(node);
   if (!isNativeSelect(vNode)) return "";
-  const options = qsa(vNode, "option");
+  const options = querySelectorAll(vNode, "option");
   const selectedOptions = options.filter((option) => option.props.selected);
   const firstOption = options[0];
   if (!selectedOptions.length && firstOption) selectedOptions.push(firstOption);
@@ -478,15 +470,9 @@ function alreadyProcessed(virtualNode: VNode, context: AccContext): boolean {
   return false;
 }
 
-function nativelyHiddenTag(virtualNode: VNode): boolean {
-  return ["style", "script", "noscript", "template"].includes(
-    virtualNode.props.nodeName,
-  );
-}
-
 function shouldIgnoreHidden(virtualNode: VNode, context: AccContext): boolean {
   if (!virtualNode) return false;
-  if (context.includeHidden && !nativelyHiddenTag(virtualNode)) return false;
+  if (context.includeHidden && !nativelyHidden(virtualNode)) return false;
   if (virtualNode.props.nodeType !== 1) return false;
   return !isVisibleToScreenReaders(virtualNode);
 }

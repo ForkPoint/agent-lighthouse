@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { normalizeUrl, joinUrl, extractDomain, isPrivateIp } from "./url-utils";
+import {
+  destinationKey,
+  stripTrailingSlashes,
+  normalizeUrl,
+  joinUrl,
+  extractDomain,
+  isPrivateIp,
+} from "./url-utils";
 
 /**
  * URL handling, including the SSRF guard.
@@ -128,5 +135,19 @@ describe("isPrivateIp", () => {
 
   it("allows a hostname, which is resolved elsewhere", () => {
     expect(isPrivateIp("shop.test")).toBe(false);
+  });
+});
+
+describe("stripTrailingSlashes", () => {
+  it("only trims the suffix, including an all-slash path", () => {
+    expect(stripTrailingSlashes("///")).toBe("");
+    expect(stripTrailingSlashes("")).toBe("");
+    expect(stripTrailingSlashes("/a//b/?q=1")).toBe("/a//b/?q=1");
+  });
+
+  it("preserves long interior runs in destination comparisons", () => {
+    const run = "/".repeat(100_000);
+    const url = new URL(`https://www.Shop.test/A${run}B///?id=1#top`);
+    expect(destinationKey(url)).toBe(`shop.test/a${run}b`);
   });
 });

@@ -521,3 +521,10 @@ export function botsByPurpose(
     (bot) => bot.documented && purposes.includes(bot.purpose),
   );
 }
+
+const MAX_NAMED = 4;
+/** Keep findings short while accounting for every crawler. */
+export function crawlerNames(labels: string[]): string {
+  if (labels.length <= MAX_NAMED) return labels.join(", ");
+  return `${labels.slice(0, MAX_NAMED).join(", ")} and ${labels.length - MAX_NAMED} more`;
+}

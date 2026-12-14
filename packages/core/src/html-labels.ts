@@ -1,3 +1,4 @@
+import type { PageContext } from "./check-context";
 import type { Cheerio, CheerioAPI } from "cheerio";
 import type { Element } from "domhandler";
 
@@ -44,4 +45,20 @@ export function createExplicitLabelLookup($: CheerioAPI): {
       return group.text;
     },
   };
+}
+
+/** Collect IDs once. Attribute text never becomes a CSS selector. */
+export function collectIds(page: PageContext): Set<string> {
+  const ids = new Set<string>();
+  page.$("[id]").each((_, el) => {
+    const id = page.$(el).attr("id");
+    if (id) ids.add(id);
+  });
+  return ids;
+}
+
+/** True when at least one whitespace-separated ID reference resolves. */
+export function resolves(value: string | undefined, ids: Set<string>): boolean {
+  if (!value) return false;
+  return value.split(/\s+/).some((token) => token && ids.has(token));
 }

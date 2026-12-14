@@ -1,5 +1,7 @@
+import { mockFetchResult } from "#core/__tests__/test-utils";
 import { describe, it, expect } from "vitest";
 import {
+  readRobotsPermissions,
   parseRobots,
   matchesUserAgent,
   groupsForBot,
@@ -278,4 +280,32 @@ it("separates extension-only groups and retains empty extension values", () => {
     "B",
     "C",
   ]);
+});
+
+describe("shared permission reads", () => {
+  it("reuses the parse for the same response and isolates other reads", () => {
+    const file = mockFetchResult("User-agent: *\nAllow: /", 200);
+    const read = readRobotsPermissions(file);
+    expect(read.ok).toBe(true);
+    expect(readRobotsPermissions(file)).toBe(read);
+    expect(readRobotsPermissions({ ...file })).not.toBe(read);
+    file.body = "<p>Not found</p>";
+    expect(readRobotsPermissions(file).ok).toBe(false);
+  });
+
+  it.each([0, 403, 404, 429, 500])(
+    "never parses a non-success status %i as permission",
+    (status) => {
+      const read = readRobotsPermissions(
+        mockFetchResult("User-agent: *\nAllow: /", status),
+      );
+      expect(read).toEqual({
+        ok: false,
+        found:
+          status === 0
+            ? "The scan recorded no response for robots.txt"
+            : `robots.txt returned HTTP ${status}`,
+      });
+    },
+  );
 });

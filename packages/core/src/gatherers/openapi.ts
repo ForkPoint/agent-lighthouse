@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import { cacheOwner } from "./cache-owner";
 import type { CheckContext } from "#core/check-context";
 import type { FetchResult } from "#core/fetcher";
@@ -55,10 +56,6 @@ export const NO_OPENAPI_SPEC = {
     "No readable OpenAPI document at /openapi.json, so there is nothing to check.",
   found: "No readable OpenAPI document",
 } as const;
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
 
 /**
  * The slice of context this read needs.

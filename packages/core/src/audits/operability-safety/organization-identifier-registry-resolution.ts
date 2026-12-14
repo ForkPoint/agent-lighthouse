@@ -1,3 +1,4 @@
+import { trimmedString, isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -83,16 +84,6 @@ export function nameSimilarity(a: string, b: string): number {
   return shared / Math.max(left.size, right.size);
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function asString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim() !== ""
-    ? value.trim()
-    : undefined;
-}
-
 /** Every organization identifier a page declares. */
 function claimsOn(page: PageContext): Claim[] {
   const out: Claim[] = [];
@@ -119,13 +110,13 @@ function claimsOn(page: PageContext): Claim[] {
       ),
       pageUrl: page.url,
     };
-    const lei = asString(node["leiCode"]);
+    const lei = trimmedString(node["leiCode"]);
     if (lei !== undefined) claim.lei = lei.toUpperCase();
-    const duns = asString(node["duns"]);
+    const duns = trimmedString(node["duns"]);
     if (duns !== undefined) claim.duns = duns;
-    const name = asString(node["name"]);
+    const name = trimmedString(node["name"]);
     if (name !== undefined) claim.name = name;
-    const legalName = asString(node["legalName"]);
+    const legalName = trimmedString(node["legalName"]);
     if (legalName !== undefined) claim.legalName = legalName;
     if (
       claim.lei !== undefined ||
@@ -271,12 +262,13 @@ export class OrganizationIdentifierRegistryResolutionAudit extends Audit {
       const registration = isObject(attributes["registration"])
         ? attributes["registration"]
         : {};
-      const entityStatus = asString(entity["status"]) ?? "UNKNOWN";
-      const registrationStatus = asString(registration["status"]) ?? "UNKNOWN";
+      const entityStatus = trimmedString(entity["status"]) ?? "UNKNOWN";
+      const registrationStatus =
+        trimmedString(registration["status"]) ?? "UNKNOWN";
       const legalNameNode = isObject(entity["legalName"])
         ? entity["legalName"]
         : {};
-      const registeredName = asString(legalNameNode["name"]) ?? "";
+      const registeredName = trimmedString(legalNameNode["name"]) ?? "";
       resolved.push(
         `${lei}: ${registeredName || "no registered name"} (${entityStatus}/${registrationStatus})`,
       );

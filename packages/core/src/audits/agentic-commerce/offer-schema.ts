@@ -1,3 +1,4 @@
+import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
@@ -14,10 +15,6 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
-function isNode(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 function has(value: unknown): boolean {
   return value !== undefined && value !== null && value !== "";
 }
@@ -28,7 +25,7 @@ function has(value: unknown): boolean {
  * range, which Google's product snippets accept), each with `priceCurrency`.
  */
 function isPricedOffer(offer: unknown): boolean {
-  if (!isNode(offer) || !has(offer["priceCurrency"])) return false;
+  if (!isObject(offer) || !has(offer["priceCurrency"])) return false;
   if (has(offer["price"])) return true;
   return typesOf(offer).includes("AggregateOffer") && has(offer["lowPrice"]);
 }
@@ -52,20 +49,20 @@ function pageHasPricedOffer(blocks: object[]): boolean {
     return true;
   const offers = allJsonLdNodes(blocks).filter(
     (node): node is Record<string, unknown> =>
-      isNode(node) &&
+      isObject(node) &&
       typesOf(node).some((t) => t === "Offer" || t === "AggregateOffer"),
   );
   if (products.length === 0) return offers.some(isPricedOffer);
   // `itemOffered` may nest the product or name it by `@id`.
   const productIds = new Set(
     allJsonLdNodes(blocks)
-      .filter(isNode)
+      .filter(isObject)
       .filter((node) => isProductLike(node) && node["@id"] !== undefined)
       .map((node) => node["@id"]),
   );
   const offersProduct = (item: unknown) =>
     (typeof item === "string" && productIds.has(item)) ||
-    (isNode(item) && (isProductLike(item) || productIds.has(item["@id"])));
+    (isObject(item) && (isProductLike(item) || productIds.has(item["@id"])));
   return offers.some(
     (offer) => offersProduct(offer["itemOffered"]) && isPricedOffer(offer),
   );

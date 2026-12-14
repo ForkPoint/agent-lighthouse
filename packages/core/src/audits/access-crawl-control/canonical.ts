@@ -1,3 +1,8 @@
+import {
+  isSameSite,
+  destinationKey,
+  stripTrailingSlashes,
+} from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -11,28 +16,8 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
-/**
- * One comparison key per URL: host without `www.`, lower-cased path with no
- * trailing slash, no query and no fragment.
- *
- * Both v1 audits compared raw strings (or did not compare at all), so
- * `https://example.com/Page/` and `https://www.example.com/Page` looked like
- * two different targets.
- */
-function key(url: URL): string {
-  const host = url.hostname.toLowerCase().replace(/^www\./, "");
-  const path = url.pathname.replace(/\/+$/, "").toLowerCase();
-  return `${host}${path}`;
-}
-
 function isRoot(url: URL): boolean {
-  return url.pathname.replace(/\/+$/, "") === "";
-}
-
-function sameSite(url: URL, domain: string): boolean {
-  const host = url.hostname.toLowerCase().replace(/^www\./, "");
-  const site = domain.toLowerCase().replace(/^www\./, "");
-  return host === site || host.endsWith(`.${site}`);
+  return stripTrailingSlashes(url.pathname) === "";
 }
 
 /**
@@ -95,7 +80,7 @@ function readCanonical(page: PageContext): PageCanonical {
       invalid.push(href);
       continue;
     }
-    const k = key(resolved);
+    const k = destinationKey(resolved);
     if (seen.has(k)) continue;
     seen.add(k);
     targets.push(resolved);
@@ -162,7 +147,7 @@ export class CanonicalLinksAudit extends Audit {
       (p) => p.targets.length === 0 && p.invalid.length === 0,
     );
     const offSite = read.filter(
-      (p) => p.targets.length > 0 && !sameSite(p.targets[0]!, domain),
+      (p) => p.targets.length > 0 && !isSameSite(p.targets[0]!, domain),
     );
     const bodyOnly = missing.filter((p) => p.hasBodyOnly);
     // Google ignores a canonical outside <head>, which leaves the page as if it
@@ -190,7 +175,7 @@ export class CanonicalLinksAudit extends Audit {
       const target = p.targets[0];
       if (!target || !isRoot(target)) return false;
       try {
-        return key(new URL(p.url)) !== key(target);
+        return destinationKey(new URL(p.url)) !== destinationKey(target);
       } catch {
         return false;
       }
@@ -234,14 +219,14 @@ export class CanonicalLinksAudit extends Audit {
     const declaring = read.filter((p) => p.targets.length > 0);
     const nonSelf = declaring.filter((p) => {
       try {
-        return key(new URL(p.url)) !== key(p.targets[0]!);
+        return destinationKey(new URL(p.url)) !== destinationKey(p.targets[0]!);
       } catch {
         return false;
       }
     });
     const byTarget = new Map<string, PageCanonical[]>();
     for (const p of nonSelf) {
-      const k = key(p.targets[0]!);
+      const k = destinationKey(p.targets[0]!);
       byTarget.set(k, [...(byTarget.get(k) ?? []), p]);
     }
     const shared = [...byTarget.entries()].find(

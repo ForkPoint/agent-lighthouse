@@ -1,5 +1,5 @@
 import type { CheerioAPI } from "cheerio";
-import { isTag, isText, type AnyNode } from "domhandler";
+import { isTag, isText, type AnyNode, type Element } from "domhandler";
 
 /** CSS-wide keywords every property accepts. */
 const GLOBAL_KEYWORDS = new Set([
@@ -311,4 +311,10 @@ export function readerHidingMarker(
     declaredValue($n.attr("style") ?? "", HidingProperty.Visibility)?.value ===
       "hidden"
   );
+}
+
+/** Ordinary HTML tags only. Domhandler also treats script and style as tags. */
+export function isElement(node: AnyNode): node is Element {
+  // oxlint-disable-next-line typescript/no-unsafe-enum-comparison -- domhandler exposes the tag discriminator through its transitive enum.
+  return node.type === "tag";
 }

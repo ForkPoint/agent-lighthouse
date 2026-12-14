@@ -10,14 +10,15 @@ import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
 import type { FetchResult } from "#core/fetcher";
+import { stringMembers, isObject } from "#core/json-utils";
 import {
   discoverMcpEndpoint,
   discoverProbe,
+  discoverParams,
   parseRpcResponse,
   postRpcRaw,
   requiresSignIn,
   signInMessage,
-  isObject,
   MCP_PROTOCOL_VERSION,
 } from "#core/gatherers/mcp";
 import {
@@ -42,32 +43,12 @@ const HEADER_MISMATCH = -32020;
 /** Revision strings are dates. */
 const REVISION = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The `_meta` block, with the protocol version under the caller's control. */
-function meta(version: string): Record<string, unknown> {
-  return {
-    _meta: {
-      "io.modelcontextprotocol/protocolVersion": version,
-      "io.modelcontextprotocol/clientInfo": {
-        name: "AgentLighthouse",
-        version: "1.0.0",
-      },
-      "io.modelcontextprotocol/clientCapabilities": {},
-    },
-  };
-}
-
 /** The JSON-RPC error a response carries, if it carries one. */
 function errorOf(
   res: FetchResult,
 ): { code: number; data?: unknown } | undefined {
   const parsed = parseRpcResponse(res);
   return parsed.ok ? undefined : parsed.error;
-}
-
-function strings(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((v): v is string => typeof v === "string")
-    : [];
 }
 
 /** The revisions a server named in its own `server/discover` result. */
@@ -78,7 +59,7 @@ async function declaredVersions(
   const res = await discoverProbe(ctx, url);
   if (!res || res.status !== 200) return [];
   const parsed = parseRpcResponse(res);
-  return parsed.ok ? strings(parsed.value["supportedVersions"]) : [];
+  return parsed.ok ? stringMembers(parsed.value["supportedVersions"]) : [];
 }
 
 const EXPECTED = `An unsupported protocol version is rejected with HTTP 400 and JSON-RPC -32022 carrying data.supported and data.requested, a header that disagrees with the body's _meta is rejected with -32020, and the list of supported revisions matches the one server/discover advertises`;
@@ -157,7 +138,7 @@ export class McpVersionDowngradeAudit extends Audit {
       url,
       "al-v-a",
       "server/discover",
-      meta(IMPOSSIBLE),
+      discoverParams(IMPOSSIBLE),
       {
         "MCP-Protocol-Version": IMPOSSIBLE,
       },
@@ -195,7 +176,7 @@ export class McpVersionDowngradeAudit extends Audit {
         );
       }
       const data = isObject(errorA.data) ? errorA.data : {};
-      supported = strings(data["supported"]);
+      supported = stringMembers(data["supported"]);
       if (!Array.isArray(data["supported"]) || supported.length === 0) {
         critical.push(
           "`error.data.supported` is missing or empty, so the client is told the version is wrong and never told which one is right",
@@ -233,7 +214,7 @@ export class McpVersionDowngradeAudit extends Audit {
       url,
       "al-v-b",
       "server/discover",
-      meta(MISMATCH_BODY),
+      discoverParams(MISMATCH_BODY),
       {
         "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
       },
@@ -258,7 +239,7 @@ export class McpVersionDowngradeAudit extends Audit {
       url,
       "al-v-c",
       "server/discover",
-      meta(HEADERLESS_DEFAULT),
+      discoverParams(HEADERLESS_DEFAULT),
     );
     if (probeC) {
       const parsedC = parseRpcResponse(probeC);

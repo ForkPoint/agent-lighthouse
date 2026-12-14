@@ -74,3 +74,24 @@ export function isPrivateIp(ip: string): boolean {
 }
 
 export { isSafeUrl } from "./fetcher";
+
+// A backwards scan stays linear even for long interior runs of slashes.
+export function stripTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+}
+
+/** Audit comparison only. Ignore www, query, fragment, case and trailing slashes. Never use as a fetch identity or security boundary. */
+export function destinationKey(url: URL): string {
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const path = stripTrailingSlashes(url.pathname).toLowerCase();
+  return `${host}${path}`;
+}
+
+/** Treat subdomains and the www alias as the same site for link analysis only. */
+export function isSameSite(url: URL, domain: string): boolean {
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  const site = domain.toLowerCase().replace(/^www\./, "");
+  return host === site || host.endsWith(`.${site}`);
+}

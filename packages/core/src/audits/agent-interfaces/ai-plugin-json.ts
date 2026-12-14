@@ -1,3 +1,4 @@
+import { isObject, tryParseJson } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -35,18 +36,6 @@ const DISTINCTIVE_KEYS: readonly string[] = [
 
 function isPluginManifest(keys: readonly string[]): boolean {
   return keys.length >= 2 || keys.some((key) => DISTINCTIVE_KEYS.includes(key));
-}
-
-function tryParseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
 }
 
 const NOTICE =

@@ -1,3 +1,4 @@
+import { isObject, tryParseJson } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -18,18 +19,6 @@ const SERVERS_JSON_PATH = "/.well-known/mcp/servers.json";
 
 const REPLACEMENT =
   "An MCP Server Card listed in /.well-known/ai-catalog.json or /.well-known/ard.json, the route the MCP Server Card extension specifies for domain-level discovery.";
-
-function tryParseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
 
 /** What the published file holds, for the `found` text. */
 function describeServersFile(body: string): string {

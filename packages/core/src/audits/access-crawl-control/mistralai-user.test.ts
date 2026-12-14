@@ -77,7 +77,9 @@ describe("MistralaiUserAudit", () => {
   it("is not applicable when robots.txt is missing", () => {
     const result = audit.audit(mockCheckContext([], {}));
     expect(result.status).toBe(CheckStatus.NotApplicable);
-    expect(result.found).toContain("No robots.txt found");
+    expect(result.found).toContain(
+      "The scan recorded no response for robots.txt",
+    );
   });
 
   it("is not applicable when robots.txt returns non-200", () => {
@@ -85,7 +87,7 @@ describe("MistralaiUserAudit", () => {
       mockCheckContext([], { "/robots.txt": mockFetchResult("", 404) }),
     );
     expect(result.status).toBe(CheckStatus.NotApplicable);
-    expect(result.found).toContain("No robots.txt found");
+    expect(result.found).toContain("robots.txt returned HTTP 404");
   });
 
   it("is not applicable when /robots.txt serves an HTML error page", () => {

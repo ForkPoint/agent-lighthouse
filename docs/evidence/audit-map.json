@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 163,
-      "informative": 51,
+      "scored": 161,
+      "informative": 53,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 132.2,
+    "registryMass": 131,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -902,7 +902,7 @@
       "category": "access-crawl-control",
       "slug": "no-blanket-block",
       "title": "No blanket AI block",
-      "purpose": "A blanket Disallow: / under User-agent: * blocks every crawler, including all AI agents. Your site becomes invisible to AI search engines, ChatGPT Browse, Perplexity, and others.",
+      "purpose": "Checks whether the wildcard group in robots.txt prevents crawlers that use it from fetching the site root.",
       "features": [
         "crawler-permissions",
         "critical",
@@ -1352,7 +1352,7 @@
       "category": "agent-interfaces",
       "slug": "ai-catalog-exists",
       "title": "AI Catalog exists",
-      "purpose": "The AI catalog is the ARD discovery manifest that tells AI agents which MCP servers, agent cards, skills and API descriptions your site offers. Hugging Face's hf-discover resolves it at /.well-known/ai-catalog.json and reads its entries; without it, agents must probe endpoints to work out what your site can do.",
+      "purpose": "Checks the two well-known paths for an optional AI Catalog or Agent Resource Discovery manifest. Hugging Face's hf-discover reads entries from /.well-known/ai-catalog.json.",
       "features": [
         "agent-protocol",
         "ai-catalog",
@@ -3052,7 +3052,7 @@
       "category": "answer-readiness",
       "slug": "faq-sections",
       "title": "FAQ sections present",
-      "purpose": "AI answer engines like Perplexity extract FAQ-structured content with higher confidence for direct answers. FAQ sections with clear question headings are the top extraction target for \"People Also Ask\" results and conversational AI responses.",
+      "purpose": "Looks for readable FAQ labels and question accordions with answer text on the sampled pages. FAQ sections are optional.",
       "features": [
         "answer-engine",
         "content-structure",
@@ -3412,11 +3412,8 @@
       "priority": "medium",
       "enabledByDefault": true,
       "applicability": {
-        "pageTypeGate": "restricted",
-        "pageTypes": [
-          "homepage",
-          "product"
-        ]
+        "pageTypeGate": "unrestricted",
+        "pageTypes": []
       },
       "source": "packages/core/src/audits/answer-readiness/review-signals.ts",
       "test": "packages/core/src/audits/answer-readiness/review-signals.test.ts",
@@ -3988,7 +3985,7 @@
       "category": "content-extraction",
       "slug": "extraction-determinism",
       "title": "Extraction determinism (multi-extractor agreement)",
-      "purpose": "Runs three independent main-content extractors over the page — `@mozilla/readability`, a semantic-container selector, and a text-density scorer — and compares their output pairwise with five-word shingles. Where they disagree, what an agent quotes from this page is decided by its pipeline rather than by the page.",
+      "purpose": "Compares the words returned by Readability, a semantic-container selector, and a text-density heuristic. Reports the lowest pairwise overlap between comparable outputs and names extractors that returned no comparable words.",
       "features": [
         "agent-readiness",
         "content",
@@ -4002,10 +3999,10 @@
       },
       "source": "packages/core/src/audits/content-extraction/extraction-determinism.ts",
       "test": "packages/core/src/audits/content-extraction/extraction-determinism.test.ts",
-      "tier": "scored",
+      "tier": "informative",
       "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "ternary",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/content-extraction/extraction-determinism.md",
       "requires": [
         "origin-reachable",
@@ -4645,7 +4642,7 @@
       "category": "content-extraction",
       "slug": "token-ratio",
       "title": "Lean token-to-content ratio",
-      "purpose": "AI agents pay for every token of raw HTML they download, but only the main content carries meaning. This audit counts both sides with a real BPE tokenizer (`o200k_base`): the numerator is the text `@mozilla/readability` extracts — the extractor most of the industry deploys — and the denominator is the whole delivered document. The result is a signal-density index, and the report breaks the denominator into script, style, comment, content and structure tokens so the finding names the bucket to attack. A ratio under 5% means an agent parses 20 tokens of noise for every token of content; under 15% still wastes most of the context window on boilerplate.",
+      "purpose": "Measures extracted main-content tokens relative to the delivered HTML, using the o200k_base tokenizer. Reports the extractor and estimated script, style, comment, content and structure token counts.",
       "features": [
         "content",
         "context-window",
@@ -4660,10 +4657,10 @@
       },
       "source": "packages/core/src/audits/content-extraction/token-ratio.ts",
       "test": "packages/core/src/audits/content-extraction/token-ratio.test.ts",
-      "tier": "scored",
+      "tier": "informative",
       "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "ternary",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/content-extraction/token-ratio.md",
       "requires": [
         "origin-reachable",

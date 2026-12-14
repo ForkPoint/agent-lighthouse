@@ -188,70 +188,222 @@ describe("portable scan output", () => {
 // ---------------------------------------------------------------------------
 
 describe("runScan — discovery", () => {
-  it("discovers pages from sitemap, llms.txt, nav and internal links across buckets", async () => {
-    const url = "https://example.com/";
+  const url = "https://example.com/";
+  const product = `${url}products/widget`;
+  const category = `${url}collections/all`;
+  const article = `${url}news/release`;
+  const readableText =
+    "Our product and shipping information is easy to read. ".repeat(20);
+  const homepage = (links: string) =>
+    `<html><body><main><p>${readableText}</p>${links}</main></body></html>`;
+
+  it("chooses one detected product, category and article from links and a fetched sitemap", async () => {
     set(
       url,
-      `<html><body>
-        <nav>
-          <a href="/products/widget">W</a>
-          <a href="/collections/all">C</a>
-          <a href="http://">bad</a>
-        </nav>
-        <a href="https://example.com/blog/post-1">B</a>
-        <a href="https://example.com/about-page">A</a>
-        <a href="https://example.com/p/123">P2</a>
-      </body></html>`,
+      homepage(`
+        <a href="/products/widget#price">Widget</a>
+        <a href="/products/second">Second product</a>
+        <a href="/collections/all">Collection</a>
+        <a href="https://elsewhere.test/news/release">Other site</a>
+      `),
+    );
+    set(product, PRODUCT_HTML);
+    set(category, CATEGORY_HTML);
+    set(
+      article,
+      '<meta property="og:type" content="article"><article><h1>News</h1></article>',
     );
     set(
-      "https://example.com/sitemap.xml",
-      `<?xml version="1.0"?><urlset>
-        <url><loc>https://example.com/news/article</loc></url>
-        <url><loc>https://other.com/skip</loc></url>
-      </urlset>`,
+      `${url}sitemap.xml`,
+      `<urlset><url><loc>${article}</loc></url></urlset>`,
       "application/xml",
     );
+    const onEvent = vi.fn<(event: ScanEvent) => void>();
+    const report = await runScan(url, { onEvent, enforceEvidenceGate: false });
+    expect(
+      report.pagesScanned.map(({ url, pageType }) => [url, pageType]),
+    ).toEqual([
+      [url, PageType.Homepage],
+      [product, PageType.Product],
+      [category, PageType.Category],
+      [article, PageType.Article],
+    ]);
+    expect(report.pageAttempts).toHaveLength(4);
+    expect(
+      report.pageAttempts?.every((p) => p.source === PageTypeSource.Detected),
+    ).toBe(true);
+    expect(report.productFields).toBeUndefined();
+    const offer = report.categories
+      .flatMap((c) => c.checks)
+      .find((c) => c.id === "agentic-commerce/offer-schema");
+    expect(offer?.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
+    expect(offer?.coverage?.selectedUrls).toEqual([product]);
+    expect(onEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "phase:total",
+        phase: PhaseId.FetchPages,
+        totalUnits: 4,
+      }),
+    );
+    const fetchProgress = onEvent.mock.calls.flatMap(([event]) =>
+      event.type === "unit:done" && event.phase === PhaseId.FetchPages
+        ? [[event.completed, event.total]]
+        : [],
+    );
+    expect(fetchProgress).toEqual([
+      [1, 1],
+      [2, 4],
+      [3, 4],
+      [4, 4],
+    ]);
+  });
+
+  it.each([{ pages: [] }, { pages: null }, { pageType: PageType.Homepage }])(
+    "keeps explicit scope (%j)",
+    async (options) => {
+      set(url, homepage('<a href="/products/widget">Widget</a>'));
+      const report = await runScan(url, options);
+      expect(report.pageAttempts?.map((page) => page.url)).toEqual([url]);
+    },
+  );
+
+  it("skips disallowed, query, credential, nofollow and cross-origin candidates", async () => {
     set(
-      "https://example.com/llms.txt",
-      `[Docs](https://example.com/docs)\n[Ext](https://other.com/x)\n`,
+      url,
+      homepage(`
+      <a href="/products/blocked">Blocked</a>
+      <a href="/products/%62locked">Encoded blocked slug</a>
+      <a href="/products/widget?action=add">Query</a>
+      <a href="https://outside.test/products/widget">Other site</a>
+      <a href="https://shop.example.com/products/widget">Subdomain</a>
+      <a href="https://user:pass@example.com/products/credential">Credentials</a>
+      <a href="/products/nofollow" rel="external nofollow">Nofollow</a>
+      <a href="/products/widget">Widget</a>
+    `),
+    );
+    set(
+      `${url}robots.txt`,
+      "User-agent: AgentLighthouse\nDisallow: /products/blocked",
       "text/plain",
     );
-    set("https://example.com/products/widget", PRODUCT_HTML);
-    set("https://example.com/collections/all", CATEGORY_HTML);
-    set("https://example.com/news/article", CONTENT_HTML);
-    set("https://example.com/p/123", PRODUCT_HTML);
-    // blog/post-1 is selected but returns 404 → dropped from the page set.
+    set(product, PRODUCT_HTML);
+    const report = await runScan(url);
+    expect(report.pageAttempts?.map((page) => page.url)).toEqual([
+      url,
+      product,
+    ]);
+  });
 
-    const onEvent = vi.fn();
-    // The fixtures here are a few tags each, which is a shell by the evidence
-    // gate's rule. This test is about discovery, so it runs ungated; the gate
-    // has its own tests below.
-    const report = await runScan(url, { onEvent, enforceEvidenceGate: false });
+  it("does not sample when robots cannot be read", async () => {
+    set(url, homepage('<a href="/products/widget">Widget</a>'));
+    const robots = `${url}robots.txt`;
+    h.map.set(robots, { ...notFound(robots), status: 403 });
+    const report = await runScan(url);
+    expect(report.pageAttempts?.map((page) => page.url)).toEqual([url]);
+  });
 
-    expect(report.url).toBe(url);
-    expect(report.domain).toBe("example.com");
-    // Phase 5: target URL is the single page unit.
-    expect(report.pagesScanned).toHaveLength(1);
-    expect(report.pagesScanned[0]?.url).toBe(url);
-
-    expect(typeof report.overallScore).toBe("number");
-    expect(report.scoreTier).toBeDefined();
-    expect(typeof report.summary).toBe("string");
-    expect((report.summary ?? "").length).toBeGreaterThan(0);
-    expect(report.categories).toHaveLength(defaultConfig.categories.length);
-    expect(report.topFails.length).toBeLessThanOrEqual(10);
-    expect(report.topPasses.length).toBeLessThanOrEqual(10);
-    expect(report.readinessVitals).toMatchObject({
-      commerce: expect.any(Number),
-      content: expect.any(Number),
-      botAccessibility: expect.any(Number),
-      technical: expect.any(Number),
+  it("uses the answered homepage origin, relative links and its mount path", async () => {
+    const answered = "https://www.example.com/en-gb/";
+    const listed = `${answered}products/widget`;
+    const robots = `${url}robots.txt`;
+    h.map.set(url, {
+      ...ok(
+        url,
+        homepage(
+          '<a href="/products/outside">Outside mount</a><a href="products/widget">Widget</a>',
+        ),
+      ),
+      finalUrl: answered,
     });
-    // No product override → field verification deliberately skipped.
-    expect(report.productFields).toBeUndefined();
-    expect(onEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "scan:done", fraction: 1 }),
+    h.map.set(robots, {
+      ...ok(robots, "User-agent: *\nAllow: /", "text/plain"),
+      finalUrl: "https://www.example.com/robots.txt",
+    });
+    set(listed, PRODUCT_HTML);
+    const report = await runScan(url);
+    expect(report.pagesScanned.map((page) => page.url)).toEqual([url, listed]);
+  });
+
+  it("keeps a discovered redirect as an unread attempt", async () => {
+    set(url, homepage('<a href="/products/widget">Widget</a>'));
+    h.map.set(product, {
+      ...notFound(product),
+      status: 302,
+      headers: { location: "https://outside.test/products/redirected" },
+    });
+    const network = createFetcher();
+    const fetch = vi.fn((request: Parameters<typeof network.fetch>[0]) =>
+      network.fetch(request),
     );
+    const report = await runScan(url, { fetcher: { ...network, fetch } });
+    expect(fetch).toHaveBeenCalledWith(
+      expect.objectContaining({ url: product, followRedirects: false }),
+    );
+    expect(report.pageAttempts?.[1]).toMatchObject({
+      url: product,
+      outcome: AttemptOutcome.Unread,
+      status: 302,
+    });
+  });
+
+  it("does not start optional requests after the caller cancels", async () => {
+    set(url, homepage('<a href="/products/widget">Widget</a>'));
+    const cancellation = new AbortController();
+    const run = runScan(url, {
+      signal: cancellation.signal,
+      onEvent(event) {
+        if (event.type === "phase:total" && event.phase === PhaseId.FetchPages)
+          cancellation.abort(new Error("Stop before sampling"));
+      },
+    });
+    await expect(run).rejects.toThrow("Stop before sampling");
+    expect(h.calls).not.toContain(product);
+  });
+
+  it("uses the remaining scan budget to cap optional requests", async () => {
+    set(url, homepage('<a href="/products/widget">Widget</a>'));
+    let now = Date.parse("2026-10-10T12:00:00Z");
+    const network = createFetcher();
+    const fetch = vi.fn((request: Parameters<typeof network.fetch>[0]) =>
+      network.fetch(request),
+    );
+    const report = await runScan(url, {
+      fetcher: { ...network, fetch },
+      now: () => now,
+      timeoutMs: 20_000,
+      onEvent(event) {
+        if (event.type === "phase:total" && event.phase === PhaseId.FetchPages)
+          now += 19_000;
+      },
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: product,
+        followRedirects: false,
+        timeout: 500,
+      }),
+    );
+    expect(report.pageAttempts?.[1]?.url).toBe(product);
+  });
+
+  it("stops automatic sampling after a refusal and records the unread page", async () => {
+    set(
+      url,
+      homepage(
+        '<a href="/products/widget">Widget</a><a href="/collections/all">Collection</a>',
+      ),
+    );
+    h.map.set(product, { ...notFound(product), status: 429 });
+    const report = await runScan(url);
+    expect(report.pageAttempts?.map((page) => page.url)).toEqual([
+      url,
+      product,
+    ]);
+    expect(report.pageAttempts?.[1]).toMatchObject({
+      outcome: AttemptOutcome.Unread,
+      source: PageTypeSource.Detected,
+      status: 429,
+    });
   });
 });
 

@@ -9,6 +9,7 @@ import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
 import type { FetchResult } from "#core/fetcher";
+import { isObject } from "#core/json-utils";
 import {
   discoverMcpEndpoint,
   discoverProbe,
@@ -16,7 +17,6 @@ import {
   parseRpcResponse,
   postRpcRaw,
   sharedProbe,
-  isObject,
   MCP_PROTOCOL_VERSION,
 } from "#core/gatherers/mcp";
 import {

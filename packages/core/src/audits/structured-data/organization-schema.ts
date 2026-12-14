@@ -1,8 +1,9 @@
+import { allSchemas } from "#core/schema-fields";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import { weightForGrade } from "#core/scorer";
-import { flattenJsonLd } from "#core/parser";
+
 import {
   AuditTier,
   CheckPriority,
@@ -47,10 +48,6 @@ function matchesOrgType(schema: Record<string, unknown>): boolean {
           item.endsWith("Business")),
     );
   return false;
-}
-
-function allSchemas(ctx: CheckContext): object[] {
-  return ctx.pages.flatMap((p) => flattenJsonLd(p.structuredData ?? p.jsonLd));
 }
 
 function hasProps(obj: Record<string, unknown>, keys: string[]): string[] {
@@ -100,7 +97,7 @@ export class OrganizationSchemaAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    const schemas = allSchemas(ctx);
+    const schemas = allSchemas(ctx.pages);
     const orgSchemas = schemas.filter((s) =>
       matchesOrgType(s as Record<string, unknown>),
     );

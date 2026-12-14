@@ -1,3 +1,4 @@
+import { isObject, tryParseJson } from "#core/json-utils";
 /**
  * Shared reader for the ARD capability manifest at `/.well-known/ard.json`
  * or `/.well-known/ai-catalog.json`.
@@ -93,14 +94,14 @@ export interface ArdManifest {
 export type ArdRead =
   | { ok: true; manifest: ArdManifest }
   /**
-   * No manifest at either well-known path: no 200 response, or an HTML page
+   * No manifest at either well-known path: a missing-resource response, or an HTML page
    * answering for the file. A catch-all route serving the site's HTML is not a
    * manifest the site published, the same line `isRootArtifact` draws.
    */
   | { ok: false; reason: "absent"; path: string; found: string }
   /**
-   * A well-known path got no HTTP response: the request was held back, timed
-   * out or failed in transport. Says nothing about the file.
+   * A well-known path did not provide readable evidence: there was no
+   * exchange, no response, or no usable status. Says nothing about the file.
    */
   | { ok: false; reason: "unread"; path: string; found: string }
   | { ok: false; reason: "not-json"; path: string; found: string }
@@ -112,18 +113,6 @@ export type ArdRead =
       missing: string[];
       found: string;
     };
-
-function isObject(val: unknown): val is Record<string, unknown> {
-  return typeof val === "object" && val !== null && !Array.isArray(val);
-}
-
-function tryParseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
-}
 
 /** A string that carries information — whitespace-only is not a value. */
 export function nonEmptyString(val: unknown): string | undefined {
@@ -174,7 +163,7 @@ function parseEntry(raw: unknown, index: number): ArdEntry {
 function readAt(ctx: CheckContext, path: string): ArdRead {
   const result = ctx.rootFiles[path];
   if (!result)
-    return { ok: false, reason: "absent", path, found: "Not fetched" };
+    return { ok: false, reason: "unread", path, found: "Not fetched" };
   if (!hasHttpResponse(result))
     return {
       ok: false,
@@ -182,12 +171,20 @@ function readAt(ctx: CheckContext, path: string): ArdRead {
       path,
       found: missingResponseCause(result),
     };
-  if (result.status !== 200 || !result.body) {
+  if (result.status === 404 || result.status === 410) {
     return {
       ok: false,
       reason: "absent",
       path,
       found: `HTTP ${result.status}`,
+    };
+  }
+  if (result.status !== 200) {
+    return {
+      ok: false,
+      reason: "unread",
+      path,
+      found: `HTTP ${result.status} did not provide a complete manifest response`,
     };
   }
 

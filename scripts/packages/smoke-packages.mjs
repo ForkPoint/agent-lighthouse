@@ -133,7 +133,7 @@ function checkCli(app) {
     [
       TARGET,
       "-o",
-      "json,portable",
+      "json,portable,html",
       "-d",
       out,
       "--silent",
@@ -145,6 +145,12 @@ function checkCli(app) {
   const reports = existsSync(out)
     ? readdirSync(out).filter((file) => file.endsWith(".json"))
     : [];
+  const htmlPath = join(out, "agent-lighthouse-report.html");
+  const html = existsSync(htmlPath) ? readFileSync(htmlPath, "utf8") : "";
+  check(
+    "saved HTML embeds utility styles without remote scripts",
+    html.includes(".flex{display:flex}") && !/<script[^>]+src=/i.test(html),
+  );
   const gzipPath = join(out, "agent-lighthouse-report.json.gz");
   check("agent-lighthouse writes a .json.gz report", existsSync(gzipPath));
   check(
@@ -252,6 +258,59 @@ async function checkMcp(app) {
   );
 }
 
+/** Exercise the installed parser and its declarations outside the workspace. */
+function checkParser(app) {
+  const name = "@forkpoint/agent-lighthouse-core";
+  const sample =
+    'parseHtml("<main><a href=/p>Look</a></main>")("main > a[href]").first().text()';
+  for (const [mode, load] of [
+    ["module", `import { parseHtml } from "${name}"`],
+    ["commonjs", `const { parseHtml } = require("${name}")`],
+  ]) {
+    const result = run(
+      "node",
+      [`--input-type=${mode}`, "-e", `${load}; console.log(${sample});`],
+      { cwd: app },
+    );
+    check(
+      `installed ${mode} selector engine`,
+      result.status === 0 && result.stdout.trim() === "Look",
+      result.stderr.slice(0, 200),
+    );
+  }
+  writeFileSync(
+    join(app, "parser.mts"),
+    `import { parseHtml } from "${name}";
+const label: string = ${sample};
+// @ts-expect-error The public parser must retain its selection types.
+const invalid: number = ${sample};
+`,
+  );
+  const result = run(
+    "tsc",
+    [
+      "--ignoreConfig",
+      "--noEmit",
+      "--strict",
+      "--target",
+      "es2023",
+      "--module",
+      "nodenext",
+      "--types",
+      "node",
+      "--typeRoots",
+      join(root, "packages/core/node_modules/@types"),
+      "parser.mts",
+    ],
+    { cwd: app },
+  );
+  check(
+    "installed parser types",
+    result.status === 0,
+    (result.stdout + result.stderr).slice(0, 400),
+  );
+}
+
 function checkLibraries(app) {
   for (const name of LIBRARIES) {
     const cjs = run("node", ["-e", `require(${JSON.stringify(name)})`], {
@@ -273,6 +332,7 @@ try {
   checkCli(app);
   await checkMcp(app);
   checkLibraries(app);
+  checkParser(app);
 } catch (error) {
   check("smoke run completes", false, String(error));
 } finally {

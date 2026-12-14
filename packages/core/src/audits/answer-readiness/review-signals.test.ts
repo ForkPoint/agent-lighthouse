@@ -5,6 +5,7 @@ import {
   AuditTier,
   CheckStatus,
   EvidenceGrade,
+  PageType,
   ScoreDisplayMode,
 } from "#core/types";
 
@@ -47,7 +48,7 @@ describe("ReviewSignalsAudit", () => {
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("review widget markup");
-    expect(result.message).toContain("not machine-readable");
+    expect(result.message).toContain("without review structured data");
   });
 
   // Presence of the class is not evidence of a rating, on the same reasoning
@@ -57,7 +58,9 @@ describe("ReviewSignalsAudit", () => {
       "https://example.com/products/widget",
       `<html><body><div class="star-rating"></div></body></html>`,
     );
-    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
   });
 
   it('warns rather than passes on visible "N reviews" text', () => {
@@ -70,14 +73,14 @@ describe("ReviewSignalsAudit", () => {
     expect(result.message).toContain("reviews");
   });
 
-  it("fails when no review signals are present", () => {
+  it("does not penalize a product or homepage without review signals", () => {
     const page = mockPageContext(
       "https://example.com/products/widget",
       `<html><body><p>Just a plain product description.</p></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("No review or testimonial signals found");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("No review or testimonial signals");
   });
 
   it("reports na when no pages were scanned", () => {
@@ -161,7 +164,7 @@ describe("ReviewSignalsAudit", () => {
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.found).toContain("1 unattributed pull-quote(s)");
   });
 
@@ -172,7 +175,27 @@ describe("ReviewSignalsAudit", () => {
       `<html><body><blockquote></blockquote><p>Just a plain product description.</p></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not mistake an attribution-only placeholder for a readable quotation", () => {
+    const page = mockPageContext(
+      "https://example.com/",
+      "<blockquote><footer><cite>Jane Smith</cite></footer></blockquote>",
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("ignores a review widget whose only content is an inline payload", () => {
+    const page = mockPageContext(
+      "https://example.com/",
+      '<div class="yotpo"><script>window.count = 12;</script></div>',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
   });
 
   it("rejects a zero reviewCount as social proof", () => {
@@ -185,7 +208,7 @@ describe("ReviewSignalsAudit", () => {
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
   it("counts a non-zero reviewCount carried directly on the node", () => {
@@ -213,7 +236,7 @@ describe("ReviewSignalsAudit", () => {
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
   // A ratingCount-only node was reported as `reviewCount`, naming a field the
@@ -281,7 +304,7 @@ describe("ReviewSignalsAudit", () => {
         `<html><body><script type="application/ld+json">${payload}</script></body></html>`,
       );
       expect(audit.audit(mockCheckContext([page])).status, payload).toBe(
-        CheckStatus.Fail,
+        CheckStatus.NotApplicable,
       );
     }
   });
@@ -309,18 +332,43 @@ describe("ReviewSignalsAudit", () => {
       "https://example.com/products/thing",
       `<html><body><script>window.__DATA__ = {"label":"1234 reviews"};</script></body></html>`,
     );
-    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
   });
 
-  // The review-vocabulary evidence is commerce-scoped. A blog page's markup
-  // must not decide a commerce verdict in a mixed scan.
-  it("reads review vocabulary only from homepage and product pages", () => {
-    const home = mockPageContext(
-      "https://example.com/",
-      "<html><body><p>Home</p></body></html>",
-      0,
+  it("accepts an attributed quotation on a standalone article", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/field-notes",
+      '<article><blockquote cite="/references/field-notes">An attributed quotation.</blockquote></article>',
+      1,
     );
-    expect(audit.audit(mockCheckContext([home])).status).toBe(CheckStatus.Fail);
+    page.pageType = PageType.Article;
+    expect(ReviewSignalsAudit.meta.applicablePageTypes).toBeUndefined();
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not read an article's general discussion of review counts as review UI", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/field-notes",
+      "<article>Existing research covered 123 reviews.</article>",
+      1,
+    );
+    page.pageType = PageType.Article;
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("does not treat zero or hidden review counts as review evidence", () => {
+    const page = mockPageContext(
+      "https://example.com/products/widget",
+      "<main><p>0 reviews</p><p hidden>120 reviews</p></main>",
+    );
+    page.pageType = PageType.Product;
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
   });
 
   it("accepts a relative cite attribute as attribution", () => {
@@ -336,7 +384,9 @@ describe("ReviewSignalsAudit", () => {
       "https://example.com/",
       `<html><body><blockquote cite="see our press page"><p>"Excellent."</p></blockquote></body></html>`,
     );
-    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
   });
 
   it("rejects an empty cite element as attribution", () => {
@@ -344,7 +394,9 @@ describe("ReviewSignalsAudit", () => {
       "https://example.com/",
       `<html><body><blockquote><p>"Excellent."</p><cite></cite></blockquote></body></html>`,
     );
-    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
   });
 
   it("keeps the grade-B scored registration", () => {

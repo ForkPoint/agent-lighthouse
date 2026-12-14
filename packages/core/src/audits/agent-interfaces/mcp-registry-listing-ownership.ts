@@ -4,12 +4,8 @@ import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
 import { isSafeUrl } from "#core/url-utils";
 import { registrableDomain } from "#core/gatherers/domains";
-import {
-  discoverMcpEndpoint,
-  mcpFetch,
-  isObject,
-  tryParseJson,
-} from "#core/gatherers/mcp";
+import { isObject, tryParseJson } from "#core/json-utils";
+import { discoverMcpEndpoint, mcpFetch } from "#core/gatherers/mcp";
 import {
   AuditTier,
   CheckPriority,

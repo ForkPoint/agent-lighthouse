@@ -102,7 +102,9 @@ describe("MetaExternalAgentAudit", () => {
   it("reports na when robots.txt is missing", () => {
     const result = audit.audit(mockCheckContext([], {}));
     expect(result.status).toBe(CheckStatus.NotApplicable);
-    expect(result.found).toContain("No robots.txt found");
+    expect(result.found).toContain(
+      "The scan recorded no response for robots.txt",
+    );
   });
 
   it("reports na when robots.txt returns non-200", () => {
@@ -116,7 +118,7 @@ describe("MetaExternalAgentAudit", () => {
       robotsCtx("<!doctype html><html><body>Not found</body></html>"),
     );
     expect(result.status).toBe(CheckStatus.NotApplicable);
-    expect(result.found).toContain("no user-agent groups");
+    expect(result.found).toContain("No user-agent groups");
   });
 
   it("keeps the grade-A scored registration", () => {
