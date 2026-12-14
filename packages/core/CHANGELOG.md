@@ -1,5 +1,23 @@
 # @forkpoint/agent-lighthouse-core
 
+## 11.0.0
+
+### Major Changes
+
+- ec1b516: Make token ratio and extraction determinism advisory measurements. Their previous thresholds no longer affect readiness scores. The findings still show token counts, extractor overlap, and missing extraction output.
+
+  Return not applicable when sampled pages provide no review evidence, no readable FAQ signal, or confirmed absence of the optional AI catalog. Preserve findings for observed review UI and broken advertised catalog files. Report unread manifest probes separately from confirmed absence.
+
+### Minor Changes
+
+- ec1b516: Check robots.txt permissions before probing sampled internal links and following their redirects. Report excluded candidates separately. Only eligible links consume sample slots. Unresolved probes still count as incomplete coverage. Fetcher callers can supply an optional `allowRedirect` predicate to restrict each redirect target.
+
+### Patch Changes
+
+- ec1b516: Sample up to one product, category and article on readable homepages. Use same-origin links and already-read flat sitemaps within the scanner's robots rules and budget. Keep declared page scope and the scoring rules for detected findings.
+- ec1b516: Ship the HTML selector engine with the patched css-what parser so installed packages use the same implementation as local scans. Update the DOM and HTTP dependencies. Refresh MCP dependency resolutions for cross-spawn, Hono and its Node adapter.
+- ec1b516: Skip the blanket crawler block check when robots.txt cannot be assessed. A failed read no longer produces a warning to create a file. Findings now describe access to the root for crawlers using the wildcard group.
+
 ## 10.10.0
 
 ### Minor Changes
