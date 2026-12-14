@@ -1,5 +1,24 @@
 # @forkpoint/agent-lighthouse-report
 
+## 11.0.0
+
+### Minor Changes
+
+- ec1b516: Show page sample limits and checks without a verdict. Distinguish rate limits and connection failures from access refusals. HTML, Markdown and terminal reports surface prioritized fixes and warnings with their evidence grade when available.
+
+  The report package also exposes formatting helpers for applications that build their own reports.
+
+  Saved HTML reports include their styles and open offline without loading a remote script.
+
+### Patch Changes
+
+- Updated dependencies [ec1b516]
+- Updated dependencies [ec1b516]
+- Updated dependencies [ec1b516]
+- Updated dependencies [ec1b516]
+- Updated dependencies [ec1b516]
+  - @forkpoint/agent-lighthouse-core@11.0.0
+
 ## 10.10.0
 
 ### Minor Changes

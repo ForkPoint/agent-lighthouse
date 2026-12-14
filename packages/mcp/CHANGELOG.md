@@ -1,5 +1,19 @@
 # @forkpoint/agent-lighthouse-mcp
 
+## 11.0.0
+
+### Patch Changes
+
+- ec1b516: Ship the HTML selector engine with the patched css-what parser so installed packages use the same implementation as local scans. Update the DOM and HTTP dependencies. Refresh MCP dependency resolutions for cross-spawn, Hono and its Node adapter.
+- Updated dependencies [ec1b516]
+- Updated dependencies [ec1b516]
+- Updated dependencies [ec1b516]
+- Updated dependencies [ec1b516]
+- Updated dependencies [ec1b516]
+- Updated dependencies [ec1b516]
+  - @forkpoint/agent-lighthouse-core@11.0.0
+  - @forkpoint/agent-lighthouse-report@11.0.0
+
 ## 10.10.0
 
 ### Patch Changes
