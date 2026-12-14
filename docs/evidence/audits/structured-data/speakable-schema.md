@@ -54,9 +54,13 @@ Google Assistant is the only documented consumer. An earlier description also na
 - `cssSelector` and `xpath` both count, as a single string or an array. A
   blank string, an empty array, or a specification with no selector does not
   count.
-- `speakable` counts only on a host type that defines it: a type name ending
-  in `Article`, `Page` or `Posting`. A `speakable` on an `Organization` does not
-  pass.
+- Eligibility uses the exact names of [NewsArticle and its subtypes](https://schema.org/NewsArticle).
+  The audit accepts bare names and full HTTP or HTTPS Schema.org type URLs.
+  Bare names can use the default vocabulary, a Schema.org context or an explicit
+  Schema.org `@vocab`. The audit does not expand complex JSON-LD contexts.
+- Only recognized [Article](https://schema.org/Article) and
+  [WebPage](https://schema.org/WebPage) types and their subtypes can supply
+  `speakable`. A matching suffix on a type such as `JobPosting` is insufficient.
 - Only Google Assistant is named as a consumer. A test asserts the audit copy
   never names Alexa or Siri.
 
