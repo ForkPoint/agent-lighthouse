@@ -33,30 +33,74 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
+// Schema.org/NewsArticle and its published subtypes. Suffixes also match
+// unrelated vocabularies and must never establish a scoring obligation.
+const NEWS_TYPES = new Set([
+  "NewsArticle",
+  "AnalysisNewsArticle",
+  "AskPublicNewsArticle",
+  "BackgroundNewsArticle",
+  "OpinionNewsArticle",
+  "ReportageNewsArticle",
+  "ReviewNewsArticle",
+]);
+const SPEAKABLE_HOSTS = new Set([
+  ...NEWS_TYPES,
+  "Article",
+  "AdvertiserContentArticle",
+  "Report",
+  "SatiricalArticle",
+  "ScholarlyArticle",
+  "MedicalScholarlyArticle",
+  "SocialMediaPosting",
+  "BlogPosting",
+  "LiveBlogPosting",
+  "DiscussionForumPosting",
+  "TechArticle",
+  "APIReference",
+  "WebPage",
+  "AboutPage",
+  "CheckoutPage",
+  "CollectionPage",
+  "MediaGallery",
+  "ImageGallery",
+  "VideoGallery",
+  "ContactPage",
+  "FAQPage",
+  "ItemPage",
+  "MedicalWebPage",
+  "ProfilePage",
+  "QAPage",
+  "RealEstateListing",
+  "SearchResultsPage",
+]);
+
+function hasSchemaType(
+  node: Record<string, unknown>,
+  types: ReadonlySet<string>,
+): boolean {
+  const context = node["@context"];
+  const vocabulary =
+    context && typeof context === "object" && "@vocab" in context
+      ? context["@vocab"]
+      : context;
+  return declaredTypes(node).some((type) => {
+    const local = type.replace(/^https?:\/\/schema\.org\//, "");
+    if (!types.has(local)) return false;
+    return (
+      local !== type ||
+      vocabulary === undefined ||
+      (typeof vocabulary === "string" &&
+        /^https?:\/\/schema\.org\/?$/.test(vocabulary))
+    );
+  });
+}
+
 function isEnglishNews(page: PageContext): boolean {
   const language = page.$("html").attr("lang")?.trim() ?? "";
   if (!/^en(?:-[a-z0-9]{1,8})*$/i.test(language)) return false;
   return topLevelJsonLd(page.structuredData ?? page.jsonLd).some((node) =>
-    declaredTypes(node as Record<string, unknown>).some((type) =>
-      type.endsWith("NewsArticle"),
-    ),
-  );
-}
-
-/**
- * Types that may carry `speakable`. schema.org defines the property on
- * `Article` and `WebPage` only, so subtypes of those two are in scope and
- * anything else is not: a `speakable` hung off an Organization or a Product
- * node is markup no consumer reads. Matched by suffix so the long tail of
- * subtypes (NewsArticle, ReportageNewsArticle, ItemPage, CollectionPage, …)
- * is covered without pinning a list that schema.org keeps extending.
- */
-function isSpeakableHost(schema: Record<string, unknown>): boolean {
-  return declaredTypes(schema).some(
-    (name) =>
-      name.endsWith("Article") ||
-      name.endsWith("Page") ||
-      name.endsWith("Posting"),
+    hasSchemaType(node as Record<string, unknown>, NEWS_TYPES),
   );
 }
 
@@ -84,7 +128,7 @@ function isUsableSpec(node: unknown): boolean {
 
 /** Does this node carry a usable `speakable` on a type that defines it? */
 function hasValidSpeakable(schema: Record<string, unknown>): boolean {
-  if (!isSpeakableHost(schema)) return false;
+  if (!hasSchemaType(schema, SPEAKABLE_HOSTS)) return false;
   const speakable = schema["speakable"];
   const specs = Array.isArray(speakable) ? speakable : [speakable];
   return specs.some(isUsableSpec);

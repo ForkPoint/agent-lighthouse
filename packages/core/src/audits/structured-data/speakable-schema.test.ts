@@ -115,6 +115,53 @@ describe("SpeakableSchemaAudit", () => {
     );
   });
 
+  it.each([
+    "NotNewsArticle",
+    "https://other.example/NewsArticle",
+    "https://schema.org/OtherNewsArticle",
+    "https://schema.org/example/NewsArticle",
+  ])("ignores an unrelated news type %s", (type) => {
+    const page = newsPage(ld(newsArticle({ "@type": type })));
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("does not interpret an unrelated vocabulary as Schema.org", () => {
+    const page = newsPage(
+      ld(newsArticle({ "@context": "https://other.example/" })),
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it.each([
+    "AnalysisNewsArticle",
+    "AskPublicNewsArticle",
+    "BackgroundNewsArticle",
+    "OpinionNewsArticle",
+    "ReportageNewsArticle",
+    "ReviewNewsArticle",
+    "https://schema.org/NewsArticle",
+    "http://schema.org/NewsArticle",
+  ])("recognizes %s", (type) => {
+    const page = newsPage(ld(newsArticle({ "@type": type })));
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
+
+  it.each(["UnrelatedPage", "JobPosting", "https://other.example/Article"])(
+    "rejects speakable on unrelated host %s",
+    (type) => {
+      const page = newsPage(
+        ld(newsArticle()) + ld({ "@type": type, speakable: speakableSpec }),
+      );
+      expect(audit.audit(mockCheckContext([page])).status).toBe(
+        CheckStatus.Fail,
+      );
+    },
+  );
+
   it("counts English news only in a mixed sample", () => {
     const page = newsPage(ld(newsArticle({ speakable: speakableSpec })));
     page.$("html").attr("lang", "en-GB");
