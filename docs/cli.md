@@ -232,7 +232,7 @@ Writes one `ScanEvent` per line to stderr and turns off the interactive display.
 
 The scan reads the target URL and any pages declared in a [config file](./config.md). It probes root files such as `/robots.txt`, `/llms.txt` and `/sitemap.xml`. Some audits also use their own sitemap samples.
 
-An ordinary scan of a readable homepage can pick one product, one category and one article from same-origin links or a flat sitemap it already read. It selects candidates by URL pattern and classifies each readable page from the fetched evidence. Type-specific findings from detected pages are advisory. The report lists which pages it attempted and which it could read.
+An ordinary scan of a readable homepage can pick one product, one category and one article from same-origin links or a flat sitemap it already read. URL patterns take priority. If no product URL matches, the scanner can fill the product slot by matching a link’s text or image label to its destination. Product identifiers, prices and purchase controls can strengthen the match. A link only suggests what to fetch. The scanner classifies the page from the content it receives. Type-specific findings from detected pages are advisory. The report lists which pages it attempted and which it could read.
 
 Automatic sampling respects the scan budget and the scanner's robots rules. Discovered pages that redirect are recorded as unread. The scanner skips sitemap indexes and paths with query parameters when choosing pages, and stops sampling after a refusal or throttle. Supply `pages`, or declare the target with `--page-type`, to control the page scope. An empty `pages` array disables automatic sampling.
 
