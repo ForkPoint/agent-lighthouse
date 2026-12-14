@@ -1,6 +1,10 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
+import {
+  JSON_LD_REPAIR,
+  summarizeMalformedJsonLd,
+} from "#core/json-ld-diagnostics";
 import { weightForGrade } from "#core/scorer";
 import { flattenJsonLd } from "#core/parser";
 import {
@@ -19,7 +23,7 @@ export class SchemaValidationAudit extends Audit {
     title: "Schema validation",
     failureTitle: "Schema validation",
     description:
-      'AI agents parse @context and @type to identify entity types in your structured data. Blocks missing these properties are silently ignored by every schema consumer, including Google, ChatGPT plugins, and RAG pipelines. Add "@context": "https://schema.org" and a valid @type to each block.',
+      "Checks JSON-LD script syntax and whether readable structured-data entities declare @context and @type.",
     scoreDisplayMode: ScoreDisplayMode.Binary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -34,8 +38,8 @@ export class SchemaValidationAudit extends Audit {
     defaultPriority: CheckPriority.Critical,
     guidance: {
       impact:
-        "JSON-LD blocks missing @context or @type are silently ignored by every schema consumer, including Google, ChatGPT plugins, and RAG pipelines. Even if you have structured data on the page, invalid blocks provide zero value to AI agents.",
-      fix: 'Ensure every JSON-LD block includes "@context": "https://schema.org" and a valid @type property. If using @graph, each item inside must also have @type.',
+        "Malformed JSON-LD scripts cannot be read as JSON documents. A context maps entity properties to a vocabulary, and a type identifies the kind of entity being described.",
+      fix: 'Ensure each top-level entity has an active "@context" and the "@type" that describes it. An @graph can share its context with child entities.',
       code: `<script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -73,6 +77,23 @@ export class SchemaValidationAudit extends Audit {
       }
     }
 
+    const invalid = flat.filter(({ obj }) => !obj["@context"] || !obj["@type"]);
+    const malformed = summarizeMalformedJsonLd(ctx.pages);
+    if (malformed.count > 0) {
+      const validEntities = flat.length - invalid.length;
+      const readable =
+        flat.length === 0
+          ? "No readable entities to validate"
+          : `${validEntities}/${flat.length} readable entities valid`;
+      return this.fail(
+        `${malformed.message} ${readable}.`,
+        "Readable JSON-LD scripts and checked entities with @context and @type.",
+        `${malformed.count} malformed. ${readable}`,
+        { priority: CheckPriority.Critical, description: JSON_LD_REPAIR },
+        malformed.firstPageUrl,
+      );
+    }
+
     if (flat.length === 0) {
       return this.fail(
         "No JSON-LD blocks to validate.",
@@ -92,8 +113,6 @@ export class SchemaValidationAudit extends Audit {
         },
       );
     }
-
-    const invalid = flat.filter(({ obj }) => !obj["@context"] || !obj["@type"]);
 
     if (invalid.length === 0) {
       return this.pass(
@@ -122,8 +141,7 @@ export class SchemaValidationAudit extends Audit {
       `${flat.length - invalid.length}/${flat.length} valid`,
       {
         priority: CheckPriority.High,
-        description:
-          'AI agents parse @context and @type to identify entity types in your structured data. Blocks missing these properties are silently ignored by every schema consumer, including Google, ChatGPT plugins, and RAG pipelines. Add "@context": "https://schema.org" and a valid @type to each block.',
+        description: SchemaValidationAudit.meta.guidance?.fix,
         code: `"@context": "https://schema.org",
 "@type": "WebPage"`,
       },

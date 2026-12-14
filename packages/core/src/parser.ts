@@ -13,28 +13,54 @@ export function parseHtml(html: string): CheerioAPI {
   return $;
 }
 
+/** Resolve relative anchors against the first HTML base, before checking origin and scope. */
+export function resolveDocumentBase($: CheerioAPI, page: URL): URL {
+  const href = $("base[href]").first().attr("href");
+  if (href === undefined) return page;
+  const base = URL.parse(href, page);
+  return base && base.protocol !== "data:" && base.protocol !== "javascript:"
+    ? base
+    : page;
+}
+
 export function extractJsonLd($: CheerioAPI): object[] {
+  return extractJsonLdWithDiagnostics($).blocks;
+}
+
+export function extractJsonLdWithDiagnostics($: CheerioAPI): {
+  blocks: object[];
+  malformedScriptPositions: number[];
+} {
   const blocks: object[] = [];
-  $('script[type="application/ld+json"]').each((_, el) => {
-    const raw = $(el).html();
-    if (!raw) return;
-    try {
-      blocks.push(JSON.parse(raw));
-    } catch {
-      // Some platforms (e.g. Shopify themes) emit JSON-LD containing literal
-      // control characters (raw newlines/tabs inside string values), which is
-      // invalid JSON and makes strict JSON.parse throw — dropping otherwise
-      // valid Product/Review blocks. Retry once with control chars stripped
-      // before giving up.
-      try {
-        // oxlint-disable-next-line no-control-regex
-        blocks.push(JSON.parse(raw.replace(/[\x00-\x1F]+/g, " ")));
-      } catch {
-        // Genuinely malformed — left for the schema validation audit to flag.
-      }
+  const malformedScriptPositions: number[] = [];
+  $('script[type="application/ld+json"]').each((index, element) => {
+    const block = parseJsonLdScript($(element).html() ?? "");
+    if (block === null) {
+      malformedScriptPositions.push(index + 1);
+    } else {
+      blocks.push(block);
     }
   });
-  return blocks;
+  return { blocks, malformedScriptPositions };
+}
+
+function parseJsonLdScript(raw: string): object | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    // Some themes put literal newlines or tabs inside JSON string values.
+    // Preserve the existing recovery while retaining positions for parse failures.
+    // oxlint-disable-next-line no-control-regex
+    const normalized = raw.replace(/[\x00-\x1F]+/g, " ");
+    if (normalized === raw) return null;
+    try {
+      value = JSON.parse(normalized);
+    } catch {
+      return null;
+    }
+  }
+  return value !== null && typeof value === "object" ? value : null;
 }
 
 /**
@@ -852,16 +878,7 @@ function isSubpathHome(url: string, $: CheerioAPI): boolean {
   const base = directoryPath(page.pathname);
   if (base === "/" || !base.endsWith("/")) return false;
 
-  let documentBase = page;
-  const baseHref = $("base[href]").first().attr("href");
-  if (baseHref !== undefined) {
-    try {
-      documentBase = new URL(baseHref, page);
-    } catch {
-      // Invalid base URLs fall back to the document URL.
-    }
-  }
-
+  const documentBase = resolveDocumentBase($, page);
   const internalPath = (href: string | undefined): string | undefined => {
     if (!href) return undefined;
     let target: URL;

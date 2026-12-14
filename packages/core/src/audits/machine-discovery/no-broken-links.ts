@@ -1,3 +1,4 @@
+import { resolveDocumentBase } from "#core/parser";
 import { scannerPermission } from "#core/gatherers/scanner-path";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { RedirectFailure } from "#core/types";
@@ -70,12 +71,16 @@ export class NoBrokenLinksAudit extends Audit {
     for (const page of ctx.pages) {
       const $ = page.$;
       if (internalUrls.size >= SAMPLE_LIMIT) break;
+      const base = resolveDocumentBase(
+        $,
+        new URL(page.fetchResult.finalUrl || page.url),
+      );
       $("a[href]").each((_, el) => {
         if (internalUrls.size >= SAMPLE_LIMIT) return false;
         /* v8 ignore next -- a[href] selector guarantees attr is always a string */
         const href = $(el).attr("href") ?? "";
         try {
-          const resolved = new URL(href, page.url);
+          const resolved = new URL(href, base);
           if (
             resolved.hostname === domain ||
             resolved.hostname.endsWith(`.${domain}`)

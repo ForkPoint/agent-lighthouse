@@ -28,6 +28,7 @@ import {
   isValidUrl,
   parseCategoryAssertions,
   failedAssertion,
+  scoredAuditErrors,
   selectDebugChecks,
   openCommand,
   PAGE_TYPE_IDS,
@@ -498,6 +499,15 @@ async function audit(targetUrl?: string) {
   if (shouldView && htmlPath) {
     openInBrowser(htmlPath);
   }
+  const auditErrors = scoredAuditErrors(
+    report.categories.flatMap((category) => category.checks),
+  );
+  if (minScore > 0 && auditErrors.size > 0) {
+    console.error(
+      `\n\x1b[31m✖ CI Assertion Failed:\x1b[0m Scored audits failed to run, so the scan cannot clear ${minScore}: ${[...auditErrors.values()].flat().join(", ")}.`,
+    );
+    process.exit(1);
+  }
 
   // Overall Score Assertion. An unscored scan fails it: the assertion asks for
   // proof the site clears a bar, and a scan that saw too little proves nothing.
@@ -524,12 +534,15 @@ async function audit(targetUrl?: string) {
   const failed = failedAssertion(
     view.groups.flatMap((g) => g.categories),
     assertions,
+    auditErrors,
   );
   if (failed) {
     console.error(
-      failed.notAssessed
-        ? `\n\x1b[31m✖ Category Assertion Failed:\x1b[0m Category '${failed.name}' was not assessed, so it cannot clear threshold ${failed.threshold}. No scored check in it reached a verdict on this scan.`
-        : `\n\x1b[31m✖ Category Assertion Failed:\x1b[0m Category '${failed.name}' scored ${failed.score} (threshold: ${failed.threshold})`,
+      failed.auditErrors
+        ? `\n\x1b[31m✖ Category Assertion Failed:\x1b[0m Category '${failed.name}' cannot clear threshold ${failed.threshold} because scored audits failed to run: ${failed.auditErrors.join(", ")}.`
+        : failed.notAssessed
+          ? `\n\x1b[31m✖ Category Assertion Failed:\x1b[0m Category '${failed.name}' was not assessed, so it cannot clear threshold ${failed.threshold}. No scored check in it reached a verdict on this scan.`
+          : `\n\x1b[31m✖ Category Assertion Failed:\x1b[0m Category '${failed.name}' scored ${failed.score} (threshold: ${failed.threshold})`,
     );
     process.exit(1);
   }

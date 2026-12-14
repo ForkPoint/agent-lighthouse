@@ -327,4 +327,27 @@ describe("latest report selection", () => {
     expect(status()).toContain("not scored");
     expect(status()).not.toContain("null");
   });
+
+  it("shows the recorded refusal and keeps any measured results sample only", async () => {
+    const reason = "The homepage answered HTTP 403. <img src=x>";
+    await choose(
+      jsonFile(
+        JSON.stringify({
+          overallScore: null,
+          scanValidity: { unscoredReason: reason },
+          categories: [
+            { name: "Agentic Commerce", score: 0, assessedMass: 0 },
+            { name: "AI Discovery", score: 0, assessedMass: 1 },
+            { name: "Unavailable score", assessedMass: 1 },
+          ],
+        }),
+      ),
+    );
+    const view = output();
+    expect(view.textContent).toContain(reason);
+    expect(view.querySelector("img")).toBeNull();
+    expect(view.textContent?.match(/0\/100/g)).toHaveLength(1);
+    expect(view.textContent).toContain("0/100 · Sample only");
+    expect(view.textContent?.match(/Not assessed/g)).toHaveLength(2);
+  });
 });

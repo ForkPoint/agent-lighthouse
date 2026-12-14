@@ -13,6 +13,7 @@ import {
   NoticeKind,
   CheckPriority,
   CheckStatus,
+  EvidenceKey,
   PageType,
   PageTypeSource,
   ScoreDisplayMode,
@@ -188,6 +189,77 @@ const NOT_A_FACTOR_LINK =
 // ── Tests ───────────────────────────────────────────────────────
 
 describe("generateHtmlReport", () => {
+  it("shows the recorded refusal without inventing readiness percentages", () => {
+    const r = report([], {
+      overallScore: null,
+      scoreTier: null,
+      pagesScanned: [],
+      readinessVitals: {
+        commerce: 0,
+        content: 0,
+        botAccessibility: 0,
+        technical: 0,
+      },
+      scanValidity: {
+        judgeable: false,
+        evidence: {
+          [EvidenceKey.OriginReachable]: true,
+          [EvidenceKey.UnblockedFetches]: false,
+          [EvidenceKey.RenderedBody]: false,
+          [EvidenceKey.SampleAdequate]: false,
+        },
+        reasons: {},
+        unscoredReason: "The homepage answered HTTP 403.",
+      },
+    });
+    const dom = new JSDOM(generateHtmlReport(r));
+    const header = dom.window.document.querySelector("header")?.textContent;
+    expect(header).toContain("The homepage answered HTTP 403.");
+    expect(header).not.toContain("0%");
+    expect(header?.match(/Not assessed/g)).toHaveLength(4);
+    dom.window.close();
+  });
+
+  it("labels measured readiness as sample only and keeps a measured zero", () => {
+    const r = report(
+      [
+        cat({
+          id: "access-crawl-control",
+          checks: [
+            check({
+              category: "access-crawl-control",
+              status: CheckStatus.Fail,
+              score: 0,
+            }),
+            check({
+              category: "access-crawl-control",
+              tier: AuditTier.Informative,
+              scoreDisplayMode: ScoreDisplayMode.Informative,
+            }),
+          ],
+        }),
+        cat({
+          id: "answer-readiness",
+          checks: [
+            check({
+              id: "answer-readiness/faq-sections",
+              category: "answer-readiness",
+              status: CheckStatus.NotApplicable,
+              score: 0,
+            }),
+          ],
+        }),
+      ],
+      { overallScore: null, scoreTier: null },
+    );
+    const dom = new JSDOM(generateHtmlReport(r));
+    const header = dom.window.document.querySelector("header")?.textContent;
+    expect(header).toMatch(/AI Bot Accessibility\s+0% · Sample only/);
+    expect(header).toMatch(/Content Legibility\s+Not assessed/);
+    expect(header?.match(/0%/g)).toHaveLength(1);
+    dom.window.close();
+  });
+
   it("embeds the approved brand in the generated report without changing scan data", () => {
     const input = report([]);
     const before = structuredClone(input);

@@ -171,7 +171,7 @@ A `PageOverride` is `{ url, pageType }`. Types are `homepage`, `category`, `prod
 - Duplicates are matched ignoring a trailing slash. The first declaration wins; top-level `pageType` wins for the target.
 - A declaration does not bypass evidence gates. Failed fetches stay in `pageAttempts` and coverage.
 - Without a declaration, type-specific checks on detected pages stay advisory. Common checks use every eligible page.
-- `report.productFields` is produced only when a page is declared `product`.
+- `report.productFields` is produced only for a readable page declared `product` through the effective target or page override.
 
 ## Environment variables
 

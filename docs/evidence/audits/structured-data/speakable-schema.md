@@ -22,9 +22,9 @@ sources:
 
 ## What it checks
 
-The v7 runner selects article-purpose pages for this check. A `general` declaration does not establish article purpose. Detection can use Open Graph article metadata or primary article prose without author, date, or Article schema fields. Schema-only evidence remains a hint. Detected matches remain informative; a precise `article` declaration uses the existing audit tier.
+The runner selects article pages. Within that selection the audit requires an English document language and a top-level NewsArticle or news subtype. These are conservative signals of English news content. Generic articles and pages with missing language evidence are outside this check. Detected pages stay advisory.
 
-Google Assistant uses the speakable property to pick which sentences of a news article it reads aloud on Assistant-enabled devices. Without it, the assistant has to guess, and often vocalizes navigation or boilerplate instead of your headline and summary. Mark the headline and summary with cssSelector on your Article or WebPage node.
+Google Assistant can use speakable to select sections of a news article to read aloud. The beta covers English-language news publishers and U.S. Google Home users. Marking a section does not guarantee playback.
 
 Google Assistant is the only documented consumer. An earlier description also named Alexa and Siri. No primary source supports that claim: Apple's Applebot documentation does not name `speakable`, and Amazon publishes no `speakable` documentation.
 
@@ -32,22 +32,24 @@ Google Assistant is the only documented consumer. An earlier description also na
 
 ### Signal: `speakable` selects the sentences an assistant reads aloud — grade B (structured-data)
 
-**Mechanism:** Google Assistant answers a spoken news query by reading article text aloud with text-to-speech, and `speakable` names the sections it reads. An article without it has its excerpt chosen for it — often from navigation or boilerplate, rather than from the headline and summary.
+**Mechanism:** For supported news queries, Google Assistant can read text aloud. The `speakable` property identifies suitable sections, such as a headline or short summary.
 
 **Grade: B** — Google names the consuming agent on a live page, which is documented consumer behaviour, but the same page calls the feature beta and limits it to one country, one language and one content type. A vendor feature its own vendor labels provisional is a grade-B mechanism, not a grade-A one.
 
 **Evidence:**
 
-- Google Search Central's speakable page, last updated 2026-09-08, names the consumer and the behaviour. "When users ask for news about a specific topic, the Google Assistant returns up to three articles from around the web and supports audio playback using TTS for sections in the article with speakable structured data" — https://developers.google.com/search/docs/appearance/structured-data/speakable (verified 2026-10-17)
+- Google Search Central's speakable page, last updated 2026-09-08, names the consumer and the behaviour. "When users ask for news about a specific topic, the Google Assistant returns up to three articles from around the web and supports audio playback using TTS for sections in the article with speakable structured data" — https://developers.google.com/search/docs/appearance/structured-data/speakable (verified 2026-12-14)
 - The property is defined by schema.org on `Article` and `WebPage`, with `cssSelector` and `xpath` as the two addressing forms, both valid as a single string or an array — https://schema.org/speakable (verified 2026-08-21)
 
 **Counter-evidence:** The same Google page states "This feature is in beta and subject to change", and scopes it to "users in the U.S. that have Google Home devices set to English, and publishers that publish content in English", news content only. No other consumer exists: Apple's Applebot documentation names exactly one schema.org property, `isAccessibleForFree`, and no `speakable` (https://support.apple.com/en-us/119829, verified 2026-08-21); Amazon publishes no `speakable` documentation at all. The widely repeated claim that Alexa and Siri read `speakable` has no primary source, and a regression test now asserts that neither name appears in this audit's copy. The consumer is also on a stated migration path: Google announced on 2025-08-20 that "Over time, Gemini for Home will replace Google Assistant on existing speakers and displays", with no successor statement about `speakable`. If that transition completes without one, this audit loses its consumer entirely rather than one grade.
 
 ## Implementation deviations
 
-- The audit runs on article pages only. A scan with none returns
+- The language and article type filters are local selection rules. Google documents the audience and use case. It does not require either signal for detection. A publisher that omits either declaration can be missed.
+
+- The audit uses HTML lang (en or an en subtag) and top-level NewsArticle types, including graph members. A scan with no eligible pages returns
   `notApplicable`.
-- Every article page must carry a `SpeakableSpecification`. Partial coverage
+- Every eligible news page must carry a `SpeakableSpecification`. Partial coverage
   warns, no coverage fails.
 - `cssSelector` and `xpath` both count, as a single string or an array. A
   blank string, an empty array, or a specification with no selector does not

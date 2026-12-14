@@ -1,6 +1,7 @@
 import { formatBrowserAssessment } from "./browser-assessment";
 import {
   isInformative,
+  readinessVitalsForDisplay,
   AuditTier,
   CheckStatus,
   NoticeKind,
@@ -228,6 +229,12 @@ function renderOptionalGuidanceSection(checks: CheckResult[]): string {
  */
 export function generateHtmlReport(report: ScanReport): string {
   const view = buildReportView(report);
+  const vitals = readinessVitalsForDisplay(report);
+  const sampleOnly = view.overallScore === null;
+  const vital = (score: number | null) =>
+    score === null
+      ? "Not assessed"
+      : `${score}%${sampleOnly ? " · Sample only" : ""}`;
   const {
     access,
     evidenceLimits,
@@ -485,19 +492,19 @@ export function generateHtmlReport(report: ScanReport): string {
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-8 pt-6 border-t border-slate-800">
         <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
           <div class="text-[11px] text-slate-400 font-medium">Commerce Readiness</div>
-          <div class="text-base font-bold text-slate-200 mt-0.5">${view.vitals.commerce}%</div>
+          <div class="text-base font-bold text-slate-200 mt-0.5">${vital(vitals.commerce)}</div>
         </div>
         <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
           <div class="text-[11px] text-slate-400 font-medium">Content Legibility</div>
-          <div class="text-base font-bold text-slate-200 mt-0.5">${view.vitals.content}%</div>
+          <div class="text-base font-bold text-slate-200 mt-0.5">${vital(vitals.content)}</div>
         </div>
         <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
           <div class="text-[11px] text-slate-400 font-medium">AI Bot Accessibility</div>
-          <div class="text-base font-bold text-slate-200 mt-0.5">${view.vitals.botAccessibility}%</div>
+          <div class="text-base font-bold text-slate-200 mt-0.5">${vital(vitals.botAccessibility)}</div>
         </div>
         <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
           <div class="text-[11px] text-slate-400 font-medium">Technical Foundation</div>
-          <div class="text-base font-bold text-slate-200 mt-0.5">${view.vitals.technical}%</div>
+          <div class="text-base font-bold text-slate-200 mt-0.5">${vital(vitals.technical)}</div>
         </div>
       </div>
     </header>

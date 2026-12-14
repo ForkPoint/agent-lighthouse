@@ -3,10 +3,17 @@ import {
   CATEGORY_IDS,
   CaptureSource,
   DocumentState,
+  CheckPriority,
   CheckStatus,
   LEGACY_PAGE_TYPES,
   LogLevel,
   PageType,
+  ScoreDisplayMode,
+  TAG_SCAN_ERROR,
+  TAG_SKIPPED_NO_EVIDENCE,
+  TAG_SKIPPED_PAGE_TYPE,
+  TAG_SKIPPED_SCAN_BUDGET,
+  type CheckResult,
 } from "@forkpoint/agent-lighthouse-core";
 import {
   getArgValue,
@@ -20,6 +27,7 @@ import {
   displayUrl,
   parseCategoryAssertions,
   failedAssertion,
+  scoredAuditErrors,
   selectDebugChecks,
   openCommand,
   PAGE_TYPE_IDS,
@@ -414,6 +422,35 @@ describe("parseCategoryAssertions", () => {
     ).toEqual({ "structured-data": 95 });
   });
 
+  it("resolves unique display names and substrings before applying precedence", () => {
+    expect(
+      parseCategoryAssertions(["--assert-category", "STRUCTURED:95"], {
+        assertCategories: { "Structured Data": 50 },
+      }),
+    ).toEqual({ "structured-data": 95 });
+  });
+
+  it("rejects unknown categories from both flags and config", () => {
+    expect(() =>
+      parseCategoryAssertions(["--assert-category", "structrued-data:100"]),
+    ).toThrow(
+      /Unknown category "structrued-data".*Valid categories:.*structured-data/,
+    );
+    expect(() =>
+      parseCategoryAssertions([], {
+        assertCategories: { "structrued-data": 100 },
+      }),
+    ).toThrow(/Unknown category "structrued-data".*config file/);
+  });
+
+  it("rejects ambiguous display-name substrings", () => {
+    expect(() =>
+      parseCategoryAssertions(["--assert-category=Agent:90"]),
+    ).toThrow(
+      /Ambiguous category "Agent".*agent-interfaces.*agentic-commerce.*operability-safety/,
+    );
+  });
+
   // The loaded config is read again after this, so mutating it would leak.
   it("does not mutate the config file object", () => {
     const fileConfig = { assertCategories: { "structured-data": 50 } };
@@ -467,12 +504,6 @@ describe("failedAssertion", () => {
     ).toBeUndefined();
   });
 
-  it("matches on a name substring, so an operator can type a word", () => {
-    expect(failedAssertion(categories, { structured: 90 })?.name).toBe(
-      "Structured Data",
-    );
-  });
-
   // --categories narrows the scan; failing CI over a category the operator
   // excluded on purpose would make the two flags unusable together.
   it("ignores a threshold for a category that did not run", () => {
@@ -520,6 +551,75 @@ describe("failedAssertion", () => {
         { "structured-data": 80 },
       ),
     ).toBeUndefined();
+  });
+
+  it("rejects a passing score when a scored audit in that category errors", () => {
+    const errors = new Map([["agent-interfaces", ["agent-interfaces/failed"]]]);
+    expect(
+      failedAssertion(categories, { "agent-interfaces": 80 }, errors),
+    ).toEqual({
+      name: "Agent Interfaces",
+      score: 90,
+      threshold: 80,
+      auditErrors: ["agent-interfaces/failed"],
+    });
+    expect(
+      failedAssertion(categories, { "structured-data": 40 }, errors),
+    ).toBeUndefined();
+    expect(
+      failedAssertion(categories, { "agent-interfaces": 0 }, errors),
+    ).toBeUndefined();
+  });
+});
+
+describe("scoredAuditErrors", () => {
+  const check: CheckResult = {
+    id: "structured-data/failed",
+    category: "structured-data",
+    title: "Fixture",
+    description: "A fixture audit",
+    status: CheckStatus.NotApplicable,
+    score: 0,
+    weight: 1,
+    scoreDisplayMode: ScoreDisplayMode.Binary,
+    priority: CheckPriority.Medium,
+    impact: "",
+    fix: "",
+  };
+
+  it("collects positive-weight primary audit exceptions by category", () => {
+    const errors = scoredAuditErrors([
+      { ...check, tags: [TAG_SCAN_ERROR] },
+      {
+        ...check,
+        id: "machine-discovery/failed",
+        category: "machine-discovery",
+        tags: [TAG_SCAN_ERROR],
+      },
+    ]);
+    expect(errors).toEqual(
+      new Map([
+        ["structured-data", ["structured-data/failed"]],
+        ["machine-discovery", ["machine-discovery/failed"]],
+      ]),
+    );
+  });
+
+  it("ignores optional absence, skips, and errors outside scoring", () => {
+    const errors = scoredAuditErrors([
+      check,
+      { ...check, tags: [TAG_SKIPPED_NO_EVIDENCE] },
+      { ...check, tags: [TAG_SKIPPED_PAGE_TYPE] },
+      { ...check, tags: [TAG_SKIPPED_SCAN_BUDGET] },
+      { ...check, tags: [TAG_SCAN_ERROR], weight: 0 },
+      {
+        ...check,
+        tags: [TAG_SCAN_ERROR],
+        scoreDisplayMode: ScoreDisplayMode.Informative,
+      },
+      { ...check, advisoryResults: [{ ...check, tags: [TAG_SCAN_ERROR] }] },
+    ]);
+    expect(errors.size).toBe(0);
   });
 });
 

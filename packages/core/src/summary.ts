@@ -2,6 +2,7 @@ import type { ScanReport } from "./types";
 import { SCORE_TIER_LABELS } from "./constants";
 import { isCategoryAssessed } from "./scorer";
 import { CheckPriority } from "./types";
+import { readinessVitalsForDisplay } from "./readiness-vitals";
 
 /**
  * Generates a pragmatic, rule-based summary for a scan report.
@@ -14,12 +15,6 @@ export function generateScanSummary(report: Partial<ScanReport>): string {
     scoreTier,
     categories = [],
     recommendations = [],
-    readinessVitals = {
-      commerce: 0,
-      content: 0,
-      botAccessibility: 0,
-      technical: 0,
-    },
   } = report;
 
   const tierLabel = scoreTier ? SCORE_TIER_LABELS[scoreTier] : "N/A";
@@ -48,12 +43,20 @@ export function generateScanSummary(report: Partial<ScanReport>): string {
       ? sortedCategories[sortedCategories.length - 1]
       : undefined;
 
-  const v = readinessVitals;
+  const v = readinessVitalsForDisplay(report);
+  const unscored = overallScore == null;
+  const reason =
+    report.scanValidity?.unscoredReason ??
+    "this scan obtained too little evidence to judge the site.";
+  const vital = (score: number | null) =>
+    score === null
+      ? "not assessed"
+      : `${score}%${unscored ? " (sample only)" : ""}`;
   const summary = [
-    overallScore === null || overallScore === undefined
-      ? `Scan Report for ${domain}: not scored — this scan obtained too little evidence to judge the site.`
+    unscored
+      ? `Scan Report for ${domain}: not scored — ${reason}`
       : `Scan Report for ${domain}: Overall Readiness ${overallScore}% (${tierLabel}).`,
-    `Readiness Vitals: Commerce ${v.commerce}%, Content ${v.content}%, AI Bot Accessibility ${v.botAccessibility}%, Technical Readiness ${v.technical}%.`,
+    `Readiness Vitals: Commerce ${vital(v.commerce)}, Content ${vital(v.content)}, AI Bot Accessibility ${vital(v.botAccessibility)}, Technical Readiness ${vital(v.technical)}.`,
     `Audit Statistics: ${passCount} of ${totalChecks} checks passed.`,
     `Key Issues: ${criticalCount} critical, ${highCount} high priority findings.`,
     strongest ? `Top Strength: ${strongest.name} (${strongest.score}%).` : null,

@@ -8,6 +8,11 @@ import {
   type PageOverride,
   type PageType,
   CheckStatus,
+  AuditOutcome,
+  isInformative,
+  outcomeOf,
+  type CheckResult,
+  CATEGORY_NAMES,
   parseLogLevel,
   type LogLevel,
 } from "@forkpoint/agent-lighthouse-core";
@@ -49,6 +54,7 @@ export interface FileConfig {
   minScore?: number;
   outputDir?: string;
   output?: string[];
+  assertCategories?: Record<string, number>;
   /** Scan budget in seconds; the flag `--timeout` overrides it. */
   timeout?: number;
 }
@@ -430,17 +436,30 @@ export function displayUrl(url: string): string {
   }
 }
 
+function assertionCategory(value: string, source: string): string {
+  const search = value.trim().toLowerCase();
+  const exactId = CATEGORY_IDS.find((id) => id === search);
+  if (exactId) return exactId;
+
+  const matches = search
+    ? CATEGORY_IDS.filter((id) =>
+        CATEGORY_NAMES[id]?.toLowerCase().includes(search),
+      )
+    : [];
+  if (matches.length === 1) return matches[0]!;
+  const reason = matches.length > 1 ? "Ambiguous" : "Unknown";
+  throw new Error(
+    `${reason} category "${value}" in ${source}. Valid categories: ${(matches.length ? matches : CATEGORY_IDS).join(", ")}.`,
+  );
+}
+
 /**
- * Per-category thresholds, from `--assert-category id:min` and the config file.
- *
- * The flag repeats, so this cannot go through `getArgValue`, which returns the
- * first occurrence only. A fresh object is returned rather than the config
- * file's own: merging into `fileConfig.assertCategories` mutated the loaded
- * config, which the caller may still read.
+ * Resolve per-category thresholds against the full catalog before narrowing
+ * the scan. Read every repeated flag and let it override the config.
  */
 export function parseCategoryAssertions(
   args: string[],
-  fileConfig: FileConfig & { assertCategories?: Record<string, number> } = {},
+  fileConfig: FileConfig = {},
 ): Record<string, number> {
   const configuredAssertions: unknown = fileConfig.assertCategories;
   if (
@@ -453,9 +472,13 @@ export function parseCategoryAssertions(
       "Invalid assertCategories (config file): expected an object of category thresholds.",
     );
   }
-  const out: Record<string, number> = {
-    ...fileConfig.assertCategories,
-  };
+  const resolved: Record<string, { value: unknown; source: string }> = {};
+  for (const [category, value] of Object.entries(
+    fileConfig.assertCategories ?? {},
+  )) {
+    const source = `assertCategories.${category} (config file)`;
+    resolved[assertionCategory(category, source)] = { value, source };
+  }
 
   const record = (pair: string | undefined) => {
     const parts = pair?.split(":") ?? [];
@@ -465,7 +488,11 @@ export function parseCategoryAssertions(
         "Invalid score threshold for --assert-category. Expected category:threshold.",
       );
     }
-    out[catId] = scoreThreshold(min, "--assert-category", true);
+    const source = "--assert-category";
+    resolved[assertionCategory(catId, source)] = {
+      value: scoreThreshold(min, source, true),
+      source,
+    };
   };
 
   for (let i = 0; i < args.length; i++) {
@@ -474,13 +501,32 @@ export function parseCategoryAssertions(
       record(arg.slice("--assert-category=".length));
     else if (arg === "--assert-category") record(args[i + 1]);
   }
-  for (const [category, value] of Object.entries(out)) {
-    out[category] = scoreThreshold(
-      value,
-      `assertCategories.${category} (config file)`,
-    );
+  return Object.fromEntries(
+    Object.entries(resolved).map(([id, { value, source }]) => [
+      id,
+      scoreThreshold(value, source),
+    ]),
+  );
+}
+
+/** Exceptions from checks that could have changed the primary score. */
+export function scoredAuditErrors(
+  checks: readonly CheckResult[],
+): Map<string, string[]> {
+  const byCategory = new Map<string, string[]>();
+  for (const check of checks) {
+    if (
+      outcomeOf(check) !== AuditOutcome.Error ||
+      isInformative(check) ||
+      (check.weight ?? 0) <= 0
+    ) {
+      continue;
+    }
+    const errors = byCategory.get(check.category);
+    if (errors) errors.push(check.id);
+    else byCategory.set(check.category, [check.id]);
   }
-  return out;
+  return byCategory;
 }
 
 /** A category as the assertions see it. */
@@ -498,6 +544,8 @@ export interface FailedAssertion {
   threshold: number;
   /** Set when the category had no score to compare, rather than a low one. */
   notAssessed?: true;
+  /** Scored audits whose exceptions prevented assessing the category gate. */
+  auditErrors?: readonly string[];
 }
 
 /**
@@ -515,25 +563,18 @@ export interface FailedAssertion {
 export function failedAssertion(
   categories: AssertableCategory[],
   assertions: Record<string, number>,
+  auditErrors?: ReadonlyMap<string, readonly string[]>,
 ): FailedAssertion | undefined {
   for (const [catId, threshold] of Object.entries(assertions)) {
-    const matched = categories.find(
-      (c) =>
-        c.id === catId || c.name.toLowerCase().includes(catId.toLowerCase()),
-    );
-    if (!matched) continue;
     // A threshold of 0 asks for nothing, as `--min-score 0` does.
-    if (matched.assessed === false && threshold > 0) {
-      return {
-        name: matched.name,
-        score: matched.score,
-        threshold,
-        notAssessed: true,
-      };
-    }
-    if (matched.score < threshold) {
-      return { name: matched.name, score: matched.score, threshold };
-    }
+    if (threshold === 0) continue;
+    const matched = categories.find((category) => category.id === catId);
+    if (!matched) continue;
+    const failure = { name: matched.name, score: matched.score, threshold };
+    const errors = auditErrors?.get(catId);
+    if (errors?.length) return { ...failure, auditErrors: errors };
+    if (matched.assessed === false) return { ...failure, notAssessed: true };
+    if (matched.score < threshold) return failure;
   }
   return undefined;
 }

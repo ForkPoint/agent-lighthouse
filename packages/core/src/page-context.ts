@@ -2,7 +2,7 @@ import { parseBoundedHtml } from "./dom-work";
 import type { DomPageContext } from "./check-context";
 import type { PageClassification, PageType } from "./contracts";
 import {
-  extractJsonLd,
+  extractJsonLdWithDiagnostics,
   extractMicrodata,
   extractRdfa,
   extractMetaTags,
@@ -22,7 +22,8 @@ export function parsePageContext(
   maxAncestorSteps?: number,
 ): DomPageContext & { classification: PageClassification } {
   const $ = parseBoundedHtml(html, maxAncestorSteps);
-  const jsonLd = extractJsonLd($);
+  const { blocks: jsonLd, malformedScriptPositions } =
+    extractJsonLdWithDiagnostics($);
   const structuredData = [...jsonLd, ...extractMicrodata($), ...extractRdfa($)];
   const meta = extractMetaTags($);
   const classification = forcedType
@@ -35,6 +36,7 @@ export function parsePageContext(
     classification,
     $,
     jsonLd,
+    malformedJsonLdScripts: malformedScriptPositions,
     structuredData,
     meta,
     headLinks: extractHeadLinks($),
