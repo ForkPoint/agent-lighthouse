@@ -18,7 +18,11 @@ export function resolveDocumentBase($: CheerioAPI, page: URL): URL {
   const href = $("base[href]").first().attr("href");
   if (href === undefined) return page;
   const base = URL.parse(href, page);
-  return base && base.protocol !== "data:" && base.protocol !== "javascript:"
+  // Keep other schemes intact so an external link cannot become a local probe.
+  return base &&
+    base.protocol !== "data:" &&
+    base.protocol !== "javascript:" &&
+    base.protocol !== "vbscript:"
     ? base
     : page;
 }

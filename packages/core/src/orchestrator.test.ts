@@ -329,6 +329,10 @@ describe("runScan — discovery", () => {
     ["/en/", "https://example.com/en/products/widget"],
     ["https://outside.test/", undefined],
     ["http://[", product],
+    ["data:text/plain,ignore", product],
+    ["javascript:void(0)", product],
+    ["VbScript:ignored", product],
+    ["ftp://elsewhere.test/", undefined],
   ])(
     "resolves relative discovery candidates against the first document base %s",
     async (base, expected) => {
