@@ -252,6 +252,74 @@ describe("discoverRepresentativePages", () => {
     ).toEqual([]);
   });
 
+  it.each([
+    "size-chart",
+    "delivery-information",
+    "store-locator",
+    "care-instructions",
+  ])("does not give %s a product identity from a shared wrapper", (slug) => {
+    const auxiliary = `<a href="/${slug}.html">${slug.replaceAll("-", " ")}</a>`;
+    const wrap = (links: string) => `<div data-product-id="4">${links}</div>`;
+    expect(discover(wrap(auxiliary))).toEqual([]);
+    expect(
+      discover(
+        wrap(
+          auxiliary +
+            `<a href="${firstProduct}" itemprop="url">Oak dining chair</a>`,
+        ),
+      ),
+    ).toEqual([origin + firstProduct]);
+  });
+
+  it("prefers an explicitly marked product URL to other plausible links in a card", () => {
+    expect(
+      discover(`<div data-sku="54321">
+      <a href="/other-dining-table.html">Other dining table</a>
+      <a href="${firstProduct}" itemprop="url">Oak dining chair</a>
+      <span class="price">$95</span>
+      </div>`),
+    ).toEqual([origin + firstProduct]);
+  });
+
+  it.each([
+    "<span hidden>Oak dining chair</span>",
+    '<span aria-hidden="true"><img alt="Oak dining chair"></span>',
+    '<span style="display:none">Oak dining chair</span>',
+    '<script type="application/json">"Oak dining chair"</script>',
+    "<template>Oak dining chair</template>",
+  ])("ignores hidden label evidence in %s", (source) => {
+    expect(
+      discover(`<a href="/oak-dining-chair/AX1234.html">${source}More</a>`),
+    ).toEqual([]);
+  });
+
+  it("does not mistake savings amounts for product identifiers", () => {
+    expect(
+      discover(`<section class="hero">
+      <a href="/save-100-with-membership">Save 100 With Membership</a>
+      <a href="/summer-savings-200">Summer savings 200</a>
+    </section>`),
+    ).toEqual([]);
+  });
+
+  it("does not give an ordinary link the price and button from a nested product card", () => {
+    expect(
+      discover(`<li><a href="/find-local-events">Find local events</a>
+      <div class="product-card"><span class="price">$10</span><button>Add to cart</button></div>
+    </li>`),
+    ).toEqual([]);
+  });
+
+  it("does not give every link in a card the identity of its named product", () => {
+    expect(
+      discover(`<article class="product-card" data-sku="12345">
+      <a href="/designer-biography.html">Designer biography</a>
+      <a href="${firstProduct}"><span itemprop="name">Oak Dining Chair</span></a>
+      <span class="price">$95</span>
+      </article>`),
+    ).toEqual([origin + firstProduct]);
+  });
+
   it("keeps contextual links within the homepage link limit", () => {
     const link = '<a href="/about">About</a>';
     const links = link.repeat(1_999);

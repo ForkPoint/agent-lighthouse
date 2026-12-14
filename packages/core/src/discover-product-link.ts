@@ -1,7 +1,11 @@
 import type { CheerioAPI } from "cheerio";
 import { isTag, isText, type AnyNode, type Element } from "domhandler";
-import { hiddenFromReaders } from "./dom-visibility";
-import { PRODUCT_CARD_SELECTOR } from "./parser";
+import {
+  hiddenFromReaders,
+  readerHidingMarker,
+  isElement,
+} from "./dom-visibility";
+import { PRICE_SELECTOR, CART_MARKER_SELECTOR } from "./parser";
 
 const MAX_ANCESTORS = 16;
 const MAX_CARD_NODES = 96;
@@ -12,27 +16,49 @@ const NON_PRODUCT_ROUTE =
 const ACTION_ROUTE =
   /(?:^|[-_])(?:(?:add[-_]to|remove[-_]from)[-_](?:cart|bag|basket|wishlist)|quick[-_]view|check[-_]out)(?:[-_]|$)/i;
 const EDITORIAL_OR_LISTING_SLUG =
-  /(?:^|[-_])(?:accessories|category|collections?|comparison|faq|guides?|how[-_]to|instructions|manuals?|news|reviews?|sale|tutorials?|up[-_]to[-_]\d+[-_]off|vs)(?:[-_]|$)/i;
+  /(?:^|[-_])(?:accessories|delivery[-_]information|size[-_]charts?|shipping[-_]information|store[-_]locator|membership|save|savings|category|collections?|comparison|faq|guides?|how[-_]to|instructions|manuals?|news|reviews?|sale|tutorials?|up[-_]to[-_]\d+[-_]off|vs)(?:[-_]|$)/i;
 const PRODUCT_ROUTE = /^(?:pdp|product-details?|product-pages?|skus?)$/i;
 const CATEGORY_ROUTE =
   /^(?:categories|category|c|collections?|department|browse)$/i;
 const SEASON_CODE = /^(?:aw|fw|ss)\d{2}(?:\d{2})?$/i;
 const SKU_STEM =
   /^(?:[a-z]{1,8}[-_]?\d{2,}[a-z0-9]*(?:[-_][a-z0-9]+)*|\d{5,}(?:\.\d{1,4})?)$/i;
-const ACTION_CONTROL =
-  'a[download], a[role="button"], [data-action^="add-to-"], [data-action^="remove-from-"], [data-action="quick-view"], [class~="add-to-cart"], [class~="add-to-bag"], [class~="quick-view"]';
+function actionLink({ attribs }: Element): boolean {
+  return (
+    attribs["download"] !== undefined ||
+    attribs["role"] === "button" ||
+    /^(?:add-to-|remove-from-|quick-view$)/.test(
+      attribs["data-action"] ?? "",
+    ) ||
+    /(?:^|\s)(?:add-to-cart|add-to-bag|quick-view)(?:\s|$)/.test(
+      attribs["class"] ?? "",
+    )
+  );
+}
+
 const PURCHASE_LABEL =
   /^(?:(?:add to|remove from) (?:cart|bag|basket|wishlist)|buy now|purchase now)\b/i;
-const PRODUCT_METADATA =
-  '[data-product-id], [data-product-sku], [data-sku], [itemscope][itemtype~="https://schema.org/Product"], [itemscope][itemtype~="http://schema.org/Product"]';
+function productMetadata({ attribs }: Element): boolean {
+  return Boolean(
+    attribs["data-product-id"] ||
+    attribs["data-product-sku"] ||
+    attribs["data-sku"] ||
+    (attribs["itemscope"] !== undefined &&
+      /(?:^|\s)https?:\/\/schema\.org\/Product(?:$|\s)/.test(
+        attribs["itemtype"] ?? "",
+      )),
+  );
+}
 const CARD_TOKEN =
-  /^product-(?:card|item|tile)(?:[-_](?:wrapper|container))?$/i;
-const PRICE =
-  '[itemprop="price"], [data-price], .price, [class*="product-price"], [class*="product__price"]';
-const PURCHASE_CONTROL =
-  '[class*="add-to-cart"], [id*="add-to-cart"], [class*="add-to-bag"], [data-action="add-to-cart"], [data-action="add-to-bag"]';
-const NAVIGATION =
-  'nav, header, footer, [role="navigation"], [role="banner"], [role="contentinfo"]';
+  /(?:^|\s)product-(?:card|item|tile)(?:[-_](?:wrapper|container))?(?:\s|$)/i;
+const PURCHASE_CONTROL = `${CART_MARKER_SELECTOR}, [class*="add-to-bag"], [data-action="add-to-bag"]`;
+function inNavigationRegion(node: Element): boolean {
+  return (
+    /^(?:nav|header|footer)$/.test(node.tagName) ||
+    /^(?:navigation|banner|contentinfo)$/.test(node.attribs["role"] ?? "")
+  );
+}
+
 const HERO_TOKEN = /(?:^|[-_])(?:hero|promo|promotion)(?:[-_]|$)/i;
 const SHOP_LABEL = /^\s*(?:shop|buy)\b/i;
 const GENERIC_WORDS = new Set([
@@ -128,14 +154,30 @@ interface CardEvidence {
   purchase: boolean;
 }
 
-function* descendants(root: Element, limit: number): Generator<AnyNode> {
+function* descendants(
+  $: CheerioAPI,
+  root: Element,
+  limit: number,
+  withinCard = false,
+): Generator<AnyNode> {
   const siblings: AnyNode[] = [];
   let node: AnyNode | undefined = root.children[0];
   for (let count = 0; node && count < limit; count += 1) {
-    yield node;
-    const child: AnyNode | undefined = isTag(node)
-      ? node.children[0]
-      : undefined;
+    let child: AnyNode | undefined;
+    if (isText(node)) {
+      yield node;
+    } else if (
+      isElement(node) &&
+      node.tagName !== "noscript" &&
+      !readerHidingMarker($(node), node.tagName) &&
+      !(
+        withinCard &&
+        (productMetadata(node) || CARD_TOKEN.test(node.attribs["class"] ?? ""))
+      )
+    ) {
+      yield node;
+      child = node.children[0];
+    }
     if (child) {
       if (node.next) siblings.push(node.next);
       node = child;
@@ -169,14 +211,26 @@ function nearbyAncestry(element: Element): Element[] | undefined {
 function inspectCard($: CheerioAPI, card: Element): CardEvidence {
   let price = false;
   let purchase = false;
-  for (const node of descendants(card, MAX_CARD_NODES)) {
+  for (const node of descendants($, card, MAX_CARD_NODES, true)) {
     if (!isTag(node)) continue;
-    const control = $(node);
-    price ||= control.is(PRICE);
-    purchase ||=
-      control.is(PURCHASE_CONTROL) ||
-      (control.is('button, [role="button"]') &&
-        PURCHASE_LABEL.test(labelText(descendants(node, MAX_LABEL_NODES))));
+    const attrs = node.attribs;
+    // Avoid compiling selectors for unrelated elements in every listing card.
+    if (
+      attrs["class"]?.includes("price") ||
+      attrs["itemprop"] === "price" ||
+      attrs["data-price"] !== undefined
+    )
+      price ||= $(node).is(PRICE_SELECTOR);
+    if (
+      attrs["class"]?.includes("add-to-") ||
+      attrs["id"]?.includes("add-to-") ||
+      attrs["data-action"]
+    )
+      purchase ||= $(node).is(PURCHASE_CONTROL);
+    if (node.tagName === "button" || attrs["role"] === "button")
+      purchase ||= PURCHASE_LABEL.test(
+        labelText(descendants($, node, MAX_LABEL_NODES)),
+      );
     if (price && purchase) break;
   }
   return { price, purchase };
@@ -189,9 +243,9 @@ export function productLinkRanker($: CheerioAPI) {
     const identity = pathIdentity(path);
     if (!identity) return 0;
     const link = $(element);
-    const linkNodes = [...descendants(element, MAX_LABEL_NODES)];
+    const linkNodes = [...descendants($, element, MAX_LABEL_NODES)];
     const label = labelText(linkNodes);
-    if (link.is(ACTION_CONTROL) || PURCHASE_LABEL.test(label)) return 0;
+    if (actionLink(element) || PURCHASE_LABEL.test(label)) return 0;
 
     const labels = [label, link.attr("aria-label"), link.attr("title")];
     for (const image of linkNodes) {
@@ -230,31 +284,44 @@ export function productLinkRanker($: CheerioAPI) {
 
     const ancestors = nearbyAncestry(element);
     if (!ancestors || hiddenFromReaders($, element)) return 0;
-    const metadata = ancestors.find((node) => $(node).is(PRODUCT_METADATA));
-    const markedCard = ancestors.find(
-      (node) =>
-        $(node).is(PRODUCT_CARD_SELECTOR) &&
-        ($(node).attr("class") ?? "")
-          .split(/\s+/)
-          .some((token) => CARD_TOKEN.test(token)),
+    const metadata = ancestors.find(productMetadata);
+    const markedCard = ancestors.find((node) =>
+      CARD_TOKEN.test(node.attribs["class"] ?? ""),
     );
     const card =
       ancestors.find((node) => node === metadata || node === markedCard) ??
       ancestors
         .slice(0, 4)
-        .find((node) => $(node).is("article, li, figure, .card"));
+        .find(
+          (node) =>
+            /^(?:article|li|figure)$/.test(node.tagName) ||
+            /(?:^|\s)card(?:\s|$)/.test(node.attribs["class"] ?? ""),
+        );
     let evidence = card && cardEvidence.get(card);
     if (card && !evidence) {
       evidence = inspectCard($, card);
       cardEvidence.set(card, evidence);
     }
 
-    const inNavigation = ancestors.some((node) => $(node).is(NAVIGATION));
+    const inNavigation = ancestors.some(inNavigationRegion);
     const hasPurchaseContext =
       (evidence?.purchase && evidence.price) ||
       (markedCard && (evidence?.purchase || evidence?.price));
     const specificRoute = identity.explicitRoute || identity.specificSku;
-    if (metadata || hasPurchaseContext) {
+    // A card can also contain size guides, delivery links and cross-sells.
+    // Prefer a URL identified by the card itself over incidental links.
+    const direct =
+      metadata === element ||
+      [element, ...linkNodes].some(
+        (node) =>
+          isTag(node) &&
+          /(?:^|\s)(?:url|name)(?:\s|$)/.test(node.attribs["itemprop"] ?? ""),
+      );
+    if (
+      (metadata &&
+        (direct || markedCard || modelMatches || evidence?.purchase)) ||
+      hasPurchaseContext
+    ) {
       if (
         inNavigation &&
         !specificRoute &&
@@ -265,6 +332,7 @@ export function productLinkRanker($: CheerioAPI) {
       }
       return (
         3 +
+        Number(direct) * 4 +
         Number(Boolean(metadata)) +
         Number(Boolean(evidence?.price)) +
         Number(Boolean(evidence?.purchase)) +
