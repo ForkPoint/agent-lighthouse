@@ -598,7 +598,8 @@ describe("machine-discovery/agent-commerce-feed-parity", () => {
     const { ctx } = liveContext(route, HOME_PAGE);
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.NotApplicable);
-    expect(result.message).toContain("2 were not read");
+    expect(result.message).toContain("3 sampled sitemap URL(s) not read");
+    expect(result.message).toContain("HTTP 429");
     expect(result.message).toContain("was not sent");
     expectValid(result);
   });

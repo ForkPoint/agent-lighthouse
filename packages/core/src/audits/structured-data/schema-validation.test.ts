@@ -14,10 +14,10 @@ const page = (head: string, url = "https://example.com/", index = 0) =>
 describe("SchemaValidationAudit", () => {
   const audit = new SchemaValidationAudit();
 
-  it("fails when there are no JSON-LD blocks", () => {
+  it("is not applicable without JSON-LD blocks", () => {
     const ctx = mockCheckContext([page("")]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.message).toContain("No JSON-LD blocks to validate");
   });
 
@@ -51,6 +51,16 @@ describe("SchemaValidationAudit", () => {
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toBe("2/2 valid");
+  });
+
+  it("does not validate Microdata or RDFa as JSON-LD", () => {
+    const page = mockPageContext(
+      "https://example.com/",
+      '<div itemscope itemtype="https://schema.org/Organization"><span itemprop="name">Example</span></div><div vocab="https://schema.org/" typeof="Organization"><span property="name">Example</span></div>',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
   });
 
   it("fails when a block is missing @type", () => {
@@ -114,7 +124,7 @@ describe("JSON-LD syntax diagnostics from parsed pages", () => {
     ]);
   };
 
-  it.each([new SchemaValidationAudit(), new JsonLdPresentAudit()])(
+  it.each([new SchemaValidationAudit()])(
     "locates a malformed-only script before recommending new markup (%s)",
     (audit) => {
       const result = audit.audit(context(invalid));
@@ -129,6 +139,12 @@ describe("JSON-LD syntax diagnostics from parsed pages", () => {
       expect(check.fix).toContain("trailing commas");
     },
   );
+
+  it("leaves a malformed-only penalty to schema validation", () => {
+    const result = new JsonLdPresentAudit().audit(context(invalid));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("Schema validation");
+  });
 
   it("fails validation while preserving valid siblings on a mixed page", () => {
     const ctx = context(`<script>const x = 1;</script>${valid}${invalid}`);

@@ -1,29 +1,27 @@
 import { declaredTypes } from "#core/schema-fields";
 import { firstObject, isObject } from "#core/json-utils";
-// Graduated from proposal 2026-08-22 (Plan 5, Task 22).
-// Evidence dossier: docs/evidence/audits/machine-discovery/agent-commerce-feed-parity.md
-//
-// Deliberately overlaps agentic-commerce/checkout-offer-field-mapping: that
-// audit judges the offer graph of one scanned product page, this one samples up
-// to 6 product pages out of the sitemap and reports a per-field pass rate plus
-// a separate agent-commerce gap for the fields Google's rich-result validator
-// never asks for. Both dossiers state the split.
 import type { CheerioAPI } from "cheerio";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
-import type { CheckContext, PageContext } from "#core/check-context";
+import type { CheckContext, DomPageContext } from "#core/check-context";
+import { DomWorkLimitError } from "#core/dom-work";
+import { parsePageContext } from "#core/page-context";
 import { readerText } from "#core/dom-visibility";
-import { parseAmount, productRegion } from "#core/gatherers/commerce";
+import {
+  CURRENCY_SYMBOLS,
+  parseAmount,
+  productRegion,
+} from "#core/gatherers/commerce";
 
 import { fetchSampledPageResult } from "#core/gatherers/sampled-pages";
-import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
 import {
-  parseHtml,
-  extractJsonLd,
-  extractMetaTags,
-  flattenJsonLd,
-} from "#core/parser";
+  classifyFetch,
+  ExpectedKind,
+  FetchClass,
+} from "#core/gatherers/fetch-classify";
+import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
+import { flattenJsonLd } from "#core/parser";
 import { siteSitemapTree, sampleEntries } from "#core/gatherers/sitemap";
 import { gtinCheckDigit } from "#core/audits/agentic-commerce/checkout-offer-field-mapping";
 import { ISO_4217 } from "#core/gatherers/currency";
@@ -64,37 +62,45 @@ const CONDITIONS = new Set([
 ]);
 
 /** Currency-formatted numerals in the page copy. */
-const PRICE_PATTERN =
-  /(?:[$€£¥₹]|\b(?:USD|EUR|GBP|JPY|CAD|AUD|CHF|SEK|PLN|BGN)\b)\s*(\d[\d.,]*)|(\d[\d.,]*)\s*(?:[$€£¥₹]|\b(?:USD|EUR|GBP|JPY|CAD|AUD|CHF|SEK|PLN|BGN)\b)/g;
+const PRICE_SYMBOLS = [...new Set(Object.values(CURRENCY_SYMBOLS).flat())]
+  .sort((a, b) => b.length - a.length)
+  .map((symbol) => symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+const PRICE_MARKER = `(?:\\b(?:${[...ISO_4217].join("|")})\\b|${PRICE_SYMBOLS.join("|")})`;
+const PRICE_PATTERN = new RegExp(
+  `(${PRICE_MARKER})\\s*(\\d[\\d.,]*)|(\\d[\\d.,]*)\\s*(${PRICE_MARKER})`,
+  "g",
+);
 
 /** Selects that expose sibling variants of the same product. */
 const VARIANT_SELECT = /variant|option|size|colou?r|style|length|width/i;
 
-const FEED_FIELDS = [
+const PAGE_FIELDS = [
   "item_id",
+  "gtin",
   "brand",
   "description",
   "image",
+  "offer",
   "price",
   "currency",
   "availability",
   "condition",
   "seller",
-  "target_country",
+  "country_signal",
   "item_group_id",
   "price_parity",
   "offer_url",
 ] as const;
 
-type Field = (typeof FEED_FIELDS)[number];
+type Field = (typeof PAGE_FIELDS)[number];
 
-/** The fields OpenAI's feed requires that Google's rich-result test never asks for. */
-const AGENT_COMMERCE_ONLY: Field[] = [
-  "brand",
-  "seller",
-  "target_country",
-  "description",
-  "image",
+const UNVERIFIED_FEED_FIELDS = [
+  "submitted_feed",
+  "seller_name",
+  "target_countries",
+  "store_country",
+  "is_eligible_search",
+  "is_eligible_checkout",
 ];
 
 /**
@@ -196,8 +202,8 @@ function unescapeHtml(value: string): string {
     .replace(/&(?:apos|#39);/gi, "'");
 }
 
-/** Currency-formatted numbers from readable copy around the product. */
-function renderedPrices($: CheerioAPI): number[] {
+/** Numbers with matching currency markers in readable product copy. */
+function renderedPrices($: CheerioAPI, currency: string): number[] {
   const region = productRegion($);
   const main = $("main").first();
   const root = (region.is("html, body") && main.length > 0 ? main : region)[0];
@@ -205,7 +211,13 @@ function renderedPrices($: CheerioAPI): number[] {
   const copy = readerText($, root);
   const out: number[] = [];
   for (const match of copy.matchAll(PRICE_PATTERN)) {
-    const parsed = parseAmount(match[1] ?? match[2] ?? "");
+    const marker = match[1] ?? match[4];
+    if (
+      !marker ||
+      (marker !== currency && !CURRENCY_SYMBOLS[currency]?.includes(marker))
+    )
+      continue;
+    const parsed = parseAmount(match[2] ?? match[3] ?? "");
     if (parsed !== undefined) out.push(parsed);
   }
   return out;
@@ -287,12 +299,17 @@ interface Candidate {
 }
 
 interface Assessment {
-  defects: string[];
-  fields: Map<Field, boolean>;
+  missing: Map<Field, string>;
+  invalid: Map<Field, string>;
+  mismatched: Map<Field, string>;
+  priceCompared: boolean;
 }
 
 const EXPECTED =
-  "Sampled product landing pages expose the audited product fields and use matching structured and visible prices when both can be read.";
+  "Sampled product landing pages expose usable product fields and use matching structured and visible prices where comparable.";
+
+const FEED_LIMITS =
+  "Submitted feed rows, targeting and eligibility remain unverified.";
 
 const SAMPLE = `{
   "@type": "Product",
@@ -321,13 +338,13 @@ export class AgentCommerceFeedParityAudit extends Audit {
     id: "machine-discovery/agent-commerce-feed-parity",
     category: "machine-discovery",
     title: "Product landing-page feed fields",
-    failureTitle: "Product landing-page feed field defects",
+    failureTitle: "Product landing-page field findings",
     description:
-      "Checks selected page-side product fields against the Google Merchant Center and OpenAI feed specifications and compares structured and readable product prices when both are available.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.A,
-    tier: AuditTier.Scored,
+      "Reports selected landing-page product fields and compares structured and readable prices when comparable. Submitted feed fields remain unverified.",
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    tier: AuditTier.Informative,
     dossier:
       "docs/evidence/audits/machine-discovery/agent-commerce-feed-parity.md",
     requires: [
@@ -336,11 +353,11 @@ export class AgentCommerceFeedParityAudit extends Audit {
       EvidenceKey.RenderedBody,
       EvidenceKey.SampleAdequate,
     ],
-    defaultPriority: CheckPriority.High,
+    defaultPriority: CheckPriority.Low,
     guidance: {
       impact:
         "Google Merchant Center can use landing-page markup for automatic item updates. OpenAI and Google publish separate requirements for submitted feed rows.",
-      fix: "Correct the flagged product data on the landing page. Keep visible and structured prices consistent and verify eligibility and submitted feed fields in the relevant merchant platform.",
+      fix: "Review the observed fields, reconcile comparable prices and verify the submitted feed in the merchant platform.",
       code: SAMPLE,
       effort: FixEffort.Moderate,
       docsUrl:
@@ -351,131 +368,164 @@ export class AgentCommerceFeedParityAudit extends Audit {
 
   async audit(ctx: CheckContext): Promise<AuditResult> {
     const { candidates, unread } = await this.collect(ctx);
+    const unreadCount = `${unread.length} sampled sitemap URL(s) not read`;
+    const unreadSummary =
+      unread.length > 0
+        ? ` ${unreadCount}: ${unread.slice(0, 3).join("; ")}${unread.length > 3 ? ` (${unread.length - 3} more)` : ""}.`
+        : "";
 
     // Sample pages that were never read may be the product pages.
     if (candidates.length === 0 && unread.length > 0) {
-      return this.notApplicable(
-        `No product page among the sitemap sample pages that were read; ${unread.length} were not read: ${unread.slice(0, 3).join("; ")}${unread.length > 3 ? ` (${unread.length - 3} more)` : ""}.`,
-        EXPECTED,
-        `${unread.length} sampled sitemap URL(s) not read`,
-      );
+      return {
+        ...this.notApplicable(
+          `No product page among the sitemap sample pages that were read.${unreadSummary}`,
+          EXPECTED,
+          unreadCount,
+        ),
+        details: { unreadSamplePages: unread.length },
+      };
     }
 
     if (candidates.length === 0) {
       return this.notApplicable(
-        "No product page in the sitemap sample: nothing here maps onto a product feed row.",
+        "No product page in the sitemap sample.",
         EXPECTED,
         "No Product structured data on the sampled sitemap URLs",
       );
     }
 
-    const defects: string[] = [];
-    const tally = new Map<Field, { pass: number; total: number }>();
-    const brokenPages = new Set<string>();
+    const observations: string[] = [];
+    const missingPageFields = new Set<Field>();
+    const invalidPageFields = new Set<Field>();
+    const mismatchedPageFields = new Set<Field>();
+    let affectedPages = 0;
+    let comparablePricePages = 0;
 
     for (const candidate of candidates) {
       const assessment = this.assess(candidate);
+      if (assessment.priceCompared) comparablePricePages++;
 
-      // The media type is the authority; the extension is only a hint.
-      for (const [field, ok] of assessment.fields) {
-        const entry = tally.get(field) ?? { pass: 0, total: 0 };
-        entry.total += 1;
-        if (ok) entry.pass += 1;
-        tally.set(field, entry);
+      const findings = [
+        [assessment.missing, missingPageFields],
+        [assessment.invalid, invalidPageFields],
+        [assessment.mismatched, mismatchedPageFields],
+      ] as const;
+      if (findings.some(([fields]) => fields.size > 0)) affectedPages++;
+      for (const [fields, aggregate] of findings) {
+        for (const [field, observation] of fields) {
+          aggregate.add(field);
+          observations.push(`${candidate.url}: ${observation}`);
+        }
       }
-      for (const defect of assessment.defects)
-        defects.push(`${candidate.url}: ${defect}`);
-      if (assessment.defects.length > 0) brokenPages.add(candidate.url);
     }
 
-    const rate = (fields: Field[]) => {
-      let pass = 0;
-      let total = 0;
-      for (const field of fields) {
-        const entry = tally.get(field);
-        if (!entry) continue;
-        pass += entry.pass;
-        total += entry.total;
-      }
-      return { pass, total, share: total === 0 ? 1 : pass / total };
+    const uncomparablePricePages = candidates.length - comparablePricePages;
+    const priceSummary =
+      uncomparablePricePages > 0
+        ? `Readable price comparison unavailable on ${uncomparablePricePages} product page(s).`
+        : "Readable prices compared on all sampled product pages.";
+    const found = `${candidates.length} product page(s) sampled. ${priceSummary} ${FEED_LIMITS}${unread.length > 0 ? ` ${unreadCount}.` : ""}`;
+    const details = {
+      missingPageFields: PAGE_FIELDS.filter((field) =>
+        missingPageFields.has(field),
+      ),
+      invalidPageFields: PAGE_FIELDS.filter((field) =>
+        invalidPageFields.has(field),
+      ),
+      mismatchedPageFields: PAGE_FIELDS.filter((field) =>
+        mismatchedPageFields.has(field),
+      ),
+      unverifiedFeedFields: UNVERIFIED_FEED_FIELDS,
+      comparablePricePages,
+      uncomparablePricePages,
+      unreadSamplePages: unread.length,
     };
 
-    const overall = rate([...tally.keys()]);
-    const gap = rate(AGENT_COMMERCE_ONLY);
-    const found = `${candidates.length} product page(s) sampled; field pass rate ${overall.pass}/${overall.total} (${Math.round(overall.share * 100)}%); agent-commerce gap ${gap.pass}/${gap.total} (${Math.round(gap.share * 100)}%); ${defects.length} defect(s)`;
-
-    if (defects.length > 0) {
-      const shown = defects.slice(0, 5).join("; ");
-      const more = defects.length > 5 ? ` (${defects.length - 5} more)` : "";
-      return this.fail(
-        `${brokenPages.size} of ${candidates.length} sampled product page(s) had defects in the audited landing-page signals: ${shown}${more}.`,
-        EXPECTED,
-        found,
-        CheckPriority.High,
-      );
+    if (observations.length > 0) {
+      const shown = observations.slice(0, 5).join("; ");
+      const more =
+        observations.length > 5 ? ` (${observations.length - 5} more)` : "";
+      return {
+        ...this.warn(
+          `${affectedPages} of ${candidates.length} sampled product page(s) had landing-page field findings: ${shown}${more}. ${FEED_LIMITS}${unreadSummary}`,
+          EXPECTED,
+          found,
+          CheckPriority.Low,
+        ),
+        details,
+      };
     }
 
-    return this.pass(
-      `All ${candidates.length} sampled product page(s) passed the landing-page checks that could be evaluated.`,
-      EXPECTED,
-      found,
-    );
+    return {
+      ...this.pass(
+        `No landing-page field issues were found in the checks that could be evaluated. ${FEED_LIMITS}${unreadSummary}`,
+        EXPECTED,
+        found,
+      ),
+      details,
+    };
   }
 
-  /** Up to 20 sitemap URLs, opened, keeping the ones that are product pages. */
+  /** Open a deterministic sitemap sample and keep the product pages. */
   private async collect(
     ctx: CheckContext,
   ): Promise<{ candidates: Candidate[]; unread: string[] }> {
     const tree = await siteSitemapTree(ctx);
-    const scanned = new Map<string, PageContext>();
+    const scanned = new Map<string, DomPageContext>();
     for (const page of ctx.pages) scanned.set(page.url, page);
 
     const out: Candidate[] = [];
     const unread: string[] = [];
     for (const entry of sampleEntries(tree.entries, MAX_SAMPLE)) {
-      const page = scanned.get(entry.loc);
-      if (page) {
-        const blocks = page.structuredData ?? page.jsonLd;
-        const product = productNode(blocks, page.meta);
-        if (product)
-          out.push({ url: page.url, $: page.$, product, ids: idIndex(blocks) });
-        continue;
+      let page = scanned.get(entry.loc);
+      if (!page) {
+        const result = await fetchSampledPageResult(ctx, entry.loc);
+        if (!hasHttpResponse(result)) {
+          unread.push(`${entry.loc} ${missingResponseCause(result)}`);
+          continue;
+        }
+        const outcome = classifyFetch(result, ExpectedKind.Html);
+        if (outcome === FetchClass.Blocked || outcome === FetchClass.Error) {
+          unread.push(`${entry.loc} could not be read (HTTP ${result.status})`);
+          continue;
+        }
+        if (outcome !== FetchClass.Ok) continue;
+        try {
+          page = parsePageContext(entry.loc, result.body);
+        } catch (error) {
+          if (!(error instanceof DomWorkLimitError)) throw error;
+          unread.push(
+            `${entry.loc} could not be read within the HTML parsing limits`,
+          );
+          continue;
+        }
       }
-      const result = await fetchSampledPageResult(ctx, entry.loc);
-      if (!hasHttpResponse(result)) {
-        unread.push(`${entry.loc} ${missingResponseCause(result)}`);
-        continue;
-      }
-      if (result.status !== 200) continue;
-      const $ = parseHtml(result.body);
-      const blocks = extractJsonLd($);
-      const product = productNode(blocks, extractMetaTags($));
+      const blocks = page.structuredData ?? page.jsonLd;
+      const product = productNode(blocks, page.meta);
       if (product)
-        out.push({ url: entry.loc, $, product, ids: idIndex(blocks) });
+        out.push({ url: page.url, $: page.$, product, ids: idIndex(blocks) });
     }
     return { candidates: out, unread };
   }
 
   private assess({ url, $, product, ids }: Candidate): Assessment {
-    const defects: string[] = [];
-    const fields = new Map<Field, boolean>();
-    const mark = (field: Field, ok: boolean, defect?: string) => {
-      fields.set(field, ok);
-      if (!ok && defect) defects.push(defect);
-    };
+    const missing = new Map<Field, string>();
+    const invalid = new Map<Field, string>();
+    const mismatched = new Map<Field, string>();
+    let priceCompared = false;
 
-    // ── identity ────────────────────────────────────────────────
     const itemId =
       text(product["sku"]) ??
       text(product["mpn"]) ??
       text(product["productID"]);
-    mark(
-      "item_id",
-      Boolean(itemId) && itemId!.length <= CAPS.item_id,
-      itemId
-        ? `item_id source is ${itemId.length} characters, over the ${CAPS.item_id}-character cap`
-        : "no sku, mpn or productID to use as a stable item_id",
-    );
+    if (!itemId) {
+      missing.set("item_id", "no sku, mpn or productID in the product markup");
+    } else if (itemId.length > CAPS.item_id) {
+      invalid.set(
+        "item_id",
+        `item_id source is ${itemId.length} characters, over the ${CAPS.item_id}-character cap`,
+      );
+    }
 
     const gtinKey = ["gtin", "gtin8", "gtin12", "gtin13", "gtin14"].find(
       (key) => text(product[key]),
@@ -483,170 +533,191 @@ export class AgentCommerceFeedParityAudit extends Audit {
     if (gtinKey) {
       const gtin = text(product[gtinKey])!.replace(/[\s-]/g, "");
       if (!/^\d{8}$|^\d{12,14}$/.test(gtin)) {
-        defects.push(
+        invalid.set(
+          "gtin",
           `${gtinKey} "${gtin}" is not 8, 12, 13 or 14 digits with no separators`,
         );
       } else if (Number(gtin[gtin.length - 1]) !== gtinCheckDigit(gtin)) {
-        defects.push(`${gtinKey} "${gtin}" has the wrong check digit`);
+        invalid.set("gtin", `${gtinKey} "${gtin}" has the wrong check digit`);
       }
     }
 
-    // ── copy ────────────────────────────────────────────────────
     const brand = text(product["brand"]);
-    mark(
-      "brand",
-      Boolean(brand) && brand!.length <= CAPS.brand,
-      brand
-        ? `brand is over the ${CAPS.brand}-character cap`
-        : "no brand name, which the OpenAI feed requires",
-    );
+    if (!brand) {
+      missing.set("brand", "no brand name in the product markup");
+    } else if (brand.length > CAPS.brand) {
+      invalid.set("brand", `brand is over the ${CAPS.brand}-character cap`);
+    }
 
     const description = text(product["description"]);
-    const plain = description ? unescapeHtml(description) : "";
-    const markup = /<\/?[a-z][^>]*>/i.test(plain);
-    mark(
-      "description",
-      Boolean(description) && !markup && plain.length <= CAPS.description,
-      !description
-        ? "no description"
-        : markup
-          ? "the description carries HTML tags after unescaping; the OpenAI feed takes plain text only"
-          : `the description is ${plain.length} characters, over the ${CAPS.description}-character cap`,
-    );
+    if (!description) {
+      missing.set("description", "no description in the product markup");
+    } else {
+      const plain = unescapeHtml(description);
+      if (/<\/?[a-z][^>]*>/i.test(plain)) {
+        invalid.set(
+          "description",
+          "the description carries HTML tags after unescaping",
+        );
+      } else if (plain.length > CAPS.description) {
+        invalid.set(
+          "description",
+          `the description is ${plain.length} characters, over the ${CAPS.description}-character cap`,
+        );
+      }
+    }
 
-    // ── image ───────────────────────────────────────────────────
     const image = imageUrl(product["image"]);
-    mark(
-      "image",
-      image !== undefined && /^https:\/\//i.test(image) && URL.canParse(image),
-      image ? `image ${image} is not an absolute HTTPS URL` : "no image",
-    );
+    if (!image) {
+      missing.set("image", "no image URL in the product markup");
+    } else if (!/^https:\/\//i.test(image) || !URL.canParse(image)) {
+      invalid.set("image", `image ${image} is not an absolute HTTPS URL`);
+    }
 
-    // ── offer ───────────────────────────────────────────────────
-    const offer = firstObject(product["offers"] ?? product["offer"]);
+    const offers = product["offers"] ?? product["offer"];
+    const offer = firstObject(offers);
+    const variants = hasSiblingVariants($, product);
     if (!offer) {
-      defects.push(
-        "no Offer on the Product, so there is no price, availability or seller to send",
-      );
-      mark("price", false);
-      mark("availability", false);
+      missing.set("offer", "no Offer on the Product");
     } else {
       const rawPrice = offerPrice(product, offer);
       const price = decimal(rawPrice);
-      mark(
-        "price",
-        price !== undefined && price > 0,
-        rawPrice === undefined
-          ? "the Offer carries no price, no lowPrice and no variant Offer price"
-          : `price ${JSON.stringify(rawPrice)} is not a positive decimal`,
-      );
+      if (rawPrice === undefined) {
+        missing.set(
+          "price",
+          "the Offer carries no price, no lowPrice and no variant Offer price",
+        );
+      } else if (price === undefined || !Number.isFinite(price) || price <= 0) {
+        invalid.set(
+          "price",
+          `price ${JSON.stringify(rawPrice)} is not a positive decimal`,
+        );
+      }
 
-      const currency = text(offer["priceCurrency"])?.toUpperCase() ?? "";
-      mark(
-        "currency",
-        ISO_4217.has(currency),
-        `priceCurrency "${currency}" is not an active ISO 4217 code`,
-      );
+      const currency = text(offer["priceCurrency"])?.toUpperCase();
+      if (!currency) {
+        missing.set("currency", "the Offer carries no priceCurrency");
+      } else if (!ISO_4217.has(currency)) {
+        invalid.set(
+          "currency",
+          `priceCurrency "${currency}" is not an active ISO 4217 code`,
+        );
+      }
 
       const availability = text(offer["availability"]);
-      const enumName = availability?.split("/").pop() ?? "";
-      const mapped = AVAILABILITY_MAP[enumName];
-      const availabilityOk =
-        Boolean(availability) &&
-        /^https?:\/\/schema\.org\//i.test(availability!) &&
-        Boolean(mapped);
-      mark(
-        "availability",
-        availabilityOk,
-        !availability
-          ? "the Offer carries no availability"
-          : !/^https?:\/\/schema\.org\//i.test(availability)
-            ? `availability "${availability}" is a bare token, not the https://schema.org/${enumName || "InStock"} URL that extractors read`
-            : `availability "${availability}" maps to no feed enum value`,
-      );
+      if (!availability) {
+        missing.set("availability", "the Offer carries no availability");
+      } else {
+        const enumName = availability.split("/").pop() ?? "";
+        if (!/^https?:\/\/schema\.org\//i.test(availability)) {
+          invalid.set(
+            "availability",
+            `availability "${availability}" is a bare token, rather than a schema.org availability URL`,
+          );
+        } else if (!Object.hasOwn(AVAILABILITY_MAP, enumName)) {
+          invalid.set(
+            "availability",
+            `availability "${availability}" maps to no feed enum value checked here`,
+          );
+        }
+      }
 
-      // A seller written as `{ "@id": … }` names the store elsewhere in the
-      // graph. Resolve it; a reference to a node the page never defines is
-      // still no seller_name, and the message says which reference dangles.
       const sellerRef = firstObject(offer["seller"]);
       const rawSellerId = sellerRef?.["@id"];
       const sellerId =
         typeof rawSellerId === "string" ? rawSellerId : undefined;
       const sellerNode =
-        sellerId && !text(sellerRef!["name"]) ? ids.get(sellerId) : sellerRef;
+        sellerId && !text(sellerRef?.["name"]) ? ids.get(sellerId) : sellerRef;
       const seller = text(sellerNode?.["name"] ?? offer["seller"]);
-      mark(
-        "seller",
-        Boolean(seller),
-        sellerId && !sellerNode
-          ? `offers.seller points at @id ${sellerId}, which no node on the page defines, so there is no seller_name to send`
-          : "no offers.seller.name to send as seller_name",
-      );
-
-      const country = countrySignal(product, offer);
-      mark(
-        "target_country",
-        Boolean(country),
-        "no target country signal: none of offers.eligibleRegion, areaServed, availableAtOrFrom.address.addressCountry or shippingDetails.shippingDestination.addressCountry resolves to an ISO 3166-1 alpha-2 code",
-      );
-
-      // ── price parity ──────────────────────────────────────────
-      const rendered = renderedPrices($);
-      if (price !== undefined && rendered.length > 0) {
-        const match = rendered.some((value) => Math.abs(value - price) < 0.005);
-        mark(
-          "price_parity",
-          match,
-          `the JSON-LD price ${price} does not match the readable product-region prices (${rendered.slice(0, 3).join(", ")})`,
-        );
+      if (!seller) {
+        if (sellerId && !sellerNode) {
+          invalid.set(
+            "seller",
+            `offers.seller points at @id ${sellerId}, which no node on the page defines`,
+          );
+        } else {
+          missing.set("seller", "no offers.seller.name in the offer markup");
+        }
       }
 
-      // ── offer url vs canonical ────────────────────────────────
+      // A fallback range or variant price cannot be aligned to one displayed offer.
+      if (
+        offer["price"] !== undefined &&
+        (!Array.isArray(offers) || offers.length === 1) &&
+        !variants &&
+        price !== undefined &&
+        Number.isFinite(price) &&
+        price > 0 &&
+        currency &&
+        ISO_4217.has(currency)
+      ) {
+        const rendered = renderedPrices($, currency);
+        priceCompared = rendered.length > 0;
+        if (
+          priceCompared &&
+          !rendered.some((value) => Math.abs(value - price) < 0.005)
+        ) {
+          mismatched.set(
+            "price_parity",
+            `the JSON-LD price ${price} does not match the readable product-region prices (${rendered.slice(0, 3).join(", ")})`,
+          );
+        }
+      }
+
       const offerUrl = text(offer["url"]) ?? text(product["url"]);
       const canonicalHref = $('link[rel="canonical"]').attr("href");
       if (offerUrl && canonicalHref) {
-        let same = false;
         try {
-          same =
-            new URL(canonicalHref, url).toString() ===
-            new URL(offerUrl, url).toString();
+          if (
+            new URL(canonicalHref, url).href !== new URL(offerUrl, url).href
+          ) {
+            mismatched.set(
+              "offer_url",
+              `the offer url ${offerUrl} is not the page canonical ${canonicalHref}`,
+            );
+          }
         } catch {
-          same = false;
+          invalid.set(
+            "offer_url",
+            `the offer url ${offerUrl} or the page canonical ${canonicalHref} could not be parsed`,
+          );
         }
-        mark(
-          "offer_url",
-          same,
-          `the offer url ${offerUrl} is not the page canonical ${canonicalHref}, so the feed row and the indexed page are two different URLs`,
-        );
       }
     }
 
-    // ── condition ───────────────────────────────────────────────
-    const condition =
-      text(product["itemCondition"]) ??
-      text(firstObject(product["offers"])?.["itemCondition"]);
-    mark(
-      "condition",
-      Boolean(condition) &&
-        CONDITIONS.has(condition!.replace(/^http:/, "https:")),
-      condition
-        ? `itemCondition "${condition}" is not one of the three schema.org condition URLs Google maps to a feed condition`
-        : "no itemCondition, so the feed condition cannot be determined",
-    );
-
-    // ── variants ────────────────────────────────────────────────
-    if (hasSiblingVariants($, product)) {
-      const group =
-        text(product["inProductGroupWithID"]) ??
-        text(product["productGroupID"]) ??
-        text(product["isVariantOf"]);
-      mark(
-        "item_group_id",
-        Boolean(group),
-        "the page exposes sibling variants but carries none of inProductGroupWithID, productGroupID or isVariantOf, so the feed has no item_group_id",
+    if (!countrySignal(product, offer)) {
+      missing.set(
+        "country_signal",
+        "no target country signal in the product or offer markup",
       );
     }
 
-    return { defects, fields };
+    const condition =
+      text(product["itemCondition"]) ?? text(offer?.["itemCondition"]);
+    if (!condition) {
+      missing.set(
+        "condition",
+        "no itemCondition in the product or offer markup",
+      );
+    } else if (!CONDITIONS.has(condition.replace(/^http:/, "https:"))) {
+      invalid.set(
+        "condition",
+        `itemCondition "${condition}" is outside the three schema.org condition URLs Google maps to a feed condition`,
+      );
+    }
+
+    if (
+      variants &&
+      !text(product["inProductGroupWithID"]) &&
+      !text(product["productGroupID"]) &&
+      !text(product["isVariantOf"])
+    ) {
+      missing.set(
+        "item_group_id",
+        "no inProductGroupWithID, productGroupID or isVariantOf to derive an item_group_id for the sibling variants",
+      );
+    }
+
+    return { missing, invalid, mismatched, priceCompared };
   }
 }

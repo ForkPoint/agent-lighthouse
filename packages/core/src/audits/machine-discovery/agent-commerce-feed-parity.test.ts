@@ -7,7 +7,7 @@ import {
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
-import { CheckStatus, HttpMethod } from "#core/types";
+import { AuditTier, CheckStatus, HttpMethod } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
@@ -99,7 +99,7 @@ function run(html: string | undefined) {
  * audit must read them from context; the rest are served over GET.
  */
 async function runSite(
-  served: Record<string, string>,
+  served: Record<string, string | FetchResult>,
   opts: { scanned?: Record<string, string> } = {},
 ) {
   const audit = new AgentCommerceFeedParityAudit();
@@ -127,9 +127,9 @@ async function runSite(
     }
     gets.push(o.url);
     const html = served[o.url];
-    return html
-      ? mockFetchResult(html, 200, "text/html")
-      : mockFetchResult("", 404);
+    if (typeof html === "string")
+      return mockFetchResult(html, 200, "text/html");
+    return html ?? mockFetchResult("", 404);
   };
   const result = await audit.audit(ctx);
   return { result, gets, heads };
@@ -152,6 +152,11 @@ describe("AgentCommerceFeedParityAudit", () => {
   it("passes a product page that supplies the audited feed fields", async () => {
     const result = await run(pageHtml(product()));
     expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details).toMatchObject({
+      comparablePricePages: 1,
+      uncomparablePricePages: 0,
+      mismatchedPageFields: [],
+    });
   });
 
   it("does not compare hidden and footer prices when the product has no readable price", async () => {
@@ -160,7 +165,35 @@ describe("AgentCommerceFeedParityAudit", () => {
     }).replace("</main>", "</main><footer>Gift cards from $50.00</footer>");
     const result = await run(html);
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).not.toContain("price matches");
+    expect(result.found).toContain("price comparison unavailable on 1");
+    expect(result.details).toMatchObject({
+      comparablePricePages: 0,
+      uncomparablePricePages: 1,
+      mismatchedPageFields: [],
+    });
+  });
+
+  it("counts a different visible currency as an unavailable comparison", async () => {
+    const result = await run(
+      pageHtml(product(), { visiblePrice: "29.99 EUR" }),
+    );
+    expect(result.details).toMatchObject({
+      comparablePricePages: 0,
+      uncomparablePricePages: 1,
+      mismatchedPageFields: [],
+    });
+  });
+
+  it.each([
+    ["SKU 234, NOW 29.99, VAT 20", 0],
+    ["NOW 29.99 USD", 1],
+  ])("recognizes only true currency markers in %s", async (copy, compared) => {
+    const result = await run(pageHtml(product(), { visiblePrice: copy }));
+    expect(result.details).toMatchObject({
+      comparablePricePages: compared,
+      uncomparablePricePages: 1 - compared,
+      mismatchedPageFields: [],
+    });
   });
 
   it("does not let a footer price mask a mismatched product price", async () => {
@@ -169,41 +202,41 @@ describe("AgentCommerceFeedParityAudit", () => {
       "</main><footer>Gift cards from $29.99</footer>",
     );
     const result = await run(html);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("39.99");
   });
 
   // The single most common defect in the wild: the enum name without its URL.
-  it("fails on a bare availability token instead of the schema.org URL", async () => {
+  it("warns on a bare availability token instead of the schema.org URL", async () => {
     const node = product();
     (node["offers"] as Record<string, unknown>)["availability"] = "InStock";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("availability");
   });
 
-  it("fails on a description that still carries HTML tags", async () => {
+  it("warns on a description that still carries HTML tags", async () => {
     const node = product();
     node["description"] =
       "A resole kit with <strong>every</strong> tool included.";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("description");
   });
 
-  it("fails on an itemCondition outside the three schema.org condition URLs", async () => {
+  it("warns on an itemCondition outside the three schema.org condition URLs", async () => {
     const node = product();
     node["itemCondition"] = "https://schema.org/DamagedCondition";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("itemCondition");
   });
 
-  it("fails when no field carries a target-country signal", async () => {
+  it("warns when no field carries a target-country signal", async () => {
     const node = product();
     delete (node["offers"] as Record<string, unknown>)["eligibleRegion"];
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("country");
   });
 
@@ -218,11 +251,11 @@ describe("AgentCommerceFeedParityAudit", () => {
     expect((await run(pageHtml(node))).status).toBe(CheckStatus.Pass);
   });
 
-  it("fails when the page exposes sibling variants but no item_group_id source", async () => {
+  it("warns when the page exposes sibling variants but no item_group_id source", async () => {
     const body =
       '<select name="variant"><option value="s">Small</option><option value="m">Medium</option></select>';
     const result = await run(pageHtml(product(), { body }));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("item_group_id");
   });
 
@@ -234,22 +267,25 @@ describe("AgentCommerceFeedParityAudit", () => {
     expect((await run(pageHtml(node, { body }))).status).toBe(CheckStatus.Pass);
   });
 
-  // Automatic item updates overwrite the feed from the page, so the two prices
-  // must be the same number.
-  it("fails when the JSON-LD price is absent from the prices rendered on the page", async () => {
+  it("warns when the JSON-LD price is absent from the prices rendered on the page", async () => {
     const result = await run(pageHtml(product(), { visiblePrice: "$39.99" }));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("29.99");
     expect(result.message).toContain("39.99");
+    expect(result.details).toMatchObject({
+      comparablePricePages: 1,
+      uncomparablePricePages: 0,
+      mismatchedPageFields: ["price_parity"],
+    });
   });
 
-  it("fails when offers.url disagrees with rel=canonical", async () => {
+  it("warns when offers.url disagrees with rel=canonical", async () => {
     const result = await run(
       pageHtml(product(), {
         canonical: "https://example.com/products/p-0-canonical",
       }),
     );
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("canonical");
   });
 
@@ -262,17 +298,42 @@ describe("AgentCommerceFeedParityAudit", () => {
   });
 
   it.each([undefined, "https://"])(
-    "rejects a missing or invalid image URL: %s",
+    "reports a missing or invalid image URL: %s",
     async (image) => {
       const result = await run(pageHtml({ ...product(), image }));
-      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.status).toBe(CheckStatus.Warn);
       expect(result.message).toMatch(/no image|not an absolute HTTPS URL/);
     },
   );
 
-  it("reports the agent-commerce gap as its own sub-score", async () => {
-    const result = await run(pageHtml(product()));
-    expect(result.found).toContain("agent-commerce gap");
+  it("records missing seller and readable price without judging the submitted feed", async () => {
+    const node = product();
+    delete (node["offers"] as Record<string, unknown>)["seller"];
+    const audit = new AgentCommerceFeedParityAudit();
+    const result = audit.toCheckResult(
+      await run(pageHtml(node, { visiblePrice: "" })),
+    );
+    expect(result.tier).toBe(AuditTier.Informative);
+    expect(result.weight).toBe(0);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.details?.found).toContain(
+      "Submitted feed rows, targeting and eligibility remain unverified",
+    );
+    expect(result.details).toMatchObject({
+      missingPageFields: ["seller"],
+      invalidPageFields: [],
+      mismatchedPageFields: [],
+      unverifiedFeedFields: [
+        "submitted_feed",
+        "seller_name",
+        "target_countries",
+        "store_country",
+        "is_eligible_search",
+        "is_eligible_checkout",
+      ],
+      comparablePricePages: 0,
+      uncomparablePricePages: 1,
+    });
   });
 
   // ── JSON-LD shapes schema.org allows (feed parity read only one of each) ──
@@ -357,23 +418,23 @@ describe("AgentCommerceFeedParityAudit", () => {
   });
 
   // True positive: a reference to a node nobody defines carries no name.
-  it("still fails an offers.seller @id that no node on the page defines", async () => {
+  it("still warns on an offers.seller @id that no node on the page defines", async () => {
     const group = productGroup();
     (group["offers"] as Record<string, unknown>)["seller"] = {
       "@id": STORE_ID,
     };
     const result = await run(pageHtml(group));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain(STORE_ID);
     expect(result.message).toContain("no node on the page defines");
   });
 
   // True positive: the array is read, and what it holds is still judged.
-  it("still fails an image array whose first URL is not HTTPS", async () => {
+  it("still warns on an image array whose first URL is not HTTPS", async () => {
     const node = product();
     node["image"] = ["http://example.com/img/ark-001.jpg"];
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("is not an absolute HTTPS URL");
   });
 
@@ -407,117 +468,117 @@ describe("AgentCommerceFeedParityAudit", () => {
     expect((await run(pageHtml(node))).status).toBe(CheckStatus.Pass);
   });
 
-  it("fails a GTIN with the wrong check digit", async () => {
+  it("warns on a GTIN with the wrong check digit", async () => {
     const node = product();
     node["gtin13"] = "4006381333932";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("gtin13");
     expect(result.message).toContain("wrong check digit");
   });
 
-  it("fails a GTIN that is not 8, 12, 13 or 14 digits", async () => {
+  it("warns on a GTIN that is not 8, 12, 13 or 14 digits", async () => {
     const node = product();
     node["gtin"] = "ABC-12345";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("not 8, 12, 13 or 14 digits");
   });
 
-  it("fails an item_id over the 100-character cap", async () => {
+  it("warns on an item_id over the 100-character cap", async () => {
     const node = product();
     node["sku"] = "S".repeat(101);
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("over the 100-character cap");
   });
 
-  it("fails a brand over the 70-character cap", async () => {
+  it("warns on a brand over the 70-character cap", async () => {
     const node = product();
     node["brand"] = { "@type": "Brand", name: "B".repeat(71) };
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("brand is over the 70-character cap");
   });
 
-  it("fails a description over the 5000-character cap", async () => {
+  it("warns on a description over the 5000-character cap", async () => {
     const node = product();
     node["description"] = "d".repeat(5001);
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("over the 5000-character cap");
   });
 
-  it("fails a product with no image", async () => {
+  it("warns on a product with no image", async () => {
     const node = product();
     delete node["image"];
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("no image");
   });
 
   // ── offer ──
 
-  it("fails a Product with no Offer", async () => {
+  it("warns on a Product with no Offer", async () => {
     const node = product();
     delete node["offers"];
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("no Offer on the Product");
   });
 
-  it("fails an Offer whose price is not a positive decimal", async () => {
+  it("warns on an Offer whose price is not a positive decimal", async () => {
     const node = product();
     (node["offers"] as Record<string, unknown>)["price"] = "29,99 USD";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("is not a positive decimal");
     const zero = product();
     (zero["offers"] as Record<string, unknown>)["price"] = 0;
-    expect((await run(pageHtml(zero))).status).toBe(CheckStatus.Fail);
+    expect((await run(pageHtml(zero))).status).toBe(CheckStatus.Warn);
   });
 
-  it("fails when neither the Offer nor any variant carries a price", async () => {
+  it("warns when neither the Offer nor any variant carries a price", async () => {
     const node = product();
     delete (node["offers"] as Record<string, unknown>)["price"];
     node["hasVariant"] = ["not a node", { "@type": "Product", offers: {} }];
     node["inProductGroupWithID"] = "ARK";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain(
       "carries no price, no lowPrice and no variant Offer price",
     );
     const single = product();
     delete (single["offers"] as Record<string, unknown>)["price"];
     const plain = await run(pageHtml(single));
-    expect(plain.status).toBe(CheckStatus.Fail);
+    expect(plain.status).toBe(CheckStatus.Warn);
     expect(plain.message).toContain("carries no price");
   });
 
-  it("fails a priceCurrency that is not an active ISO 4217 code", async () => {
+  it("warns on a priceCurrency that is not an active ISO 4217 code", async () => {
     const node = product();
     (node["offers"] as Record<string, unknown>)["priceCurrency"] = "XYZ";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain('priceCurrency "XYZ"');
   });
 
-  it("fails a schema.org availability URL that maps to no feed enum value", async () => {
+  it("warns on a schema.org availability URL that maps to no feed enum value", async () => {
     const node = product();
     (node["offers"] as Record<string, unknown>)["availability"] =
       "https://schema.org/Discontinued";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("maps to no feed enum value");
   });
 
-  it("fails an Offer with no availability and no seller", async () => {
+  it("warns on an Offer with no availability and no seller", async () => {
     const node = product();
     const offers = node["offers"] as Record<string, unknown>;
     delete offers["availability"];
     delete offers["seller"];
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("carries no availability");
     expect(result.message).toContain("no offers.seller.name");
   });
@@ -545,7 +606,7 @@ describe("AgentCommerceFeedParityAudit", () => {
     (node["offers"] as Record<string, unknown>)["eligibleRegion"] =
       "United States";
     const result = await run(pageHtml(node));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("no target country signal");
   });
 
@@ -557,10 +618,10 @@ describe("AgentCommerceFeedParityAudit", () => {
     ).toBe(CheckStatus.Pass);
   });
 
-  it("fails an offer url against a canonical that cannot be parsed", async () => {
+  it("warns on an offer url against a canonical that cannot be parsed", async () => {
     const result = await run(pageHtml(product(), { canonical: "http://[" }));
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("is not the page canonical");
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("could not be parsed");
   });
 
   // ── sampling ──
@@ -569,16 +630,49 @@ describe("AgentCommerceFeedParityAudit", () => {
     const html = `<html><head><meta property="og:type" content="product"></head>
       <body><main><h1>Kit</h1></main></body></html>`;
     const result = await run(html);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("no sku, mpn or productID");
     expect(result.message).toContain("no Offer on the Product");
-    // Six defects, five shown.
-    expect(result.message).toContain("(1 more)");
+    // Seven page observations, five shown.
+    expect(result.message).toContain("(2 more)");
   });
 
   it("is notApplicable when the sampled URL cannot be fetched", async () => {
     expect((await run(undefined)).status).toBe(CheckStatus.NotApplicable);
   });
+
+  it("discloses unread samples alongside the product pages that were read", async () => {
+    const { result } = await runSite({
+      [URL_0]: pageHtml(product()),
+      "https://example.com/products/unavailable": mockFetchResult("", 503),
+    });
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("1 sampled sitemap URL(s) not read");
+    expect(result.message).toContain("HTTP 503");
+    expect(result.details?.["unreadSamplePages"]).toBe(1);
+  });
+
+  it("discloses a server error when no sampled product page was read", async () => {
+    const { result } = await runSite({
+      [URL_0]: mockFetchResult("", 500),
+    });
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("HTTP 500");
+  });
+
+  it.each([
+    'itemscope itemtype="https://schema.org/Product"',
+    'typeof="schema:Product"',
+  ])(
+    "finds freshly fetched Product markup declared using %s",
+    async (markup) => {
+      const result = await run(
+        `<html><body><main ${markup}><h1>Kit</h1></main></body></html>`,
+      );
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.details?.["missingPageFields"]).toContain("offer");
+    },
+  );
 
   it("reads a sitemap URL already in the scan from context, not the network", async () => {
     const { result, gets } = await runSite(

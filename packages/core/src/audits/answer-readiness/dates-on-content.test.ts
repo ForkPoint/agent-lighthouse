@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { DatesOnContentAudit } from "./dates-on-content";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
-import { CheckPriority, CheckStatus } from "#core/types";
+import { CheckStatus } from "#core/types";
 
 describe("DatesOnContentAudit", () => {
   const audit = new DatesOnContentAudit();
@@ -12,7 +12,7 @@ describe("DatesOnContentAudit", () => {
     expect(result.message).toContain("No article pages");
   });
 
-  it("warns on a publication-only <time datetime> element", () => {
+  it("passes on a publication-only <time datetime> element", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><body><main>
@@ -20,12 +20,66 @@ describe("DatesOnContentAudit", () => {
       </main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.score).toBe(0.5);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.score).toBe(1);
     expect(result.found).toContain("<time datetime>");
   });
 
-  it("warns on JSON-LD datePublished with no modification date", () => {
+  it.each([
+    '<p>Published <time datetime=""></time></p>',
+    "<p>Last updated <time></time></p>",
+    '<p>Last updated <time datetime="">unknown</time></p>',
+    '<p>Last updated <time datetime="14:15">2:15 PM</time></p>',
+    '<p>Event date <time datetime="2025-01-15">January 15, 2025</time></p>',
+    '<p hidden>Published: <time datetime="2025-01-15">January 15, 2025</time></p>',
+    '<p>Published <time datetime="2025-02-31">February 31, 2025</time></p>',
+    '<meta property="article:published_time" content="yesterday-ish">',
+    '<script type="application/ld+json">{"@type":"Article","dateModified":"2025-02-31"}</script>',
+  ])("rejects a missing, invalid or unrelated date: %s", (html) => {
+    const page = mockPageContext("https://example.com/blog/post", html);
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
+
+  it("leaves an unclassified localized byline unscored", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      '<html lang="bg"><body><article><header>Публикувано: <time datetime="2025-01-15">15 януари</time></header></article></body></html>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("publication or modification");
+    expect(result.found).toContain("2025-01-15");
+  });
+
+  it("leaves a standalone article date without a recognized purpose unscored", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      '<article><h1>A guide for readers</h1><div class="article-content"><div class="article-date">January 15, 2025</div><p>Article body</p></div></article>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("January 15, 2025");
+  });
+
+  it("scores a localized byline with an explicit publication field", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      '<html lang="bg"><body><article><header>Публикувано: <time itemprop="datePublished" datetime="2025-01-15">15 януари</time></header></article></body></html>',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
+  });
+
+  it.each([
+    '<article><div class="event-date">January 15, 2025</div></article>',
+    '<article><p>Дата на събитието: <time datetime="2025-01-15">15 януари</time></p></article>',
+    '<article><header>Дата на събитието: <time itemprop="startDate" datetime="2025-01-15">15 януари</time></header></article>',
+    '<article><header>Час: <time datetime="14:15">14:15</time></header></article>',
+  ])("excludes localized event and time-only markup: %s", (html) => {
+    const page = mockPageContext("https://example.com/blog/post", html);
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
+
+  it("passes on JSON-LD datePublished with no modification date", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><head>
@@ -35,11 +89,11 @@ describe("DatesOnContentAudit", () => {
       </head><body><main><p>An article body with prose here.</p></main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.found).toContain("JSON-LD");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("structured data");
   });
 
-  it("warns on a visible date pattern in content text", () => {
+  it("passes on a visible date pattern in content text", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><body><main>
@@ -47,8 +101,8 @@ describe("DatesOnContentAudit", () => {
       </main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toContain("publication date");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("article date");
   });
 
   it("fails when an article page has no date at all", () => {
@@ -58,7 +112,9 @@ describe("DatesOnContentAudit", () => {
     );
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("No dates found");
+    expect(result.message).toContain(
+      "No recognized publication or modification evidence",
+    );
   });
 
   it("is not-applicable when the body starts with <?xml (xml interstitial)", () => {
@@ -79,7 +135,7 @@ describe("DatesOnContentAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("warns when a bare <time> element without datetime attribute contains a date", () => {
+  it("passes when a bare <time> element without datetime attribute contains a date", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><body><main>
@@ -88,11 +144,11 @@ describe("DatesOnContentAudit", () => {
       </main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toContain("<time>");
   });
 
-  it("warns when article:published_time meta tag is present", () => {
+  it("passes when article:published_time meta tag is present", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><head>
@@ -100,7 +156,7 @@ describe("DatesOnContentAudit", () => {
       </head><body><main><p>An article with only a meta publication date.</p></main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toContain("meta");
   });
 
@@ -113,7 +169,7 @@ describe("DatesOnContentAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("warns when JSON-LD has uploadDate and no other date fields", () => {
+  it("fails when JSON-LD has uploadDate and no other date fields", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><head>
@@ -123,11 +179,11 @@ describe("DatesOnContentAudit", () => {
       </head><body><main><p>A video article with only an upload date.</p></main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.found).toContain("JSON-LD");
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Not found");
   });
 
-  it("warns when JSON-LD has dateCreated and no other date fields", () => {
+  it("fails when JSON-LD has dateCreated and no other date fields", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><head>
@@ -137,8 +193,8 @@ describe("DatesOnContentAudit", () => {
       </head><body><main><p>An article with only a creation date.</p></main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.found).toContain("JSON-LD");
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Not found");
   });
 
   it("falls back to visible date when JSON-LD datePublished is a non-string value", () => {
@@ -153,7 +209,7 @@ describe("DatesOnContentAudit", () => {
       </main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toContain("January 15, 2025");
   });
 
@@ -191,8 +247,8 @@ describe("DatesOnContentAudit", () => {
     page.url = "not-a-valid-url";
     const result = audit.audit(mockCheckContext([page]));
     // Still treated as an article page (pathname='' does not end in .xml, body is
-    // not XML), so the audit runs and finds the publication date → warn.
-    expect(result.status).toBe(CheckStatus.Warn);
+    // not XML), so the audit runs and finds the publication date → pass.
+    expect(result.status).toBe(CheckStatus.Pass);
   });
 
   // --- absorbed from last-updated-indicator (v1 9.10) ----------------------
@@ -292,9 +348,8 @@ describe("DatesOnContentAudit", () => {
       </main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).not.toBe(CheckStatus.Fail);
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.priority).toBe(CheckPriority.Low);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.score).toBe(1);
   });
 
   it("fails rather than warns when update wording carries no date at all", () => {
@@ -306,7 +361,9 @@ describe("DatesOnContentAudit", () => {
     );
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("No dates found");
+    expect(result.message).toContain(
+      "No recognized publication or modification evidence",
+    );
   });
 
   it("prefers an updated page over an earlier publication-only page", () => {

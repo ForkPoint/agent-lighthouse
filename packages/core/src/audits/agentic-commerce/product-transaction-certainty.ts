@@ -131,15 +131,10 @@ export class ProductTransactionCertaintyAudit extends Audit {
       "Product schema with offers containing availability, priceValidUntil, price + priceCurrency, and hasMerchantReturnPolicy.";
 
     if (!best) {
-      return this.fail(
-        "Product schema found but no Offer block — no transactional data for agents to act on.",
+      return this.notApplicable(
+        "Product schema found but no Offer block to evaluate for transactional fields.",
         expected,
-        "0/4 certainty signals (no offers)",
-        {
-          priority: CheckPriority.High,
-          description:
-            "AI shopping assistants cannot quote a price, check stock, or state return terms without an Offer block. Add offers with price, priceCurrency, availability, priceValidUntil, and hasMerchantReturnPolicy.",
-        },
+        "No attached Offer",
       );
     }
 

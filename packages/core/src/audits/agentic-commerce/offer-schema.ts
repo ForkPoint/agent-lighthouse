@@ -43,7 +43,7 @@ function offersOf(node: Record<string, unknown>): unknown[] {
  * markup, such as a SaaS pricing page, is judged on its standalone Offer
  * nodes instead.
  */
-function pageHasPricedOffer(blocks: object[]): boolean {
+function pageHasPricedOffer(blocks: object[]): boolean | undefined {
   const products = resolveProducts(blocks);
   if (products.some((product) => offersOf(product).some(isPricedOffer)))
     return true;
@@ -52,7 +52,8 @@ function pageHasPricedOffer(blocks: object[]): boolean {
       isObject(node) &&
       typesOf(node).some((t) => t === "Offer" || t === "AggregateOffer"),
   );
-  if (products.length === 0) return offers.some(isPricedOffer);
+  if (products.length === 0)
+    return offers.length > 0 ? offers.some(isPricedOffer) : undefined;
   // `itemOffered` may nest the product or name it by `@id`.
   const productIds = new Set(
     allJsonLdNodes(blocks)
@@ -81,7 +82,7 @@ export class OfferSchemaAudit extends Audit {
     title: "Offer schema on pricing pages",
     failureTitle: "Offer schema on pricing pages",
     description:
-      "AI agents use Offer schema to answer pricing queries with exact numbers. Without price and priceCurrency in structured data, agents must scrape and guess pricing from page text, which often produces inaccurate or outdated results in AI-generated comparisons.",
+      "Checks whether Product or standalone Offer markup includes a price with its currency. Google merchant listings require a priced Offer on the product.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -119,19 +120,19 @@ export class OfferSchemaAudit extends Audit {
     // platforms serve products under /products/, not /pricing/ or /plans/, so a
     // URL gate produces false "not applicable" verdicts. Gate on the detected
     // product page type instead, which already covers SaaS pricing pages.
-    const productPages = ctx.pages;
+    const productPages = ctx.pages
+      .map((page) => pageHasPricedOffer(page.structuredData ?? page.jsonLd))
+      .filter((hasOffer) => hasOffer !== undefined);
 
     if (productPages.length === 0) {
       return this.notApplicable(
-        "No product pages scanned to evaluate Offer schema.",
+        "No product pages with Product or Offer markup were scanned.",
         "Offer schema with price and priceCurrency on product pages.",
-        "No product pages detected.",
+        "No Product or Offer declarations detected.",
       );
     }
 
-    const pagesWithOffer = productPages.filter((p) =>
-      pageHasPricedOffer(p.structuredData ?? p.jsonLd),
-    );
+    const pagesWithOffer = productPages.filter(Boolean);
 
     const allHave = pagesWithOffer.length === productPages.length;
     const someHave = pagesWithOffer.length > 0;
@@ -152,7 +153,7 @@ export class OfferSchemaAudit extends Audit {
         {
           priority: CheckPriority.Medium,
           description:
-            "AI agents use Offer schema to answer pricing queries with exact numbers. Without price and priceCurrency in structured data, agents must scrape and guess pricing from page text, which often produces inaccurate or outdated results in AI-generated comparisons.",
+            "Checks whether Product or standalone Offer markup includes a price with its currency. Google merchant listings require a priced Offer on the product.",
           code: `{
   "@context": "https://schema.org",
   "@type": "Offer",
@@ -165,13 +166,13 @@ export class OfferSchemaAudit extends Audit {
     }
 
     return this.fail(
-      `No Offer schema found on ${productPages.length} product page(s).`,
+      `No Offer schema found with a price and currency on ${productPages.length} product page(s).`,
       "Offer schema with price and priceCurrency on product pages.",
       `${pagesWithOffer.length}/${productPages.length} product pages with Offer schema`,
       {
         priority: CheckPriority.Medium,
         description:
-          "AI agents use Offer schema to answer pricing queries with exact numbers. Without price and priceCurrency in structured data, agents must scrape and guess pricing from page text, which often produces inaccurate or outdated results in AI-generated comparisons.",
+          "Checks whether Product or standalone Offer markup includes a price with its currency. Google merchant listings require a priced Offer on the product.",
         code: `{
   "@context": "https://schema.org",
   "@type": "Offer",

@@ -6,14 +6,13 @@ import { CheckStatus } from "#core/types";
 describe("PublicationDateAudit", () => {
   const audit = new PublicationDateAudit();
 
-  it("passes with a structured <time datetime> element", () => {
+  it("does not infer publication from an unlabelled <time datetime> element", () => {
     const page = mockPageContext(
       "https://example.com/blog/my-post",
       `<html><body><article><time datetime="2025-01-15">January 15, 2025</time><p>Body</p></article></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("structured date");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
   it("passes with a visible date in main content text", () => {
@@ -23,17 +22,17 @@ describe("PublicationDateAudit", () => {
     );
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("Visible date found");
+    expect(result.message).toContain("visible date pattern");
   });
 
-  it("fails when an article page has no date", () => {
+  it("is not applicable without an identified publication date", () => {
     const page = mockPageContext(
       "https://example.com/blog/my-post",
       `<html><body><main><p>This article has no date at all.</p></main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("No visible publication date found");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("No publication date was identified");
   });
 
   it("is not-applicable when there are no article pages", () => {
@@ -49,7 +48,7 @@ describe("PublicationDateAudit", () => {
     );
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("structured date");
+    expect(result.message).toContain("<time>");
   });
 
   it("passes when date is in JSON-LD datePublished (no time element)", () => {
@@ -64,7 +63,7 @@ describe("PublicationDateAudit", () => {
     );
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("JSON-LD");
+    expect(result.message).toContain("datePublished");
   });
 
   it("passes when date is in article:published_time meta tag", () => {
@@ -87,8 +86,8 @@ describe("PublicationDateAudit", () => {
     );
     page.url = "::not-a-valid-url::";
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("No visible publication date");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("No publication date");
   });
 
   it("treats article page with XML-like body as not applicable", () => {
@@ -112,7 +111,7 @@ describe("PublicationDateAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("passes when date found via JSON-LD inside @graph (covers findJsonLdDate false-branch)", () => {
+  it("passes when date found via JSON-LD inside @graph", () => {
     const page = mockPageContext(
       "https://example.com/blog/my-post",
       `<html><body>
@@ -124,10 +123,10 @@ describe("PublicationDateAudit", () => {
     );
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("JSON-LD");
+    expect(result.message).toContain("datePublished");
   });
 
-  it("passes when date is in dateModified (no datePublished) covering ?? chain in findJsonLdDate", () => {
+  it("does not infer publication from dateModified", () => {
     const page = mockPageContext(
       "https://example.com/blog/my-post",
       `<html><body>
@@ -138,10 +137,30 @@ describe("PublicationDateAudit", () => {
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("passes when date found via uploadDate field in JSON-LD", () => {
+  it("does not infer publication from a visible update label", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/my-post",
+      '<article><p>Last updated: <time datetime="2025-02-20">February 20, 2025</time></p></article>',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("reports a time explicitly marked as the publication date", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/my-post",
+      '<article><time itemprop="datePublished" datetime="2025-02-20">February 20</time></article>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(audit.toCheckResult(result).weight).toBe(0);
+  });
+
+  it("does not infer publication from a video upload", () => {
     const page = mockPageContext(
       "https://example.com/blog/my-post",
       `<html><body>
@@ -152,16 +171,16 @@ describe("PublicationDateAudit", () => {
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("falls through when <time> element has no text and no datetime (covers if(v) false branch)", () => {
+  it("falls through when <time> element has no text and no datetime", () => {
     const page = mockPageContext(
       "https://example.com/blog/my-post",
       `<html><body><main><p>Content without date. <time></time></p></main></body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("No visible publication date");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("No publication date");
   });
 });

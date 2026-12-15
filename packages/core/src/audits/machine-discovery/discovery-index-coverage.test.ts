@@ -121,58 +121,50 @@ describe("DiscoveryIndexCoverageAudit", () => {
     });
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("covered by a discovery index");
+    expect(result.message).toContain("listed in the sitemap");
   });
 
-  // Ported from no-orphan-pages: llms.txt is the second discovery index.
-  it("passes when a page is listed only in llms.txt", async () => {
+  it("declines coverage without sitemap entries even when llms.txt lists the page", async () => {
     const ctx = mockCheckContext([page("https://example.com/about")], {
       "/llms.txt": mockFetchResult(
         "# Site\n\n## Pages\n- [About](https://example.com/about): About page",
         200,
+        "text/plain",
       ),
     });
     const result = await audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  // A homepage redirect answers /llms.txt with HTML. Link-shaped text in that
-  // page is not an llms.txt listing, so it covers nothing.
-  it("does not read an HTML page at /llms.txt as a discovery index", async () => {
-    const ctx = mockCheckContext([page("https://example.com/about")], {
-      "/llms.txt": mockFetchResult(
-        "<!DOCTYPE html><html><body><p>- [About](https://example.com/about): About page</p></body></html>",
-        200,
-        "text/html",
-      ),
-    });
-    const result = await audit.audit(ctx);
-    expect(result.status).not.toBe(CheckStatus.Pass);
-    expect(result.message).toContain("No sitemap URLs or llms.txt links");
-  });
-
-  // Review finding (1.22): extractMarkdownLinks drops relative URLs, so the
-  // llms.txt half of the comparison was empty for any site using them.
-  it("resolves relative llms.txt links against the base URL", async () => {
-    const ctx = mockCheckContext([page("https://example.com/about")], {
-      "/llms.txt": mockFetchResult(
-        "# Site\n\n## Pages\n- [About](/about): About page",
-        200,
-      ),
-    });
-    const result = await audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Pass);
-  });
-
-  it("skips malformed llms.txt links", async () => {
-    const body =
-      "# Site\n\n## Pages\n- [Bad](http://[invalid): Malformed\n- [About](https://example.com/about): About";
-    const ctx = mockCheckContext([page("https://example.com/about")], {
-      "/llms.txt": mockFetchResult(body, 200),
-    });
-    const result = await audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Pass);
-  });
+  it.each(["/missing", "https://example.com/missing"])(
+    "keeps sitemap coverage unchanged when llms.txt adds %s",
+    async (link) => {
+      const pages = [
+        page("https://example.com/about"),
+        page("https://example.com/missing", 1),
+      ];
+      const rootFiles = {
+        "/sitemap.xml": mockFetchResult(
+          sitemap(["https://example.com/about"]),
+          200,
+          "application/xml",
+        ),
+      };
+      const withoutLink = await audit.audit(mockCheckContext(pages, rootFiles));
+      const withLink = await audit.audit(
+        mockCheckContext(pages, {
+          ...rootFiles,
+          "/llms.txt": mockFetchResult(
+            `# Site\n\n## Pages\n- [Missing](${link}): Missing page`,
+            200,
+            "text/plain",
+          ),
+        }),
+      );
+      expect(withoutLink.status).toBe(CheckStatus.Warn);
+      expect(withLink).toEqual(withoutLink);
+    },
+  );
 
   it("fails when a majority of scanned pages are in no index", async () => {
     const ctx = mockCheckContext([page("https://example.com/orphan")], {
@@ -184,7 +176,7 @@ describe("DiscoveryIndexCoverageAudit", () => {
     });
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("in no discovery index");
+    expect(result.message).toContain("missing from the sitemap");
   });
 
   it("warns when a minority of scanned pages are in no index", async () => {
@@ -203,7 +195,7 @@ describe("DiscoveryIndexCoverageAudit", () => {
     );
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toContain("in no discovery index");
+    expect(result.message).toContain("missing from the sitemap");
   });
 
   it('lists at most five uncovered pages with a "+N more" suffix', async () => {
@@ -268,7 +260,7 @@ describe("DiscoveryIndexCoverageAudit", () => {
     };
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("in no discovery index");
+    expect(result.message).toContain("missing from the sitemap");
   });
 
   // Final-review finding I1: <loc> values are site-controlled input for a fetch
@@ -401,6 +393,24 @@ describe("DiscoveryIndexCoverageAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
+  it.each([
+    ["https://example.com/product?id=2", CheckStatus.Fail],
+    [
+      "https://example.com/product?id=1&utm_source=newsletter",
+      CheckStatus.Pass,
+    ],
+    ["https://example.com:8443/product?id=1", CheckStatus.Fail],
+  ])("checks sitemap identity for %s", async (url, status) => {
+    const ctx = mockCheckContext([page(url)], {
+      "/sitemap.xml": mockFetchResult(
+        sitemap(["https://example.com/product?id=1"]),
+        200,
+        "application/xml",
+      ),
+    });
+    expect((await audit.audit(ctx)).status).toBe(status);
+  });
+
   it("falls back to sitemap-index.xml when sitemap.xml is absent", async () => {
     const ctx = mockCheckContext([page("https://example.com/about")], {
       "/sitemap-index.xml": mockFetchResult(
@@ -415,20 +425,29 @@ describe("DiscoveryIndexCoverageAudit", () => {
 
   // The absent-sitemap failure belongs to sitemap-exists (1.7); levying it here
   // too charged one missing file twice.
-  it("warns rather than fails when neither index exists", async () => {
+  it("declines coverage when no sitemap exists", async () => {
     const ctx = mockCheckContext([page("https://example.com/")]);
     const result = await audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toContain("No sitemap URLs or llms.txt links");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("No sitemap found");
   });
 
-  it("warns when the sitemap carries no <loc> entries at all", async () => {
+  it("declines coverage when no sitemap <loc> entries are available", async () => {
     const ctx = mockCheckContext([page("https://example.com/about")], {
       "/sitemap.xml": mockFetchResult(sitemap([]), 200, "application/xml"),
     });
     const result = await audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toContain("No sitemap URLs or llms.txt links");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("No sitemap URL entries");
+  });
+
+  it("discloses a malformed sitemap when coverage cannot be measured", async () => {
+    const ctx = mockCheckContext([page("https://example.com/about")], {
+      "/sitemap.xml": mockFetchResult("<broken/>", 200, "application/xml"),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("Malformed sitemap");
   });
 
   it("skips empty <loc> entries", async () => {

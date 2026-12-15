@@ -1,10 +1,8 @@
-import { DATE_PATTERN, isArticleContentPage } from "./_article-content";
-import { findJsonLdDate } from "#core/schema-fields";
+import { isArticleContentPage, readArticleDate } from "./_article-content";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
-import type { CheckContext, PageContext } from "#core/check-context";
-import { getMainContentText } from "#core/parser";
+import type { CheckContext } from "#core/check-context";
 import {
   AuditTier,
   CheckPriority,
@@ -15,31 +13,7 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
-function findStructuredDate(
-  p: PageContext,
-): { value: string; source: string } | null {
-  const timeWithAttr = p.$("time[datetime]").first();
-  if (timeWithAttr.length) {
-    /* v8 ignore next -- time[datetime] selector guarantees the attribute exists; the ?? fallback is unreachable */
-    return {
-      value: timeWithAttr.attr("datetime") ?? timeWithAttr.text().trim(),
-      source: "<time datetime>",
-    };
-  }
-  const jsonDate = findJsonLdDate(p.structuredData ?? p.jsonLd);
-  if (jsonDate) return { value: jsonDate, source: "JSON-LD" };
-  const metaDate =
-    p.meta["article:published_time"] ??
-    p.meta["article:modified_time"] ??
-    p.meta["og:updated_time"];
-  if (metaDate?.trim()) return { value: metaDate.trim(), source: "meta" };
-  const anyTime = p.$("time").first();
-  if (anyTime.length) {
-    const v = anyTime.attr("datetime") ?? anyTime.text().trim();
-    if (v) return { value: v, source: "<time>" };
-  }
-  return null;
-}
+const EXPECTED = "An explicitly identified publication date.";
 
 export class PublicationDateAudit extends Audit {
   static override meta: AuditMeta = {
@@ -48,11 +22,11 @@ export class PublicationDateAudit extends Audit {
     title: "Publication date visible",
     failureTitle: "Publication date visible",
     description:
-      "AI engines use visible dates to assess content freshness. Undated content is deprioritized for recency-weighted queries.",
-    scoreDisplayMode: ScoreDisplayMode.Binary,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+      "Reports a publication date identified by a publication label or a publication-specific structured field.",
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.B, AuditTier.Informative),
     evidenceGrade: EvidenceGrade.B,
-    tier: AuditTier.Scored,
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/answer-readiness/publication-date.md",
     requires: [
       EvidenceKey.OriginReachable,
@@ -64,10 +38,12 @@ export class PublicationDateAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "AI generative engines use visible publication dates as a freshness signal when ranking content sources. Undated content is deprioritized because agents cannot determine whether the information is current, especially for topics where recency matters.",
-      fix: "Add a visible publication date using the <time> element with a machine-readable datetime attribute. Place it prominently near the article title.",
+        "An explicitly labelled date identifies when an article was first published.",
+      fix: "When a publication date is available, label it near the title and use a machine-readable datetime value.",
       code: '<p>Published: <time datetime="2025-01-15">January 15, 2025</time></p>',
       effort: FixEffort.Trivial,
+      docsUrl:
+        "https://developers.google.com/search/docs/appearance/publication-dates",
       tags: ["freshness", "html", "generative-engine"],
     },
   };
@@ -77,44 +53,27 @@ export class PublicationDateAudit extends Audit {
     if (contentPages.length === 0) {
       return this.notApplicable(
         "No article pages were scanned, so publication dates do not apply.",
-        "<time> element or visible date on article pages",
+        EXPECTED,
         "No article pages",
       );
     }
 
-    for (const p of contentPages) {
-      const structured = findStructuredDate(p);
-      if (structured) {
+    for (const page of contentPages) {
+      const published = readArticleDate(page);
+      if (published) {
         return this.pass(
-          `Found a structured date (${structured.source}).`,
-          "<time> element or visible date on article pages",
-          `${structured.source}: "${structured.value}"`,
-          p.url,
-        );
-      }
-
-      const text = getMainContentText(p.$);
-      const dateMatch = text.match(DATE_PATTERN);
-      if (dateMatch) {
-        return this.pass(
-          "Visible date found in content.",
-          "<time> element or visible date on article pages",
-          dateMatch[0],
-          p.url,
+          `Publication date found (${published.source}).`,
+          EXPECTED,
+          `${published.source}: "${published.value}"`,
+          page.url,
         );
       }
     }
 
-    return this.fail(
-      "No visible publication date found on any scanned page.",
-      "<time> element or visible date on article pages",
+    return this.notApplicable(
+      "No publication date was identified on the scanned article pages.",
+      EXPECTED,
       "Not found",
-      {
-        priority: CheckPriority.Medium,
-        description:
-          "AI generative engines use visible publication dates as a freshness signal when ranking content sources. Undated content is deprioritized because agents cannot determine whether the information is current, especially for topics where recency matters like technology, regulations, or market data.",
-        code: '<p>Published: <time datetime="2025-01-15">January 15, 2025</time></p>',
-      },
       contentPages[0]?.url,
     );
   }

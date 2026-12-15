@@ -1,32 +1,22 @@
 import { enumName, declaredTypes } from "#core/schema-fields";
 import { firstObject } from "#core/json-utils";
-// Graduated from proposal 2026-08-22 (Plan 5, Task 18).
-// Evidence dossier: docs/evidence/audits/agentic-commerce/checkout-offer-field-mapping.md
-//
-// Feed validation is row-by-row: an individual product fails silently while the
-// upload as a whole succeeds. This audit runs the same assertions against the
-// PDP so the rejection is visible before the feed is built.
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext, PageContext } from "#core/check-context";
 import { resolveProducts } from "#core/product-schema";
-import { extractProductFieldVerification } from "#core/product-fields";
 import {
   AuditTier,
   CheckPriority,
   EvidenceGrade,
   EvidenceKey,
-  FieldStatus,
   FixEffort,
   PageType,
   ScoreDisplayMode,
 } from "#core/types";
 
 /**
- * Length limits the feed spec states. The OpenAI format frames these as "aim
- * for at most"; the Google-compatible profile states them as limits. item_id
- * and brand carry no limit in the current spec.
+ * Recommended title and description lengths in the OpenAI feed format.
  */
 const CAPS = {
   title: 150,
@@ -91,7 +81,6 @@ interface Row {
 }
 
 interface Assessment {
-  page: PageContext;
   problems: string[];
   ambiguous: string[];
   row: Row;
@@ -119,16 +108,16 @@ function assess(
   const title = text(product["name"]);
   if (!title) problems.push("no name to map to the feed title");
   else if (title.length > CAPS.title) {
-    problems.push(
-      `title is ${title.length} characters, over the ${CAPS.title}-character cap`,
+    ambiguous.push(
+      `title is ${title.length} characters, over the recommended ${CAPS.title}`,
     );
   } else row.title = title;
 
   const description = text(product["description"]);
   if (!description) problems.push("no description");
   else if (description.length > CAPS.description) {
-    problems.push(
-      `description is ${description.length} characters, over the ${CAPS.description}-character cap`,
+    ambiguous.push(
+      `description is ${description.length} characters, over the recommended ${CAPS.description}`,
     );
   }
 
@@ -149,11 +138,7 @@ function assess(
   if (!image) problems.push("no image");
   else if (!ABSOLUTE_HTTP_URL.test(image))
     problems.push("image_url is not an absolute HTTP or HTTPS URL");
-  else if (!/\.(jpe?g|png|webp)(\?|$)/i.test(image)) {
-    ambiguous.push(
-      `image_url ${image} is not a JPEG, PNG or WebP by extension`,
-    );
-  } else row.image_url = image;
+  else row.image_url = image;
 
   // ── price ───────────────────────────────────────────────────
   const offer = firstObject(product["offers"] ?? product["offer"]);
@@ -171,9 +156,9 @@ function assess(
         : typeof rawPrice === "string" && /^\d+(\.\d+)?$/.test(rawPrice.trim())
           ? Number(rawPrice)
           : undefined;
-    if (price === undefined) {
+    if (price === undefined || !Number.isFinite(price) || price < 0) {
       problems.push(
-        `price ${JSON.stringify(rawPrice)} is not a single resolvable number — the feed takes a bare decimal, with the currency in its own column`,
+        `price ${JSON.stringify(rawPrice)} is not a single decimal in Product markup. Set the currency in priceCurrency when publishing markup. The OpenAI feed price combines the amount and currency, for example 79.99 USD`,
       );
     } else row.price = price;
 
@@ -183,12 +168,11 @@ function assess(
         : "";
     if (!/^[A-Z]{3}$/.test(currency)) {
       problems.push(
-        `priceCurrency "${currency}" is not a 3-letter ISO 4217 code`,
+        `priceCurrency "${currency}" does not have the 3-letter uppercase ISO 4217 format`,
       );
     } else row.currency = currency;
 
-    // The feed ignores a sale price that is not strictly below the regular
-    // price, so the row carries the regular price instead of the page's.
+    // Compare the page's price and its declared list price, when available.
     const spec = firstObject(offer["priceSpecification"]);
     const listFromSpec =
       spec &&
@@ -206,7 +190,7 @@ function assess(
       price > listPrice
     ) {
       problems.push(
-        `the sale price ${price} is higher than the list price ${listPrice}, so the feed would ignore it and show the list price`,
+        `the sale price ${price} is higher than the list price ${listPrice}, so review the price mapping before using it`,
       );
     }
 
@@ -246,7 +230,7 @@ function assess(
     }
   }
 
-  return { page, problems, ambiguous, row };
+  return { problems, ambiguous, row };
 }
 
 function findProduct(
@@ -267,7 +251,9 @@ function feedRow(row: Row): string {
 }
 
 const EXPECTED =
-  "The product page maps onto a feed row that passes validation: every required field the page can supply, title and description within their length limits, a single numeric price with an ISO 4217 currency, an availability value the feed enum accepts, and a valid check digit on any GTIN";
+  "Observed Product markup fields that map to the OpenAI product feed format.";
+const UNVERIFIED =
+  "Submitted feed rows, targeting and eligibility were not checked. Seller name and market configuration are unknown.";
 
 const SAMPLE = `{
   "@type": "Product",
@@ -289,14 +275,14 @@ export class CheckoutOfferFieldMappingAudit extends Audit {
   static override meta: AuditMeta = {
     id: "agentic-commerce/checkout-offer-field-mapping",
     category: "agentic-commerce",
-    title: "Checkout-eligible offer field mapping",
-    failureTitle: "Checkout-eligible offer field mapping",
+    title: "Product page offer field mapping",
+    failureTitle: "Product page offer field mapping",
     description:
-      "Audits the first scanned product page with Product markup against the required fields of the OpenAI product feed spec and the format rules it states for them, so the merchant learns why its feed row would be rejected or misread before uploading a feed.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
+      "Reports how fields in the first sampled Product markup map to the OpenAI product feed format.",
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.A, AuditTier.Informative),
     evidenceGrade: EvidenceGrade.A,
-    tier: AuditTier.Scored,
+    tier: AuditTier.Informative,
     dossier:
       "docs/evidence/audits/agentic-commerce/checkout-offer-field-mapping.md",
     requires: [
@@ -309,8 +295,8 @@ export class CheckoutOfferFieldMappingAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "Falsifiable claim: the OpenAI feed spec requires nine fields on every row (item_id, title, description, url, brand, seller_name, image_url, availability, and price as a decimal amount with an ISO 4217 currency). An omitted or unrecognised availability rejects the row, a sale price not strictly below the regular price is not used, and a supplied GTIN needs a valid check digit. Titles and descriptions should stay within 150 and 5,000 characters. Validation is row-by-row, so one product can be rejected while the rest of the feed processes. A PDP that cannot supply these values forces the merchant to hand-author or scrape them, which is where price mismatch enters. Disproof condition: rows with no availability, or a price with no ISO 4217 currency, being accepted into discovery.",
-      fix: "Publish the feed values on the PDP itself so the row is derived rather than hand-authored: a sku, mpn or productID, a name under 150 characters, a description under 5,000, a brand name, an absolute image URL, a bare decimal price with a 3-letter ISO 4217 priceCurrency, and an availability value from InStock / OutOfStock / PreOrder / BackOrder. Replace AggregateOffer with a per-variant Offer so the price resolves to one number. If you publish a GTIN, check its check digit before publishing.",
+        "Product markup can supply some catalog inputs. Feed acceptance depends on the submitted fields and merchant configuration.",
+      fix: "Review the observed Product fields before copying them into a feed. Confirm seller and market fields in the submitted data.",
       code: SAMPLE,
       effort: FixEffort.Moderate,
       docsUrl:
@@ -331,22 +317,19 @@ export class CheckoutOfferFieldMappingAudit extends Audit {
     const found = findProduct(ctx);
     if (!found) {
       return this.notApplicable(
-        "No product page with Product markup was scanned, so there is no feed row to validate.",
+        "No Product markup was scanned to map to feed fields.",
         EXPECTED,
         "No Product markup on a product page",
       );
     }
 
-    // The shared extractor already answers presence per field; this audit adds
-    // the length, format and mappability assertions on top of it.
-    const presence = extractProductFieldVerification(ctx.pages);
-    const a = assess(found.product, found.page);
-    const row = feedRow(a.row);
-    const foundText = `${a.problems.length} rejecting problem(s), ${a.ambiguous.length} ambiguity(ies); row: ${row}`;
+    const assessment = assess(found.product, found.page);
+    const row = feedRow(assessment.row);
+    const foundText = `Page fields: ${row || "none mapped"}. ${UNVERIFIED}`;
 
-    if (a.problems.length > 0) {
+    if (assessment.problems.length > 0) {
       return this.fail(
-        `The feed row this page produces would be rejected: ${a.problems.join("; ")}.`,
+        `Missing or invalid Product page fields: ${[...assessment.problems, ...assessment.ambiguous].join("; ")}. ${UNVERIFIED}`,
         EXPECTED,
         foundText,
         this.recommendation(),
@@ -354,9 +337,9 @@ export class CheckoutOfferFieldMappingAudit extends Audit {
       );
     }
 
-    if (a.ambiguous.length > 0) {
+    if (assessment.ambiguous.length > 0) {
       return this.warn(
-        `The feed row is accepted but not unambiguous: ${a.ambiguous.join("; ")}.`,
+        `Review these Product page mappings: ${assessment.ambiguous.join("; ")}. ${UNVERIFIED}`,
         EXPECTED,
         foundText,
         this.recommendation(),
@@ -365,7 +348,7 @@ export class CheckoutOfferFieldMappingAudit extends Audit {
     }
 
     return this.pass(
-      `Every required field maps cleanly onto a feed row${presence.gtin === FieldStatus.Found ? " with a valid GTIN" : ""}.`,
+      `Sampled Product page fields map to the feed format. ${UNVERIFIED}`,
       EXPECTED,
       foundText,
       found.page.url,

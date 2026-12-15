@@ -1,10 +1,12 @@
-import { DATE_PATTERN, isArticleContentPage } from "./_article-content";
-import { findJsonLdDate } from "#core/schema-fields";
+import {
+  findUnclassifiedBylineDate,
+  isArticleContentPage,
+  readArticleDate,
+} from "./_article-content";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
-import type { CheckContext, PageContext } from "#core/check-context";
-import { getMainContentText, flattenJsonLd } from "#core/parser";
+import type { CheckContext } from "#core/check-context";
 import {
   AuditTier,
   CheckPriority,
@@ -15,117 +17,6 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
-/**
- * Update wording, absorbed from v1 9.10 `last-updated-indicator`. Global so the
- * text scan can walk every occurrence; every use resets `lastIndex` first.
- */
-const UPDATED_PATTERN = /\b(?:last\s+)?(?:updated|modified|revised)\b/gi;
-
-/**
- * Resolve a date from structured sources, in priority order:
- *   1. <time datetime>  2. JSON-LD  3. <meta article:*_time>  4. bare <time>.
- * These are machine-readable and far more reliable than scraping body text —
- * e.g. a store blog article that exposes datePublished only in JSON-LD/meta.
- */
-export function findStructuredDate(
-  p: PageContext,
-): { value: string; source: string } | null {
-  const timeWithAttr = p.$("time[datetime]").first();
-  if (timeWithAttr.length) {
-    /* v8 ignore next -- time[datetime] selector guarantees the attr exists; ?? fallback is unreachable */
-    return {
-      value: timeWithAttr.attr("datetime") ?? timeWithAttr.text().trim(),
-      source: "<time datetime>",
-    };
-  }
-  const jsonDate = findJsonLdDate(p.jsonLd);
-  if (jsonDate) return { value: jsonDate, source: "JSON-LD" };
-  const metaDate =
-    p.meta["article:published_time"] ??
-    p.meta["article:modified_time"] ??
-    p.meta["og:updated_time"];
-  if (metaDate?.trim()) return { value: metaDate.trim(), source: "meta" };
-  const anyTime = p.$("time").first();
-  if (anyTime.length) {
-    const v = anyTime.attr("datetime") ?? anyTime.text().trim();
-    if (v) return { value: v, source: "<time>" };
-  }
-  return null;
-}
-
-/** Pull a modification date out of JSON-LD, robust to nesting. */
-function findJsonLdModified(jsonLd: object[]): string | null {
-  for (const node of flattenJsonLd(jsonLd)) {
-    const v = (node as Record<string, unknown>)["dateModified"];
-    if (typeof v === "string" && v.trim()) return v.trim();
-  }
-  return null;
-}
-
-/** The surrounding text when a `<time>` element sits next to update wording. */
-function timeWithUpdateKeyword(p: PageContext): string | null {
-  let hit: string | null = null;
-  p.$("time").each((_, el) => {
-    if (hit) return;
-    const time = p.$(el);
-    const context = `${time.parent().text()} ${time.text()} ${time.attr("datetime") ?? ""}`;
-    UPDATED_PATTERN.lastIndex = 0;
-    if (UPDATED_PATTERN.test(context)) {
-      hit = context.replace(/\s+/g, " ").trim();
-    }
-  });
-  return hit;
-}
-
-/**
- * The modification half of the merged audit (v1 9.10). Structured sources come
- * first, then the visible "last updated" label — which is only accepted with a
- * parseable date beside it, never on the keyword alone.
- */
-export function findUpdateIndicator(
-  p: PageContext,
-): { value: string; source: string } | null {
-  const jsonLdModified = findJsonLdModified(p.jsonLd);
-  if (jsonLdModified)
-    return { value: jsonLdModified, source: "JSON-LD dateModified" };
-
-  const metaModified =
-    p.meta["article:modified_time"] ?? p.meta["og:updated_time"];
-  if (metaModified?.trim()) {
-    const key = p.meta["article:modified_time"]?.trim()
-      ? "article:modified_time"
-      : "og:updated_time";
-    return { value: metaModified.trim(), source: `meta ${key}` };
-  }
-
-  const domHit = timeWithUpdateKeyword(p);
-  if (domHit)
-    return {
-      value: domHit.slice(0, 100),
-      source: 'visible "last updated" label on a <time>',
-    };
-
-  // Text fallback: update wording with a *parsed* date in a ±window, never just
-  // nearby digits (which used to match phone numbers, SKUs and prices).
-  const text = getMainContentText(p.$);
-  UPDATED_PATTERN.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = UPDATED_PATTERN.exec(text)) !== null) {
-    const window = text.slice(
-      Math.max(0, m.index - 24),
-      Math.min(text.length, m.index + m[0].length + 48),
-    );
-    if (DATE_PATTERN.test(window)) {
-      return {
-        value: window.trim().slice(0, 100),
-        source: 'visible "last updated" text',
-      };
-    }
-  }
-
-  return null;
-}
-
 export class DatesOnContentAudit extends Audit {
   static override meta: AuditMeta = {
     id: "answer-readiness/dates-on-content",
@@ -133,8 +24,8 @@ export class DatesOnContentAudit extends Audit {
     title: "Dates on article pages",
     failureTitle: "Dates on article pages",
     description:
-      'Date extractors read the byline date off an article page from <time datetime>, JSON-LD datePublished/dateModified, article:*_time meta tags or a clearly labelled visible date; a page carrying none of them has no date any downstream consumer can attach to it. A modification date (or a visible "last updated" label with a date beside it) is the full signal; a publication date alone is a partial one.',
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
+      "Checks sampled articles for publication or modification evidence in structured data, meta tags, or labelled visible dates. A visible date associated with the article may be a byline even when the audit cannot classify it.",
+    scoreDisplayMode: ScoreDisplayMode.Binary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
     tier: AuditTier.Scored,
@@ -149,8 +40,8 @@ export class DatesOnContentAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "Google estimates a byline date from a page's visible date and its datePublished/dateModified structured data, and can show it in results — the same results AI Overviews and AI Mode draw their supporting links from. The open extraction stack (htmldate, under trafilatura) reads the same fields in the same order. A page with no date at all gives every one of them nothing to read.",
-      fix: 'Add a visible date using the <time> element with a machine-readable datetime attribute on every article page, near the title or byline. When you revise a page, label the revision ("Last updated") and set dateModified — that is what turns a partial result into a pass.',
+        "Google uses visible dates and structured data among its signals for estimating a byline date. It may show the resulting date in search results.",
+      fix: 'Add a visible date using the <time> element with a machine-readable datetime attribute on every article page, near the title or byline. When you revise a page, label the revision ("Last updated") and set dateModified.',
       code: '<p>Published: <time datetime="2025-01-15">January 15, 2025</time><br>\nLast updated: <time datetime="2025-04-02">April 2, 2025</time></p>',
       effort: FixEffort.Trivial,
       tags: ["freshness", "html", "answer-engine"],
@@ -159,8 +50,7 @@ export class DatesOnContentAudit extends Audit {
 
   audit(ctx: CheckContext): AuditResult {
     const contentPages = ctx.pages.filter(isArticleContentPage);
-    const expected =
-      'A modification date (dateModified, article:modified_time, or a visible "last updated" label beside a date); a publication date alone is partial';
+    const expected = "An extractable publication or modification date.";
 
     if (contentPages.length === 0) {
       return this.notApplicable(
@@ -175,7 +65,7 @@ export class DatesOnContentAudit extends Audit {
     let published: { value: string; source: string; url: string } | null = null;
 
     for (const p of contentPages) {
-      const updated = findUpdateIndicator(p);
+      const updated = readArticleDate(p, true);
       if (updated) {
         return this.pass(
           `Found a "last updated" signal (${updated.source}).`,
@@ -187,47 +77,39 @@ export class DatesOnContentAudit extends Audit {
 
       if (published) continue;
 
-      const structured = findStructuredDate(p);
-      if (structured) {
-        published = { ...structured, url: p.url };
-        continue;
-      }
-
-      const dateMatch = getMainContentText(p.$).match(DATE_PATTERN);
-      if (dateMatch) {
-        published = {
-          value: dateMatch[0],
-          source: "visible date pattern",
-          url: p.url,
-        };
-      }
+      const date = readArticleDate(p);
+      if (date) published = { ...date, url: p.url };
     }
 
     if (published) {
-      return this.warn(
-        `Found a publication date (${published.source}) but no modification date or "last updated" label.`,
+      return this.pass(
+        `Found an article date (${published.source}).`,
         expected,
         `${published.source}: "${published.value}"`,
-        {
-          // Low: a dated article that has never been revised is correct as it
-          // stands. v1 9.10 hard-failed exactly this page.
-          priority: CheckPriority.Low,
-          description:
-            'Google asks that a revision be both labelled ("Last updated") and expressed as dateModified, and htmldate resolves updated dates as a first-class output. Without one, an extractor can date the page but not tell how current it is — so add the modification date when, and only when, you actually revise the page.',
-          code: '<p>Last updated: <time datetime="2025-04-02">April 2, 2025</time></p>',
-        },
         published.url,
       );
     }
 
+    for (const page of contentPages) {
+      const bylineDate = findUnclassifiedBylineDate(page);
+      if (bylineDate) {
+        return this.notApplicable(
+          "A possible byline date was found. Its purpose as a publication or modification date could not be established.",
+          expected,
+          `Possible byline date: "${bylineDate}"`,
+          page.url,
+        );
+      }
+    }
+
     return this.fail(
-      "No dates found on scanned article pages.",
+      "No recognized publication or modification evidence found on scanned article pages.",
       expected,
       "Not found",
       {
         priority: CheckPriority.Medium,
         description:
-          "Google estimates a byline date from a page's visible date and its datePublished/dateModified structured data, and the open extraction stack reads the same fields. A page carrying neither gives every consumer nothing to date it by.",
+          "Identify the publication or modification date near the article title and use the corresponding datePublished or dateModified field in structured data.",
         code: '<p>Published: <time datetime="2025-01-15">January 15, 2025</time></p>',
       },
       contentPages[0]?.url,

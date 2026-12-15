@@ -4,7 +4,8 @@ category: answer-readiness
 source_file: packages/core/src/audits/answer-readiness/publication-date.ts
 slug: publication-date
 evidence_grade: B
-disposition: "keep"
+disposition: "informative"
+tier: informative
 reviewed: 2026-08-21
 sources:
   - google-publication-dates
@@ -16,30 +17,22 @@ sources:
 
 # publication-date (`10.9`)
 
-> generative-engine · source `publication-date.ts` · review verdict **keep** · evidence grade **B** · disposition: **keep**
+> generative-engine · source `publication-date.ts` · review verdict **keep** · evidence grade **B** · disposition: **informative**
 
 ## What it checks
 
-Whether an article page carries a publication date. The audit reads the scanned article pages in order and passes on the first one that has a date. It fails when none has one.
+Reports a publication date identified by a publication label, datePublished or article:published_time. An update date, upload date or unlabelled date does not establish publication. The dates-on-content audit owns scoring for the byline date.
 
-A date counts from any of these, in order:
+## How it scores
 
-- a `<time datetime>` element;
-- a JSON-LD `datePublished`, `dateModified`, `uploadDate` or `dateCreated`;
-- an `article:published_time`, `article:modified_time` or `og:updated_time` meta tag;
-- any `<time>` element;
-- a date written in the main content text.
-
-The audit checks presence only. It does not compare a visible date with the structured value, although Google asks for the two to match.
-
-The runner selects article-purpose pages. A `general` declaration does not establish article purpose. Detection can use Open Graph article metadata or primary article prose. Schema-only evidence remains a hint.
+The audit is informative. It records publication evidence without adding a separate score for the same byline outcome.
 
 ## Implementation deviations
 
 - The audit checks date presence only. It does not compare a visible date with the structured value.
-- The first article page with any date passes. Structured dates come from `findStructuredDate` in `dates-on-content.ts`.
-- The visible-text fallback reads `getMainContentText`: the largest `<main>`, or the body when no `<main>` holds text.
-- `DATE_PATTERN` is a copy of the one in `dates-on-content.ts`.
+- The first article page with a publication-specific value supplies the observation.
+- The byline and publication audits share date validation and labelled-text extraction.
+- Visible date matching uses the article audits’ common date pattern.
 
 ## Evidence
 
@@ -58,4 +51,4 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - Seer Interactive's ChatGPT bot log-file study over 5,000+ dated URLs: "Nearly 65% of log hits were for content published within the past year", 79% within two years, 89% within three — https://www.seerinteractive.com/insights/study-ai-brand-visibility-and-content-recency (verified 2026-08-21)
 - The 2026 critical survey rates recency as moderately supported, with effects for "time-sensitive or commercial queries" — https://arxiv.org/html/2607.14035v1 (verified 2026-08-21)
 
-**Counter-evidence:** The two largest datasets contradict each other on Google AI Overviews. Ahrefs measures AI Overviews citing pages averaging 1,432 days, statistically indistinguishable from the 1,416-day organic baseline. Seer reports that "About 85% of AIO's citations are from 2023–2025", the strongest recency bias it found. Platform-specific recency claims are therefore unsafe. Both datasets are correlational: fresher pages may simply cover fresher topics, and the average AI-cited page is still 2.9 years old, making recency a tilt rather than a gate. The survey calls dates "useful but non-universal signals". Google's guidance also treats date manipulation as an anti-pattern, asking whether site owners are "changing the date of pages to make them seem fresh when the content has not substantially changed?" (https://developers.google.com/search/docs/fundamentals/creating-helpful-content, verified 2026-08-21). The defensible scored property is therefore date _presence_, which is what this audit measures — not recency.
+**Counter-evidence:** The two largest datasets contradict each other on Google AI Overviews. Ahrefs measures AI Overviews citing pages averaging 1,432 days, statistically indistinguishable from the 1,416-day organic baseline. Seer reports that "About 85% of AIO's citations are from 2023–2025", the strongest recency bias it found. Platform-specific recency claims are therefore unsafe. Both datasets are correlational: fresher pages may simply cover fresher topics, and the average AI-cited page is still 2.9 years old, making recency a tilt rather than a gate. The survey calls dates "useful but non-universal signals". Google's guidance also treats date manipulation as an anti-pattern, asking whether site owners are "changing the date of pages to make them seem fresh when the content has not substantially changed?" (https://developers.google.com/search/docs/fundamentals/creating-helpful-content, verified 2026-08-21). These studies do not establish an independent outcome for the publication field.

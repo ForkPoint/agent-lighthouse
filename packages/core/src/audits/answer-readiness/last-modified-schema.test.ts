@@ -20,7 +20,7 @@ describe("LastModifiedSchemaAudit", () => {
     expect(result.message).toContain("differs from datePublished");
   });
 
-  it("warns when dateModified equals datePublished", () => {
+  it("reports when dateModified equals datePublished", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><body>
@@ -30,11 +30,11 @@ describe("LastModifiedSchemaAudit", () => {
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("equals datePublished");
   });
 
-  it("fails when no dateModified is present", () => {
+  it("is not applicable when no dateModified is present", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><body>
@@ -44,17 +44,17 @@ describe("LastModifiedSchemaAudit", () => {
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.message).toContain("No dateModified found");
   });
 
-  it("fails when no pages scanned", () => {
+  it("is not applicable when no pages were scanned", () => {
     const result = audit.audit(mockCheckContext([]));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.message).toContain("No pages scanned");
   });
 
-  it("warns when dateModified is set but datePublished is absent", () => {
+  it("reports when dateModified is set but datePublished is absent", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><body>
@@ -64,8 +64,9 @@ describe("LastModifiedSchemaAudit", () => {
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("no datePublished");
+    expect(audit.toCheckResult(result).weight).toBe(0);
   });
 
   it("finds dateModified via @graph and passes when it differs from datePublished", () => {
@@ -122,7 +123,7 @@ describe("LastModifiedSchemaAudit", () => {
     expect(result.message).toContain("differs from datePublished");
   });
 
-  it("warns when dateModified is a string but datePublished is a non-string value (covers asString fallback)", () => {
+  it("reports when dateModified is a string but datePublished is a non-string value", () => {
     const page = mockPageContext(
       "https://example.com/blog/post",
       `<html><body>
@@ -132,9 +133,8 @@ describe("LastModifiedSchemaAudit", () => {
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toContain("equals datePublished");
-    // datePublished is numeric → coerced to '' in the found detail.
-    expect(result.found).toContain("datePublished: ");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("no datePublished for comparison");
+    expect(result.found).toBe("dateModified: 2025-01-20T10:00:00Z");
   });
 });

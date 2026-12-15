@@ -24,6 +24,10 @@ sources:
 
 AI agents use a product's name, brand, category, and availability status to filter search results and answer availability queries. A Product without a `name` cannot be matched to a catalog entry at all; missing brand, category or availability makes it less likely to surface in filtered AI recommendations.
 
+## Limits
+
+This field check applies only where structured data describes a Product or ProductGroup. A Product with missing fields is still evaluated.
+
 ## Evidence
 
 _No dedicated evidence signal was researched for this audit in the 2026-08-20 pass. Its tier assignment falls to the taxonomy design; unproven mechanisms default to informative per the [evidence policy](../../policy.md)._

@@ -1,4 +1,4 @@
-import { ARTICLE_GRAPH_TYPES } from "./_article-content";
+import { ARTICLE_GRAPH_TYPES, asArticleDate } from "./_article-content";
 import { graphNodesByType } from "#core/schema-fields";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
@@ -14,10 +14,8 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
-/** Coerce an unknown JSON value to a string; non-strings → ''. */
-function asString(val: unknown): string {
-  return typeof val === "string" ? val : "";
-}
+const EXPECTED =
+  "A dateModified value when declared in article structured data.";
 
 export class LastModifiedSchemaAudit extends Audit {
   static override meta: AuditMeta = {
@@ -26,11 +24,11 @@ export class LastModifiedSchemaAudit extends Audit {
     title: "Last modified date in schema",
     failureTitle: "Last modified date in schema",
     description:
-      "AI engines use dateModified in JSON-LD to determine content freshness. Content that shows recent updates is prioritized over stale content.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+      "Reports declared modification dates in article structured data.",
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.B, AuditTier.Informative),
     evidenceGrade: EvidenceGrade.B,
-    tier: AuditTier.Scored,
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/answer-readiness/last-modified-schema.md",
     requires: [
       EvidenceKey.OriginReachable,
@@ -42,8 +40,8 @@ export class LastModifiedSchemaAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "AI generative engines use dateModified in JSON-LD to rank content by freshness. Without it, agents cannot determine when your content was last reviewed, causing it to be treated as potentially stale compared to competitors with recent dateModified values.",
-      fix: "Add a dateModified property to your Article/BlogPosting JSON-LD that differs from datePublished. Update dateModified automatically whenever you revise the content.",
+        "Date extractors can read dateModified as one source for the article byline date.",
+      fix: "Set dateModified to the actual date of a substantial revision and keep it consistent with the visible date.",
       code: '{\n  "@type": "Article",\n  "datePublished": "2025-01-01T10:00:00Z",\n  "dateModified": "2025-01-20T10:00:00Z"\n}',
       effort: FixEffort.Easy,
       docsUrl: "https://schema.org/dateModified",
@@ -52,73 +50,36 @@ export class LastModifiedSchemaAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    const page = ctx.pages[0];
-    if (!page) {
-      return this.fail(
-        "No pages scanned.",
-        "JSON-LD dateModified present and different from datePublished",
-        "No pages scanned",
-        {
-          priority: CheckPriority.Medium,
-          description:
-            "AI engines use dateModified in JSON-LD to determine content freshness. Content that shows recent updates is prioritized over stale content.",
-          code: '"dateModified": "2025-01-20T10:00:00Z"',
-        },
-      );
-    }
-
-    for (const p of ctx.pages) {
+    for (const page of ctx.pages) {
       const articles = graphNodesByType(
-        p.structuredData ?? p.jsonLd,
+        page.structuredData ?? page.jsonLd,
         ARTICLE_GRAPH_TYPES,
       );
-
       for (const article of articles) {
-        const dateModified = article["dateModified"];
-        const datePublished = article["datePublished"];
-
-        if (typeof dateModified === "string" && dateModified.trim()) {
-          if (
-            typeof datePublished === "string" &&
-            dateModified.trim() !== datePublished.trim()
-          ) {
-            return this.pass(
-              `dateModified ("${dateModified}") differs from datePublished ("${datePublished}").`,
-              "JSON-LD dateModified present and different from datePublished",
-              `dateModified: ${dateModified}, datePublished: ${datePublished}`,
-              p.url,
-            );
-          }
-
-          // dateModified exists but same as datePublished or no datePublished
-          return this.warn(
-            datePublished
-              ? `dateModified equals datePublished ("${dateModified}"). Update dateModified when content changes.`
-              : `dateModified is set ("${dateModified}") but no datePublished for comparison.`,
-            "JSON-LD dateModified present and different from datePublished",
-            `dateModified: ${dateModified}${datePublished ? `, datePublished: ${asString(datePublished)}` : ""}`,
-            {
-              priority: CheckPriority.Low,
-              description:
-                "AI engines compare dateModified to datePublished to detect actively maintained content. When they match, agents treat the content as never-updated since publication. Update dateModified each time you revise content to signal freshness.",
-            },
-            p.url,
-          );
-        }
+        const modifiedValue = asArticleDate(article["dateModified"]);
+        if (!modifiedValue) continue;
+        const published = asArticleDate(article["datePublished"]);
+        const comparison = published
+          ? modifiedValue === published
+            ? "equals datePublished"
+            : "differs from datePublished"
+          : "has no datePublished for comparison";
+        return this.pass(
+          `dateModified ("${modifiedValue}") ${comparison}.`,
+          EXPECTED,
+          `dateModified: ${modifiedValue}${published ? `, datePublished: ${published}` : ""}`,
+          page.url,
+        );
       }
     }
 
-    return this.fail(
-      "No dateModified found in any JSON-LD schema.",
-      "JSON-LD dateModified present and different from datePublished",
+    return this.notApplicable(
+      ctx.pages.length
+        ? "No dateModified found in article structured data."
+        : "No pages scanned.",
+      EXPECTED,
       "Not found",
-      {
-        priority: CheckPriority.Medium,
-        description:
-          "AI generative engines use dateModified in JSON-LD to rank content by freshness. Without it, agents cannot determine when your content was last reviewed, causing it to be treated as potentially stale. Add dateModified and update it whenever you revise content.",
-        code: '"datePublished": "2025-01-01T10:00:00Z",\n"dateModified": "2025-01-20T10:00:00Z"',
-      },
-      page.url,
+      ctx.pages[0]?.url,
     );
   }
 }

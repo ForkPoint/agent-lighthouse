@@ -63,6 +63,17 @@ describe("OfferSchemaAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
+  it("excludes product pages with neither Product nor Offer markup", () => {
+    const unmarked = productPage("", "https://example.com/products/unmarked");
+    expect(audit.audit(mockCheckContext([unmarked])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+    const marked = productPage(ld(productWithOffer));
+    expect(audit.audit(mockCheckContext([unmarked, marked])).status).toBe(
+      CheckStatus.Pass,
+    );
+  });
+
   it("fails when a product page has no Offer schema", () => {
     const ctx = mockCheckContext([
       productPage(

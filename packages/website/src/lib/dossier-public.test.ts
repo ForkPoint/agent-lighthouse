@@ -668,7 +668,8 @@ describe("publicDossier", () => {
         // response is not assessed. 171 the same day: five more state it, and
         // three of them already published Limits from their counter-evidence.
         // Landed-cost and returns publishes the limit of on-page evidence.
-        Limits: 172,
+        // Checkout offer field mapping publishes the limits of page-derived fields.
+        Limits: 173,
         // Every scored audit publishes its grade reasoning; the shortfall is
         // in the informative and experimental tiers, which the bar exempts.
         // 199 since 2026-10-18 (9.0.0): the new audits, and the obsolete and

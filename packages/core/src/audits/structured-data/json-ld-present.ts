@@ -1,10 +1,8 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
-import {
-  JSON_LD_REPAIR,
-  summarizeMalformedJsonLd,
-} from "#core/json-ld-diagnostics";
+import { isObject } from "#core/json-utils";
+import { declaredTypes } from "#core/schema-fields";
 import { weightForGrade } from "#core/scorer";
 import {
   AuditTier,
@@ -19,10 +17,10 @@ export class JsonLdPresentAudit extends Audit {
   static override meta: AuditMeta = {
     id: "structured-data/json-ld-present",
     category: "structured-data",
-    title: "JSON-LD present",
-    failureTitle: "JSON-LD present",
+    title: "Structured data present",
+    failureTitle: "Structured data present",
     description:
-      "Checks for a readable JSON-LD block on the scanned pages. Google Search uses structured data to understand page content and support eligible rich results.",
+      "Checks sampled pages for readable JSON-LD or typed Microdata or RDFa. Google Search uses structured data to understand page content and support eligible rich results.",
     scoreDisplayMode: ScoreDisplayMode.Binary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -37,8 +35,8 @@ export class JsonLdPresentAudit extends Audit {
     defaultPriority: CheckPriority.Critical,
     guidance: {
       impact:
-        "Readable JSON-LD lets documented consumers such as Google Search extract structured information about the page.",
-      fix: "Add a JSON-LD script describing the page content. For example, use Organization markup to identify the organization on the homepage.",
+        "Google Search supports JSON-LD, Microdata and RDFa for structured data.",
+      fix: "Add structured data that describes the page content. Google Search supports JSON-LD, Microdata and RDFa.",
       code: `<script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -56,45 +54,52 @@ export class JsonLdPresentAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    const allBlocks = ctx.pages.flatMap((p) => p.jsonLd);
-    const found = allBlocks.length > 0;
-
-    if (found) {
+    const expected = "Readable structured data in JSON-LD, Microdata or RDFa.";
+    const jsonLdCount = ctx.pages.reduce(
+      (count, page) => count + page.jsonLd.length,
+      0,
+    );
+    if (jsonLdCount > 0) {
       return this.pass(
-        `Found ${allBlocks.length} JSON-LD block(s) across ${ctx.pages.length} page(s).`,
-        "At least one readable JSON-LD block across all pages.",
-        `${allBlocks.length} JSON-LD block(s)`,
+        `Found ${jsonLdCount} JSON-LD block(s) across ${ctx.pages.length} page(s).`,
+        expected,
+        `${jsonLdCount} JSON-LD block(s)`,
       );
     }
 
-    const malformed = summarizeMalformedJsonLd(ctx.pages);
-    if (malformed.count > 0) {
-      return this.fail(
-        malformed.message,
-        "At least one readable JSON-LD block across all pages.",
-        "No readable JSON-LD blocks.",
-        { priority: CheckPriority.Critical, description: JSON_LD_REPAIR },
-        malformed.firstPageUrl,
+    const alternatePage = ctx.pages.find((page) =>
+      page.structuredData?.some(
+        (node) => isObject(node) && declaredTypes(node).length > 0,
+      ),
+    );
+    if (alternatePage) {
+      return this.pass(
+        "Found typed Microdata or RDFa on a sampled page.",
+        expected,
+        "Microdata or RDFa",
+        alternatePage.url,
       );
     }
+
+    const malformedPage = ctx.pages.find(
+      (page) => page.malformedJsonLdScripts?.length,
+    );
+    if (malformedPage) {
+      return this.notApplicable(
+        "JSON-LD was declared but unreadable. Schema validation reports the malformed scripts.",
+        expected,
+        "Unreadable JSON-LD",
+        malformedPage.url,
+      );
+    }
+
     return this.fail(
-      "No JSON-LD structured data found on any page.",
-      "At least one readable JSON-LD block across all pages.",
+      "No readable JSON-LD, Microdata or RDFa found on sampled pages.",
+      expected,
       "None",
       {
         priority: CheckPriority.Critical,
         description: JsonLdPresentAudit.meta.guidance?.fix,
-        code: `<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  "name": "Your Company",
-  "url": "https://yoursite.com",
-  "logo": "https://yoursite.com/logo.png"
-}
-</script>`,
-        docsUrl:
-          "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
       },
     );
   }

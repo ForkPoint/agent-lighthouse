@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 160,
-      "informative": 54,
+      "scored": 156,
+      "informative": 58,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 130.4,
+    "registryMass": 127.2,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -2319,8 +2319,8 @@
       "id": "agentic-commerce/checkout-offer-field-mapping",
       "category": "agentic-commerce",
       "slug": "checkout-offer-field-mapping",
-      "title": "Checkout-eligible offer field mapping",
-      "purpose": "Audits the first scanned product page with Product markup against the required fields of the OpenAI product feed spec and the format rules it states for them, so the merchant learns why its feed row would be rejected or misread before uploading a feed.",
+      "title": "Product page offer field mapping",
+      "purpose": "Reports how fields in the first sampled Product markup map to the OpenAI product feed format.",
       "features": [
         "acp",
         "commerce",
@@ -2337,10 +2337,10 @@
       },
       "source": "packages/core/src/audits/agentic-commerce/checkout-offer-field-mapping.ts",
       "test": "packages/core/src/audits/agentic-commerce/checkout-offer-field-mapping.test.ts",
-      "tier": "scored",
+      "tier": "informative",
       "evidenceGrade": "A",
-      "weight": 1,
-      "scoreDisplayMode": "ternary",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/agentic-commerce/checkout-offer-field-mapping.md",
       "requires": [
         "origin-reachable",
@@ -2391,7 +2391,7 @@
       "category": "agentic-commerce",
       "slug": "offer-schema",
       "title": "Offer schema on pricing pages",
-      "purpose": "AI agents use Offer schema to answer pricing queries with exact numbers. Without price and priceCurrency in structured data, agents must scrape and guess pricing from page text, which often produces inaccurate or outdated results in AI-generated comparisons.",
+      "purpose": "Checks whether Product or standalone Offer markup includes a price with its currency. Google merchant listings require a priced Offer on the product.",
       "features": [
         "ecommerce",
         "json-ld",
@@ -2464,7 +2464,7 @@
       "category": "agentic-commerce",
       "slug": "product-identifiers",
       "title": "Product identifiers (GTIN/UPC/MPN)",
-      "purpose": "AI agents use unique identifiers like GTIN, UPC, or MPN to de-duplicate products across different sources and confirm they are looking at the exact item the user wants. Without them, agents may confuse similar products or fail to find specific pricing.",
+      "purpose": "Checks values for identifiers declared in Product structured data, including GTIN, SKU and MPN.",
       "features": [
         "ecommerce",
         "identifiers",
@@ -2881,7 +2881,7 @@
       "category": "answer-readiness",
       "slug": "dates-on-content",
       "title": "Dates on article pages",
-      "purpose": "Date extractors read the byline date off an article page from <time datetime>, JSON-LD datePublished/dateModified, article:*_time meta tags or a clearly labelled visible date; a page carrying none of them has no date any downstream consumer can attach to it. A modification date (or a visible \"last updated\" label with a date beside it) is the full signal; a publication date alone is a partial one.",
+      "purpose": "Checks sampled articles for publication or modification evidence in structured data, meta tags, or labelled visible dates. A visible date associated with the article may be a byline even when the audit cannot classify it.",
       "features": [
         "answer-engine",
         "freshness",
@@ -2900,7 +2900,7 @@
       "tier": "scored",
       "evidenceGrade": "A",
       "weight": 1,
-      "scoreDisplayMode": "ternary",
+      "scoreDisplayMode": "binary",
       "dossier": "docs/evidence/audits/answer-readiness/dates-on-content.md",
       "requires": [
         "origin-reachable",
@@ -3122,7 +3122,7 @@
       "category": "answer-readiness",
       "slug": "last-modified-schema",
       "title": "Last modified date in schema",
-      "purpose": "AI engines use dateModified in JSON-LD to determine content freshness. Content that shows recent updates is prioritized over stale content.",
+      "purpose": "Reports declared modification dates in article structured data.",
       "features": [
         "freshness",
         "generative-engine",
@@ -3139,10 +3139,10 @@
       },
       "source": "packages/core/src/audits/answer-readiness/last-modified-schema.ts",
       "test": "packages/core/src/audits/answer-readiness/last-modified-schema.test.ts",
-      "tier": "scored",
+      "tier": "informative",
       "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "ternary",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/answer-readiness/last-modified-schema.md",
       "requires": [
         "origin-reachable",
@@ -3332,7 +3332,7 @@
       "category": "answer-readiness",
       "slug": "publication-date",
       "title": "Publication date visible",
-      "purpose": "AI engines use visible dates to assess content freshness. Undated content is deprioritized for recency-weighted queries.",
+      "purpose": "Reports a publication date identified by a publication label or a publication-specific structured field.",
       "features": [
         "freshness",
         "generative-engine",
@@ -3348,10 +3348,10 @@
       },
       "source": "packages/core/src/audits/answer-readiness/publication-date.ts",
       "test": "packages/core/src/audits/answer-readiness/publication-date.test.ts",
-      "tier": "scored",
+      "tier": "informative",
       "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "binary",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/answer-readiness/publication-date.md",
       "requires": [
         "origin-reachable",
@@ -4677,14 +4677,14 @@
       "category": "machine-discovery",
       "slug": "agent-commerce-feed-parity",
       "title": "Product landing-page feed fields",
-      "purpose": "Checks selected page-side product fields against the Google Merchant Center and OpenAI feed specifications and compares structured and readable product prices when both are available.",
+      "purpose": "Reports selected landing-page product fields and compares structured and readable prices when comparable. Submitted feed fields remain unverified.",
       "features": [
         "commerce",
         "product-feed",
         "sitemap",
         "structured-data"
       ],
-      "priority": "high",
+      "priority": "low",
       "enabledByDefault": true,
       "applicability": {
         "pageTypeGate": "unrestricted",
@@ -4692,10 +4692,10 @@
       },
       "source": "packages/core/src/audits/machine-discovery/agent-commerce-feed-parity.ts",
       "test": "packages/core/src/audits/machine-discovery/agent-commerce-feed-parity.test.ts",
-      "tier": "scored",
-      "evidenceGrade": "A",
-      "weight": 1,
-      "scoreDisplayMode": "ternary",
+      "tier": "informative",
+      "evidenceGrade": "C",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/machine-discovery/agent-commerce-feed-parity.md",
       "requires": [
         "origin-reachable",
@@ -4845,11 +4845,10 @@
       "id": "machine-discovery/discovery-index-coverage",
       "category": "machine-discovery",
       "slug": "discovery-index-coverage",
-      "title": "Pages are covered by a discovery index",
-      "purpose": "Every scanned page should be listed in a discovery index — the sitemap (including its sub-sitemaps) or llms.txt — so AI crawlers can find it without relying on the link graph.",
+      "title": "Scanned pages are listed in the sitemap",
+      "purpose": "Checks whether the XML sitemap and its child sitemaps list the scanned pages.",
       "features": [
         "discoverability",
-        "llms-txt",
         "sitemap"
       ],
       "priority": "medium",
@@ -7104,7 +7103,7 @@
       "category": "structured-data",
       "slug": "article-schema",
       "title": "Article schema",
-      "purpose": "AI agents extract Article schema to identify content freshness (datePublished/dateModified), authorship, and topic (headline). Without it, your blog content is treated as generic text with no provenance, reducing its chances of being cited in AI-generated answers.",
+      "purpose": "Checks Article schema for recommended headline and author fields. Google reads Article markup to understand the page and improve how it appears in search.",
       "features": [
         "article",
         "blog",
@@ -7318,8 +7317,8 @@
       "id": "structured-data/json-ld-present",
       "category": "structured-data",
       "slug": "json-ld-present",
-      "title": "JSON-LD present",
-      "purpose": "Checks for a readable JSON-LD block on the scanned pages. Google Search uses structured data to understand page content and support eligible rich results.",
+      "title": "Structured data present",
+      "purpose": "Checks sampled pages for readable JSON-LD or typed Microdata or RDFa. Google Search uses structured data to understand page content and support eligible rich results.",
       "features": [
         "foundation",
         "json-ld",
