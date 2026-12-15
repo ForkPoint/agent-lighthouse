@@ -1,5 +1,7 @@
+import type { Element } from "domhandler";
 import { scannerPath, scannerPermission } from "./gatherers/scanner-path";
 import type { DomPageContext } from "./check-context";
+import { productLinkRanker } from "./discover-product-link";
 import type { FetchResult } from "./fetcher";
 import { flatSitemapLocations, sitemapSiteRoot } from "./gatherers/sitemap";
 import { resolveDocumentBase } from "./parser";
@@ -36,8 +38,8 @@ function candidateType(path: string): PageType | undefined {
 }
 
 /**
- * Select at most one known path pattern per page type, preferring links on
- * the answered homepage. No discovery-specific request or index walk happens here.
+ * Select at most one candidate per page type. Known homepage and sitemap
+ * paths take precedence over contextual product links on the homepage.
  */
 export function discoverRepresentativePages(
   homepage: DomPageContext,
@@ -56,7 +58,10 @@ export function discoverRepresentativePages(
   });
   const scope = siteRoot ? new URL(siteRoot).pathname : "/";
   const selected = new Map<PageType, string>();
-  const consider = (raw: string, resolveAgainst?: URL) => {
+  const productLinks: { element: Element; path: string; url: URL }[] = [];
+  const canVisit = (url: URL) =>
+    !seenUrls.has(url.href.replace(/\/$/, "")) && permitted(url);
+  const consider = (raw: string, resolveAgainst?: URL, element?: Element) => {
     if (!raw || raw.length > MAX_URL_LENGTH) return;
     const url = URL.parse(raw, resolveAgainst);
     if (
@@ -73,11 +78,14 @@ export function discoverRepresentativePages(
     const path = scannerPath(url.pathname);
     if (path === undefined) return;
     const type = candidateType(path.replace(/\/$/, ""));
-    if (type === undefined || selected.has(type)) return;
     url.hash = "";
-    if (seenUrls.has(url.href.replace(/\/$/, "")) || !permitted(url)) {
+    if (type === undefined) {
+      if (element && !selected.has(PageType.Product)) {
+        productLinks.push({ element, path, url });
+      }
       return;
     }
+    if (selected.has(type) || !canVisit(url)) return;
     selected.set(type, url.href);
   };
 
@@ -91,7 +99,7 @@ export function discoverRepresentativePages(
         .split(/\s+/)
         .includes("nofollow")
     )
-      consider($(element).attr("href") ?? "", documentBase);
+      consider($(element).attr("href") ?? "", documentBase, element);
     return undefined;
   });
   for (const path of SITEMAP_PATHS) {
@@ -102,6 +110,16 @@ export function discoverRepresentativePages(
     for (const loc of flatSitemapLocations(sitemap, MAX_LINKS)) {
       if (selected.size === 3) break;
       consider(loc);
+    }
+  }
+  if (!selected.has(PageType.Product) && productLinks.length > 0) {
+    const rank = productLinkRanker($);
+    let bestRank = 0;
+    for (const { element, path, url } of productLinks) {
+      const score = rank(element, path);
+      if (score <= bestRank || !canVisit(url)) continue;
+      bestRank = score;
+      selected.set(PageType.Product, url.href);
     }
   }
   return [...selected.values()];

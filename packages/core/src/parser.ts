@@ -948,8 +948,11 @@ const LISTING_CARD_SELECTOR = `${PRODUCT_CARD_SELECTOR}, [class*="product-grid"]
  */
 const PRODUCT_GRID_TOKEN =
   /^products?-(?:grid|list)(?:[-_]{1,2}(?:container|wrapper|inner|items))?$/i;
-const ADD_TO_CART_SELECTOR =
-  '[class*="add-to-cart"], [id*="add-to-cart"], button:contains("Add to Cart"), button:contains("Add to Bag"), [data-action="add-to-cart"]';
+export const PRICE_SELECTOR =
+  '[class*="product-price"], [class*="product__price"], [itemprop="price"], [data-price], .price';
+export const CART_MARKER_SELECTOR =
+  '[class*="add-to-cart"], [id*="add-to-cart"], [data-action="add-to-cart"]';
+const ADD_TO_CART_SELECTOR = `${CART_MARKER_SELECTOR}, button:contains("Add to Cart"), button:contains("Add to Bag")`;
 
 /**
  * Class or id words that mark a region as supporting content beside the
@@ -1087,11 +1090,7 @@ function productSignals(
     !cards.some((card) => card === el || $(card).find(el).length > 0) &&
     !inSecondaryRegion($, el);
   const hasAddToCart = $(ADD_TO_CART_SELECTOR).toArray().some(ownControl);
-  const hasPrice = $(
-    '[class*="product-price"], [class*="product__price"], [itemprop="price"], [data-price], .price',
-  )
-    .toArray()
-    .some(ownControl);
+  const hasPrice = $(PRICE_SELECTOR).toArray().some(ownControl);
 
   if (hasAddToCart && hasPrice) {
     signals.push("purchase-controls");

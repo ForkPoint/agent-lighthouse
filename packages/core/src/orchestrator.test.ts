@@ -198,6 +198,36 @@ describe("runScan — discovery", () => {
   const homepage = (links: string) =>
     `<html><body><main><p>${readableText}</p>${links}</main></body></html>`;
 
+  it("classifies the fetched contextual candidate from its own content", async () => {
+    const candidate = `${url}oak-dining-chair.html`;
+    set(
+      url,
+      homepage(`<article class="product-card" itemscope itemtype="https://schema.org/Product">
+        <a href="/oak-dining-chair.html" itemprop="url">
+          <img src="/chair.jpg" alt="Oak Dining Chair">
+          <span itemprop="name">Oak Dining Chair</span>
+        </a>
+        <span itemprop="price">49.00</span><button>Add to cart</button>
+      </article>`),
+    );
+    set(
+      candidate,
+      '<meta property="og:type" content="article"><article><h1>How to Restore a Chair</h1></article>',
+    );
+
+    const report = await runScan(url, { enforceEvidenceGate: false });
+
+    expect(
+      report.pagesScanned.map(({ url, pageType }) => [url, pageType]),
+    ).toEqual([
+      [url, PageType.Homepage],
+      [candidate, PageType.Article],
+    ]);
+    expect(
+      report.pageAttempts?.find((attempt) => attempt.url === candidate)?.source,
+    ).toBe(PageTypeSource.Detected);
+  });
+
   it("chooses one detected product, category and article from links and a fetched sitemap", async () => {
     set(
       url,
