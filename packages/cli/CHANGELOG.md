@@ -1,5 +1,20 @@
 # @forkpoint/agent-lighthouse
 
+## 11.1.0
+
+### Patch Changes
+
+- 009534e: Validate category assertion names before scanning and fail positive CI thresholds when scored audits in their scope error. The GitHub Action publishes reports from the current run, including completed reports from failed assertions.
+- Updated dependencies [009534e]
+- Updated dependencies [0dba03c]
+- Updated dependencies [009534e]
+- Updated dependencies [009534e]
+- Updated dependencies [009534e]
+- Updated dependencies [009534e]
+  - @forkpoint/agent-lighthouse-core@11.1.0
+  - @forkpoint/agent-lighthouse-report@11.1.0
+  - @forkpoint/agent-lighthouse-server@11.1.0
+
 ## 11.0.0
 
 ### Patch Changes

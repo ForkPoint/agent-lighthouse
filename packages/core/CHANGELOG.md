@@ -1,5 +1,19 @@
 # @forkpoint/agent-lighthouse-core
 
+## 11.1.0
+
+### Minor Changes
+
+- 0dba03c: Automatic homepage sampling can recognize product links outside the usual URL patterns. Existing pattern matches take priority, and the scanner still tries at most one candidate for each page type. A newly sampled page can change coverage and findings. Set `pages: []` in the scan configuration to disable automatic sampling.
+- 009534e: Show readiness dimensions without measurements as not assessed in HTML reports and generated summaries. Preserve measured zeroes, label partial results as sample only when the overall score is unavailable, and show the recorded reason in the website report viewer. Core exposes `readinessVitalsForDisplay` for consumers that need to distinguish unavailable dimensions from measured scores.
+
+### Patch Changes
+
+- 009534e: Identify malformed JSON-LD scripts by page URL and script position. Schema validation now fails when a malformed script appears beside readable ones, and the presence check directs developers to repair unreadable scripts when no readable block was found. JSON-LD presence guidance now describes documented consumers and their use of structured data.
+- 009534e: Verify product fields for readable products declared through either target or page options. The first matching page declaration wins, and an explicit target type takes precedence.
+- 009534e: Resolve internal anchor URLs against the document base before checking their origin, scope and robots permissions. Automatic page sampling and broken-link probes now use the same resolution as page classification.
+- 009534e: Restrict Speakable coverage to articles with English language and news type evidence, consistent with the documented consumer scope. General guides and pages without confirmed eligibility no longer lose points.
+
 ## 11.0.0
 
 ### Major Changes

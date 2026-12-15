@@ -1,5 +1,18 @@
 # @forkpoint/agent-lighthouse-report
 
+## 11.1.0
+
+### Patch Changes
+
+- 009534e: Show readiness dimensions without measurements as not assessed in HTML reports and generated summaries. Preserve measured zeroes, label partial results as sample only when the overall score is unavailable, and show the recorded reason in the website report viewer. Core exposes `readinessVitalsForDisplay` for consumers that need to distinguish unavailable dimensions from measured scores.
+- Updated dependencies [009534e]
+- Updated dependencies [0dba03c]
+- Updated dependencies [009534e]
+- Updated dependencies [009534e]
+- Updated dependencies [009534e]
+- Updated dependencies [009534e]
+  - @forkpoint/agent-lighthouse-core@11.1.0
+
 ## 11.0.0
 
 ### Minor Changes
