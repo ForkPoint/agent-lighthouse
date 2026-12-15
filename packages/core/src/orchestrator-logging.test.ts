@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockAgent } from "undici";
 import type { FetcherSummary } from "./fetcher";
 import { LogField, LogLevel, type LogFields, type LoggerLike } from "./logger";
+import { defaultOriginCache } from "./origin-cache";
 import { PhaseId } from "./progress";
 import { captureLogs } from "./tests/capture-logs";
 
@@ -70,6 +71,8 @@ function site(
     .persist();
   return agent;
 }
+
+beforeEach(() => defaultOriginCache.clear());
 
 afterEach(() => {
   h.open = undefined;
