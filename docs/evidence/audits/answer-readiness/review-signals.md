@@ -23,19 +23,17 @@ Social proof an agent can actually read.
 
 | State                                                                                | Result                    |
 | :----------------------------------------------------------------------------------- | :------------------------ |
-| Substantive JSON-LD review or rating, or a readable quotation with attribution       | `pass`                    |
+| Substantive JSON-LD review or rating                                                 | `pass`                    |
 | Review widget or readable positive review-count label without structured review data | `warn`, priority `medium` |
 | No review or rating signal in the sample                                             | `notApplicable`           |
 
-Attribution means a `cite` attribute naming a document, or a non-empty `<cite>`, `<footer>`, or `<figcaption>` in a wrapping `<figure>`.
+The audit looks for observed review or rating evidence across the sampled pages. Plain storefronts and products with no reviews are outside the measured population.
 
-The audit looks for observed review or quotation evidence across the sampled pages. Plain storefronts and products with no reviews are outside the measured population.
-
-An empty `<blockquote>` is ignored. A node stating `reviewCount`/`ratingCount` of `0` is not social proof, and neither is the vocabulary without a value behind it — `"aggregateRating": {}`, `"aggregateRating": true` and a bare `{"@type":"Review"}` all count for nothing. An unattributed pull-quote is reported but sets no status.
+A node stating `reviewCount`/`ratingCount` of `0` is not social proof. Empty vocabulary such as `"aggregateRating": {}`, `"aggregateRating": true` and a bare `{"@type":"Review"}` also carries no review or rating.
 
 ## Limits
 
-The audit does not authenticate a rating, check rich-result eligibility, or assess reviews beyond the sampled pages. OpenAI documents review fields for submitted product feeds. This audit reads on-page evidence only.
+The audit does not authenticate a rating, check rich-result eligibility, or assess reviews beyond the sampled pages. OpenAI documents review fields for submitted product feeds. This audit reads on-page evidence only. A quotation can credit an editorial source without being a review. HTML quotation markup alone cannot establish review data or clear a finding about review UI.
 
 ## Evidence
 
@@ -57,15 +55,12 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 ## Implementation deviations
 
-- The audit merges the former `blockquote-usage` audit, whose record is in `docs/evidence/merged/answer-readiness/`. Both halves grade B for different mechanisms, so the merged grade stays B.
-- Quotation counts are reported, never scored. Only the presence of an attributed quotation passes.
+- The former `blockquote-usage` audit's record is in `docs/evidence/merged/answer-readiness/`. Its quotation experiment measured generic citations, so this audit no longer uses attribution as a proxy for review data. Explicit citations still contribute to the evidence-backed claims factor of `trust-signals`.
 - A rating node needs a rating value or a positive count. A review node needs a body, a named author or a rating.
-- A `cite` attribute counts only when it names a document. A value with unescaped whitespace is prose, not a reference.
 - A positive count is read from a standalone recognizable label. An incidental reference to a review count in prose does not count. A widget must be exposed to readers and carry content.
 - Detection runs per page, and the reported URL is the page the signal was found on.
-- The runner can evaluate a content-only scan. The audit decides applicability from observed review and quotation evidence.
+- The runner can evaluate a content-only scan. The audit decides applicability from observed review and rating evidence.
 - `findReviewNodes` is exported. `trust-signals` defers its social-proof factor to it.
-- `<aside>`, callouts and admonitions are not detected. They belong in a semantic-HTML audit.
 
 ## Deferred
 

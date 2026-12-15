@@ -65,11 +65,18 @@ describe("CheckoutOfferFieldMappingAudit", () => {
     );
   });
 
-  it("passes a complete offer and shows the synthesised feed row", () => {
+  it("reports mapped page fields and unverified feed inputs", () => {
     const result = run();
     expect(result.status).toBe(CheckStatus.Pass);
+    expect(audit.toCheckResult(result).weight).toBe(0);
+    expect(result.message).toContain(
+      "Submitted feed rows, targeting and eligibility were not checked",
+    );
     expect(result.found).toContain("item_id=ARK-001");
     expect(result.found).toContain("availability=in_stock");
+    expect(result.found).toContain(
+      "Seller name and market configuration are unknown",
+    );
   });
 
   it("fails when no sku, mpn or productID supplies an item_id", () => {
@@ -90,9 +97,9 @@ describe("CheckoutOfferFieldMappingAudit", () => {
     expect(run({ sku: "A".repeat(101) }).status).toBe(CheckStatus.Pass);
   });
 
-  it("fails a name over 150 characters", () => {
+  it("advises on a name over 150 characters", () => {
     const result = run({ name: "N".repeat(151) });
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("150");
   });
 
@@ -101,9 +108,9 @@ describe("CheckoutOfferFieldMappingAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
-  it("fails a description over 5,000 characters", () => {
+  it("advises on a description over 5,000 characters", () => {
     const result = run({ description: "D".repeat(5_001) });
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("5000");
   });
 
@@ -122,6 +129,14 @@ describe("CheckoutOfferFieldMappingAudit", () => {
   });
 
   // The spec accepts absolute HTTP or HTTPS URLs and only prefers HTTPS.
+  it("maps an image URL without inferring file type from its extension", () => {
+    const result = run({ image: "https://example.com/images/widget" });
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain(
+      "image_url=https://example.com/images/widget",
+    );
+  });
+
   it("passes an absolute HTTP image URL", () => {
     expect(run({ image: "http://example.com/img/ark-001.jpg" }).status).toBe(
       CheckStatus.Pass,
@@ -195,7 +210,7 @@ describe("CheckoutOfferFieldMappingAudit", () => {
   it("fails a price written as a string with a currency symbol", () => {
     const result = run({}, { price: "$29.99" });
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("price");
+    expect(result.message).toContain("79.99 USD");
   });
 
   it("fails a priceCurrency that is not an ISO 4217 code", () => {

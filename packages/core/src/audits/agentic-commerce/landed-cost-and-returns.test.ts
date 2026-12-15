@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { LandedCostAndReturnsAudit } from "./landed-cost-and-returns";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
-import { CheckStatus } from "#core/types";
+import { CheckStatus, PageType } from "#core/types";
 
 const ld = (obj: unknown) =>
   `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
@@ -89,6 +89,61 @@ describe("LandedCostAndReturnsAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
+  it("accepts a published return policy that covers multiple countries", () => {
+    const result = run({
+      shippingDetails: FULL_SHIPPING,
+      hasMerchantReturnPolicy: {
+        ...FULL_RETURNS,
+        applicableCountry: ["US", "CA"],
+      },
+    });
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("checks a standalone shipping policy without requiring return markup", () => {
+    expect(run({ shippingDetails: FULL_SHIPPING }).status).toBe(
+      CheckStatus.Pass,
+    );
+  });
+
+  it("checks a standalone return policy without requiring shipping markup", () => {
+    expect(run({ hasMerchantReturnPolicy: FULL_RETURNS }).status).toBe(
+      CheckStatus.Pass,
+    );
+  });
+
+  it("does not borrow a return policy from a different Offer", () => {
+    const related = { "@type": "Offer", hasMerchantReturnPolicy: FULL_RETURNS };
+    const actual = product({ shippingDetails: FULL_SHIPPING });
+    const result = audit.audit(
+      mockCheckContext([productPage(ld([related, actual]))]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("returns leg absent");
+  });
+
+  it("does not use a nested Event offer as the product's offer", () => {
+    const event = {
+      "@type": "Event",
+      offers: { "@type": "Offer", shippingDetails: {} },
+    };
+    const result = audit.audit(mockCheckContext([productPage(ld(event))]));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("finds a malformed publication after an offer with neither artifact", () => {
+    const node = product({});
+    const plain = node.offers;
+    const malformed = { ...plain, shippingDetails: {} };
+    const result = audit.audit(
+      mockCheckContext([
+        productPage(ld({ ...node, offers: [plain, malformed] })),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("shippingRate");
+  });
+
   // The exact strings the merchant pastes into the feed.
   it("synthesises the feed values the legs map to", () => {
     const result = run({
@@ -161,26 +216,29 @@ describe("LandedCostAndReturnsAudit", () => {
     expect(result.message).toContain("merchantReturnLink");
   });
 
-  it("reads a returns policy declared on the Organization node", () => {
-    const audit2 = new LandedCostAndReturnsAudit();
-    const org = ld({
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      name: "Acme",
-      hasMerchantReturnPolicy: FULL_RETURNS,
-    });
-    const result = audit2.audit(
-      mockCheckContext([
-        homePage(org),
-        productPage(ld(product({ shippingDetails: FULL_SHIPPING }))),
-      ]),
-    );
-    expect(result.status).toBe(CheckStatus.Pass);
-  });
+  it.each(["Organization", "https://schema.org/OnlineStore"])(
+    "reads a returns policy declared on the merchant's %s node",
+    (type) => {
+      const audit2 = new LandedCostAndReturnsAudit();
+      const org = ld({
+        "@context": "https://schema.org",
+        "@type": type,
+        name: "Acme",
+        hasMerchantReturnPolicy: FULL_RETURNS,
+      });
+      const result = audit2.audit(
+        mockCheckContext([
+          productPage(org + ld(product({ shippingDetails: FULL_SHIPPING }))),
+        ]),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain("returns leg complete");
+    },
+  );
 
-  it("fails an Offer that carries neither leg", () => {
+  it("is not applicable when the Offer carries neither optional artifact", () => {
     const result = run({});
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
   it("reports the product page the offer is on", () => {
@@ -194,15 +252,21 @@ describe("LandedCostAndReturnsAudit", () => {
   it("reads a product marked up in microdata", () => {
     // The scanner merges JSON-LD, microdata and RDFa into structuredData.
     const page = productPage("");
+    page.pageType = PageType.Product;
     page.structuredData = [
       {
         "@type": "Product",
         name: "Widget",
-        offers: { "@type": "Offer", price: "16.00", priceCurrency: "GBP" },
+        offers: {
+          "@type": "Offer",
+          price: "16.00",
+          priceCurrency: "GBP",
+          shippingDetails: FULL_SHIPPING,
+        },
       },
     ];
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).not.toBe(CheckStatus.NotApplicable);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toMatch(/shipping/i);
   });
 
@@ -304,7 +368,7 @@ describe("LandedCostAndReturnsAudit", () => {
     // A link beside a broken category is not "link only": the category is judged.
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.message).toContain("outside the three-value enum");
-    expect(result.message).toContain("not an ISO 3166-1 alpha-2 code");
+    expect(result.message).toContain("ISO 3166-1 alpha-2 codes");
   });
 
   it("passes a no-returns policy, which needs no return window", () => {

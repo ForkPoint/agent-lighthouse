@@ -44,9 +44,13 @@ public_extra:
 
 ## What it checks
 
-The audit checks whether at least one JSON-LD script on the scanned pages can be read as a JSON object or array. When every script is malformed, the finding identifies the affected page and the position among its JSON-LD scripts so the existing markup can be repaired. The schema-validation audit reports malformed scripts even when a sibling script is readable.
+The audit checks whether the sampled pages carry readable JSON-LD, typed Microdata, or typed RDFa. Google Search documents support for all three formats in its [structured data introduction](https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data) (verified 2026-12-15).
 
-Google Search documents using structured data to understand page content and support eligible rich results. Use the markup type that describes the page. Organization markup on the homepage can describe the organization.
+If JSON-LD scripts are declared and none of the supported formats is readable, schema validation reports malformed scripts. This presence audit is inapplicable in that case, so the malformed scripts only contribute one failure.
+
+## Limits
+
+The scanner checks the markup it received. The result does not establish feature eligibility, coverage across every page, or a visibility benefit.
 
 ## Evidence
 
@@ -62,7 +66,7 @@ Google Search documents using structured data to understand page content and sup
 
 ## Browser view
 
-This entry is a documented exception: it shipped before the browser-agent rule, and no browser-agent consumer is claimed. The browser view claims one fact only: a parsed JSON-LD block is present in the captured DOM. It makes no delivery, rich-result or citation claim for any crawler.
+This entry is a documented exception: it shipped before the browser-agent rule, and no browser-agent consumer is claimed. The browser view claims one fact only: readable structured data is present in the captured DOM. It makes no delivery, rich-result or citation claim for any crawler.
 
 The snapshot path reuses this audit on each complete, unredacted, non-loading DOM capture that carries readable text. It reports the original static verdict as an unscored browser finding. It does not prove HTTP delivery, computed appearance, a complete accessibility tree, live form state, or action success. The source and page URL accompany every finding. Existing implementation limits still apply.
 

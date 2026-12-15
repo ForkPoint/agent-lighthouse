@@ -51,12 +51,12 @@ export const SNAPSHOT_AUDITS: Readonly<Record<string, SnapshotAuditEntry>> = {
   "structured-data/json-ld-present": {
     requires: [EvidenceKey.RenderedBody],
     evidence:
-      "Parsed JSON-LD in this DOM only; no crawler delivery or citation claim.",
+      "Readable JSON-LD, Microdata or RDFa in this DOM only; no crawler delivery or citation claim.",
   },
   "structured-data/schema-validation": {
     requires: [EvidenceKey.RenderedBody],
     evidence:
-      "Existing context/type checks over parsed JSON-LD, Microdata and RDFa; not full JSON-LD conformance.",
+      "Syntax diagnostics and context/type checks over JSON-LD; no full conformance claim.",
   },
   "operability-safety/form-autofill-token-coverage": {
     requires: [EvidenceKey.RenderedBody],

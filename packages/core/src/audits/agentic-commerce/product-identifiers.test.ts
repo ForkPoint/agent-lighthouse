@@ -38,7 +38,7 @@ const productGroup = (offers: Record<string, unknown> = {}) => ({
 describe("ProductIdentifiersAudit", () => {
   const audit = new ProductIdentifiersAudit();
 
-  it("fails when no Product schema is present", () => {
+  it("is not applicable without Product schema", () => {
     const ctx = mockCheckContext([
       productPage(
         ld({
@@ -49,7 +49,7 @@ describe("ProductIdentifiersAudit", () => {
       ),
     ]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.message).toContain("No Product schema found");
   });
 
@@ -99,7 +99,7 @@ describe("ProductIdentifiersAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
-  it("fails when a Product has no identifiers", () => {
+  it("is not applicable when no identifier is declared", () => {
     const ctx = mockCheckContext([
       productPage(
         ld({
@@ -110,8 +110,29 @@ describe("ProductIdentifiersAudit", () => {
       ),
     ]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.message).toContain("No unique product identifiers");
+  });
+
+  it("fails for a declared identifier containing only whitespace", () => {
+    const page = mockPageContext(
+      "https://example.com/products/widget",
+      '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Widget","sku":" "}</script>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("Declared product identifiers");
+  });
+
+  it("reports an empty GTIN alongside a usable SKU", () => {
+    const page = mockPageContext(
+      "https://example.com/products/widget",
+      '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Widget","sku":"W-1","gtin13":""}</script>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("sku");
+    expect(result.found).toContain("gtin13");
   });
 
   it("detects a Product with array @type and a SKU (Array.isArray branch)", () => {

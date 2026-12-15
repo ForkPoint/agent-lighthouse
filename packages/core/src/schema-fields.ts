@@ -58,20 +58,6 @@ export function graphNodesByType(
   return results;
 }
 
-/** Pull a publication or modification date from nested structured data. */
-export function findJsonLdDate(jsonLd: object[]): string | null {
-  for (const node of flattenJsonLd(jsonLd)) {
-    const n = node as Record<string, unknown>;
-    const v =
-      n["datePublished"] ??
-      n["dateModified"] ??
-      n["uploadDate"] ??
-      n["dateCreated"];
-    if (typeof v === "string" && v.trim()) return v.trim();
-  }
-  return null;
-}
-
 /** Accept either a bare enum name or the last segment of its schema.org URL. */
 export function enumName(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;

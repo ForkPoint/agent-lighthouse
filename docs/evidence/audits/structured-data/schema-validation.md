@@ -28,6 +28,10 @@ The audit also checks whether readable top-level entities declare an active `@co
 
 Scripts containing literal control characters get a compatibility retry that replaces those characters with spaces. A script that parses on retry remains available to the entity checks.
 
+## Limits
+
+This check applies to readable JSON-LD entities and malformed JSON-LD scripts. When no checkable entity or malformed script is found, the result is inapplicable. The presence audit reports missing structured data and defers unreadable JSON-LD to this audit. Microdata and RDFa are supported by Google in their own formats.
+
 ## Evidence
 
 _No dedicated evidence signal was researched for this audit in the 2026-08-20 pass. Its tier assignment falls to the taxonomy design; unproven mechanisms default to informative per the [evidence policy](../../policy.md)._

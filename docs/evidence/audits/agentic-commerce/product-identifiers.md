@@ -22,7 +22,7 @@ sources:
 
 ## What it checks
 
-AI agents use unique identifiers like GTIN, UPC, or MPN to de-duplicate products across different sources and confirm they are looking at the exact item the user wants. Without them, agents may confuse similar products or fail to find specific pricing.
+Looks for an identifier declared on Product markup or one of its offers. A declared identifier with an empty or unusable value is a finding. When usable and unusable values coexist, the report lists both and warns. If no Product or identifier is declared, applicability cannot be established from the scan. Customized merchandise can legitimately lack a manufacturer-assigned identifier.
 
 ## Evidence
 

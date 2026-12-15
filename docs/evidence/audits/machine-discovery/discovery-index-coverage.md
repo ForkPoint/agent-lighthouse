@@ -10,7 +10,6 @@ recommended_tier: scored
 consumers:
   - "Googlebot / Google AI Overviews & AI Mode"
   - Bingbot / Microsoft Copilot grounding
-  - "GPTBot and ClaudeBot (observed in logs, undocumented)"
 signals:
   - name: sitemap.xml for AI crawler discovery
     grade: B
@@ -30,18 +29,18 @@ sources:
 
 ## What it checks
 
-Every scanned page must appear in at least one _discovery index_: the sitemap (including the sub-sitemaps a `<sitemapindex>` points at) or the llms.txt link list. A page in neither is reachable only through the link graph, which the non-JS-executing AI crawlers may not traverse.
+Checks whether each scanned page appears in the XML sitemap, including the child sitemaps listed in a `<sitemapindex>`.
 
 | State                                                        | Result                    |
 | :----------------------------------------------------------- | :------------------------ |
-| every page found in an index                                 | `pass`                    |
-| >50% of pages found in no index                              | `fail`, priority `medium` |
-| ≤50% of pages found in no index                              | `warn`, priority `low`    |
-| no sitemap URLs and no llms.txt links at all                 | `warn`, priority `medium` |
+| every page found in the sitemap                              | `pass`                    |
+| >50% of pages missing from the sitemap                       | `fail`, priority `medium` |
+| ≤50% of pages missing from the sitemap                       | `warn`, priority `low`    |
+| no sitemap URLs to compare                                   | `na`                      |
 | a page is missing, but the sitemap walk stopped at its limit | `na`                      |
 | no pages scanned                                             | `na`                      |
 
-Both sides of the comparison go through one key — host without `www.`, lower-cased decoded path, no trailing slash, no scheme, query or fragment — and a page also matches on its declared `<link rel="canonical">`.
+Both sides use the same comparison key. It uses the host without `www.`, the nondefault port, the lowercased decoded path without a trailing slash, and query parameters other than recognized campaign tracking parameters. It omits the scheme and fragment. A page can also match its declared `<link rel="canonical">`.
 
 ## Evidence
 
@@ -55,15 +54,22 @@ Both sides of the comparison go through one key — host without `www.`, lower-c
 
 **Counter-evidence:** No AI crawler vendor documents sitemap consumption. OpenAI's bots page, Anthropic's crawler article and Perplexity's docs never mention sitemaps, and Google's own AI-features page insists there are 'no additional technical requirements' for AI features. Server-log reports that GPTBot and ClaudeBot request /sitemap.xml exist but are single-site blog analyses, not controlled experiments — treat as suggestive only. The defensible framing is: sitemaps are proven for the Google/Bing indexes that ground several AI answer surfaces, and unproven-but-plausible for the direct AI crawlers. Note also that <lastmod> must be the page's real modification date, not the generation date, or the signal is actively misleading.
 
+## Limits
+
+The score measures sitemap coverage. Google says its AI features do not require `llms.txt`. A URL listed there does not count towards sitemap coverage. https://developers.google.com/search/docs/fundamentals/ai-optimization-guide (verified 2026-12-15)
+
+Sitemap inclusion is a discovery signal. It does not establish that the URL has been crawled or indexed.
+
 ## Implementation deviations
 
 - **Absorbs `no-orphan-pages` (1.22).** Its dossier is kept at
   [merged/machine-discovery/no-orphan-pages.md](../../merged/machine-discovery/no-orphan-pages.md).
-  The llms.txt half of the comparison comes from it.
+  Its llms.txt comparison was removed from the scored audit.
 - **The grade stays B.** The absorbed A was earned for link-graph
   reachability, which `in-content-links` and `no-broken-links` measure. This
   audit measures index presence.
-- **Relative llms.txt links count.** They resolve against the base URL.
+- **Coverage needs sitemap entries.** The `sitemap-exists` audit already reports
+  missing or malformed sitemaps. An empty sitemap provides no URL set to compare.
 - **Subpath sitemap scope.** On a subpath homepage, the shared sitemap gatherer
   keeps only same-origin URLs under that directory.
 - **A partial sitemap read declines the verdict.** The walk keeps at most 500

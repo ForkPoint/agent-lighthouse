@@ -27,7 +27,7 @@ export class ArticleSchemaAudit extends Audit {
     title: "Article schema",
     failureTitle: "Article schema",
     description:
-      "AI agents extract Article schema to identify content freshness (datePublished/dateModified), authorship, and topic (headline). Without it, your blog content is treated as generic text with no provenance, reducing its chances of being cited in AI-generated answers.",
+      "Checks Article schema for recommended headline and author fields. Google reads Article markup to understand the page and improve how it appears in search.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -43,8 +43,8 @@ export class ArticleSchemaAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "Without Article schema, AI answer engines treat your blog content as generic text with no provenance. You lose content freshness signals (datePublished/dateModified), authorship attribution, and headline extraction -- all of which reduce your chances of being cited in AI-generated answers.",
-      fix: "Add Article or BlogPosting JSON-LD to every blog page. Include headline, datePublished, dateModified, and author with a nested Person type.",
+        "Article markup gives Google Search a machine-readable description of the article, including the headline and author when available.",
+      fix: "Add Article or BlogPosting structured data. Include a headline and the applicable author.",
       code: `{
   "@context": "https://schema.org",
   "@type": "Article",
@@ -69,17 +69,12 @@ export class ArticleSchemaAudit extends Audit {
     if (blogPages.length === 0) {
       return this.notApplicable(
         "No article pages scanned to evaluate Article schema.",
-        "Article schema with headline, datePublished, dateModified, author on blog pages.",
+        "Article schema with headline and author on article pages.",
         "No article pages or Article schema detected.",
       );
     }
 
-    const requiredProps = [
-      "headline",
-      "datePublished",
-      "dateModified",
-      "author",
-    ];
+    const recommendedProps = ["headline", "author"];
     let completeCount = 0;
     let partialCount = 0;
 
@@ -91,7 +86,7 @@ export class ArticleSchemaAudit extends Audit {
 
       if (articles.length > 0) {
         const art = articles[0] as Record<string, unknown>;
-        const missing = hasProps(art, requiredProps);
+        const missing = hasProps(art, recommendedProps);
         if (missing.length === 0) {
           completeCount++;
         } else {
@@ -105,8 +100,8 @@ export class ArticleSchemaAudit extends Audit {
 
     if (allComplete) {
       return this.pass(
-        `Article schema with all required properties found on all ${blogPages.length} blog page(s).`,
-        "Article schema with headline, datePublished, dateModified, author on blog pages.",
+        `Article schema with headline and author found on all ${blogPages.length} blog page(s).`,
+        "Article schema with headline and author on article pages.",
         `${completeCount} complete, ${partialCount} partial, out of ${blogPages.length} blog page(s)`,
       );
     }
@@ -114,12 +109,12 @@ export class ArticleSchemaAudit extends Audit {
     if (someFound) {
       return this.warn(
         `Article schema found on ${completeCount + partialCount} of ${blogPages.length} blog page(s), ${completeCount} complete.`,
-        "Article schema with headline, datePublished, dateModified, author on blog pages.",
+        "Article schema with headline and author on article pages.",
         `${completeCount} complete, ${partialCount} partial, out of ${blogPages.length} blog page(s)`,
         {
           priority: CheckPriority.High,
           description:
-            "AI agents extract Article schema to identify content freshness (datePublished/dateModified), authorship, and topic (headline). Without it, your blog content is treated as generic text with no provenance, reducing its chances of being cited in AI-generated answers.",
+            "Checks Article schema for recommended headline and author fields. Google reads Article markup to understand the page and improve how it appears in search.",
           code: `{
   "@context": "https://schema.org",
   "@type": "Article",
@@ -134,12 +129,12 @@ export class ArticleSchemaAudit extends Audit {
 
     return this.fail(
       `No Article schema found on ${blogPages.length} blog page(s).`,
-      "Article schema with headline, datePublished, dateModified, author on blog pages.",
+      "Article schema with headline and author on article pages.",
       `${completeCount} complete, ${partialCount} partial, out of ${blogPages.length} blog page(s)`,
       {
         priority: CheckPriority.High,
         description:
-          "AI agents extract Article schema to identify content freshness (datePublished/dateModified), authorship, and topic (headline). Without it, your blog content is treated as generic text with no provenance, reducing its chances of being cited in AI-generated answers.",
+          "Checks Article schema for recommended headline and author fields. Google reads Article markup to understand the page and improve how it appears in search.",
         code: `{
   "@context": "https://schema.org",
   "@type": "Article",

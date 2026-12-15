@@ -65,7 +65,7 @@ describe("ProductTransactionCertaintyAudit", () => {
     expect(result.message).toContain("offers.availability");
   });
 
-  it("fails when Product has no Offer block at all", () => {
+  it("is not applicable when Product has no Offer block", () => {
     const html = `<html><head>${ld({
       "@context": "https://schema.org",
       "@type": "Product",
@@ -75,7 +75,7 @@ describe("ProductTransactionCertaintyAudit", () => {
       mockPageContext("https://example.com/products/shoe", html, 1),
     ]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.message).toContain("no Offer block");
   });
 

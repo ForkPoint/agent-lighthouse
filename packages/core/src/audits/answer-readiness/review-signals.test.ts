@@ -80,7 +80,7 @@ describe("ReviewSignalsAudit", () => {
     );
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.NotApplicable);
-    expect(result.message).toContain("No review or testimonial signals");
+    expect(result.message).toContain("No review or rating signals");
   });
 
   it("reports na when no pages were scanned", () => {
@@ -89,48 +89,19 @@ describe("ReviewSignalsAudit", () => {
     expect(result.message).toContain("No pages were scanned");
   });
 
-  it("passes via attributed blockquote with a <cite> child element", () => {
+  it.each([
+    "<blockquote><p>Excellent planter.</p><footer><cite>Jane Smith</cite></footer></blockquote>",
+    '<blockquote cite="/references/planter">Excellent planter.</blockquote>',
+    "<figure><blockquote>Excellent planter.</blockquote><figcaption>Jane Smith</figcaption></figure>",
+    "<blockquote>Excellent planter.</blockquote>",
+  ])("ignores an HTML quotation without review data: %s", (quotation) => {
     const page = mockPageContext(
-      "https://example.com/",
-      `<html><body>
-        <blockquote>
-          <p>"Excellent product!"</p>
-          <footer>- <cite>Jane Smith, CEO at Acme Corp</cite></footer>
-        </blockquote>
-      </body></html>`,
+      "https://example.com/products/planter",
+      quotation,
     );
-    const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("attributed quotation");
-  });
-
-  it("passes via attributed blockquote with a cite attribute", () => {
-    const page = mockPageContext(
-      "https://example.com/",
-      `<html><body>
-        <blockquote cite="https://example.com/review">
-          <p>"Outstanding results — highly recommended."</p>
-        </blockquote>
-      </body></html>`,
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
     );
-    const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("attributed quotation");
-  });
-
-  it("passes via a <figure> quotation attributed with <figcaption>", () => {
-    const page = mockPageContext(
-      "https://example.com/",
-      `<html><body>
-        <figure>
-          <blockquote><p>"It halved our onboarding time."</p></blockquote>
-          <figcaption>Jane Smith, CTO at Acme</figcaption>
-        </figure>
-      </body></html>`,
-    );
-    const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("attributed quotation");
   });
 
   it("covers @type array, nested review property and a typeless nested object", () => {
@@ -147,45 +118,6 @@ describe("ReviewSignalsAudit", () => {
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("JSON-LD");
-  });
-
-  // --- absorbed from blockquote-usage (v1 10.14) ---------------------------
-
-  it("does not treat an unattributed pull-quote as a review signal", () => {
-    // v1 10.8 passed here ("blockquote(s) (no attribution)") and v1 10.14
-    // passed on the bare presence of the element. The 2026-08-22 fold demoted
-    // it to a scored warn; the dossier's own counter-evidence says "nothing in
-    // any source supports counting an unattributed blockquote as a review
-    // signal", so it now sets no status at all and is reported only.
-    const page = mockPageContext(
-      "https://example.com/",
-      `<html><body>
-        <blockquote><p>"A great quote with no attribution."</p></blockquote>
-      </body></html>`,
-    );
-    const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.NotApplicable);
-    expect(result.found).toContain("1 unattributed pull-quote(s)");
-  });
-
-  it("ignores an empty blockquote entirely", () => {
-    // A spacer or a lazy-loading placeholder passed v1 10.14 outright.
-    const page = mockPageContext(
-      "https://example.com/",
-      `<html><body><blockquote></blockquote><p>Just a plain product description.</p></body></html>`,
-    );
-    const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.NotApplicable);
-  });
-
-  it("does not mistake an attribution-only placeholder for a readable quotation", () => {
-    const page = mockPageContext(
-      "https://example.com/",
-      "<blockquote><footer><cite>Jane Smith</cite></footer></blockquote>",
-    );
-    expect(audit.audit(mockCheckContext([page])).status).toBe(
-      CheckStatus.NotApplicable,
-    );
   });
 
   it("ignores a review widget whose only content is an inline payload", () => {
@@ -256,21 +188,6 @@ describe("ReviewSignalsAudit", () => {
     expect(result.found).not.toContain("reviewCount");
   });
 
-  it("reports the page the quotation was found on", () => {
-    const plain = mockPageContext(
-      "https://example.com/",
-      `<html><body><p>Just a plain product description.</p></body></html>`,
-    );
-    const quoted = mockPageContext(
-      "https://example.com/products/widget",
-      `<html><body><blockquote cite="https://example.com/r"><p>"Superb."</p></blockquote></body></html>`,
-      1,
-    );
-    const result = audit.audit(mockCheckContext([plain, quoted]));
-    expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.pageUrl).toBe("https://example.com/products/widget");
-  });
-
   it("prefers machine-readable review data over a weaker signal on an earlier page", () => {
     const widgetOnly = mockPageContext(
       "https://example.com/",
@@ -337,15 +254,31 @@ describe("ReviewSignalsAudit", () => {
     );
   });
 
-  it("accepts an attributed quotation on a standalone article", () => {
+  it("ignores an attributed editorial quotation on a standalone article", () => {
     const page = mockPageContext(
       "https://example.com/blog/field-notes",
-      '<article><blockquote cite="/references/field-notes">An attributed quotation.</blockquote></article>',
+      '<article><blockquote cite="/references/field-notes">Mulch helps retain soil moisture.</blockquote></article>',
       1,
     );
     page.pageType = PageType.Article;
     expect(ReviewSignalsAudit.meta.applicablePageTypes).toBeUndefined();
-    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("still warns about a review widget alongside an attributed editorial quotation", () => {
+    const page = mockPageContext(
+      "https://example.com/products/planter",
+      `<main>
+        <blockquote cite="/references/field-notes">Mulch helps retain soil moisture.</blockquote>
+        <div class="jdgm-widget">4.8 out of 5 from 12 reviews</div>
+      </main>`,
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("review widget markup");
+    expect(result.pageUrl).toBe(page.url);
   });
 
   it("does not read an article's general discussion of review counts as review UI", () => {
@@ -366,34 +299,6 @@ describe("ReviewSignalsAudit", () => {
       "<main><p>0 reviews</p><p hidden>120 reviews</p></main>",
     );
     page.pageType = PageType.Product;
-    expect(audit.audit(mockCheckContext([page])).status).toBe(
-      CheckStatus.NotApplicable,
-    );
-  });
-
-  it("accepts a relative cite attribute as attribution", () => {
-    const page = mockPageContext(
-      "https://example.com/",
-      `<html><body><blockquote cite="/press/review"><p>"Excellent."</p></blockquote></body></html>`,
-    );
-    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
-  });
-
-  it("rejects a cite attribute that names no document", () => {
-    const page = mockPageContext(
-      "https://example.com/",
-      `<html><body><blockquote cite="see our press page"><p>"Excellent."</p></blockquote></body></html>`,
-    );
-    expect(audit.audit(mockCheckContext([page])).status).toBe(
-      CheckStatus.NotApplicable,
-    );
-  });
-
-  it("rejects an empty cite element as attribution", () => {
-    const page = mockPageContext(
-      "https://example.com/",
-      `<html><body><blockquote><p>"Excellent."</p><cite></cite></blockquote></body></html>`,
-    );
     expect(audit.audit(mockCheckContext([page])).status).toBe(
       CheckStatus.NotApplicable,
     );

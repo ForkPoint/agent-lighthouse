@@ -20,15 +20,6 @@ const MIN_PAGES = 3;
 /** A shingle on this share of the sample is chrome, not content. */
 const BOILERPLATE_DF = 0.8;
 
-/** Below this share of fetched tokens being distinct, the crawl is mostly repeats. */
-const FAIL_UNIQUE_SHARE = 0.2;
-
-/** Between the two, an agent still pays more for chrome than the page is worth. */
-const WARN_UNIQUE_SHARE = 0.35;
-
-/** Below this many distinct tokens per page, an agent needs many fetches for little. */
-const FAIL_UNIQUE_TOKENS = 300;
-
 /** Pages kept per path-depth bucket, so one template cannot outvote the rest. */
 const MAX_PER_DEPTH = 5;
 
@@ -73,14 +64,13 @@ export class BoilerplateTaxAudit extends Audit {
     id: "content-extraction/boilerplate-tax",
     category: "content-extraction",
     title: "Boilerplate tax across the crawl (unique tokens per fetch)",
-    failureTitle:
-      "Most of what an agent fetches from this site it has already read",
+    failureTitle: "Boilerplate tax across the crawl (unique tokens per fetch)",
     description:
-      "Samples pages across the crawl, finds the five-word windows that appear on at least 80% of them, and reports how many of the tokens an agent pays for are distinct information rather than repeated chrome. Site-level rather than page-level: the cost of boilerplate is only visible across fetches.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    tier: AuditTier.Scored,
-    evidenceGrade: EvidenceGrade.B,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+      "Estimates distinct extracted text as a share of fetched HTML tokens across sampled pages, using text windows found on at least 80% of the sample.",
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    tier: AuditTier.Informative,
+    evidenceGrade: EvidenceGrade.C,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     defaultPriority: CheckPriority.Medium,
     dossier: "docs/evidence/audits/content-extraction/boilerplate-tax.md",
     requires: [
@@ -160,8 +150,9 @@ export class BoilerplateTaxAudit extends Audit {
     const uniqueShare =
       deliveredTokens === 0 ? 0 : uniqueTokens / deliveredTokens;
 
-    const found = `An agent reading ${measures.length} pages of this site pays ${deliveredTokens} tokens to receive ${uniqueTokens} tokens of distinct information (${(uniqueShare * 100).toFixed(1)}%); median ${medianUnique} distinct tokens per page; ${boilerplate.size} repeated five-word windows.`;
-    const expected = `At least ${FAIL_UNIQUE_SHARE * 100}% of fetched tokens distinct, and at least ${FAIL_UNIQUE_TOKENS} distinct tokens per page`;
+    const found = `${measures.length} sampled pages delivered ${deliveredTokens} HTML tokens and an estimated ${uniqueTokens} distinct extracted tokens (${(uniqueShare * 100).toFixed(1)}%); median ${medianUnique} distinct tokens per page; ${boilerplate.size} repeated text windows.`;
+    const expected =
+      "An estimate of distinct extracted text as a share of fetched HTML tokens.";
     const details = {
       analyzedPages: measures.map((m) => m.url),
       deliveredTokens,
@@ -171,35 +162,9 @@ export class BoilerplateTaxAudit extends Audit {
       boilerplateShingles: boilerplate.size,
     };
 
-    if (uniqueShare < FAIL_UNIQUE_SHARE || medianUnique < FAIL_UNIQUE_TOKENS) {
-      return {
-        ...this.fail(
-          `Only ${(uniqueShare * 100).toFixed(1)}% of what an agent fetches from this site is distinct information.`,
-          expected,
-          found,
-          "Cut the chrome that repeats on every page, and give each page more of its own content.",
-        ),
-        displayValue: `${(uniqueShare * 100).toFixed(1)}% distinct`,
-        details,
-      };
-    }
-
-    if (uniqueShare < WARN_UNIQUE_SHARE) {
-      return {
-        ...this.warn(
-          `${(uniqueShare * 100).toFixed(1)}% of what an agent fetches is distinct — repeated chrome still dominates.`,
-          expected,
-          found,
-          "Trim the repeated header, nav and footer text an agent re-reads on every fetch.",
-        ),
-        displayValue: `${(uniqueShare * 100).toFixed(1)}% distinct`,
-        details,
-      };
-    }
-
     return {
       ...this.pass(
-        `${(uniqueShare * 100).toFixed(1)}% of what an agent fetches from this site is distinct information.`,
+        `An estimated ${(uniqueShare * 100).toFixed(1)}% of fetched HTML tokens represent distinct extracted text.`,
         expected,
         found,
       ),

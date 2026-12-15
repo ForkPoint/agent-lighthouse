@@ -23,7 +23,11 @@ sources:
 
 ## What it checks
 
-Requires structured, agent-parsable shipping cost, handling and transit times, and a return window expressed as an integer — the exact inputs an agent needs to rank offers and the exact fields the ACP checkout session must compute.
+Checks the readability of shipping details and return policies published for a sampled product offer. Shipping details can specify cost, handling time and transit time or state that shipping is unavailable. A structured return policy can give a finite window, an unlimited window, or state that returns are not permitted.
+
+## Limits
+
+The audit reads page markup. It does not validate an ACP checkout session or a submitted product feed. Unpublished shipping details and return policy markup do not set a verdict. A malformed artifact is assessed when present.
 
 ## Claimed mechanism (falsifiable)
 
@@ -58,8 +62,8 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 ## Implementation deviations
 
-- The audit reads the product pages already in the scan, plus any
-  `Organization` node on any scanned page. It issues no sample fetches.
+- The audit reads product pages selected by the runner. It uses the first sampled product offer with published shipping or return policy markup. An offer-specific return policy takes precedence over an Organization or OnlineStore policy found on those product pages. It issues no sample fetches.
+- A return policy can declare one country or an array of up to 50 country codes.
 - Offers come from the merged `structuredData` (JSON-LD and microdata),
   through the shared `resolveProducts`.
 - `unitCode` accepts `DAY` and `D`. Any other unit is treated as absent.

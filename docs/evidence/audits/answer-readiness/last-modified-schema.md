@@ -4,9 +4,9 @@ category: answer-readiness
 source_file: packages/core/src/audits/answer-readiness/last-modified-schema.ts
 slug: last-modified-schema
 evidence_grade: B
-disposition: "keep — fix required"
+disposition: "informative"
 reviewed: 2026-08-21
-recommended_tier: scored
+recommended_tier: informative
 consumers:
   - Google Search (documented consumer of datePublished/dateModified structured data)
   - ChatGPT / OAI-SearchBot (empirically strongest recency bias)
@@ -28,13 +28,15 @@ sources:
 
 # last-modified-schema (`10.10`)
 
-> generative-engine · source `last-modified-schema.ts` · review verdict **fix** · evidence grade **B** · disposition: **keep — fix required**
+> generative-engine · source `last-modified-schema.ts` · review verdict **fix** · evidence grade **B** · disposition: **informative**
 
 ## What it checks
 
-The v7 runner selects article-purpose pages for this check. A `general` declaration does not establish article purpose. Detection can use Open Graph article metadata or primary article prose without author, date, or Article schema fields. Schema-only evidence remains a hint. Detected matches remain informative; a precise `article` declaration uses the existing audit tier.
+Reports dateModified on sampled article structured data and compares it with datePublished when supplied. The publication and modification values can match on initial publication. A dateModified value is optional.
 
-AI engines use dateModified in JSON-LD to determine content freshness. Content that shows recent updates is prioritized over stale content.
+## How it scores
+
+The audit is informative. The dates-on-content audit covers the documented byline date mechanism. The correlation studies below do not demonstrate a separate effect of a dateModified field.
 
 ## Evidence
 

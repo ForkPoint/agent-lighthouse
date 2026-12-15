@@ -54,7 +54,7 @@ describe("ArticleSchemaAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
-  it("warns when the Article is partial (missing dateModified)", () => {
+  it("passes headline and author without dateModified", () => {
     const ctx = mockCheckContext([
       contentPage(
         ld({
@@ -67,9 +67,9 @@ describe("ArticleSchemaAudit", () => {
       ),
     ]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Warn);
-    // 0 complete + 1 partial: the page has an Article, but not all required props.
-    expect(result.message).toContain("0 complete");
+    expect(result.status).toBe(CheckStatus.Pass);
+    // 1 complete + 1 partial: the page has an Article, but not all required props.
+    expect(result.found).toContain("1 complete");
   });
 
   it("fails when an article page has no Article schema", () => {

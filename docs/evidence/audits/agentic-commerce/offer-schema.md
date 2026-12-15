@@ -27,6 +27,10 @@ sources:
 
 AI agents use Offer schema to answer pricing queries with exact numbers. Without price and priceCurrency in structured data, agents must scrape and guess pricing from page text, which often produces inaccurate or outdated results in AI-generated comparisons.
 
+## Limits
+
+The check applies to pages carrying Product markup or a standalone Offer. Pages with neither are excluded from coverage. Google merchant listings require a priced Offer on the product. Google product snippets can also use review or aggregate rating data.
+
 ## Evidence
 
 _No dedicated evidence signal was researched for this audit in the 2026-08-20 pass. Its tier assignment falls to the taxonomy design; unproven mechanisms default to informative per the [evidence policy](../../policy.md)._

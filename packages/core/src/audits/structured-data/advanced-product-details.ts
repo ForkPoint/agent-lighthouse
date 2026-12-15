@@ -70,7 +70,7 @@ export class ProductDetailsAudit extends Audit {
     );
 
     if (products.length === 0) {
-      return this.fail(
+      return this.notApplicable(
         "No Product schema found.",
         "Product schema with name, brand, category, and availability.",
         "None",

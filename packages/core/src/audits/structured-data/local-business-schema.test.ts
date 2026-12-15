@@ -51,10 +51,42 @@ describe("LocalBusinessSchemaAudit", () => {
     const ctx = mockCheckContext([page(locatorLink, ld(localBusiness))]);
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain(
-      "LocalBusiness/ProfessionalService schema found",
-    );
+    expect(result.message).toContain("LocalBusiness or subtype schema found");
   });
+
+  it.each(["Restaurant", "https://schema.org/DaySpa", "Store"])(
+    "accepts the documented LocalBusiness subtype %s",
+    (type) => {
+      const result = audit.audit(
+        mockCheckContext([
+          page(
+            locatorLink,
+            ld({
+              ...localBusiness,
+              "@type": type,
+              address: {
+                ...localBusiness.address,
+                "@type": "https://schema.org/PostalAddress",
+              },
+            }),
+          ),
+        ]),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    },
+  );
+
+  it.each(["https://example.com/Restaurant", "UnverifiedStore"])(
+    "rejects the unrelated type %s",
+    (type) => {
+      const result = audit.audit(
+        mockCheckContext([
+          page(locatorLink, ld({ ...localBusiness, "@type": type })),
+        ]),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+    },
+  );
 
   it("fails when physical signals exist but no LocalBusiness schema", () => {
     // A standalone PostalAddress block gives the address signal; the locator
@@ -72,9 +104,7 @@ describe("LocalBusinessSchemaAudit", () => {
     ]);
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain(
-      "no LocalBusiness or ProfessionalService schema",
-    );
+    expect(result.message).toContain("no LocalBusiness or subtype schema");
   });
 
   it("is not applicable when a PostalAddress exists but there is no locator link", () => {

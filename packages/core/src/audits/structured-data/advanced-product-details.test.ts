@@ -38,7 +38,7 @@ const productGroup = (offers: Record<string, unknown> = {}) => ({
 describe("ProductDetailsAudit", () => {
   const audit = new ProductDetailsAudit();
 
-  it("fails when no Product schema is present", () => {
+  it("is not applicable without Product schema", () => {
     const ctx = mockCheckContext([
       productPage(
         ld({
@@ -49,7 +49,7 @@ describe("ProductDetailsAudit", () => {
       ),
     ]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.message).toContain("No Product schema found");
   });
 

@@ -52,6 +52,7 @@ The audit runs only on the homepage, and reports `notApplicable` rather than a v
 - The social-proof detector needs a number. "Trusted by" alone matches nothing.
 - Review or AggregateRating JSON-LD found by `findReviewNodes` (imported from `review-signals`) removes social proof from both the tally and the bar. Adding correct markup never lowers the result, and markup alone stays `warn`.
 - The evidence factor ignores social and share hosts, and links with fewer than three characters of anchor text.
+- The detectors read visible text. Explicit citations require readable citation text or a readable quotation with a document reference.
 - The audit selects the page whose type is `homepage`, not `ctx.pages[0]`.
 - The language gate reads the declared `lang` only. A homepage with no `lang` is assessed with the English detectors.
 - arXiv 2606.17443 is not used as a detector. Its authority-language effect relied on fabricated claims.

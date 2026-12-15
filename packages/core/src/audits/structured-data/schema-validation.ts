@@ -62,7 +62,7 @@ export class SchemaValidationAudit extends Audit {
     // not be validated as blocks (their children are flattened out separately).
     const flat: Array<{ obj: Record<string, unknown>; pageUrl: string }> = [];
     for (const p of ctx.pages) {
-      for (const b of flattenJsonLd(p.structuredData ?? p.jsonLd)) {
+      for (const b of flattenJsonLd(p.jsonLd)) {
         const obj = b as Record<string, unknown>;
         if ("@graph" in obj) continue;
         // Pure node references (e.g. `{ "@id": "..." }`) are references, not entity blocks
@@ -95,22 +95,10 @@ export class SchemaValidationAudit extends Audit {
     }
 
     if (flat.length === 0) {
-      return this.fail(
+      return this.notApplicable(
         "No JSON-LD blocks to validate.",
-        "All JSON-LD blocks have @context and @type.",
-        "No JSON-LD blocks found.",
-        {
-          priority: CheckPriority.Critical,
-          description:
-            'AI agents parse @context and @type to determine the schema vocabulary and entity type. Without these properties, the JSON-LD block is meaningless to any machine reader. Ensure every JSON-LD block includes "@context": "https://schema.org" and a valid @type.',
-          code: `<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebPage",
-  "name": "Page Title"
-}
-</script>`,
-        },
+        "Readable JSON-LD entities with @context and @type.",
+        "No checkable entities",
       );
     }
 
