@@ -1,5 +1,18 @@
 # @forkpoint/agent-lighthouse-mcp
 
+## 11.1.0
+
+### Patch Changes
+
+- Updated dependencies [009534e]
+- Updated dependencies [0dba03c]
+- Updated dependencies [009534e]
+- Updated dependencies [009534e]
+- Updated dependencies [009534e]
+- Updated dependencies [009534e]
+  - @forkpoint/agent-lighthouse-core@11.1.0
+  - @forkpoint/agent-lighthouse-report@11.1.0
+
 ## 11.0.0
 
 ### Patch Changes
