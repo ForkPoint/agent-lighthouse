@@ -154,74 +154,6 @@ export function findReviewNodes(jsonLd: object[]): string[] {
   return [...new Set(found)];
 }
 
-/**
- * Quotations on a page, split by attribution. Absorbed from v1 10.14
- * `blockquote-usage`, which counted every `<blockquote>` including empty ones;
- * the GEO evidence it carried is about *attributed* quotations, so attribution
- * is what separates a testimonial from a decorative pull-quote here.
- */
-function countQuotations(p: PageContext): {
-  attributed: number;
-  unattributed: number;
-} {
-  const $ = p.$;
-  let attributed = 0;
-  let unattributed = 0;
-
-  /**
-   * A `cite` attribute is attribution only where it names a document.
-   *
-   * Relative references count — `cite="/press/review"` is a real citation — but
-   * a URL reference carries no unescaped whitespace, so `cite="see our press
-   * page"` is prose in a URL slot and names nobody. Resolving it against the
-   * page would otherwise turn any sentence into a valid URL.
-   */
-  const citesADocument = (value: string | undefined): boolean => {
-    const reference = value?.trim();
-    if (!reference || /\s/.test(reference)) return false;
-    try {
-      const { protocol } = new URL(reference, p.url);
-      return protocol === "http:" || protocol === "https:";
-    } catch {
-      return false;
-    }
-  };
-
-  /** An empty `<cite>` or `<footer>` names nobody. */
-  const namesSomeone = (
-    selector: string,
-    within: ReturnType<typeof $>,
-  ): boolean =>
-    within
-      .find(selector)
-      .toArray()
-      .some((el) => readerText($, el).trim() !== "");
-
-  $("blockquote").each((_, el) => {
-    if (hiddenFromReaders($, el)) return;
-    const quote = $(el);
-    // Attribution alone may be the only text in a placeholder quote.
-    const body = quote.clone();
-    body.find("cite, footer").remove();
-    if (!readerText($, body[0]!).trim()) return;
-
-    const figure = quote.parent().is("figure") ? quote.parent() : undefined;
-    const hasAttribution =
-      citesADocument(quote.attr("cite")) ||
-      namesSomeone("cite", quote) ||
-      namesSomeone("footer", quote) ||
-      (figure !== undefined && namesSomeone("figcaption", figure));
-
-    if (hasAttribution) {
-      attributed += 1;
-    } else {
-      unattributed += 1;
-    }
-  });
-
-  return { attributed, unattributed };
-}
-
 export class ReviewSignalsAudit extends Audit {
   static override meta: AuditMeta = {
     id: "answer-readiness/review-signals",
@@ -229,7 +161,7 @@ export class ReviewSignalsAudit extends Audit {
     title: "Review/testimonial signals",
     failureTitle: "Review/testimonial signals",
     description:
-      "Google parses schema.org Review/AggregateRating to render review rich results, and attributed quotations are the best-measured lever in the GEO literature. This audit passes on machine-readable social proof — review structured data, or quotations carried in <blockquote> with attribution — and warns when review UI is on the page but nothing machine-readable is behind it.",
+      "Checks sampled pages for substantive Review or AggregateRating JSON-LD and warns when a readable review widget or review count lacks structured review data. Google uses eligible review markup for review rich results.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.B,
@@ -244,9 +176,9 @@ export class ReviewSignalsAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "Machine-readable review data can support eligible review-rich results. Attributed quotations identify the source of a testimonial.",
-      fix: "Add Review or AggregateRating JSON-LD schema, and attribute testimonial quotes with <blockquote> plus <cite>, <footer> or a <figcaption> — an unattributed pull-quote is decoration, not social proof.",
-      code: '<blockquote cite="https://example.com/review">\n  <p>"Great product -- reduced our deployment time by 50%."</p>\n  <footer>- <cite>Jane Smith, CEO at Company</cite></footer>\n</blockquote>',
+        "Machine-readable review data can support eligible review rich results.",
+      fix: "For eligible pages, add Review or AggregateRating JSON-LD that describes the reviews or ratings shown on the page.",
+      code: '<script type="application/ld+json">\n{"@context":"https://schema.org","@type":"Product","name":"Example product","aggregateRating":{"@type":"AggregateRating","ratingValue":"4.5","reviewCount":"120"}}\n</script>',
       effort: FixEffort.Moderate,
       docsUrl: "https://schema.org/Review",
       tags: ["trust", "social-proof", "schema", "generative-engine"],
@@ -255,7 +187,7 @@ export class ReviewSignalsAudit extends Audit {
 
   audit(ctx: CheckContext): AuditResult {
     const expected =
-      "Review or rating structured data with values, or a quotation with attribution, when those signals exist on the sampled pages";
+      "Review or rating structured data with values when review signals exist on the sampled pages";
 
     if (ctx.pages.length === 0) {
       return this.notApplicable(
@@ -268,7 +200,7 @@ export class ReviewSignalsAudit extends Audit {
     // Machine-readable social proof: what an agent consumer can actually read.
     const strong: string[] = [];
     let strongUrl: string | undefined;
-    // Review UI with nothing machine-readable behind it, plus unattributed quotes.
+    // Review UI with nothing machine-readable behind it.
     const weak: string[] = [];
     let weakUrl: string | undefined;
 
@@ -280,18 +212,6 @@ export class ReviewSignalsAudit extends Audit {
       weak.push(label);
       weakUrl ??= url;
     };
-
-    // Reported, never scored: nothing in any source supports counting an
-    // unattributed quotation as a review signal.
-    let unattributed = 0;
-
-    for (const p of ctx.pages) {
-      const quotes = countQuotations(p);
-      if (quotes.attributed > 0) {
-        noteStrong(`${quotes.attributed} attributed quotation(s)`, p.url);
-      }
-      unattributed += quotes.unattributed;
-    }
 
     for (const p of ctx.pages) {
       const reviewNodes = findReviewNodes(p.jsonLd);
@@ -323,23 +243,18 @@ export class ReviewSignalsAudit extends Audit {
 
     if (strong.length > 0) {
       return this.pass(
-        `Machine-readable review/testimonial signals found: ${strong.join("; ")}.`,
+        `Machine-readable review or rating signals found: ${strong.join("; ")}.`,
         expected,
         strong.join("; "),
         strongUrl,
       );
     }
 
-    const pullQuotes =
-      unattributed > 0
-        ? `${unattributed} unattributed pull-quote(s)`
-        : undefined;
-
     if (weak.length > 0) {
       return this.warn(
         `Review UI found without review structured data: ${weak.join("; ")}.`,
         expected,
-        [...weak, pullQuotes].filter(Boolean).join("; "),
+        weak.join("; "),
         {
           priority: CheckPriority.Medium,
           description:
@@ -351,11 +266,9 @@ export class ReviewSignalsAudit extends Audit {
     }
 
     return this.notApplicable(
-      pullQuotes
-        ? "Unattributed quotations were found on the sampled pages. No review or rating was detected."
-        : "No review or testimonial signals were found on the sampled pages.",
+      "No review or rating signals were found on the sampled pages.",
       expected,
-      pullQuotes ? `${pullQuotes}, no attribution` : "Not found",
+      "Not found",
     );
   }
 }

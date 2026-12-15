@@ -76,6 +76,42 @@ describe("TrustSignalsAudit", () => {
     expect(result.status).toBe(CheckStatus.Warn);
   });
 
+  it("counts a readable attributed editorial quotation as evidence-backed claims", () => {
+    const page = homepage(
+      '<blockquote cite="/references/field-notes">Mulch helps retain soil moisture.</blockquote>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("evidence-backed claims");
+    expect(result.found).not.toContain("quantified social proof");
+  });
+
+  it.each([
+    '<blockquote cite="">An unsourced quotation.</blockquote>',
+    '<blockquote cite="see our press page">An unsourced quotation.</blockquote>',
+    '<blockquote cite="/references/field-notes"></blockquote>',
+    '<blockquote hidden cite="/references/field-notes">Hidden quotation.</blockquote>',
+    '<blockquote cite="/references/field-notes"><footer>Source</footer></blockquote>',
+    "<cite hidden>Hidden source</cite>",
+  ])("ignores an unreadable or unsourced citation: %s", (citation) => {
+    const result = audit.audit(mockCheckContext([homepage(citation)]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("None found");
+  });
+
+  it("ignores hidden numbers and hidden citation links", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        homepage(`<div hidden>
+        <p>Rated 4.8 out of 5 across 1,204 reviews.</p>
+        ${CITATIONS}
+      </div>`),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("None found");
+  });
+
   it("passes on quantified social proof plus evidence-backed claims", () => {
     const page = homepage(`<main>
         <p>Rated 4.8 out of 5 across 1,204 reviews.</p>

@@ -13,8 +13,9 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext, PageContext } from "#core/check-context";
+import { readerText } from "#core/dom-visibility";
+import { parseAmount, productRegion } from "#core/gatherers/commerce";
 
-import { fetchImageHead } from "#core/gatherers/media";
 import { fetchSampledPageResult } from "#core/gatherers/sampled-pages";
 import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
 import {
@@ -37,8 +38,6 @@ import {
 
 /** How many sitemap URLs to open looking for product pages. */
 const MAX_SAMPLE = 6;
-/** How many product images to HEAD; the rest are judged by extension alone. */
-const MAX_IMAGE_CHECKS = 2;
 
 const CAPS = { item_id: 100, brand: 70, description: 5_000 } as const;
 
@@ -63,9 +62,6 @@ const CONDITIONS = new Set([
   "https://schema.org/RefurbishedCondition",
   "https://schema.org/UsedCondition",
 ]);
-
-/** Image media types the OpenAI product feed spec lists. */
-const FEED_IMAGE_TYPES = new Set(["image/jpeg", "image/png"]);
 
 /** Currency-formatted numerals in the page copy. */
 const PRICE_PATTERN =
@@ -200,28 +196,16 @@ function unescapeHtml(value: string): string {
     .replace(/&(?:apos|#39);/gi, "'");
 }
 
-/** A number out of a formatted price, handling both decimal conventions. */
-function toNumber(raw: string): number | undefined {
-  let value = raw.replace(/\s/g, "");
-  const lastComma = value.lastIndexOf(",");
-  const lastDot = value.lastIndexOf(".");
-  if (lastComma > lastDot) {
-    value = value.replace(/\./g, "").replace(",", ".");
-  } else {
-    value = value.replace(/,/g, "");
-  }
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-/** Every currency-formatted number in the page copy, scripts excluded. */
+/** Currency-formatted numbers from readable copy around the product. */
 function renderedPrices($: CheerioAPI): number[] {
-  const body = $("body");
-  body.find("script, style, template, noscript").remove();
-  const copy = body.text();
+  const region = productRegion($);
+  const main = $("main").first();
+  const root = (region.is("html, body") && main.length > 0 ? main : region)[0];
+  if (!root) return [];
+  const copy = readerText($, root);
   const out: number[] = [];
   for (const match of copy.matchAll(PRICE_PATTERN)) {
-    const parsed = toNumber(match[1] ?? match[2] ?? "");
+    const parsed = parseAmount(match[1] ?? match[2] ?? "");
     if (parsed !== undefined) out.push(parsed);
   }
   return out;
@@ -304,12 +288,11 @@ interface Candidate {
 
 interface Assessment {
   defects: string[];
-  risks: string[];
   fields: Map<Field, boolean>;
 }
 
 const EXPECTED =
-  "every sampled product page carries the union of the Google Merchant Center and OpenAI product feed fields — identity, brand, plain-text description, JPEG or PNG image, price matching the page, ISO 4217 currency, availability and condition as schema.org URLs, seller, and a target country";
+  "Sampled product landing pages expose the audited product fields and use matching structured and visible prices when both can be read.";
 
 const SAMPLE = `{
   "@type": "Product",
@@ -337,11 +320,10 @@ export class AgentCommerceFeedParityAudit extends Audit {
   static override meta: AuditMeta = {
     id: "machine-discovery/agent-commerce-feed-parity",
     category: "machine-discovery",
-    title: "Product pages carry the fields an agent-commerce feed needs",
-    failureTitle:
-      "Product pages cannot supply the fields an agent-commerce feed needs",
+    title: "Product landing-page feed fields",
+    failureTitle: "Product landing-page feed field defects",
     description:
-      "Samples product pages from the sitemap and audits each against the union of OpenAI's Product Feed Spec and Google Merchant Center's required attributes, using the PDP's structured data as the auditable proxy for feed eligibility. Reports a per-field pass rate plus a separate agent-commerce gap for the fields Google's rich-result validator never asks for, and cross-checks the JSON-LD price against the price the page renders.",
+      "Checks selected page-side product fields against the Google Merchant Center and OpenAI feed specifications and compares structured and readable product prices when both are available.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -357,8 +339,8 @@ export class AgentCommerceFeedParityAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        'Google\'s automatic item updates repair feed/page discrepancies "using the structured data markup the crawlers find on your website", and state that where extractors cannot determine price, availability and condition, "your products will be subject to item-level disapprovals". Merchant Center separately requires that feed availability match the landing page and that price match the landing page and checkout. OpenAI\'s Product Feed Spec requires a strictly larger per-item set than Google\'s rich-result minimum: a stable item_id (<=100 chars), brand (<=70), seller_name, target_countries as ISO 3166-1 alpha-2, a plain-text description under 5000 characters, availability from a fixed enum, and price with an ISO 4217 currency. Falsifiable claim: a PDP missing brand, seller, itemCondition-as-URL, a stable SKU or a country signal passes every Google rich-result test yet cannot be reconciled by automatic item updates, so feed rejections are silent and unattributable. Second claim, sharper: where the JSON-LD price disagrees with the price the page renders, automatic item updates overwrite the feed with one value while an agent reading the page quotes the other.',
-      fix: "Publish the feed row on the page. Add brand.name, offers.seller.name, an itemCondition from the three schema.org condition URLs, and a country signal (offers.shippingDetails.shippingDestination.addressCountry is the most portable) — none of these are required for a Google rich result, and all of them are required for an agent-commerce feed. Write availability as the full https://schema.org/InStock URL, not the bare token. Keep the description plain text. Serve the primary image as JPEG or PNG. Where a page exposes sibling variants, add inProductGroupWithID or isVariantOf so the feed can group them. Above all, render the same number the JSON-LD publishes: one price, one currency, one page.",
+        "Google Merchant Center can use landing-page markup for automatic item updates. OpenAI and Google publish separate requirements for submitted feed rows.",
+      fix: "Correct the flagged product data on the landing page. Keep visible and structured prices consistent and verify eligibility and submitted feed fields in the relevant merchant platform.",
       code: SAMPLE,
       effort: FixEffort.Moderate,
       docsUrl:
@@ -387,9 +369,7 @@ export class AgentCommerceFeedParityAudit extends Audit {
       );
     }
 
-    let imageChecks = 0;
     const defects: string[] = [];
-    const risks: string[] = [];
     const tally = new Map<Field, { pass: number; total: number }>();
     const brokenPages = new Set<string>();
 
@@ -397,28 +377,6 @@ export class AgentCommerceFeedParityAudit extends Audit {
       const assessment = this.assess(candidate);
 
       // The media type is the authority; the extension is only a hint.
-      const image = imageUrl(candidate.product["image"]);
-      if (
-        image &&
-        /^https:\/\//i.test(image) &&
-        imageChecks < MAX_IMAGE_CHECKS
-      ) {
-        imageChecks += 1;
-        const head = await fetchImageHead(ctx, image);
-        if (head) {
-          const type = (head.headers["content-type"] ?? "")
-            .split(";")[0]!
-            .trim()
-            .toLowerCase();
-          if (head.status === 200 && type && !FEED_IMAGE_TYPES.has(type)) {
-            assessment.risks.push(
-              `${image} serves ${type}, which the OpenAI product feed spec does not list — it accepts JPEG and PNG`,
-            );
-            assessment.fields.set("image", false);
-          }
-        }
-      }
-
       for (const [field, ok] of assessment.fields) {
         const entry = tally.get(field) ?? { pass: 0, total: 0 };
         entry.total += 1;
@@ -427,8 +385,6 @@ export class AgentCommerceFeedParityAudit extends Audit {
       }
       for (const defect of assessment.defects)
         defects.push(`${candidate.url}: ${defect}`);
-      for (const risk of assessment.risks)
-        risks.push(`${candidate.url}: ${risk}`);
       if (assessment.defects.length > 0) brokenPages.add(candidate.url);
     }
 
@@ -446,30 +402,21 @@ export class AgentCommerceFeedParityAudit extends Audit {
 
     const overall = rate([...tally.keys()]);
     const gap = rate(AGENT_COMMERCE_ONLY);
-    const found = `${candidates.length} product page(s) sampled; field pass rate ${overall.pass}/${overall.total} (${Math.round(overall.share * 100)}%); agent-commerce gap ${gap.pass}/${gap.total} (${Math.round(gap.share * 100)}%); ${defects.length} defect(s), ${risks.length} feed risk(s)`;
+    const found = `${candidates.length} product page(s) sampled; field pass rate ${overall.pass}/${overall.total} (${Math.round(overall.share * 100)}%); agent-commerce gap ${gap.pass}/${gap.total} (${Math.round(gap.share * 100)}%); ${defects.length} defect(s)`;
 
     if (defects.length > 0) {
       const shown = defects.slice(0, 5).join("; ");
       const more = defects.length > 5 ? ` (${defects.length - 5} more)` : "";
       return this.fail(
-        `${brokenPages.size} of ${candidates.length} sampled product page(s) cannot supply a valid feed row: ${shown}${more}.`,
+        `${brokenPages.size} of ${candidates.length} sampled product page(s) had defects in the audited landing-page signals: ${shown}${more}.`,
         EXPECTED,
         found,
         CheckPriority.High,
       );
     }
 
-    if (risks.length > 0) {
-      return this.warn(
-        `${risks.slice(0, 3).join("; ")}.`,
-        EXPECTED,
-        found,
-        CheckPriority.Low,
-      );
-    }
-
     return this.pass(
-      `All ${candidates.length} sampled product page(s) carry every field the Google and OpenAI product feeds require, and the JSON-LD price matches the price the page renders.`,
+      `All ${candidates.length} sampled product page(s) passed the landing-page checks that could be evaluated.`,
       EXPECTED,
       found,
     );
@@ -511,7 +458,6 @@ export class AgentCommerceFeedParityAudit extends Audit {
 
   private assess({ url, $, product, ids }: Candidate): Assessment {
     const defects: string[] = [];
-    const risks: string[] = [];
     const fields = new Map<Field, boolean>();
     const mark = (field: Field, ok: boolean, defect?: string) => {
       fields.set(field, ok);
@@ -572,7 +518,7 @@ export class AgentCommerceFeedParityAudit extends Audit {
     const image = imageUrl(product["image"]);
     mark(
       "image",
-      Boolean(image) && /^https:\/\//i.test(image!),
+      image !== undefined && /^https:\/\//i.test(image) && URL.canParse(image),
       image ? `image ${image} is not an absolute HTTPS URL` : "no image",
     );
 
@@ -651,7 +597,7 @@ export class AgentCommerceFeedParityAudit extends Audit {
         mark(
           "price_parity",
           match,
-          `the JSON-LD price ${price} does not appear among the prices the page renders (${rendered.slice(0, 3).join(", ")}); automatic item updates will overwrite the feed with one value while an agent quotes the other`,
+          `the JSON-LD price ${price} does not match the readable product-region prices (${rendered.slice(0, 3).join(", ")})`,
         );
       }
 
@@ -701,6 +647,6 @@ export class AgentCommerceFeedParityAudit extends Audit {
       );
     }
 
-    return { defects, risks, fields };
+    return { defects, fields };
   }
 }

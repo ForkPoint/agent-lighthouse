@@ -74,7 +74,7 @@ function pageHtml(
   </main></body></html>`;
 }
 
-function run(html: string | undefined, imageType = "image/jpeg") {
+function run(html: string | undefined) {
   const audit = new AgentCommerceFeedParityAudit();
   const ctx = mockCheckContext([
     mockPageContext(
@@ -88,8 +88,6 @@ function run(html: string | undefined, imageType = "image/jpeg") {
     const path = new URL(o.url).pathname;
     if (path === "/sitemap.xml")
       return mockFetchResult(xml, 200, "application/xml");
-    if (o.method === HttpMethod.Head)
-      return mockFetchResult("", 200, imageType);
     if (o.url === URL_0 && html) return mockFetchResult(html, 200, "text/html");
     return mockFetchResult("", 404);
   };
@@ -102,7 +100,7 @@ function run(html: string | undefined, imageType = "image/jpeg") {
  */
 async function runSite(
   served: Record<string, string>,
-  opts: { scanned?: Record<string, string>; imageType?: string } = {},
+  opts: { scanned?: Record<string, string> } = {},
 ) {
   const audit = new AgentCommerceFeedParityAudit();
   const pages = [
@@ -125,7 +123,7 @@ async function runSite(
       return mockFetchResult(xml, 200, "application/xml");
     if (o.method === HttpMethod.Head) {
       heads.push(o.url);
-      return mockFetchResult("", 200, opts.imageType ?? "image/jpeg");
+      return mockFetchResult("", 200, "image/webp");
     }
     gets.push(o.url);
     const html = served[o.url];
@@ -151,9 +149,28 @@ describe("AgentCommerceFeedParityAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("passes a product page that satisfies both feed specs", async () => {
+  it("passes a product page that supplies the audited feed fields", async () => {
     const result = await run(pageHtml(product()));
     expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not compare hidden and footer prices when the product has no readable price", async () => {
+    const html = pageHtml(product(), {
+      visiblePrice: "<span hidden>$39.99</span>",
+    }).replace("</main>", "</main><footer>Gift cards from $50.00</footer>");
+    const result = await run(html);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).not.toContain("price matches");
+  });
+
+  it("does not let a footer price mask a mismatched product price", async () => {
+    const html = pageHtml(product(), { visiblePrice: "$39.99" }).replace(
+      "</main>",
+      "</main><footer>Gift cards from $29.99</footer>",
+    );
+    const result = await run(html);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("39.99");
   });
 
   // The single most common defect in the wild: the enum name without its URL.
@@ -236,15 +253,22 @@ describe("AgentCommerceFeedParityAudit", () => {
     expect(result.message).toContain("canonical");
   });
 
-  // WebP is valid on the page and a risk in the feed, which is a warning, not a
-  // rejection.
-  it("warns on a WebP-only image", async () => {
+  it("does not warn about a valid WebP image URL", async () => {
     const node = product();
     node["image"] = "https://example.com/img/ark-001.webp";
-    const result = await run(pageHtml(node), "image/webp");
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toContain("image/webp");
+    const { result, heads } = await runSite({ [URL_0]: pageHtml(node) });
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(heads).toEqual([]);
   });
+
+  it.each([undefined, "https://"])(
+    "rejects a missing or invalid image URL: %s",
+    async (image) => {
+      const result = await run(pageHtml({ ...product(), image }));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toMatch(/no image|not an absolute HTTPS URL/);
+    },
+  );
 
   it("reports the agent-commerce gap as its own sub-score", async () => {
     const result = await run(pageHtml(product()));
@@ -539,26 +563,6 @@ describe("AgentCommerceFeedParityAudit", () => {
     expect(result.message).toContain("is not the page canonical");
   });
 
-  it("raises no image risk when the HEAD answer is not 200", async () => {
-    const node = product();
-    node["image"] = "https://example.com/img/ark-001.webp";
-    const audit = new AgentCommerceFeedParityAudit();
-    const ctx = mockCheckContext([
-      mockPageContext("https://example.com/", "<html></html>"),
-    ]);
-    const xml = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${URL_0}</loc></url></urlset>`;
-    ctx.fetch = async (o: FetchOptions): Promise<FetchResult> => {
-      if (new URL(o.url).pathname === "/sitemap.xml")
-        return mockFetchResult(xml, 200, "application/xml");
-      if (o.method === HttpMethod.Head)
-        return mockFetchResult("", 403, "image/webp");
-      if (o.url === URL_0)
-        return mockFetchResult(pageHtml(node), 200, "text/html");
-      return mockFetchResult("", 404);
-    };
-    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
-  });
-
   // ── sampling ──
 
   it("treats og:type=product with no Product node as a PDP missing its data", async () => {
@@ -593,7 +597,7 @@ describe("AgentCommerceFeedParityAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("HEADs at most two product images per scan", async () => {
+  it("reads multiple product pages without probing product images", async () => {
     const served: Record<string, string> = {};
     for (let i = 0; i < 3; i += 1) {
       const url = `https://example.com/products/q-${i}`;
@@ -604,7 +608,7 @@ describe("AgentCommerceFeedParityAudit", () => {
       served[url] = pageHtml(node, { canonical: url });
     }
     const { result, heads } = await runSite(served);
-    expect(heads).toHaveLength(2);
+    expect(heads).toHaveLength(0);
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toContain("3 product page(s) sampled");
   });

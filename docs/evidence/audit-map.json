@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 161,
-      "informative": 53,
+      "scored": 160,
+      "informative": 54,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 131,
+    "registryMass": 130.4,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -2355,7 +2355,7 @@
       "category": "agentic-commerce",
       "slug": "landed-cost-and-returns",
       "title": "Landed-cost and returns machine readability",
-      "purpose": "Requires structured, agent-parsable shipping cost, handling and transit times, and a return window expressed as an integer — the exact inputs an agent needs to rank offers and the exact fields the ACP checkout session must compute.",
+      "purpose": "Checks the readability of optional shipping details and return policies published for a sampled product offer.",
       "features": [
         "acp",
         "commerce",
@@ -3402,7 +3402,7 @@
       "category": "answer-readiness",
       "slug": "review-signals",
       "title": "Review/testimonial signals",
-      "purpose": "Google parses schema.org Review/AggregateRating to render review rich results, and attributed quotations are the best-measured lever in the GEO literature. This audit passes on machine-readable social proof — review structured data, or quotations carried in <blockquote> with attribution — and warns when review UI is on the page but nothing machine-readable is behind it.",
+      "purpose": "Checks sampled pages for substantive Review or AggregateRating JSON-LD and warns when a readable review widget or review count lacks structured review data. Google uses eligible review markup for review rich results.",
       "features": [
         "generative-engine",
         "schema",
@@ -3815,7 +3815,7 @@
       "category": "content-extraction",
       "slug": "boilerplate-tax",
       "title": "Boilerplate tax across the crawl (unique tokens per fetch)",
-      "purpose": "Samples pages across the crawl, finds the five-word windows that appear on at least 80% of them, and reports how many of the tokens an agent pays for are distinct information rather than repeated chrome. Site-level rather than page-level: the cost of boilerplate is only visible across fetches.",
+      "purpose": "Estimates distinct extracted text as a share of fetched HTML tokens across sampled pages, using text windows found on at least 80% of the sample.",
       "features": [
         "content",
         "context-window",
@@ -3830,10 +3830,10 @@
       },
       "source": "packages/core/src/audits/content-extraction/boilerplate-tax.ts",
       "test": "packages/core/src/audits/content-extraction/boilerplate-tax.test.ts",
-      "tier": "scored",
-      "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "ternary",
+      "tier": "informative",
+      "evidenceGrade": "C",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/content-extraction/boilerplate-tax.md",
       "requires": [
         "origin-reachable",
@@ -4676,8 +4676,8 @@
       "id": "machine-discovery/agent-commerce-feed-parity",
       "category": "machine-discovery",
       "slug": "agent-commerce-feed-parity",
-      "title": "Product pages carry the fields an agent-commerce feed needs",
-      "purpose": "Samples product pages from the sitemap and audits each against the union of OpenAI's Product Feed Spec and Google Merchant Center's required attributes, using the PDP's structured data as the auditable proxy for feed eligibility. Reports a per-field pass rate plus a separate agent-commerce gap for the fields Google's rich-result validator never asks for, and cross-checks the JSON-LD price against the price the page renders.",
+      "title": "Product landing-page feed fields",
+      "purpose": "Checks selected page-side product fields against the Google Merchant Center and OpenAI feed specifications and compares structured and readable product prices when both are available.",
       "features": [
         "commerce",
         "product-feed",
@@ -7353,7 +7353,7 @@
       "category": "structured-data",
       "slug": "local-business-schema",
       "title": "LocalBusiness/ProfessionalService schema",
-      "purpose": "AI agents use LocalBusiness schema to answer location-based queries like \"find a [service] near me.\" Without it, your business is invisible to location-aware AI systems. Add address, telephone, and openingHours to help agents provide accurate local recommendations.",
+      "purpose": "Checks for LocalBusiness or a recognized Schema.org subtype when a structured address and store-locator link indicate a physical business location.",
       "features": [
         "json-ld",
         "local-business",

@@ -54,6 +54,7 @@ na   0   answer-readiness/faq-sections
 na   0   answer-readiness/meta-author
 na   0   answer-readiness/unique-data
 na   0   answer-readiness/unique-meta
+na   0   content-extraction/boilerplate-tax
 na   0   content-extraction/code-language
 na   0   content-extraction/json-ld-duplication-mass
 na   0   content-extraction/time-element
@@ -105,7 +106,6 @@ na   0.6 answer-readiness/section-split-risk-profile
 na   0.6 answer-readiness/site-wide-passage-uniqueness-ratio
 na   0.6 answer-readiness/table-markdown-round-trip-loss
 na   0.6 content-extraction/aside-element
-na   0.6 content-extraction/boilerplate-tax
 na   0.6 content-extraction/section-headings
 na   0.6 content-extraction/semantic-lists
 na   0.6 content-extraction/svg-bloat

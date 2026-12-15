@@ -1,4 +1,4 @@
-import { enumName, declaredTypes } from "#core/schema-fields";
+import { enumName, graphNodesByType } from "#core/schema-fields";
 import { firstObject, isObject } from "#core/json-utils";
 // Graduated from proposal 2026-08-22 (Plan 5, Task 17).
 // Evidence dossier: docs/evidence/audits/agentic-commerce/landed-cost-and-returns.md
@@ -11,7 +11,7 @@ import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext, PageContext } from "#core/check-context";
 import { flattenJsonLd } from "#core/parser";
-import { resolveProducts } from "#core/product-schema";
+import { resolveProducts, typesOf } from "#core/product-schema";
 import {
   AuditTier,
   CheckPriority,
@@ -28,6 +28,8 @@ const RETURN_CATEGORIES = new Set([
   "MerchantReturnNotPermitted",
   "MerchantReturnUnlimitedWindow",
 ]);
+
+const MERCHANT_TYPES = new Set(["Organization", "OnlineStore"]);
 
 function numberOf(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -64,14 +66,12 @@ interface ShippingLeg {
   doesNotShip?: boolean;
 }
 
-function assessShipping(offer: Record<string, unknown>): ShippingLeg {
-  const details = firstObject(offer["shippingDetails"]);
+function assessShipping(value: unknown): ShippingLeg {
+  const details = firstObject(value);
   if (!details) {
     return {
       ok: false,
-      problems: [
-        "the Offer carries no shippingDetails, so an agent has no shipping cost or delivery window to rank the offer on",
-      ],
+      problems: ["shippingDetails does not describe any shipping option"],
     };
   }
 
@@ -137,21 +137,19 @@ interface ReturnsLeg {
   feed?: string;
 }
 
-function assessReturns(
-  policy: Record<string, unknown> | undefined,
-): ReturnsLeg {
+function assessReturns(value: unknown): ReturnsLeg {
+  const policy = firstObject(value);
   if (!policy) {
     return {
       ok: false,
       linkOnly: false,
-      problems: [
-        "no hasMerchantReturnPolicy on the Offer or the Organization, so the return window is not machine-readable",
-      ],
+      problems: ["hasMerchantReturnPolicy does not describe a return policy"],
     };
   }
 
   const category = enumName(policy["returnPolicyCategory"]);
   const country = policy["applicableCountry"];
+  const countries = Array.isArray(country) ? country : [country];
   const hasLink =
     typeof policy["merchantReturnLink"] === "string" &&
     policy["merchantReturnLink"].trim();
@@ -172,9 +170,15 @@ function assessReturns(
       "returnPolicyCategory is missing or outside the three-value enum",
     );
   }
-  if (typeof country !== "string" || !/^[A-Za-z]{2}$/.test(country)) {
+  if (
+    countries.length === 0 ||
+    countries.length > 50 ||
+    countries.some(
+      (code) => typeof code !== "string" || !/^[A-Za-z]{2}$/.test(code),
+    )
+  ) {
     problems.push(
-      "applicableCountry is missing or is not an ISO 3166-1 alpha-2 code",
+      "applicableCountry must give between 1 and 50 ISO 3166-1 alpha-2 codes",
     );
   }
 
@@ -198,44 +202,62 @@ function assessReturns(
   };
 }
 
-/** The first Offer on a product page, plus the page it came from. */
-function findOffer(
+interface PublishedPolicies {
+  shippingDetails: unknown;
+  returnPolicy: unknown;
+  page: PageContext;
+}
+
+/** Skip sampled offers that declare neither artifact. */
+function findPublishedPolicies(
   ctx: CheckContext,
-): { offer: Record<string, unknown>; page: PageContext } | undefined {
+): PublishedPolicies | undefined {
+  const standardPolicy = findMerchantReturnPolicy(ctx);
   for (const page of ctx.pages) {
-    // JSON-LD, microdata and RDFa alike. The page's own products come first,
-    // so an Offer from a related-products block is not read as this page's.
+    // Product resolution prefers the page's own product to related products.
     const blocks = page.structuredData ?? page.jsonLd;
-    for (const product of resolveProducts(blocks)) {
-      const offer = firstObject(product["offers"]);
-      if (offer) return { offer, page };
-    }
-    for (const node of flattenJsonLd(blocks)) {
-      if (!isObject(node)) continue;
-      if (declaredTypes(node).includes("Offer")) return { offer: node, page };
-      const offer = firstObject(node["offers"]);
-      if (offer) return { offer, page };
+    const offers = resolveProducts(blocks).flatMap((product) => {
+      const value = product["offers"];
+      return (Array.isArray(value) ? value : [value]).filter(isObject);
+    });
+    const candidates =
+      offers.length > 0
+        ? offers
+        : graphNodesByType(blocks, [
+            "Offer",
+            "https://schema.org/Offer",
+            "http://schema.org/Offer",
+          ]);
+
+    for (const offer of candidates) {
+      const shippingDetails = offer["shippingDetails"];
+      const override = offer["hasMerchantReturnPolicy"];
+      const returnPolicy = override === undefined ? standardPolicy : override;
+      if (shippingDetails !== undefined || returnPolicy !== undefined)
+        return { shippingDetails, returnPolicy, page };
     }
   }
   return undefined;
 }
 
-/** A returns policy declared anywhere: on the Offer, or on the Organization. */
-function findReturnPolicy(ctx: CheckContext, offer: Record<string, unknown>) {
-  const own = firstObject(offer["hasMerchantReturnPolicy"]);
-  if (own) return own;
+/** Merchant policy declared on a sampled product page. */
+function findMerchantReturnPolicy(ctx: CheckContext): unknown {
   for (const page of ctx.pages) {
     for (const node of flattenJsonLd(page.structuredData ?? page.jsonLd)) {
-      if (!isObject(node)) continue;
-      const policy = firstObject(node["hasMerchantReturnPolicy"]);
-      if (policy) return policy;
+      if (
+        !isObject(node) ||
+        !typesOf(node).some((type) => MERCHANT_TYPES.has(type))
+      )
+        continue;
+      if (node["hasMerchantReturnPolicy"] !== undefined)
+        return node["hasMerchantReturnPolicy"];
     }
   }
   return undefined;
 }
 
 const EXPECTED =
-  "Every product offer carries shippingDetails with a numeric shippingRate, a destination country and handlingTime plus transitTime nested under deliveryTime, and a return policy with applicableCountry, returnPolicyCategory and — for a finite window — merchantReturnDays";
+  "Published shipping details and return policies have readable values for their applicable fields.";
 
 const SAMPLE = `{
   "@type": "Offer",
@@ -264,7 +286,7 @@ export class LandedCostAndReturnsAudit extends Audit {
     title: "Landed-cost and returns machine readability",
     failureTitle: "Landed-cost and returns machine readability",
     description:
-      "Requires structured, agent-parsable shipping cost, handling and transit times, and a return window expressed as an integer — the exact inputs an agent needs to rank offers and the exact fields the ACP checkout session must compute.",
+      "Checks the readability of optional shipping details and return policies published for a sampled product offer.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -280,8 +302,8 @@ export class LandedCostAndReturnsAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "Falsifiable claim: ACP makes `fulfillment_options` and `totals` REQUIRED on every CheckoutSession, and the seller — not the agent — is responsible for 'calculating all amounts (item prices, discounts, taxes, shipping)'; totals must break down into typed entries including `fulfillment` and `tax` before status can reach `ready_for_payment`. Upstream of that, the OpenAI feed `shipping` field is a rigid positional string country:region:service_class:price:handling_days:transit_days, and the returns fields are accepts_returns, return_deadline_in_days (positive integer) and return_policy URL. Agents rank competing offers on landed cost and delivery date, both of which are numbers. A merchant that publishes shipping and returns only as prose on a /shipping page supplies no number, so it either loses the comparison or forces a headless-browser fallback. Disproof condition: agents consistently ranking offers correctly from prose-only shipping pages.",
-      fix: "Add OfferShippingDetails to every offer: shippingRate as a MonetaryAmount with a numeric value and a currency, shippingDestination.addressCountry, and handlingTime plus transitTime as QuantitativeValue nested under deliveryTime — not directly on OfferShippingDetails, which is the common mistake. Add hasMerchantReturnPolicy with applicableCountry and returnPolicyCategory, and for a finite window a positive integer merchantReturnDays. Where you genuinely do not ship, say so with doesNotShip: true; an explicit answer is an answer. A merchantReturnLink alone is not enough: an agent cannot compare a URL.",
+        "Shipping and return policy markup can give Google Search information about delivery and returns on eligible merchant listings.",
+      fix: "For shipping details, give the cost, destination and delivery times, or state doesNotShip when shipping is unavailable. Publish the standard return policy on the Organization and offer-specific exceptions on the Offer. Include the applicable countries and policy category, plus merchantReturnDays for a finite window.",
       code: SAMPLE,
       effort: FixEffort.Moderate,
       docsUrl:
@@ -299,34 +321,51 @@ export class LandedCostAndReturnsAudit extends Audit {
   }
 
   audit(ctx: CheckContext): AuditResult {
-    const found = findOffer(ctx);
+    const found = findPublishedPolicies(ctx);
     if (!found) {
       return this.notApplicable(
-        "No product page with an Offer was scanned, so there is no landed cost or return window to read.",
+        "No sampled product offer has published shipping details or return policy markup.",
         EXPECTED,
-        "No product Offer on the scanned pages",
+        "Neither artifact found",
       );
     }
 
-    const shipping = assessShipping(found.offer);
-    const returns = assessReturns(findReturnPolicy(ctx, found.offer));
+    const { shippingDetails, returnPolicy } = found;
+    const shipping =
+      shippingDetails === undefined
+        ? undefined
+        : assessShipping(shippingDetails);
+    const returns =
+      returnPolicy === undefined ? undefined : assessReturns(returnPolicy);
 
     const feedParts = [
-      shipping.feed ? `shipping=${shipping.feed}` : undefined,
-      shipping.doesNotShip ? "shipping=doesNotShip" : undefined,
-      returns.feed,
+      shipping?.feed ? `shipping=${shipping.feed}` : undefined,
+      shipping?.doesNotShip ? "shipping=doesNotShip" : undefined,
+      returns?.feed,
     ].filter(Boolean);
-    const foundText = `shipping leg ${shipping.ok ? "complete" : "incomplete"}; returns leg ${
-      returns.ok ? "complete" : returns.linkOnly ? "link only" : "incomplete"
+    const shippingStatus = shipping
+      ? shipping.ok
+        ? "complete"
+        : "incomplete"
+      : "absent";
+    const returnStatus = returns
+      ? returns.ok
+        ? "complete"
+        : returns.linkOnly
+          ? "link only"
+          : "incomplete"
+      : "absent";
+    const foundText = `shipping leg ${shippingStatus}; returns leg ${
+      returnStatus
     }${feedParts.length ? `; feed: ${feedParts.join(" ")}` : ""}`;
 
     const problems = [
-      ...shipping.problems,
-      ...(returns.linkOnly ? [] : returns.problems),
+      ...(shipping?.problems ?? []),
+      ...(returns?.linkOnly ? [] : (returns?.problems ?? [])),
     ];
     if (problems.length > 0) {
       return this.fail(
-        `The offer cannot be ranked on landed cost: ${problems.join("; ")}.`,
+        `The published shipping or return policy markup has incomplete values: ${problems.join("; ")}.`,
         EXPECTED,
         foundText,
         this.recommendation(),
@@ -334,9 +373,9 @@ export class LandedCostAndReturnsAudit extends Audit {
       );
     }
 
-    if (returns.linkOnly) {
+    if (returns?.linkOnly) {
       return this.warn(
-        `The shipping leg is machine-readable, but ${returns.problems.join("; ")}.`,
+        `The return policy is link-only: ${returns.problems.join("; ")}.`,
         EXPECTED,
         foundText,
         this.recommendation(),
@@ -345,7 +384,7 @@ export class LandedCostAndReturnsAudit extends Audit {
     }
 
     return this.pass(
-      "Shipping cost, handling and transit times and the return window are all machine-readable numbers.",
+      "The published shipping or return policy markup has machine-readable values.",
       EXPECTED,
       foundText,
       found.page.url,

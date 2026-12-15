@@ -21,7 +21,7 @@ sources:
 
 ## What it checks
 
-Audits sampled product pages against the union of OpenAI's Product Feed Spec required fields and Google Merchant Center's required attributes. The PDP's JSON-LD is the auditable proxy for feed eligibility. The union includes the fields that Google's rich-result validator does not require, and that therefore no SEO tool checks.
+Checks selected product details on sampled landing pages against field requirements in OpenAI's Product Feed Spec and Google Merchant Center. The audit also compares the structured price with readable price text in the product region when both are available.
 
 ## Claimed mechanism (falsifiable)
 
@@ -47,6 +47,10 @@ Google's automatic item updates repairs feed and page discrepancies 'using the s
   - Google repairs feed/landing-page discrepancies 'using the structured data markup the crawlers find on your website'. Required markup: price + priceCurrency (or priceSpecification), availability with valid ItemAvailability values, itemCondition mapped to NewCondition/RefurbishedCondition/UsedCondition. When markup is missing, ML 'advanced data extractors' run instead, and 'if the extractors are unable to determine price availability, or condition information, your products will be subject to item-level disapprovals.' This makes PDP structured data an auditable proxy for feed eligibility.
 
 ## Limits
+
+A landing page supplies only some inputs to a feed. This audit does not read submitted feed rows or verify acceptance. If no comparable price is visible in the product region, the price comparison is skipped.
+
+The audit checks the image URL. The current OpenAI Product Feed Spec gives JPEG and PNG as examples of a direct image URL. It does not specify those formats as an exclusive allowlist. https://developers.openai.com/commerce/specs/feed/ (verified 2026-12-15)
 
 A sampled sitemap page with no HTTP response, because the request was not sent, timed out or failed in transport, is not read. When no product page is found among the read pages and some sample pages were not read, the audit says so and names the causes, instead of stating that the sample holds no product page.
 
@@ -75,11 +79,8 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - **`ISO_4217` is a bundled set of active codes**, not a `/^[A-Z]{3}$/` regex.
 - **Currency parsing handles both decimal conventions.** `1.234,56` and
   `1,234.56` both read as 1234.56.
-- **Price parity reads the whole rendered body**, with `script`, `style`,
-  `template` and `noscript` removed. That keeps the JSON-LD price out of the
-  comparison set.
-- **Image media type.** At most 2 images per scan get a HEAD request. The rest
-  are judged by extension. A type outside JPEG/PNG is a risk, not a defect.
+- **Price parity reads the product region.** Hidden text and other page regions do not supply a price to compare.
+- **Image URL.** The audit checks for an absolute HTTPS image URL and issues no image probes.
 - **Sibling variants** are a `hasVariant` array with more than one entry, or a
   variant-named `<select>` with more than one `<option>`.
 - **JSON-LD shapes.** Image reads a string, an array, or an `ImageObject`'s

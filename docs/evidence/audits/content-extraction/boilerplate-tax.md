@@ -3,10 +3,10 @@ audit: content-extraction/boilerplate-tax
 category: content-extraction
 source_file: packages/core/src/audits/content-extraction/boilerplate-tax.ts
 slug: boilerplate-tax
-evidence_grade: B
-tier: scored
-disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+evidence_grade: C
+tier: informative
+disposition: "informative on 2026-12-15"
+reviewed: 2026-12-15
 graduated: 2026-08-23
 sources:
   - vercel-rise-of-ai-crawler
@@ -20,11 +20,11 @@ sources:
 
 # Boilerplate tax across the crawl (unique tokens per fetch)
 
-> Shipped in v2. Evidence grade **B** · scored tier · partial overlap · implementation: `multi-page`
+> Evidence grade **C** · informative tier · implementation: `multi-page`
 
 ## What it checks
 
-Site-level rather than page-level. Sample 10-30 URLs across templates. Identify shingles present on 80% or more of the sampled pages — the repeated chrome. Report boilerplate token share, unique tokens per fetch, and the total tokens an agent must spend to acquire the site's distinct information. Fail if unique content is < 20% of tokens fetched, or if median unique tokens per page < 300 (thin pages that force many fetches for little yield). Emit a cost line in tokens and, optionally, dollars at a user-supplied per-million rate.
+Identifies repeated text windows across sampled pages and estimates the share of raw page tokens occupied by distinct extracted text. Reports median distinct tokens per page alongside the share.
 
 ## Claimed mechanism (falsifiable)
 
@@ -45,20 +45,20 @@ An agent answering a question rarely fetches one page; it fetches several and pa
 - **[OpenAI Bots / Crawler documentation](https://developers.openai.com/api/docs/bots)** — OpenAI (vendor-doc, URL verified 2026-08-20)
   - Four distinct user agents, with separate robots.txt tokens and separate published IP-range files. OAI-SearchBot surfaces sites in ChatGPT search — https://openai.com/searchbot.json. OAI-AdsBot validates ad landing pages — https://openai.com/adsbot.json. GPTBot handles model training — https://openai.com/gptbot.json, ChatGPT-User (user-initiated actions: web visits and GPT Actions — https://openai.com/chatgpt-user.json). ChatGPT-User is the agent that fetches on a shopper's behalf. Crucially these are separately controllable: blocking GPTBot does not block OAI-SearchBot or ChatGPT-User, and vice versa.
 
-## Example failure
+## Example finding
 
-A documentation site renders a 4,100-token sidebar containing every page in the tree into all 600 pages. Delivered 5,200 tokens per page, unique 1,100 — 79% boilerplate. An agent reading eight pages spends 41,600 tokens to obtain 8,800 tokens of documentation, and the repeated sidebar dominates the context it reasons over.
+A documentation page sends 5,200 HTML tokens. The audit estimates that 1,100 tokens are distinct extracted text, a 21% share.
 
-## Scoring
+## How it scores
 
-Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+**Grade C, informative.** The sources document crawler fetch patterns, extractor performance and token counting. They do not establish that a specific distinct-token share or token count predicts an outcome for a named consumer. The measurement carries zero score weight.
 
 ## Implementation deviations
 
 - The sample is the scan's existing crawl. The audit fetches nothing.
 - Stratification is by URL path depth, capped at 5 pages per depth. The proposal asked for template detection. Depth is a cheap, stable stand-in that keeps one large template from defining boilerplate for the whole site.
 - Per-page unique tokens are the extracted-content tokens scaled by the share of five-word windows that are not site-wide boilerplate. Counting tokens per shingle would double-count overlapping words.
-- The 35% warn band is this implementation's. The fail thresholds (20% distinct, or a median below 300 distinct tokens) are the proposal's.
+- Removed the proposal's 20% and 300-token fail cutoffs and the implementation's 35% warn cutoff. The distinct share and median remain descriptive measurements.
 - Fewer than 3 pages with extractable content returns `notApplicable`.
 
 ## Deferred

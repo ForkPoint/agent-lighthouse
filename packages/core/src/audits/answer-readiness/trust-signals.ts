@@ -2,6 +2,8 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext, PageContext } from "#core/check-context";
+import { hiddenFromReaders, readerText } from "#core/dom-visibility";
+import type { AnyNode } from "domhandler";
 import { findReviewNodes } from "./review-signals";
 import {
   AuditTier,
@@ -52,11 +54,28 @@ function isNonEnglish(page: PageContext): boolean {
   return lang !== "" && !lang.startsWith("en");
 }
 
-/** Page text with script/style noise stripped, collapsed to single spaces. */
+/** Readable page text, collapsed to single spaces. */
 function readableText(page: PageContext): string {
-  const body = page.$("body").clone();
-  body.find("script, style, noscript, template").remove();
-  return body.text().replace(/\s+/g, " ").trim();
+  const body = page.$("body")[0];
+  return body ? readerText(page.$, body).replace(/\s+/g, " ").trim() : "";
+}
+
+function readableQuotation(page: PageContext, el: AnyNode): boolean {
+  const { $ } = page;
+  if (hiddenFromReaders($, el)) return false;
+  const body = $(el).clone();
+  body.find("cite, footer").remove();
+  return readerText($, body[0]!).trim() !== "";
+}
+
+function isDocumentReference(reference: string, pageUrl: string): boolean {
+  if (!reference || /\s/.test(reference)) return false;
+  try {
+    const { protocol } = new URL(reference, pageUrl);
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -81,11 +100,10 @@ function evidenceBackedClaims(page: PageContext): string[] {
 
   const citations = new Set<string>();
   $("a[href]").each((_, el) => {
-    const node = $(el);
-    const href = node.attr("href");
+    const href = $(el).attr("href");
     if (!href) return;
     // Icon-only links are chrome; a citation carries readable anchor text.
-    if (node.text().trim().length < 3) return;
+    if (readerText($, el).trim().length < 3) return;
     let url: URL;
     try {
       url = new URL(href, page.url);
@@ -104,10 +122,17 @@ function evidenceBackedClaims(page: PageContext): string[] {
     );
   }
 
-  const cites = $("cite").filter(
-    (_, el) => $(el).text().trim().length > 0,
-  ).length;
-  const citedQuotes = $("blockquote[cite]").length;
+  const cites = $("cite").filter((_, el) => {
+    if (readerText($, el).trim() === "") return false;
+    const quote = $(el).closest("blockquote")[0];
+    return !quote || readableQuotation(page, quote);
+  }).length;
+  const citedQuotes = $("blockquote[cite]").filter((_, el) => {
+    const reference = ($(el).attr("cite") ?? "").trim();
+    return (
+      isDocumentReference(reference, page.url) && readableQuotation(page, el)
+    );
+  }).length;
   if (cites + citedQuotes > 0)
     found.push(`${cites + citedQuotes} attributed source element(s)`);
 

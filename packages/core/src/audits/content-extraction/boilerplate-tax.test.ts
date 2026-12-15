@@ -3,7 +3,12 @@ import { BoilerplateTaxAudit } from "./boilerplate-tax";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { CheckContext } from "#core/check-context";
-import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import {
+  AuditTier,
+  CheckStatus,
+  EvidenceGrade,
+  ScoreDisplayMode,
+} from "#core/types";
 
 /** Distinct prose, seeded so two pages never share a five-word window. */
 const body = (seed: string, n = 60) =>
@@ -48,7 +53,7 @@ describe("BoilerplateTaxAudit", () => {
     expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("fails when every page repeats the same chrome around a thin body", async () => {
+  it("reports a low distinct-token share without a failure", async () => {
     const ctx = site([
       { url: "https://example.com/a", content: body("alpha", 2) },
       { url: "https://example.com/b", content: body("bravo", 2) },
@@ -57,7 +62,8 @@ describe("BoilerplateTaxAudit", () => {
       { url: "https://example.com/e", content: body("echo", 2) },
     ]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["uniqueShare"]).toBeLessThan(0.35);
     expect(result.found).toContain("distinct");
   });
 
@@ -68,6 +74,32 @@ describe("BoilerplateTaxAudit", () => {
       { url: "https://example.com/c", content: body("charlie"), chrome: false },
     ]);
     const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("passes concise pages whose distinct text dominates their payload", () => {
+    const result = audit.audit(
+      site([
+        {
+          url: "https://example.com/a",
+          content: body("alpha", 8),
+          chrome: false,
+        },
+        {
+          url: "https://example.com/b",
+          content: body("bravo", 8),
+          chrome: false,
+        },
+        {
+          url: "https://example.com/c",
+          content: body("charlie", 8),
+          chrome: false,
+        },
+      ]),
+    );
+    expect(result.details?.["boilerplateShingles"]).toBe(0);
+    expect(result.details?.["medianUniqueTokens"]).toBeLessThan(300);
+    expect(result.details?.["uniqueShare"]).toBeGreaterThan(0.35);
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
@@ -123,7 +155,7 @@ describe("BoilerplateTaxAudit", () => {
     expect(Number(audit.audit(at60).details?.["boilerplateShingles"])).toBe(0);
   });
 
-  it("states the cost in the dossier terms: tokens paid for tokens received", async () => {
+  it("reports measured HTML tokens and estimated distinct extracted tokens", async () => {
     const ctx = site([
       { url: "https://example.com/a", content: body("alpha") },
       { url: "https://example.com/b", content: body("bravo") },
@@ -131,7 +163,7 @@ describe("BoilerplateTaxAudit", () => {
     ]);
     const result = audit.audit(ctx);
     expect(result.found).toMatch(
-      /reading 3 pages .* pays \d+ tokens to receive \d+ tokens/,
+      /3 sampled pages delivered \d+ HTML tokens and an estimated \d+ distinct extracted tokens/,
     );
   });
 
@@ -157,10 +189,11 @@ describe("BoilerplateTaxAudit", () => {
     expect(analyzed).toContain("https://example.com/kettle");
   });
 
-  it("registers as a scored grade-B audit", () => {
+  it("registers as an informative grade-C audit with zero weight", () => {
     const { meta } = BoilerplateTaxAudit;
-    expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
-    expect(meta.tier).toBe(AuditTier.Scored);
-    expect(meta.weight).toBeCloseTo(0.6);
+    expect(meta.evidenceGrade).toBe(EvidenceGrade.C);
+    expect(meta.tier).toBe(AuditTier.Informative);
+    expect(meta.weight).toBe(0);
+    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
   });
 });
