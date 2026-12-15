@@ -1,5 +1,22 @@
 # @forkpoint/agent-lighthouse-core
 
+## 12.0.0
+
+### Major Changes
+
+- 5bcff8a: Boilerplate tax across the crawl changes from grade B scored to grade C informative with zero weight. Reports retain the audit ID and the distinct-token and repetition measurements.
+- 5bcff8a: Checkout-eligible offer field mapping is now titled Product page offer field mapping and has zero scoring weight. It reports observed Product fields and leaves submitted feed rows, seller and market settings, and checkout eligibility unverified.
+- 5bcff8a: The Product pages carry the fields an agent-commerce feed needs audit is now titled Product landing-page feed fields. It is grade C and informative with zero weight. Reports identify observed page-field issues, disclose unread sample URLs and unavailable price comparisons, and mark submitted feed data, targeting and eligibility as unverified. Price comparisons use readable product-region text in the structured price's currency.
+- 5bcff8a: Dates on article pages now accepts either a publication date or a modification date. It checks calendar validity and looks for publication or update labels on visible dates. A plausible byline date without an identifiable purpose is unscored. Publication date visible and Last modified date in schema report distinct date evidence with zero scoring weight. Article schema checks the recommended headline and author fields independently of dates.
+
+### Patch Changes
+
+- 5bcff8a: Review signals now score structured reviews and ratings. An editorial quotation can still support the trust audit's citation factor, and it no longer hides a review-widget warning. Trust signals now ignore empty citations and hidden evidence.
+- 5bcff8a: Landed-cost and returns now checks published shipping or return policy markup on sampled product offers. It skips offers with neither artifact, accepts return country arrays, and uses the sampled merchant's standard policy when an offer has no override.
+- 5bcff8a: The local business audit recognizes Schema.org subtypes such as Restaurant, DaySpa and Store. Guidance now describes the documented Google Search and Maps use of the markup.
+- 5bcff8a: The Pages are covered by a discovery index audit is now titled Scanned pages are listed in the sitemap. Its score uses XML sitemap entries, including child sitemaps. URL matching preserves nondefault ports and query parameters that can identify distinct pages. Coverage is not applicable when no entries are available to measure.
+- 5bcff8a: JSON-LD present is now titled Structured data present. It accepts Microdata and RDFa alongside JSON-LD, and leaves malformed scripts to Schema validation. Schema validation skips pages with no JSON-LD to check and still diagnoses malformed scripts. Product identifiers and Advanced product details skip absent Product markup. Offer schema skips pages with neither Product nor Offer markup. Product transactional certainty skips products with no declared Offer. Optional product identifiers only receive a finding when declared without a usable value. The report preserves other usable identifiers alongside the finding.
+
 ## 11.1.0
 
 ### Minor Changes

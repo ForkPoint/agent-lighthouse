@@ -1,5 +1,22 @@
 # @forkpoint/agent-lighthouse
 
+## 12.0.0
+
+### Patch Changes
+
+- Updated dependencies [5bcff8a]
+- Updated dependencies [5bcff8a]
+- Updated dependencies [5bcff8a]
+- Updated dependencies [5bcff8a]
+- Updated dependencies [5bcff8a]
+- Updated dependencies [5bcff8a]
+- Updated dependencies [5bcff8a]
+- Updated dependencies [5bcff8a]
+- Updated dependencies [5bcff8a]
+  - @forkpoint/agent-lighthouse-core@12.0.0
+  - @forkpoint/agent-lighthouse-report@12.0.0
+  - @forkpoint/agent-lighthouse-server@12.0.0
+
 ## 11.1.0
 
 ### Patch Changes
