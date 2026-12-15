@@ -4,6 +4,7 @@ import { generateScanSummary } from "./summary";
 import {
   CheckPriority,
   CheckStatus,
+  EvidenceKey,
   ScoreDisplayMode,
   ScoreTier,
 } from "./types";
@@ -52,6 +53,39 @@ describe("generateScanSummary", () => {
       "Scan Report for example.com: not scored — this scan obtained too little evidence to judge the site.",
     );
     expect(summary).not.toContain("null%");
+  });
+
+  it("keeps the refusal reason and distinguishes missing vitals from a measured zero", () => {
+    const summary = generateScanSummary({
+      domain: "example.com",
+      overallScore: null,
+      scoreTier: null,
+      scanValidity: {
+        judgeable: false,
+        evidence: {
+          [EvidenceKey.OriginReachable]: true,
+          [EvidenceKey.UnblockedFetches]: false,
+          [EvidenceKey.RenderedBody]: false,
+          [EvidenceKey.SampleAdequate]: false,
+        },
+        reasons: {},
+        unscoredReason: "The homepage answered HTTP 403.",
+      },
+      categories: [
+        makeCategory({
+          id: "access-crawl-control",
+          checks: [
+            {
+              ...makeCheck(CheckStatus.Fail),
+              category: "access-crawl-control",
+            },
+          ],
+        }),
+      ],
+    });
+    expect(summary).toContain("The homepage answered HTTP 403.");
+    expect(summary).toContain("Commerce not assessed");
+    expect(summary).toContain("AI Bot Accessibility 0% (sample only)");
   });
 
   it("never names an unassessed category as the weakest", () => {
@@ -137,7 +171,7 @@ describe("generateScanSummary", () => {
 
     expect(summary).toContain("Scan Report for empty.com: not scored");
     expect(summary).toContain(
-      "Commerce 0%, Content 0%, AI Bot Accessibility 0%, Technical Readiness 0%.",
+      "Commerce not assessed, Content not assessed, AI Bot Accessibility not assessed, Technical Readiness not assessed.",
     );
     expect(summary).toContain("0 of 0 checks passed.");
     expect(summary).toContain("0 critical, 0 high priority findings.");

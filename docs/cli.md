@@ -132,9 +132,10 @@ agent-lighthouse https://example.com --min-score 80 \
 
 - Reports are written before assertions run, so they survive a failure.
 - A scan with no score fails `--min-score`.
-- A category id matches the id first, then the display name, case-insensitively.
+- A category ID takes precedence over a unique display-name substring. Matching is case-insensitive. Unknown or ambiguous names fail before the scan.
 - A threshold naming a category that did not run is ignored.
 - A category that ran but reached no scored verdict fails as "not assessed".
+- An audit exception blocks a positive overall threshold if the check could have contributed to the score. It also blocks a positive threshold for that category. Other category thresholds still use their own results.
 - A threshold of `0` never fails.
 - Config `assertCategories` merges with the flags; a flag wins for the same category.
 
@@ -244,23 +245,27 @@ When the target has no readable text and a same-origin `<meta http-equiv="refres
 | `0`  | The scan completed and every assertion passed, or help was printed.                                                                                                       |
 | `1`  | No URL; invalid URL; unknown category, page type or log level; invalid `--timeout` or threshold; an assertion failed; or a fatal error such as a missing `--config` file. |
 
-An assertion failure and a crash both exit 1. To tell them apart, check for `reports/agent-lighthouse-report.json`: it exists after an assertion failure, not after a crash.
+An assertion failure and a crash both exit 1. Assertion failures print an assertion diagnostic after saving the requested reports. Use a fresh output directory for each CI scan so any files there belong to that attempt. A fatal error during output may leave an incomplete set of files.
 
 ## In CI
 
 ```yaml
 - name: Audit agent readiness
+  id: audit
   run: |
+    report_directory="$(mktemp -d "$RUNNER_TEMP/agent-lighthouse.XXXXXXXX")"
+    printf 'report-directory=%s\n' "$report_directory" >> "$GITHUB_OUTPUT"
     npx @forkpoint/agent-lighthouse https://staging.example.com \
-      --output terminal,html,json,md --min-score 80 \
+      --output terminal,html,json,md --output-dir "$report_directory" --min-score 80 \
       --assert-category structured-data:90
 
 - name: Upload report
-  if: always() # keep the report when an assertion fails
+  if: ${{ !cancelled() && steps.audit.outputs.report-directory != '' }}
   uses: actions/upload-artifact@v4
   with:
     name: agent-lighthouse-report
-    path: ./reports/
+    path: ${{ steps.audit.outputs.report-directory }}
+    if-no-files-found: ignore
 ```
 
 The ready-made action is in [github-action.md](./github-action.md). [badge.md](./badge.md) turns a score into a README badge.

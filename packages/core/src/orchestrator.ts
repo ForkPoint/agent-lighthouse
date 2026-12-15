@@ -74,6 +74,7 @@ import { runA11yForHtml } from "./audits/operability-safety/runner";
 import { A11Y_RULES } from "./audits/operability-safety";
 import { extractProductFieldVerification } from "./product-fields";
 import { generateScanSummary } from "./summary";
+import { measureReadinessVitals } from "./readiness-vitals";
 import { sitemapSiteRoot } from "./gatherers/sitemap";
 import {
   isInformative,
@@ -568,12 +569,9 @@ async function scanWithinBudget(
       continue;
     }
     const key = resolved.replace(/\/$/, "");
-    if (key === targetKey) {
-      overrideTypeByKey.set(key, ov.pageType);
-      continue;
-    }
     if (overrideTypeByKey.has(key)) continue;
     overrideTypeByKey.set(key, ov.pageType);
+    if (key === targetKey) continue;
     overrideUrls.push(resolved);
   }
 
@@ -1181,11 +1179,14 @@ async function scanWithinBudget(
     .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))
     .slice(0, 10);
 
-  // Informative checks carry no meaningful score, so they must not drag the
-  // readiness averages (and therefore readinessScore) around.
-  const readinessVitals = calculateReadinessVitals(
-    allChecks.filter((c) => !isInformative(c)),
-  );
+  const measuredVitals = measureReadinessVitals(allChecks);
+  // Keep the numeric fields used by existing report consumers.
+  const readinessVitals = {
+    commerce: measuredVitals.commerce ?? 0,
+    content: measuredVitals.content ?? 0,
+    botAccessibility: measuredVitals.botAccessibility ?? 0,
+    technical: measuredVitals.technical ?? 0,
+  };
   const readinessScore = Math.round(
     readinessVitals.commerce * READINESS_WEIGHTS.commerce +
       readinessVitals.content * READINESS_WEIGHTS.content +
@@ -1376,11 +1377,16 @@ async function scanWithinBudget(
     requestStop,
   };
 
-  const productFields = [...overrideTypeByKey.values()].includes(
-    PageType.Product,
-  )
-    ? extractProductFieldVerification(pages)
+  // Use only declarations that survived precedence, fetching and parsing.
+  const declaredProducts = pages.filter(
+    (page) =>
+      page.pageType === PageType.Product &&
+      page.pageTypeSource === PageTypeSource.Declared,
+  );
+  const productFields = declaredProducts.length
+    ? extractProductFieldVerification(declaredProducts)
     : undefined;
+
   const report: ScanReport = {
     scanId: budget.scanId,
     url: displayUrl,
@@ -1450,100 +1456,4 @@ async function scanWithinBudget(
   tracker.scanDone(report.overallScore);
 
   return report;
-}
-
-/**
- * Readiness vitals average only the *applicable* checks. `na` checks carry a
- * stub score of 0, so counting them deflated every vital on sites where a whole
- * area does not apply (a blog has no commerce pages, yet scored 0% Commerce).
- *
- * A vital with no applicable checks reads as 0, i.e. "no data". That is the
- * neutral value the rest of the pipeline already substitutes for absent vitals
- * (`report.readinessVitals ?? { commerce: 0, ... }` in the report view-model and
- * in generateScanSummary), so 0 keeps one meaning across the codebase. 100 was
- * rejected: readinessScore is a weighted sum of the four vitals, and awarding a
- * full 100 for zero evidence would inflate the headline score of any site that
- * simply has nothing to measure.
- */
-/**
- * The audit ids each id-driven vital averages, in v2 `category/slug` form.
- *
- * Exported so a test can prove every id still resolves to a registered audit:
- * a rename that misses this list would silently empty a vital.
- */
-export const READINESS_VITAL_IDS = {
-  /** v1 3.8, 3.14, 3.21, 3.22, 3.23, 3.24 after the v2 rename. */
-  commerce: [
-    "structured-data/service-schema",
-    "agentic-commerce/offer-schema",
-    "agentic-commerce/product-identifiers",
-    "structured-data/advanced-product-details",
-    // 3.23 (product-reviews) folded into 3.13 (review-schema) in Plan 4.
-    "structured-data/review-schema",
-    "agentic-commerce/product-transaction-certainty",
-  ],
-  /** The v1 content list, minus sunsets, with merged ids mapped to survivors. */
-  content: [
-    "machine-discovery/llms-txt-exists",
-    "machine-discovery/llms-txt-structure",
-    "machine-discovery/llms-txt-link-descriptions",
-    "machine-discovery/llms-txt-links-valid",
-    "machine-discovery/llms-full-txt",
-    "machine-discovery/sitemap-exists",
-    "machine-discovery/discovery-index-coverage",
-    "machine-discovery/sitemap-absolute-urls",
-    "machine-discovery/sitemap-lastmod",
-    "answer-readiness/faq-sections",
-    "answer-readiness/question-headings",
-    "answer-readiness/first-paragraph-answers",
-    "answer-readiness/direct-definitions",
-    "answer-readiness/comparison-tables",
-    // 9.6 (numbered-steps) folded into 6.8 (semantic-lists) in Plan 4.
-    "content-extraction/semantic-lists",
-    "answer-readiness/specific-numbers",
-    "answer-readiness/dates-on-content",
-    "answer-readiness/content-without-clickthrough",
-    "answer-readiness/meta-description",
-    "answer-readiness/brand-name",
-    "answer-readiness/trust-signals",
-    "answer-readiness/review-signals",
-  ],
-} as const;
-
-function calculateReadinessVitals(
-  checks: Array<{
-    id: string;
-    category: string;
-    score: number;
-    status: CheckStatus;
-  }>,
-): {
-  commerce: number;
-  content: number;
-  botAccessibility: number;
-  technical: number;
-} {
-  const applicable = checks.filter(
-    (c) => c.status !== CheckStatus.NotApplicable,
-  );
-
-  const average = (matching: Array<{ score: number }>) => {
-    if (matching.length === 0) return 0;
-    return Math.round(
-      (matching.reduce((sum, c) => sum + c.score, 0) / matching.length) * 100,
-    );
-  };
-
-  const getScore = (ids: readonly string[]) =>
-    average(applicable.filter((c) => ids.includes(c.id)));
-
-  const getCategoryScore = (category: string) =>
-    average(applicable.filter((c) => c.category === category));
-
-  return {
-    commerce: getScore(READINESS_VITAL_IDS.commerce),
-    content: getScore(READINESS_VITAL_IDS.content),
-    botAccessibility: getCategoryScore("access-crawl-control"),
-    technical: getCategoryScore("content-extraction"),
-  };
 }

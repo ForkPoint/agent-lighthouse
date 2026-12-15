@@ -22,7 +22,11 @@ public_extra:
 
 ## What it checks
 
-AI agents parse @context and @type to identify entity types in your structured data. Blocks missing these properties are silently ignored by every schema consumer, including Google, ChatGPT plugins, and RAG pipelines. Add "@context": "https://schema.org" and a valid @type to each block.
+The audit reports JSON-LD scripts that could not be read as a JSON object or array. It counts malformed scripts across the scanned pages and reports up to four locations. Script positions are counted among the JSON-LD scripts on each page. The finding tells developers to repair the existing scripts first and still counts readable entities.
+
+The audit also checks whether readable top-level entities declare an active `@context` and an `@type`. Entities in an `@graph` can inherit the context from its wrapper. The current entity traversal also reaches nested objects, a broader population than the documented evidence for requiring these fields.
+
+Scripts containing literal control characters get a compatibility retry that replaces those characters with spaces. A script that parses on retry remains available to the entity checks.
 
 ## Evidence
 

@@ -2,6 +2,7 @@ import { scannerPath, scannerPermission } from "./gatherers/scanner-path";
 import type { DomPageContext } from "./check-context";
 import type { FetchResult } from "./fetcher";
 import { flatSitemapLocations, sitemapSiteRoot } from "./gatherers/sitemap";
+import { resolveDocumentBase } from "./parser";
 import { PageType } from "./types";
 
 const MAX_LINKS = 2_000;
@@ -81,6 +82,7 @@ export function discoverRepresentativePages(
   };
 
   const $ = homepage.$;
+  const documentBase = resolveDocumentBase($, base);
   $("a[href]").each((index, element) => {
     if (index >= MAX_LINKS || selected.size === 3) return false;
     if (
@@ -89,7 +91,7 @@ export function discoverRepresentativePages(
         .split(/\s+/)
         .includes("nofollow")
     )
-      consider($(element).attr("href") ?? "", base);
+      consider($(element).attr("href") ?? "", documentBase);
     return undefined;
   });
   for (const path of SITEMAP_PATHS) {

@@ -14,7 +14,6 @@ fail 0.6 answer-readiness/publication-date
 fail 0.6 answer-readiness/specific-numbers
 fail 0.6 answer-readiness/trust-signals
 fail 0.6 content-extraction/content-depth
-fail 0.6 structured-data/speakable-schema
 fail 1   agentic-commerce/offer-schema
 fail 1   agentic-commerce/product-identifiers
 fail 1   answer-readiness/core-open-graph
@@ -131,6 +130,7 @@ na   0.6 operability-safety/synthetic-media-disclosure-validity
 na   0.6 operability-safety/table-headers
 na   0.6 operability-safety/ugc-trust-boundary-markers
 na   0.6 operability-safety/url-addressable-state-and-pagination-fallback
+na   0.6 structured-data/speakable-schema
 na   1   access-crawl-control/agent-governance
 na   1   access-crawl-control/ai-crawler-edge-parity
 na   1   access-crawl-control/amazonbot

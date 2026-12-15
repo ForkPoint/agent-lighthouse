@@ -44,7 +44,9 @@ public_extra:
 
 ## What it checks
 
-AI agents rely on JSON-LD structured data to understand what your site offers, who runs it, and how to interact with it. Without any JSON-LD, agents like ChatGPT and Perplexity treat your site as unstructured text with no machine-readable identity. Add Organization and WebSite schemas to your homepage <head> as a starting point.
+The audit checks whether at least one JSON-LD script on the scanned pages can be read as a JSON object or array. When every script is malformed, the finding identifies the affected page and the position among its JSON-LD scripts so the existing markup can be repaired. The schema-validation audit reports malformed scripts even when a sibling script is readable.
+
+Google Search documents using structured data to understand page content and support eligible rich results. Use the markup type that describes the page. Organization markup on the homepage can describe the organization.
 
 ## Evidence
 

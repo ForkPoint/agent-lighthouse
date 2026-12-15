@@ -90,7 +90,8 @@ vi.mock("./audit-runner", async (importOriginal) => {
   return { ...actual, runAudits: vi.fn(actual.runAudits) };
 });
 
-import { runScan, READINESS_VITAL_IDS } from "./orchestrator";
+import { runScan } from "./orchestrator";
+import { READINESS_VITAL_IDS } from "./readiness-vitals";
 import type { ScanEvent } from "./progress";
 import { defaultConfig } from "./audit-config";
 import { SCAN_TIMEOUT_MS } from "./constants";
@@ -324,6 +325,31 @@ describe("runScan — discovery", () => {
     expect(report.pagesScanned.map((page) => page.url)).toEqual([url, listed]);
   });
 
+  it.each([
+    ["/en/", "https://example.com/en/products/widget"],
+    ["https://outside.test/", undefined],
+    ["http://[", product],
+    ["data:text/plain,ignore", product],
+    ["javascript:void(0)", product],
+    ["VbScript:ignored", product],
+    ["ftp://elsewhere.test/", undefined],
+  ])(
+    "resolves relative discovery candidates against the first document base %s",
+    async (base, expected) => {
+      set(
+        url,
+        homepage(
+          `<base href="${base}"><base href="/ignored/"><a href="products/widget">Item</a>`,
+        ),
+      );
+      if (expected) set(expected, PRODUCT_HTML);
+      const report = await runScan(url);
+      expect(report.pageAttempts?.map((a) => a.url)).toEqual(
+        expected ? [url, expected] : [url],
+      );
+    },
+  );
+
   it("keeps a discovered redirect as an unread attempt", async () => {
     set(url, homepage('<a href="/products/widget">Widget</a>'));
     h.map.set(product, {
@@ -441,6 +467,42 @@ describe("runScan — credential hygiene", () => {
 // ---------------------------------------------------------------------------
 
 describe("runScan — page overrides", () => {
+  it("verifies the same fields for top-level and listed product declarations", async () => {
+    const url = "https://example.com/widget";
+    set(url, PRODUCT_HTML);
+    const direct = await runScan(url, { pageType: PageType.Product });
+    const listed = await runScan(url, {
+      pages: [{ url, pageType: PageType.Product }],
+    });
+    expect(direct.productFields?.sku).toBe(FieldStatus.Found);
+    expect(direct.productFields).toEqual(listed.productFields);
+  });
+
+  it("uses the first target declaration unless the top-level type overrides it", async () => {
+    const url = "https://example.com/widget";
+    set(url, PRODUCT_HTML);
+    const pages = [
+      { url: url + "/", pageType: PageType.Product },
+      { url, pageType: PageType.Article },
+    ];
+    const report = await runScan(url, { pages });
+    expect(report.conditions?.pageType.type).toBe(PageType.Product);
+    expect(report.productFields?.sku).toBe(FieldStatus.Found);
+    expect(
+      (await runScan(url, { pages: pages.slice().reverse() })).productFields,
+    ).toBeUndefined();
+  });
+
+  it("never verifies an overridden or unread product", async () => {
+    const url = "https://example.com/widget";
+    const pages = [{ url, pageType: PageType.Product }];
+    expect((await runScan(url, { pages })).productFields).toBeUndefined();
+    set(url, PRODUCT_HTML);
+    expect(
+      (await runScan(url, { pages, pageType: PageType.General })).productFields,
+    ).toBeUndefined();
+  });
+
   it("honours a product override, dedupes/normalizes, and runs field verification", async () => {
     const url = "https://example.com/";
     set(

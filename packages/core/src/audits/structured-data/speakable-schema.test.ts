@@ -16,13 +16,17 @@ const ld = (obj: unknown) =>
 const homepage = (head: string) =>
   mockPageContext(
     "https://example.com/",
-    `<html><head>${head}</head><body></body></html>`,
+    `<html lang="en"><head>${head}</head><body></body></html>`,
     0,
   );
 
 /** A non-first page under /news/ classifies as `content`, the news/article page type. */
 const newsPage = (head: string, path = "https://example.com/news/story") =>
-  mockPageContext(path, `<html><head>${head}</head><body></body></html>`, 1);
+  mockPageContext(
+    path,
+    `<html lang="en"><head>${head}</head><body></body></html>`,
+    1,
+  );
 
 const speakableSpec = {
   "@type": "SpeakableSpecification",
@@ -95,6 +99,82 @@ describe("SpeakableSchemaAudit", () => {
     });
   });
 
+  it.each([
+    ["fr", "NewsArticle"],
+    ["en", "Article"],
+    ["", "NewsArticle"],
+    ["en", "BlogPosting"],
+  ])("does not score %s %s without English news evidence", (lang, type) => {
+    const page = mockPageContext(
+      "https://example.com/guide",
+      `<html lang="${lang}"><head>${ld(newsArticle({ "@type": type }))}</head></html>`,
+      1,
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it.each([
+    "NotNewsArticle",
+    "https://other.example/NewsArticle",
+    "https://schema.org/OtherNewsArticle",
+    "https://schema.org/example/NewsArticle",
+  ])("ignores an unrelated news type %s", (type) => {
+    const page = newsPage(ld(newsArticle({ "@type": type })));
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("does not interpret an unrelated vocabulary as Schema.org", () => {
+    const page = newsPage(
+      ld(newsArticle({ "@context": "https://other.example/" })),
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it.each([
+    "AnalysisNewsArticle",
+    "AskPublicNewsArticle",
+    "BackgroundNewsArticle",
+    "OpinionNewsArticle",
+    "ReportageNewsArticle",
+    "ReviewNewsArticle",
+    "https://schema.org/NewsArticle",
+    "http://schema.org/NewsArticle",
+  ])("recognizes %s", (type) => {
+    const page = newsPage(ld(newsArticle({ "@type": type })));
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
+
+  it.each(["UnrelatedPage", "JobPosting", "https://other.example/Article"])(
+    "rejects speakable on unrelated host %s",
+    (type) => {
+      const page = newsPage(
+        ld(newsArticle()) + ld({ "@type": type, speakable: speakableSpec }),
+      );
+      expect(audit.audit(mockCheckContext([page])).status).toBe(
+        CheckStatus.Fail,
+      );
+    },
+  );
+
+  it("counts English news only in a mixed sample", () => {
+    const page = newsPage(ld(newsArticle({ speakable: speakableSpec })));
+    page.$("html").attr("lang", "en-GB");
+    const related = newsPage(
+      ld({ "@type": "Article", related: newsArticle() }),
+    );
+    const french = newsPage(ld(newsArticle()));
+    french.$("html").attr("lang", "fr");
+    const result = audit.audit(mockCheckContext([page, related, french]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("1 of 1");
+  });
+
   describe("detection", () => {
     it("passes when a news page carries speakable with a cssSelector array", () => {
       const ctx = mockCheckContext([
@@ -163,7 +243,11 @@ describe("SpeakableSchemaAudit", () => {
             "@context": "https://schema.org",
             "@graph": [
               { "@type": "Organization", name: "Acme" },
-              { "@type": "Article", headline: "X", speakable: speakableSpec },
+              {
+                "@type": "ReportageNewsArticle",
+                headline: "X",
+                speakable: speakableSpec,
+              },
             ],
           }),
         ),
@@ -174,12 +258,13 @@ describe("SpeakableSchemaAudit", () => {
     it("accepts speakable on a WebPage node", () => {
       const ctx = mockCheckContext([
         newsPage(
-          ld({
-            "@context": "https://schema.org",
-            "@type": "WebPage",
-            name: "Story",
-            speakable: speakableSpec,
-          }),
+          ld(newsArticle()) +
+            ld({
+              "@context": "https://schema.org",
+              "@type": "WebPage",
+              name: "Story",
+              speakable: speakableSpec,
+            }),
         ),
       ]);
       expect(audit.audit(ctx).status).toBe(CheckStatus.Pass);

@@ -1,6 +1,10 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
+import {
+  JSON_LD_REPAIR,
+  summarizeMalformedJsonLd,
+} from "#core/json-ld-diagnostics";
 import { weightForGrade } from "#core/scorer";
 import {
   AuditTier,
@@ -18,7 +22,7 @@ export class JsonLdPresentAudit extends Audit {
     title: "JSON-LD present",
     failureTitle: "JSON-LD present",
     description:
-      "AI agents rely on JSON-LD structured data to understand what your site offers, who runs it, and how to interact with it. Without any JSON-LD, agents like ChatGPT and Perplexity treat your site as unstructured text with no machine-readable identity. Add Organization and WebSite schemas to your homepage <head> as a starting point.",
+      "Checks for a readable JSON-LD block on the scanned pages. Google Search uses structured data to understand page content and support eligible rich results.",
     scoreDisplayMode: ScoreDisplayMode.Binary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -33,8 +37,8 @@ export class JsonLdPresentAudit extends Audit {
     defaultPriority: CheckPriority.Critical,
     guidance: {
       impact:
-        "Without any JSON-LD structured data, AI agents like ChatGPT and Perplexity treat your site as unstructured text with no machine-readable identity. Your brand, products, and services become invisible to AI-powered discovery, search, and recommendation systems.",
-      fix: "Add at least one JSON-LD script block in your homepage <head>. Start with Organization and WebSite schemas to establish your site identity for AI agents.",
+        "Readable JSON-LD lets documented consumers such as Google Search extract structured information about the page.",
+      fix: "Add a JSON-LD script describing the page content. For example, use Organization markup to identify the organization on the homepage.",
       code: `<script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -58,19 +62,28 @@ export class JsonLdPresentAudit extends Audit {
     if (found) {
       return this.pass(
         `Found ${allBlocks.length} JSON-LD block(s) across ${ctx.pages.length} page(s).`,
-        "At least one valid JSON-LD block across all pages.",
+        "At least one readable JSON-LD block across all pages.",
         `${allBlocks.length} JSON-LD block(s)`,
       );
     }
 
+    const malformed = summarizeMalformedJsonLd(ctx.pages);
+    if (malformed.count > 0) {
+      return this.fail(
+        malformed.message,
+        "At least one readable JSON-LD block across all pages.",
+        "No readable JSON-LD blocks.",
+        { priority: CheckPriority.Critical, description: JSON_LD_REPAIR },
+        malformed.firstPageUrl,
+      );
+    }
     return this.fail(
       "No JSON-LD structured data found on any page.",
-      "At least one valid JSON-LD block across all pages.",
+      "At least one readable JSON-LD block across all pages.",
       "None",
       {
         priority: CheckPriority.Critical,
-        description:
-          "AI agents rely on JSON-LD structured data to understand what your site offers, who runs it, and how to interact with it. Without any JSON-LD, agents like ChatGPT and Perplexity treat your site as unstructured text with no machine-readable identity. Add Organization and WebSite schemas to your homepage <head> as a starting point.",
+        description: JsonLdPresentAudit.meta.guidance?.fix,
         code: `<script type="application/ld+json">
 {
   "@context": "https://schema.org",

@@ -1,6 +1,6 @@
 import {
   parseHtml,
-  extractJsonLd,
+  extractJsonLdWithDiagnostics,
   extractMetaTags,
   extractHeadLinks,
   detectPageType,
@@ -18,7 +18,8 @@ export function mockPageContext(
   index: number = 0,
 ): PageContext {
   const $ = parseHtml(html);
-  const jsonLd = extractJsonLd($);
+  const { blocks: jsonLd, malformedScriptPositions } =
+    extractJsonLdWithDiagnostics($);
   const meta = extractMetaTags($);
   const fetchResult = mockFetchResult(html, 200, "text/html");
   fetchResult.url = url;
@@ -31,6 +32,7 @@ export function mockPageContext(
     fetchResult,
     $,
     jsonLd,
+    malformedJsonLdScripts: malformedScriptPositions,
     meta,
     headLinks: extractHeadLinks($),
   };

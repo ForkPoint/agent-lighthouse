@@ -21,7 +21,8 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
 import { weightForGrade } from "#core/scorer";
-import { flattenJsonLd } from "#core/parser";
+import { flattenJsonLd, topLevelJsonLd } from "#core/parser";
+import { declaredTypes } from "#core/schema-fields";
 import {
   AuditTier,
   CheckPriority,
@@ -32,29 +33,74 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
-/** Every `@type` token on a node, as a flat list of strings. */
-function typeNames(schema: Record<string, unknown>): string[] {
-  const st = schema["@type"];
-  if (typeof st === "string") return [st];
-  if (Array.isArray(st))
-    return st.filter((t): t is string => typeof t === "string");
-  return [];
+// Schema.org/NewsArticle and its published subtypes. Suffixes also match
+// unrelated vocabularies and must never establish a scoring obligation.
+const NEWS_TYPES = new Set([
+  "NewsArticle",
+  "AnalysisNewsArticle",
+  "AskPublicNewsArticle",
+  "BackgroundNewsArticle",
+  "OpinionNewsArticle",
+  "ReportageNewsArticle",
+  "ReviewNewsArticle",
+]);
+const SPEAKABLE_HOSTS = new Set([
+  ...NEWS_TYPES,
+  "Article",
+  "AdvertiserContentArticle",
+  "Report",
+  "SatiricalArticle",
+  "ScholarlyArticle",
+  "MedicalScholarlyArticle",
+  "SocialMediaPosting",
+  "BlogPosting",
+  "LiveBlogPosting",
+  "DiscussionForumPosting",
+  "TechArticle",
+  "APIReference",
+  "WebPage",
+  "AboutPage",
+  "CheckoutPage",
+  "CollectionPage",
+  "MediaGallery",
+  "ImageGallery",
+  "VideoGallery",
+  "ContactPage",
+  "FAQPage",
+  "ItemPage",
+  "MedicalWebPage",
+  "ProfilePage",
+  "QAPage",
+  "RealEstateListing",
+  "SearchResultsPage",
+]);
+
+function hasSchemaType(
+  node: Record<string, unknown>,
+  types: ReadonlySet<string>,
+): boolean {
+  const context = node["@context"];
+  const vocabulary =
+    context && typeof context === "object" && "@vocab" in context
+      ? context["@vocab"]
+      : context;
+  return declaredTypes(node).some((type) => {
+    const local = type.replace(/^https?:\/\/schema\.org\//, "");
+    if (!types.has(local)) return false;
+    return (
+      local !== type ||
+      vocabulary === undefined ||
+      (typeof vocabulary === "string" &&
+        /^https?:\/\/schema\.org\/?$/.test(vocabulary))
+    );
+  });
 }
 
-/**
- * Types that may carry `speakable`. schema.org defines the property on
- * `Article` and `WebPage` only, so subtypes of those two are in scope and
- * anything else is not: a `speakable` hung off an Organization or a Product
- * node is markup no consumer reads. Matched by suffix so the long tail of
- * subtypes (NewsArticle, ReportageNewsArticle, ItemPage, CollectionPage, …)
- * is covered without pinning a list that schema.org keeps extending.
- */
-function isSpeakableHost(schema: Record<string, unknown>): boolean {
-  return typeNames(schema).some(
-    (name) =>
-      name.endsWith("Article") ||
-      name.endsWith("Page") ||
-      name.endsWith("Posting"),
+function isEnglishNews(page: PageContext): boolean {
+  const language = page.$("html").attr("lang")?.trim() ?? "";
+  if (!/^en(?:-[a-z0-9]{1,8})*$/i.test(language)) return false;
+  return topLevelJsonLd(page.structuredData ?? page.jsonLd).some((node) =>
+    hasSchemaType(node as Record<string, unknown>, NEWS_TYPES),
   );
 }
 
@@ -82,7 +128,7 @@ function isUsableSpec(node: unknown): boolean {
 
 /** Does this node carry a usable `speakable` on a type that defines it? */
 function hasValidSpeakable(schema: Record<string, unknown>): boolean {
-  if (!isSpeakableHost(schema)) return false;
+  if (!hasSchemaType(schema, SPEAKABLE_HOSTS)) return false;
   const speakable = schema["speakable"];
   const specs = Array.isArray(speakable) ? speakable : [speakable];
   return specs.some(isUsableSpec);
@@ -95,7 +141,7 @@ function pageHasSpeakable(page: PageContext): boolean {
 }
 
 const EXPECTED =
-  "SpeakableSpecification with a cssSelector or xpath on the Article/WebPage node of each news or article page.";
+  "SpeakableSpecification with a cssSelector or xpath on the Article/WebPage node of each eligible English news page.";
 
 const FIX_CODE = `{
   "@context": "https://schema.org",
@@ -126,15 +172,12 @@ export class SpeakableSchemaAudit extends Audit {
       EvidenceKey.RenderedBody,
       EvidenceKey.SampleAdequate,
     ],
-    // News and article publishing is the whole documented scope of the
-    // feature, so a scan with no article page never runs this audit at all.
-    // The runtime guard below repeats the precondition for the pages that
-    // were scanned, so an Article-carrying homepage is still assessed.
+    // The page type alone cannot distinguish news from general articles.
     applicablePageTypes: [PageType.Article],
     defaultPriority: CheckPriority.Low,
     guidance: {
       impact:
-        "Google Assistant returns news articles for spoken queries and uses speakable to select the sections it reads aloud with TTS. Without it, the assistant picks its own excerpt from the page — often navigation text or boilerplate rather than your headline and summary. The feature is in beta and limited to English-language news publishers and U.S. Google Home users, so treat it as an upside for news content rather than a general requirement.",
+        "Google Assistant can use speakable to select sections of a news article to read aloud. The beta covers English-language news publishers and U.S. Google Home users. Marking a section does not guarantee playback.",
       fix: "Add a speakable property with a SpeakableSpecification to the Article (or WebPage) node of each news article. Point cssSelector — or xpath — at the headline and a short summary; both a single selector and an array of selectors are valid.",
       code: FIX_CODE,
       effort: FixEffort.Easy,
@@ -145,24 +188,22 @@ export class SpeakableSchemaAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    // `applicablePageTypes` limits the runner's input to article pages, which
-    // matches Google's scope of speakable to news content.
-    const articlePages = ctx.pages;
+    const articlePages = ctx.pages.filter(isEnglishNews);
 
     if (articlePages.length === 0) {
       return this.notApplicable(
-        "No news or article page was scanned; speakable applies to news content only.",
+        "No news or article page had both English language and news type evidence.",
         EXPECTED,
-        "No news or article pages found.",
+        "No confirmed English news pages.",
       );
     }
 
     const covered = articlePages.filter(pageHasSpeakable).length;
-    const found = `${covered} of ${articlePages.length} article page(s) with speakable`;
+    const found = `${covered} of ${articlePages.length} English news page(s) with speakable`;
 
     if (covered === articlePages.length) {
       return this.pass(
-        `Speakable markup found on ${covered} of ${articlePages.length} article page(s).`,
+        `Speakable markup found on ${covered} of ${articlePages.length} English news page(s).`,
         EXPECTED,
         found,
       );
@@ -170,7 +211,7 @@ export class SpeakableSchemaAudit extends Audit {
 
     if (covered > 0) {
       return this.warn(
-        `Speakable markup found on ${covered} of ${articlePages.length} article page(s).`,
+        `Speakable markup found on ${covered} of ${articlePages.length} English news page(s).`,
         EXPECTED,
         found,
         {
@@ -182,7 +223,7 @@ export class SpeakableSchemaAudit extends Audit {
     }
 
     return this.fail(
-      `No speakable markup on any of the ${articlePages.length} article page(s) scanned.`,
+      `No speakable markup on any of the ${articlePages.length} English news page(s) scanned.`,
       EXPECTED,
       found,
       {

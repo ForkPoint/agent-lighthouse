@@ -39,10 +39,7 @@ export interface CategorySummary {
   /** How many checks the category carried. */
   checks: number;
   /**
-   * False when the report says no scored check reached a verdict
-   * (`assessedMass: 0`). The score is then 0 for "no data", and the row says
-   * "Not assessed" instead. A report without the field predates it and is
-   * read as assessed.
+   * True when the report carries a score and the category was assessed.
    */
   assessed: boolean;
 }
@@ -53,6 +50,7 @@ export interface ReportSummary {
   url: string;
   /** 0–100, or null when the scan obtained too little evidence to judge. */
   score: number | null;
+  unscoredReason?: string;
   /** The report's own tier label, or `''` when it carries none. */
   tier: string;
   /** How many pages the scan covered. */
@@ -118,6 +116,27 @@ function asNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value)
     ? value
     : undefined;
+}
+
+/** Older reports may carry check verdicts without assessed mass. */
+function hasCategoryVerdict(checks: unknown): boolean {
+  return (
+    Array.isArray(checks) &&
+    checks.some((entry) => {
+      const check = asRecord(entry);
+      const status = check?.["status"];
+      const tier = check?.["tier"];
+      return (
+        (status === CheckStatus.Pass ||
+          status === CheckStatus.Warn ||
+          status === CheckStatus.Fail) &&
+        check?.["scoreDisplayMode"] !== ScoreDisplayMode.Informative &&
+        tier !== AuditTier.Informative &&
+        tier !== AuditTier.Experimental &&
+        tier !== AuditTier.Obsolete
+      );
+    })
+  );
 }
 
 /** A non-empty string, cut to a length the page can lay out. */
@@ -245,6 +264,9 @@ export function summarize(report: unknown): ReportSummary {
   }
 
   const categoryField = reportField(record, "categories");
+  const unscoredReason = unscored
+    ? asText(asRecord(reportField(record, "scanValidity"))?.["unscoredReason"])
+    : undefined;
   const rawCategories = Array.isArray(categoryField) ? categoryField : [];
   const categories: CategorySummary[] = [];
   for (const entry of rawCategories) {
@@ -252,15 +274,22 @@ export function summarize(report: unknown): ReportSummary {
     // A category that is not an object says nothing; skipping it keeps the
     // other seven readable rather than failing the whole file over one.
     if (!category) continue;
+    const categoryScore = asNumber(category["score"]);
+    const assessedMass = asNumber(category["assessedMass"]);
+    const checks = category["checks"];
     categories.push({
       name:
         asText(category["name"]) ??
         asText(category["title"]) ??
         asText(category["id"]) ??
         "Unnamed category",
-      score: asScore(category["score"]),
-      checks: count(category["checks"]),
-      assessed: (asNumber(category["assessedMass"]) ?? 1) > 0,
+      score: asScore(categoryScore),
+      checks: count(checks),
+      assessed:
+        categoryScore !== undefined &&
+        (assessedMass === undefined
+          ? !unscored || categoryScore > 0 || hasCategoryVerdict(checks)
+          : assessedMass > 0),
     });
   }
 
@@ -276,13 +305,14 @@ export function summarize(report: unknown): ReportSummary {
   return {
     ...(scope ? { pageScopeText: scope } : {}),
     ...(sampleLabel ? { pageSampleLabel: sampleLabel } : {}),
+    ...(unscoredReason ? { unscoredReason } : {}),
     url:
       asText(reportField(record, "url")) ??
       asText(record["targetUrl"]) ??
       asText(reportField(record, "domain")) ??
       "Unnamed target",
     score: unscored || score === undefined ? null : asScore(score),
-    tier: asText(reportField(record, "scoreTier")) ?? "",
+    tier: unscored ? "" : (asText(reportField(record, "scoreTier")) ?? ""),
     pages,
     durationMs: Math.max(0, Math.round(duration)),
     categories,
@@ -326,7 +356,10 @@ function div(className: string, text?: string): HTMLDivElement {
 }
 
 /** One category card. Built from nodes, never from an HTML string. */
-function categoryCard(category: CategorySummary): HTMLElement {
+function categoryCard(
+  category: CategorySummary,
+  sampleOnly: boolean,
+): HTMLElement {
   const card = div(
     "flex items-center justify-between gap-4 rounded-xl border border-border-subtle bg-surface p-4",
   );
@@ -346,7 +379,7 @@ function categoryCard(category: CategorySummary): HTMLElement {
   const score = document.createElement("span");
   if (category.assessed) {
     score.className = `shrink-0 text-sm font-bold ${scoreClass(category.score)}`;
-    score.textContent = `${category.score}/100`;
+    score.textContent = `${category.score}/100${sampleOnly ? " · Sample only" : ""}`;
   } else {
     score.className = "shrink-0 text-sm font-semibold text-muted";
     score.textContent = "Not assessed";
@@ -393,7 +426,8 @@ function header(summary: ReportSummary): HTMLElement {
     right.append(
       div(
         "mt-1 max-w-xs text-xs text-muted",
-        "This scan obtained too little evidence to judge the site.",
+        summary.unscoredReason ??
+          "This scan obtained too little evidence to judge the site.",
       ),
     );
   }
@@ -440,7 +474,8 @@ export function renderSummary(summary: ReportSummary): DocumentFragment {
 
   const grid = div("grid grid-cols-1 gap-4 sm:grid-cols-2");
   const shown = summary.categories.slice(0, MAX_CATEGORIES);
-  for (const category of shown) grid.append(categoryCard(category));
+  for (const category of shown)
+    grid.append(categoryCard(category, summary.score === null));
   fragment.append(grid);
 
   const hidden = summary.categories.length - shown.length;

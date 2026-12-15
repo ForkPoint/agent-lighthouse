@@ -1,5 +1,6 @@
 export { runScan } from "./orchestrator";
 export type { ScanOptions } from "./orchestrator";
+export { readinessVitalsForDisplay } from "./readiness-vitals";
 export { ProgressTracker, PHASE_WEIGHTS } from "./progress";
 export { PhaseId } from "./progress";
 export type { ScanEvent } from "./progress";

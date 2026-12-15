@@ -40,6 +40,27 @@ describe("NoBrokenLinksAudit", () => {
   const twoLinks =
     '<html><body><a href="/a">A</a><a href="/b">B</a></body></html>';
 
+  it("uses the document base before testing origin and robots permission", async () => {
+    const page = mockPageContext(
+      "https://example.com/",
+      '<base href="/en/"><a href="private">Skip</a><a href="guide#top">Guide</a>',
+    );
+    const other = mockPageContext(
+      "https://example.com/two",
+      '<base href="https://outside.test/"><a href="/elsewhere">External</a>',
+    );
+    const ctx = mockCheckContext(
+      [page, other],
+      "User-agent: *\nDisallow: /en/private",
+    );
+    const probe = vi.fn(fetchStub({}));
+    ctx.fetch = probe;
+    await audit.audit(ctx);
+    expect(probe.mock.calls.map(([r]) => r.url)).toEqual([
+      "https://example.com/en/guide",
+    ]);
+  });
+
   it("checks robots rules before requesting links or following redirects", async () => {
     const html = [
       "/private",

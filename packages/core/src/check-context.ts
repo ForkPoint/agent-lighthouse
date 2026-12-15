@@ -17,6 +17,8 @@ export interface DomPageContext {
   $: CheerioAPI;
   /** Parsed JSON-LD blocks only (used by JSON-LD-specific audits). */
   jsonLd: object[];
+  /** One-based positions among the page’s JSON-LD scripts that could not be read. */
+  malformedJsonLdScripts?: number[];
   /**
    * Union of all structured data: JSON-LD + Microdata + RDFa, normalized to
    * schema.org-shaped objects. Product/commerce audits read this so they detect

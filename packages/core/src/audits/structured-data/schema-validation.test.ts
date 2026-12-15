@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { JsonLdPresentAudit } from "./json-ld-present";
+import { parsePageContext } from "#core/page-context";
+import { AuditResultSchema } from "#core/schemas";
 import { SchemaValidationAudit } from "./schema-validation";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
@@ -97,5 +100,84 @@ describe("SchemaValidationAudit", () => {
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("valid @context and @type");
+  });
+});
+
+describe("JSON-LD syntax diagnostics from parsed pages", () => {
+  const url = "https://example.com/articles/test";
+  const valid = ld({ "@context": "https://schema.org", "@type": "WebPage" });
+  const invalid = `<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"private fixture text",}</script>`;
+  const context = (head: string) => {
+    const html = `<html><head>${head}</head><body></body></html>`;
+    return mockCheckContext([
+      { ...page(head, url), ...parsePageContext(url, html) },
+    ]);
+  };
+
+  it.each([new SchemaValidationAudit(), new JsonLdPresentAudit()])(
+    "locates a malformed-only script before recommending new markup (%s)",
+    (audit) => {
+      const result = audit.audit(context(invalid));
+      expect(AuditResultSchema.safeParse(result).success).toBe(true);
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("1 malformed JSON-LD script");
+      expect(result.message).toContain("script #1");
+      expect(result.pageUrl).toBe(url);
+      expect(JSON.stringify(result)).not.toContain("private fixture text");
+      const check = audit.toCheckResult(result);
+      expect(check.pageUrl).toBe(url);
+      expect(check.fix).toContain("trailing commas");
+    },
+  );
+
+  it("fails validation while preserving valid siblings on a mixed page", () => {
+    const ctx = context(`<script>const x = 1;</script>${valid}${invalid}`);
+    expect(ctx.pages[0]?.jsonLd).toEqual([
+      { "@context": "https://schema.org", "@type": "WebPage" },
+    ]);
+    const result = AuditResultSchema.parse(
+      new SchemaValidationAudit().audit(ctx),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("script #2");
+    expect(result.found).toContain("1/1 readable entities valid");
+    expect(new JsonLdPresentAudit().audit(ctx).status).toBe(CheckStatus.Pass);
+  });
+
+  it("counts all malformed scripts and caps the displayed locations", () => {
+    const result = new SchemaValidationAudit().audit(
+      context(invalid.repeat(5)),
+    );
+    expect(result.message).toContain("5 malformed JSON-LD scripts");
+    expect(result.message).toContain("script #4");
+    expect(result.message).not.toContain("script #5");
+    expect(result.message).toContain("+1 more");
+  });
+
+  it("retains control-character recovery", () => {
+    const recoverable = `<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"first
+second"}</script>`;
+    const ctx = context(recoverable);
+    expect(ctx.pages[0]?.jsonLd).toEqual([
+      {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: "first second",
+      },
+    ]);
+    expect(new SchemaValidationAudit().audit(ctx).status).toBe(
+      CheckStatus.Pass,
+    );
+  });
+
+  it("distinguishes empty and non-document scripts from absent markup", () => {
+    const empty = `<script type="application/ld+json"></script>`;
+    const scalar = ld("not a document");
+    const audit = new SchemaValidationAudit();
+    const malformed = audit.audit(context(empty + scalar));
+    expect(malformed.message).toContain("2 malformed JSON-LD scripts");
+    expect(audit.audit(context("")).message).toContain(
+      "No JSON-LD blocks to validate",
+    );
   });
 });
