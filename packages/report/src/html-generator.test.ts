@@ -747,7 +747,9 @@ describe("report UX enhancements", () => {
   });
 
   it("renders expand/collapse all toggle and empty state container", () => {
-    const html = generateHtmlReport(report([]));
+    const html = generateHtmlReport(
+      report([cat({ id: "agent-interfaces", checks: [check()] })]),
+    );
     expect(html).toContain('id="toggle-all-btn"');
     expect(html).toContain('onclick="toggleAllChecks()"');
     expect(html).toContain('id="filter-empty-state"');
@@ -829,9 +831,7 @@ describe("report controls in the DOM", () => {
       }),
     ]);
     dom.window.eval("filterStatus('fail');");
-    expect(
-      doc.getElementById("filter-empty-state")!.classList.contains("hidden"),
-    ).toBe(false);
+    expect(doc.getElementById("filter-empty-state")!.hidden).toBe(false);
     expect(
       doc.querySelector<HTMLElement>(".group-section")!.style.display,
     ).toBe("none");
@@ -847,16 +847,15 @@ describe("report controls in the DOM", () => {
       doc.querySelector<HTMLElement>('[aria-label="Optional guidance"]')!.style
         .display,
     ).toBe("");
-    expect(
-      doc.getElementById("filter-empty-state")!.classList.contains("hidden"),
-    ).toBe(true);
+    expect(doc.getElementById("filter-empty-state")!.hidden).toBe(true);
   });
 
   it("shows the empty state on initial load with no rendered checks", () => {
     const doc = openReport([]);
-    expect(
-      doc.getElementById("filter-empty-state")!.classList.contains("hidden"),
-    ).toBe(false);
+    expect(doc.getElementById("filter-empty-state")!.hidden).toBe(false);
+    expect(doc.getElementById("filter-empty-state")!.textContent).toContain(
+      "No check results to display",
+    );
     expect(
       doc.querySelector<HTMLButtonElement>("#toggle-all-btn")!.disabled,
     ).toBe(true);

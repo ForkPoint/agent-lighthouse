@@ -1,4 +1,5 @@
 import { formatBrowserAssessment } from "./browser-assessment";
+import { formatUnscoredReasons } from "./unscored";
 import {
   formatPageScope,
   formatAuditScope,
@@ -105,7 +106,7 @@ function conditionsBlock(
 - **Page Type:** \`${c.pageType.type}\` (${c.pageType.source})
 - **Origin Evidence:** \`${c.origin.cached ? "cached" : "fresh"}\` (version: \`${c.origin.version}\`, read at: \`${c.origin.readAt}\`)
 - **Evidence Coverage:** \`${c.coverage.assessedMass} / ${c.coverage.registryMass}\` mass (${pct}%) — page: \`${c.coverage.pageMass}\`, origin: \`${c.coverage.originMass}\`, gated: \`${c.coverage.gatedMass}\`
-- **Unscored Checks:** \`${c.unscored.totalCount}\` (${c.unscored.informativeCount} advisory, ${c.unscored.gatedCount} gated)${budgetLine(c.budget)}${stopLine(c.requestStop)}\n`;
+- **Unscored Checks:** \`${c.unscored.totalCount}\`${formatUnscoredReasons(c.unscored)}${budgetLine(c.budget)}${stopLine(c.requestStop)}\n`;
 }
 
 /** The budget line of the conditions block, or nothing for an older report. */

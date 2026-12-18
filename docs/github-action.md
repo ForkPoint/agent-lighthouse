@@ -24,18 +24,19 @@ jobs:
 
 ## Inputs
 
-| Input             | Default     | Effect                                                  |
-| :---------------- | :---------- | :------------------------------------------------------ |
-| `url`             | required    | The URL to scan.                                        |
-| `min-score`       | `"0"` (off) | Fail the step below this overall score.                 |
-| `assert-category` | none        | One `id:min` threshold, such as `structured-data:85`.   |
-| `output-dir`      | `./reports` | Where the reports go.                                   |
-| `comment-on-pr`   | `"true"`    | Post `agent-lighthouse-report.md` as a PR comment.      |
-| `github-token`    | none        | Token for the comment. Without it no comment is posted. |
+| Input             | Default     | Effect                                                     |
+| :---------------- | :---------- | :--------------------------------------------------------- |
+| `cli-version`     | `latest`    | Exact published CLI version such as `12.0.0`, or `latest`. |
+| `url`             | required    | The URL to scan.                                           |
+| `min-score`       | `"0"` (off) | Fail the step below this overall score.                    |
+| `assert-category` | none        | One `id:min` threshold, such as `structured-data:85`.      |
+| `output-dir`      | `./reports` | Where the reports go.                                      |
+| `comment-on-pr`   | `"true"`    | Post `agent-lighthouse-report.md` as a PR comment.         |
+| `github-token`    | none        | Token for the comment. Without it no comment is posted.    |
 
 - The comment is posted only on `pull_request` events. It is posted when a `min-score` or `assert-category` check fails too, so the PR shows why the job failed.
 - The action stages each scan in its own directory. Once JSON, HTML, and Markdown are present, it copies them to `output-dir` and sets the `report-directory` output to the staged directory. Comments read from this run's staged reports.
-- The action runs `npx -y @forkpoint/agent-lighthouse`, so it always uses the latest published CLI, whatever ref of the action you pin.
+- The default uses the latest published CLI. For reproducible scans, pin both the action revision and the CLI. Set `cli-version: "12.0.0"` under `with` to select that release.
 - The repository publishes no `v*` tags. To pin the action's own steps, use a commit SHA: `ForkPoint/agent-lighthouse@<sha>`.
 - For other flags, run the CLI directly. [In CI](./cli.md#in-ci)
 

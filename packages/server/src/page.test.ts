@@ -95,6 +95,7 @@ function openPage(
   });
   const { document } = dom.window;
   return {
+    document,
     submit(url: string) {
       (document.getElementById("url") as HTMLInputElement).value = url;
       document
@@ -106,6 +107,25 @@ function openPage(
 }
 
 describe("page watcher", () => {
+  it.each([
+    ["unsafe_target", "public website URL", "url"],
+    ["unauthorized", "server token", "token"],
+  ])(
+    "explains %s and focuses the field to correct",
+    async (error, hint, id) => {
+      const page = openPage(async () => ({
+        ok: false,
+        status: 422,
+        json: async () => ({ error }),
+      }));
+      page.submit("https://a.test/");
+      await tick();
+      expect(page.text("status")).toContain(hint);
+      expect(page.document.activeElement?.id).toBe(id);
+      expect(page.document.querySelector("label #" + id)).toBeTruthy();
+      expect(page.document.querySelector("#status[role=status]")).toBeTruthy();
+    },
+  );
   it("watches only the last of two fast submissions, whichever reply lands first", async () => {
     const posts = [deferred<unknown>(), deferred<unknown>()];
     let n = 0;
@@ -141,7 +161,8 @@ describe("page watcher", () => {
       event: {},
       snapshot: snap("A", 2, TaskStatus.Running, { lastWorkId: "/robots.txt" }),
     });
-    expect(page.text("status")).toBe("Running. Last checked: /robots.txt");
+    expect(page.text("status")).toBe("Running.");
+    expect(page.text("work")).toContain("/robots.txt");
 
     page.submit("https://b.test/");
     await tick();
@@ -162,7 +183,8 @@ describe("page watcher", () => {
       event: {},
       snapshot: snap("B", 2, TaskStatus.Running, { lastWorkId: "/llms.txt" }),
     });
-    expect(page.text("status")).toBe("Running. Last checked: /llms.txt");
+    expect(page.text("status")).toBe("Running.");
+    expect(page.text("work")).toContain("/llms.txt");
   });
 
   it("stops the first poll loop and drops its in-flight reply", async () => {

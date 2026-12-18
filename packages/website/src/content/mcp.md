@@ -25,6 +25,8 @@ Your client determines where this file lives and when to reload it. Keep any oth
 
 Ask your client to scan a public website address with Agent Lighthouse. Review the findings and suggested fixes. Do not treat the score as proof that every AI system can use that website.
 
+Use `assessedVitals` to interpret each measurement. A value of `null` means the scan could not assess it. A numeric zero means it was assessed and scored zero. The older `vitals` field uses zero for both cases. If the overall score is missing, read `unscoredReason` before recommending changes.
+
 If the tool does not appear, check the client's server logs and confirm it can run `npx`. To check the scanner separately from your client, run the command in the [quickstart](./quickstart.md).
 
 ## Ask what the server checks
@@ -53,4 +55,4 @@ Declare a type only when it matches the page's purpose. Supported types are `hom
 
 The response includes `pageScope` when the scan records scope data. It contains page classification, fetch attempts, and separate result populations with their selected, input, and unread URLs. Advisory results do not change the score. Each audit still counts once. The programmatic `auditWebsite(url, { pageType, pages })` helper supports the same declarations.
 
-Moving a 6.x integration? See the [migration notes](../../../../docs/scoring.md#migration-from-6x).
+Moving a 6.x integration? See the [migration notes](https://github.com/ForkPoint/agent-lighthouse/blob/main/docs/scoring.md#migration-from-6x).

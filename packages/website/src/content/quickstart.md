@@ -4,7 +4,9 @@ Agent Lighthouse is a free, open-source tool for website AI readiness. Run it fr
 
 ## Run a scan from your terminal
 
-You need Node.js and npm, which provides the `npx` command. Open a terminal and replace the example address with your website:
+Run `node --version` in a terminal. Use Node.js 22.22.2 or later in the 22.x line, 24.15.0 or later in the 24.x line, or 26+. You also need npm, which provides `npx`.
+
+Replace the example address with your website:
 
 ```bash
 npx @forkpoint/agent-lighthouse https://yourstore.com --view

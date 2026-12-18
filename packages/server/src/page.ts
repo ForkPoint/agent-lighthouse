@@ -12,8 +12,11 @@ export const PAGE_HTML = `<!doctype html>
   @media (prefers-color-scheme: dark) { :root { --bg: #11141a; --fg: #e6e9ef; --muted: #9aa3b2; --line: #2a303b; } }
   body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
   main { max-width: 720px; margin: auto; padding: 32px 16px; }
-  form { display: flex; gap: 8px; flex-wrap: wrap; }
-  input { flex: 1 1 240px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
+  form { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+  label { flex: 1 1 240px; min-width: 0; }
+  input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px; border: 1px solid var(--muted); border-radius: 6px; background: transparent; color: inherit; }
+  p { overflow-wrap: anywhere; }
+  .scroll { overflow-x: auto; }
   button { padding: 8px 16px; border-radius: 6px; border: 0; background: #4f46e5; color: #fff; cursor: pointer; }
   table { width: 100%; border-collapse: collapse; margin-top: 16px; }
   td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
@@ -22,17 +25,19 @@ export const PAGE_HTML = `<!doctype html>
 <main>
   <h1>Agent Lighthouse</h1>
   <form id="f">
-    <input id="url" type="url" required placeholder="https://example.com">
-    <input id="token" type="password" placeholder="Token (if the server needs one)">
+    <label>Public website URL<input id="url" type="url" required placeholder="https://example.com"></label>
+    <label>Token (if required)<input id="token" type="password"></label>
     <button>Scan</button>
   </form>
-  <p id="status" class="muted">Enter a URL to start a scan.</p>
-  <p id="conn" class="muted"></p>
+  <p class="muted"><span id="status" role="status">Enter a URL to start a scan.</span><span id="work"></span></p>
+  <p id="conn" role="status" class="muted"></p>
+  <div class="scroll">
   <table id="phases" hidden>
     <thead><tr><th>Phase</th><th>Done</th><th>Errors</th><th>Skipped</th><th>Total</th></tr></thead>
     <tbody></tbody>
   </table>
-  <p id="result"></p>
+  </div>
+  <p id="result" role="status"></p>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -48,7 +53,8 @@ function render(s) {
   if (s.taskId !== current) return;
   if (last && s.cursor < last.cursor) return;
   last = s;
-  $("status").textContent = LABEL[s.status] + (s.lastWorkId ? " Last checked: " + s.lastWorkId : "");
+  if ($("status").textContent !== LABEL[s.status]) $("status").textContent = LABEL[s.status];
+  $("work").textContent = s.lastWorkId ? " Last checked: " + s.lastWorkId : "";
   const rows = Object.entries(s.phases).map(([id, c]) =>
     "<tr><td>" + id + (c.finished ? "" : " …") + "</td><td>" + c.completed + "</td><td>" + c.error +
     "</td><td>" + c.skipped + "</td><td>" + c.total + "</td></tr>");
@@ -103,6 +109,7 @@ $("f").addEventListener("submit", async (e) => {
   last = null;
   const mine = ++submission;
   $("result").textContent = "";
+  $("work").textContent = "";
   $("conn").textContent = "";
   $("phases").hidden = true;
   const headers = { "content-type": "application/json" };
@@ -120,7 +127,20 @@ $("f").addEventListener("submit", async (e) => {
   }
   // A later submission won while this request was in flight.
   if (mine !== submission) return;
-  if (!r.ok) { $("status").textContent = "Could not start: " + body.error; return; }
+  if (!r.ok) {
+    if (body.error === "unsafe_target") {
+      $("status").textContent = "Could not start. Enter a public website URL that this server can reach. Local and private addresses are not supported.";
+      $("url").focus();
+    } else if (body.error === "unauthorized") {
+      $("status").textContent = "Check your server token and try again.";
+      $("token").focus();
+    } else if (body.error === "too_many_tasks") {
+      $("status").textContent = "The server is busy. Wait for a scan to finish and try again.";
+    } else {
+      $("status").textContent = "Could not start: " + body.error;
+    }
+    return;
+  }
   current = body.taskId;
   render(body.snapshot);
   watch(body.taskId);

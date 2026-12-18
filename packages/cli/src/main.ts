@@ -40,6 +40,7 @@ import { findingLines } from "./finding-block";
 import {
   buildReportView,
   buildFindingSummary,
+  formatUnscoredReasons,
   formatBrowserAssessment,
   generateHtmlReport,
   generateMarkdownSummary,
@@ -310,7 +311,7 @@ async function audit(targetUrl?: string) {
         `Conditions: Page: \x1b[1m${cond.pageType.type}\x1b[0m (${cond.pageType.source}) | ` +
           `Origin: \x1b[1m${cond.origin.cached ? "cached" : "fresh"}\x1b[0m | ` +
           `Coverage: \x1b[1m${cond.coverage.assessedMass}/${cond.coverage.registryMass}\x1b[0m mass (${pct}%) | ` +
-          `Unscored: \x1b[1m${cond.unscored.totalCount}\x1b[0m (${cond.unscored.informativeCount} advisory, ${cond.unscored.gatedCount} gated)`,
+          `Unscored: \x1b[1m${cond.unscored.totalCount}\x1b[0m${formatUnscoredReasons(cond.unscored)}`,
       );
       if (cond.budget?.exhausted) {
         console.log(

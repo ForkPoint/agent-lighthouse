@@ -38,6 +38,8 @@ export interface CategorySummary {
   score: number;
   /** How many checks the category carried. */
   checks: number;
+  /** Omit the breakdown for older files without a status on every check. */
+  verdicts?: number;
   /**
    * True when the report carries a score and the category was assessed.
    */
@@ -277,6 +279,23 @@ export function summarize(report: unknown): ReportSummary {
     const categoryScore = asNumber(category["score"]);
     const assessedMass = asNumber(category["assessedMass"]);
     const checks = category["checks"];
+    let verdicts: number | undefined;
+    if (Array.isArray(checks) && checks.length) {
+      verdicts = 0;
+      for (const check of checks) {
+        const status = asRecord(check)?.["status"];
+        if (status === CheckStatus.NotApplicable) continue;
+        if (
+          status !== CheckStatus.Pass &&
+          status !== CheckStatus.Warn &&
+          status !== CheckStatus.Fail
+        ) {
+          verdicts = undefined;
+          break;
+        }
+        verdicts++;
+      }
+    }
     categories.push({
       name:
         asText(category["name"]) ??
@@ -285,6 +304,7 @@ export function summarize(report: unknown): ReportSummary {
         "Unnamed category",
       score: asScore(categoryScore),
       checks: count(checks),
+      ...(verdicts !== undefined && { verdicts }),
       assessed:
         categoryScore !== undefined &&
         (assessedMass === undefined
@@ -370,9 +390,9 @@ function categoryCard(
   name.textContent = category.name;
   const checks = div(
     "mt-0.5 text-xs text-muted",
-    category.checks === 1
-      ? "1 check evaluated"
-      : `${category.checks} checks evaluated`,
+    category.verdicts === undefined
+      ? `${category.checks} ${category.checks === 1 ? "check" : "checks"} in report`
+      : `${category.verdicts} of ${category.checks} with a verdict`,
   );
   label.append(name, checks);
 
@@ -425,7 +445,7 @@ function header(summary: ReportSummary): HTMLElement {
   if (summary.score === null) {
     right.append(
       div(
-        "mt-1 max-w-xs text-xs text-muted",
+        "mt-1 max-w-xs wrap-anywhere text-xs text-muted",
         summary.unscoredReason ??
           "This scan obtained too little evidence to judge the site.",
       ),

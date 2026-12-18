@@ -144,7 +144,7 @@ A report also carries four vitals and a `readinessScore`. They are computed apar
 readinessScore = round( commerce·0.40 + content·0.25 + botAccessibility·0.20 + technical·0.15 )
 ```
 
-A vital is an unweighted mean of its checks' scores. `na` and informative checks are excluded. A vital with no applicable check reads 0, meaning "no data". The id lists are `READINESS_VITAL_IDS` in `orchestrator.ts`.
+A vital is an unweighted mean of its checks' scores. `na` and informative checks are excluded. The numeric report uses 0 both for a measured zero and for no applicable checks. Call `readinessVitalsForDisplay(report)` on the full report to distinguish them. It returns `null` for unavailable measurements, which the HTML and text summary show as “Not assessed”. The id lists are `READINESS_VITAL_IDS` in `readiness-vitals.ts`.
 
 ## Worked example
 

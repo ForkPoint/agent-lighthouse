@@ -36,8 +36,8 @@ Requires Node.js 22.22.2+ (22.x), 24.15.0+ (24.x), or 26+.
 # Terminal report, plus HTML and JSON reports in ./reports
 npx @forkpoint/agent-lighthouse https://example.com
 
-# Open the HTML report in your browser
-npx @forkpoint/agent-lighthouse https://example.com --view
+# After a change, keep the first report and open the new one in your browser
+npx @forkpoint/agent-lighthouse https://example.com --output-dir ./reports/after-changes --view
 
 # Fail (exit 1) below a score, for CI
 npx @forkpoint/agent-lighthouse https://staging.example.com --min-score 85

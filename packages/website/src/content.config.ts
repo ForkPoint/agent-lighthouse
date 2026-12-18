@@ -77,7 +77,11 @@ const audits = defineCollection({
           ...entry,
           id,
           body: markdown,
-          rendered: await context.renderMarkdown(markdown),
+          // The public slice has no frontmatter. Restore only the ID the
+          // dossier link plugin needs to resolve relative repository paths.
+          rendered: await context.renderMarkdown(
+            `---\naudit: ${JSON.stringify(id)}\n---\n${markdown}`,
+          ),
           digest: context.generateDigest(markdown),
         });
       }
