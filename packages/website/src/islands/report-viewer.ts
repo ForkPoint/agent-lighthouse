@@ -390,7 +390,9 @@ function categoryCard(
   name.textContent = category.name;
   const checks = div(
     "mt-0.5 text-xs text-muted",
-    category.verdicts === undefined
+    // A category without assessed mass shows "Not assessed"; a verdict count
+    // beside it would read as a contradiction.
+    category.verdicts === undefined || !category.assessed
       ? `${category.checks} ${category.checks === 1 ? "check" : "checks"} in report`
       : `${category.verdicts} of ${category.checks} with a verdict`,
   );

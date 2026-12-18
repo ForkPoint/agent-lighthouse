@@ -21,11 +21,13 @@ for (const file of files.filter((name) => name.endsWith(".html"))) {
 }
 
 const failures = [];
+let checked = 0;
 for (const [file, { links }] of pages) {
   for (const href of links) {
     const url = new URL(href, new URL(file.replace(/index\.html$/, ""), base));
     if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname))
       continue;
+    checked++;
     const path = decodeURIComponent(url.pathname.slice(base.pathname.length));
     const page =
       pages.get(path) ??
@@ -41,4 +43,11 @@ for (const [file, { links }] of pages) {
 }
 if (failures.length)
   throw new Error("Unresolved site links\n" + failures.join("\n"));
-console.log(`Internal links checked across ${pages.size} HTML files.`);
+// A base that drifts from astro.config.mjs would skip every link as external.
+if (checked === 0)
+  throw new Error(
+    `No internal links matched ${base.href}; check the site base.`,
+  );
+console.log(
+  `${checked} internal links checked across ${pages.size} HTML files.`,
+);

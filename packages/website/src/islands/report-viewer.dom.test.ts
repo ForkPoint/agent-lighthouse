@@ -353,7 +353,8 @@ describe("latest report selection", () => {
     );
     expect(output().textContent).toContain("No page returned <b>HTML</b>.");
     expect(output().querySelector("b")).toBeNull();
-    expect(output().textContent).toContain("0 of 2 with a verdict");
+    expect(output().textContent).toContain("2 checks in report");
+    expect(output().textContent).not.toContain("0 of 2 with a verdict");
     expect(output().textContent).toContain("1 of 2 with a verdict");
     expect(output().textContent).toContain("Not assessed");
     expect(output().textContent).toContain("0/100");

@@ -29,3 +29,14 @@ it("omits a missing or inconsistent breakdown", () => {
     formatUnscoredReasons({ ...counts, reasons: { informative: 2 } }),
   ).toBe("");
 });
+
+it("counts reasons this version cannot name as other", () => {
+  expect(
+    formatUnscoredReasons({
+      totalCount: 3,
+      informativeCount: 0,
+      gatedCount: 0,
+      reasons: { "skipped-new": 3 },
+    }),
+  ).toBe(" (3 other)");
+});

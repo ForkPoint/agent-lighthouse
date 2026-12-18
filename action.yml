@@ -47,7 +47,7 @@ runs:
       shell: bash
       env:
         AL_URL: ${{ inputs.url }}
-        AL_CLI_VERSION: ${{ inputs.cli-version }}
+        AL_CLI_VERSION: ${{ inputs.cli-version || 'latest' }}
         AL_OUTPUT_DIR: ${{ inputs.output-dir }}
         AL_MIN_SCORE: ${{ inputs.min-score }}
         AL_ASSERT_CATEGORY: ${{ inputs.assert-category }}

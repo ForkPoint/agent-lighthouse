@@ -26,7 +26,13 @@ export function formatUnscoredReasons({
     parts.push(count + " " + label);
     remaining -= count;
   }
-  if (!parts.length) return "";
+  // A newer core may record only reasons this version cannot name; show
+  // those as "other" rather than dropping the breakdown. With no recorded
+  // reason at all, the report predates the breakdown and shows none.
+  const recorded = Object.values(reasons ?? {}).some(
+    (count) => Number.isSafeInteger(count) && count > 0,
+  );
+  if (!recorded) return "";
   if (remaining > 0) parts.push(remaining + " other");
   return " (" + parts.join(", ") + ")";
 }
