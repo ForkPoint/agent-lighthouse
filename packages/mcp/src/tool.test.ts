@@ -193,8 +193,36 @@ describe("buildAuditSummary", () => {
     );
   });
 
-  it("passes the readiness vitals through", () => {
-    expect(summarise(report()).vitals).toBeDefined();
+  it("keeps numeric vitals and distinguishes measured zero from missing data", () => {
+    const readinessVitals = {
+      commerce: 0,
+      content: 0,
+      technical: 0,
+      botAccessibility: 0,
+    };
+    const id = "content-extraction";
+    const result = summarise(
+      report({
+        overallScore: null,
+        scoreTier: null,
+        readinessVitals,
+        categories: [
+          cat({
+            id,
+            checks: [
+              check({ category: id, status: CheckStatus.Fail, score: 0 }),
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(result.vitals).toEqual(readinessVitals);
+    expect(result.assessedVitals).toEqual({
+      commerce: null,
+      content: null,
+      technical: 0,
+      botAccessibility: null,
+    });
   });
 
   it("lists the top fixes with the fields a model needs to act", () => {

@@ -81,4 +81,4 @@ The supported types are `homepage`, `category`, `product`, `article`, and `gener
 
 Read each check's optional `coverage` and `advisoryResults`. Keep nested advisory findings out of score calculations and audit counts. `pagesScanned[].classification` explains purpose; `pageAttempts` preserves failed reads. `buildReportView(report).pageScope` prepares the same data for a display. Saved older reports keep these fields absent.
 
-The [v7 migration notes](../../../../docs/scoring.md#migration-from-6x) describe the changed semantics. Package publication remains a separate release step.
+The [v7 migration notes](https://github.com/ForkPoint/agent-lighthouse/blob/main/docs/scoring.md#migration-from-6x) describe the changed semantics.

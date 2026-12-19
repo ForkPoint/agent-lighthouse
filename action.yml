@@ -9,6 +9,10 @@ inputs:
   url:
     description: "Target website or storefront URL to audit"
     required: true
+  cli-version:
+    description: "Exact published CLI version (x.y.z), or latest"
+    required: false
+    default: "latest"
   min-score:
     description: "Minimum overall score (0-100) required to pass CI"
     required: false
@@ -43,10 +47,15 @@ runs:
       shell: bash
       env:
         AL_URL: ${{ inputs.url }}
+        AL_CLI_VERSION: ${{ inputs.cli-version || 'latest' }}
         AL_OUTPUT_DIR: ${{ inputs.output-dir }}
         AL_MIN_SCORE: ${{ inputs.min-score }}
         AL_ASSERT_CATEGORY: ${{ inputs.assert-category }}
       run: |
+        if [[ "$AL_CLI_VERSION" != latest && ! "$AL_CLI_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "Set cli-version to latest or an exact published version such as 12.0.0." >&2
+          exit 1
+        fi
         report_directory="$(mktemp -d "$RUNNER_TEMP/agent-lighthouse.XXXXXXXX")"
         args=("$AL_URL" --output=terminal,html,json,md "--output-dir=$report_directory")
         if [ "$AL_MIN_SCORE" != "0" ]; then
@@ -57,7 +66,7 @@ runs:
         fi
 
         status=0
-        npx -y @forkpoint/agent-lighthouse "${args[@]}" || status=$?
+        npx -y "@forkpoint/agent-lighthouse@$AL_CLI_VERSION" "${args[@]}" || status=$?
         reports=(
           "$report_directory/agent-lighthouse-report.json"
           "$report_directory/agent-lighthouse-report.html"

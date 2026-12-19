@@ -350,7 +350,7 @@ describe("generateMarkdownSummary — scan conditions", () => {
     expect(md).toContain("`homepage` (detected)");
     expect(md).toContain("`cached` (version: `v1`");
     expect(md).toContain("`94.2 / 102.6` mass (92%)");
-    expect(md).toContain("`15` (8 advisory, 0 gated)");
+    expect(md).toContain("`15` (8 informative, 7 not applicable)");
   });
 
   it("handles zero registryMass cleanly in markdown without NaN%", () => {

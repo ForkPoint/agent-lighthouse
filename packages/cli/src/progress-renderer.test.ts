@@ -16,7 +16,7 @@ describe("formatPhaseDone", () => {
       total: 34,
       durationMs: 1234,
     });
-    expect(line).toBe("\x1b[32m✓\x1b[0m Root files 34/34 · 1.2s");
+    expect(line).toBe("\x1b[32m✓\x1b[0m Root file attempts 34/34 · 1.2s");
   });
 
   it("appends a yellow errored suffix when failures > 0", () => {
@@ -145,7 +145,7 @@ describe("createProgressRenderer", () => {
       fraction: 0.35,
       elapsedMs: 2000,
     });
-    expect(out).toEqual(["✓ Root files 34/34 · 2.0s\n"]);
+    expect(out).toEqual(["✓ Root file attempts 34/34 · 2.0s\n"]);
     expect(out.join("")).not.toContain("\x1b");
   });
 
@@ -254,6 +254,6 @@ describe("createProgressRenderer", () => {
       fraction: 0.3,
       elapsedMs: 100,
     });
-    expect(out).toEqual(["✓ Pages 0/2 · 0.1s\n"]);
+    expect(out).toEqual(["✓ Page attempts 0/2 · 0.1s\n"]);
   });
 });

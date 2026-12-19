@@ -1,4 +1,5 @@
 export { buildReportView } from "./view-model";
+export { formatUnscoredReasons } from "./unscored";
 export type {
   ReportView,
   GroupView,
