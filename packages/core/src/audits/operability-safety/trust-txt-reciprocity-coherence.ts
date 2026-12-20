@@ -4,7 +4,7 @@ import type { CheckContext } from "#core/check-context";
 import { isSafeUrl } from "#core/url-utils";
 import { probeRsl } from "#core/gatherers/rsl";
 import { parseRobots, isPathAllowed } from "#core/gatherers/robots";
-import { detailLines } from "#core/detail-lines";
+import { detailLines, truncateLine } from "#core/detail-lines";
 import { weightForGrade } from "#core/scorer";
 import { BotToken } from "#core/bot-registry";
 import {
@@ -256,7 +256,9 @@ export class TrustTxtReciprocityCoherenceAudit extends Audit {
     if (observations.length > 0) {
       return {
         ...this.pass(
-          `${observations.length} observation(s); the first: ${observations[0]!}. No search engine, platform or AI company documents reading trust.txt, so this does not affect AI agents.`,
+          // The first observation can quote a remote attribute value of any
+          // length; cut it so the message stays within the result schema.
+          `${observations.length} observation(s); the first: ${truncateLine(observations[0]!)}. No search engine, platform or AI company documents reading trust.txt, so this does not affect AI agents.`,
           expected,
           found,
         ),

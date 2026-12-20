@@ -78,11 +78,23 @@ export abstract class Audit {
 
   /** Validate an audit result against the schema. */
   protected validate(result: AuditResult): AuditResult {
-    if (result.found && result.found.length > 5000) {
-      result.found = result.found.slice(0, 4990) + "... (truncated)";
+    // Text fields often quote what the scanned site published, which can be
+    // any length. Cut them to the schema's caps here, the one place every
+    // result passes through, so a long remote value shortens the prose
+    // instead of turning the whole result into an audit error.
+    for (const [field, max] of TEXT_CAPS) {
+      const value = result[field];
+      if (value !== undefined && value.length > max)
+        result[field] = value.slice(0, max - TRUNCATED.length) + TRUNCATED;
     }
-    if (result.expected && result.expected.length > 5000) {
-      result.expected = result.expected.slice(0, 4990) + "... (truncated)";
+    const details = result.details;
+    if (details) {
+      for (const field of ["expected", "found", "code"] as const) {
+        const value = details[field];
+        if (value !== undefined && value.length > DETAIL_TEXT_CAP)
+          details[field] =
+            value.slice(0, DETAIL_TEXT_CAP - TRUNCATED.length) + TRUNCATED;
+      }
     }
     // Zod types every optional key as `T | undefined`. Parsing never adds an
     // absent key, and `result` is already an `AuditResult`, so the parsed value
@@ -286,3 +298,18 @@ export abstract class Audit {
     };
   }
 }
+
+const TRUNCATED = "... (truncated)";
+
+/** The schema's cap on the `details` text fields. */
+const DETAIL_TEXT_CAP = 10000;
+
+/** Each free-text result field and the length `AuditResultSchema` allows. */
+const TEXT_CAPS = [
+  ["found", 5000],
+  ["expected", 5000],
+  ["message", 5000],
+  ["explanation", 5000],
+  ["remediation", 5000],
+  ["displayValue", 1000],
+] as const satisfies ReadonlyArray<readonly [keyof AuditResult, number]>;
