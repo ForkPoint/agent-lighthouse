@@ -1,6 +1,7 @@
 import {
   SnapshotScanOptionsSchema,
   browserSnapshotsJsonSchema,
+  readinessVitalsForDisplay,
   PageTypeSchema,
 } from "@forkpoint/agent-lighthouse-core";
 import type { NoticeKind, ScanReport } from "@forkpoint/agent-lighthouse-core";
@@ -75,6 +76,8 @@ export interface AuditSummary {
   durationSeconds: string;
   pageScope?: ReportView["pageScope"];
   vitals: ReportView["vitals"];
+  /** Null means this measurement was unavailable. */
+  assessedVitals: ReturnType<typeof readinessVitalsForDisplay>;
   categories: Array<{
     name: string;
     score: number;
@@ -143,6 +146,7 @@ export function buildAuditSummary(
     durationSeconds: (view.durationMs / 1000).toFixed(1),
     ...(view.pageScope ? { pageScope: view.pageScope } : {}),
     vitals: view.vitals,
+    assessedVitals: readinessVitalsForDisplay(report),
     categories: view.groups.flatMap((g) =>
       g.categories.map((c) => ({
         name: c.name,

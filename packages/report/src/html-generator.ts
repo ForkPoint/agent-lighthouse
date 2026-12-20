@@ -1,4 +1,5 @@
 import { formatBrowserAssessment } from "./browser-assessment";
+import { formatUnscoredReasons } from "./unscored";
 import {
   isInformative,
   readinessVitalsForDisplay,
@@ -283,12 +284,13 @@ export function generateHtmlReport(report: ScanReport): string {
           : "Page types supplied for this audit.";
   const noReadableText =
     report.scanValidity?.evidence[EvidenceKey.RenderedBody] === false;
-  const coverageLimit = noReadableText
-    ? "The scan found too little readable page text." +
-      (view.overallScore === null
-        ? " It could not give an overall score."
-        : " Some checks could not run.")
-    : view.unscoredReason;
+  const coverageLimit =
+    noReadableText && pages.length > 0
+      ? "The scan found too little readable page text." +
+        (view.overallScore === null
+          ? " It could not give an overall score."
+          : " Some checks could not run.")
+      : view.unscoredReason;
 
   function renderGaugeSvg(score: number, size = 120, strokeWidth = 10): string {
     const radius = (size - strokeWidth) / 2;
@@ -444,7 +446,7 @@ export function generateHtmlReport(report: ScanReport): string {
                 Coverage: <strong class="text-slate-100">${view.conditions.coverage.assessedMass}/${view.conditions.coverage.registryMass}</strong> mass (${coveragePercent}%)
               </span>
               <span class="px-2.5 py-1 rounded-md bg-slate-950/70 border border-slate-800 text-slate-300 font-mono">
-                Unscored: <strong class="text-slate-300">${view.conditions.unscored.totalCount}</strong> (${view.conditions.unscored.informativeCount} advisory, ${view.conditions.unscored.gatedCount} gated)
+                Unscored: <strong class="text-slate-300">${view.conditions.unscored.totalCount}</strong>${formatUnscoredReasons(view.conditions.unscored)}
               </span>
               ${
                 view.conditions.budget
@@ -595,10 +597,9 @@ export function generateHtmlReport(report: ScanReport): string {
 
     <!-- Category Groups -->
     <main id="audits-main">
-      <div id="filter-empty-state" class="hidden text-center py-12 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 mb-12">
-        <div class="text-3xl mb-2">🎉</div>
-        <h4 class="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">No checks match this filter</h4>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Try selecting another filter above or view all checks.</p>
+      <div id="filter-empty-state" hidden class="text-center py-12 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 mb-12">
+        <h4 class="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">${totalCount ? "No checks match this filter" : "No check results to display"}</h4>
+        <p class="text-xs text-slate-500 dark:text-slate-400">${totalCount ? "Try selecting another filter above or view all checks." : "Review the scan conditions above before retrying."}</p>
       </div>
       ${categoryCards}
       ${renderOptionalGuidanceSection(view.optionalGuidance)}
@@ -661,7 +662,7 @@ export function generateHtmlReport(report: ScanReport): string {
       const totalVisible = Array.from(document.querySelectorAll('.check-item')).filter(i => i.style.display !== 'none').length;
       const emptyState = document.getElementById('filter-empty-state');
       if (emptyState) {
-        emptyState.classList.toggle('hidden', totalVisible > 0);
+        emptyState.hidden = totalVisible > 0;
       }
       updateExpandControl();
     }

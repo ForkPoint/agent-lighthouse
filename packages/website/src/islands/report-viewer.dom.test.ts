@@ -7,6 +7,7 @@ import {
 } from "./report-viewer";
 import {
   AttemptOutcome,
+  CheckStatus,
   PageType,
   PageTypeSource,
   ScoreTier,
@@ -87,7 +88,7 @@ describe("mountReportViewer", () => {
     expect(output().textContent).toContain("74/100");
     expect(output().textContent).toContain("AI Discovery");
     expect(output().textContent).toContain("91/100");
-    expect(output().textContent).toContain("1 check evaluated");
+    expect(output().textContent).toContain("1 check in report");
     expect(output().textContent).toContain("1 page scanned in 4.2s");
     expect(status()).toContain("scored 74 out of 100");
   });
@@ -326,6 +327,37 @@ describe("latest report selection", () => {
     await choose(jsonFile(JSON.stringify({ ...REPORT, overallScore: null })));
     expect(status()).toContain("not scored");
     expect(status()).not.toContain("null");
+    expect(output().textContent).toContain("too little evidence");
+    expect(output().textContent).not.toContain(ScoreTier.PartiallyReady);
+  });
+
+  it("explains missing evidence and counts only verdicts, including measured failures", async () => {
+    const na = { status: CheckStatus.NotApplicable };
+    await choose(
+      jsonFile(
+        JSON.stringify({
+          ...REPORT,
+          overallScore: null,
+          scanValidity: { unscoredReason: "No page returned <b>HTML</b>." },
+          categories: [
+            { name: "Access", checks: [na, na], assessedMass: 0 },
+            {
+              name: "Content",
+              checks: [na, { status: CheckStatus.Fail }],
+              score: 0,
+              assessedMass: 1,
+            },
+          ],
+        }),
+      ),
+    );
+    expect(output().textContent).toContain("No page returned <b>HTML</b>.");
+    expect(output().querySelector("b")).toBeNull();
+    expect(output().textContent).toContain("2 checks in report");
+    expect(output().textContent).not.toContain("0 of 2 with a verdict");
+    expect(output().textContent).toContain("1 of 2 with a verdict");
+    expect(output().textContent).toContain("Not assessed");
+    expect(output().textContent).toContain("0/100");
   });
 
   it("shows the recorded refusal and keeps any measured results sample only", async () => {

@@ -1,8 +1,8 @@
 import { type ScanEvent, PhaseId } from "@forkpoint/agent-lighthouse-core";
 
 export const PHASE_LABELS: Record<PhaseId, string> = {
-  [PhaseId.FetchRoot]: "Root files",
-  [PhaseId.FetchPages]: "Pages",
+  [PhaseId.FetchRoot]: "Root file attempts",
+  [PhaseId.FetchPages]: "Page attempts",
   [PhaseId.Analyze]: "Page analysis",
   [PhaseId.Audits]: "Audits",
   [PhaseId.Report]: "Report",

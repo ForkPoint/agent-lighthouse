@@ -32,7 +32,7 @@ jobs:
           min-score: "85"
 ```
 
-The example follows the project's `main` branch. For repeatable production workflows, pin the action to a reviewed commit and update it deliberately.
+The example follows the project's `main` branch and uses the latest published CLI. For repeatable workflows, pin the action to a reviewed commit and specify an exact published CLI version under `with`, for example `cli-version: "12.0.0"`.
 
 ## Review a failed run
 
