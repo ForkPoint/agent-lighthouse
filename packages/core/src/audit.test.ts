@@ -443,3 +443,33 @@ it.each([
 ])("keeps tier label %s", (tier, label) => {
   expect(getTierLabel(tier)).toBe(label);
 });
+
+describe("Audit.toCheckResult text caps", () => {
+  it("cuts over-long text fields instead of throwing", () => {
+    const audit = new WithGuidanceAudit();
+    const long = "x".repeat(20000);
+    const result = audit.toCheckResult({
+      ...audit.callPass(long, long, long),
+      remediation: long,
+      details: { code: long },
+    });
+
+    expect(result.explanation?.length).toBeLessThanOrEqual(5000);
+    expect(result.displayValue?.length).toBeLessThanOrEqual(1000);
+    expect(result.details?.expected).toHaveLength(5000);
+    expect(result.details?.found).toHaveLength(5000);
+    expect(String(result.details?.found).endsWith("... (truncated)")).toBe(
+      true,
+    );
+    expect(result.fix).toHaveLength(5000);
+    expect(result.details?.code).toHaveLength(10000);
+  });
+
+  it("leaves text within the caps untouched", () => {
+    const audit = new WithGuidanceAudit();
+    const result = audit.toCheckResult(audit.callPass("ok", "exp", "found"));
+    expect(result.explanation).toBe("ok");
+    expect(result.details?.expected).toBe("exp");
+    expect(result.details?.found).toBe("found");
+  });
+});

@@ -11,6 +11,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 import {
   AuditTier,
   CheckStatus,
@@ -240,6 +241,14 @@ describe("TrustTxtReciprocityCoherenceAudit", () => {
     expect(strings(r, "observations").join(" ")).toContain(
       "is not a trust.txt attribute",
     );
+  });
+
+  it("keeps a result within the schema when an association value is very long", async () => {
+    const value = `https://${"a".repeat(6000)}.test/`;
+    const { result } = run({ trustTxt: `belongto=${value}\n` });
+    const r = await result;
+    expect(r.message?.length).toBeLessThanOrEqual(5000);
+    expect(() => AuditResultSchema.parse(r)).not.toThrow();
   });
 
   // Two channels stating one policy, saying opposite things.
