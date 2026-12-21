@@ -16,7 +16,7 @@
     "undici": "^8.14.1"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "tsup": "^9.0.0",
     "typescript": "~7.0.2"
   }
