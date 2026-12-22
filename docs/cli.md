@@ -268,4 +268,6 @@ An assertion failure and a crash both exit 1. Assertion failures print an assert
     if-no-files-found: ignore
 ```
 
+After an interactive terminal report, the CLI prints one line on stderr asking for a GitHub star. It never prints it when `CI` is set, when stdout or stderr is not a terminal, or with `--silent` or `--progress-json`. Set `AGENT_LIGHTHOUSE_NO_STAR=1` to turn it off.
+
 The ready-made action is in [github-action.md](./github-action.md). [badge.md](./badge.md) turns a score into a README badge.

@@ -9,6 +9,7 @@
     <a href="https://www.npmjs.com/package/@forkpoint/agent-lighthouse"><img alt="npm downloads" src="https://img.shields.io/npm/dm/@forkpoint/agent-lighthouse.svg"></a>
     <a href="https://github.com/ForkPoint/agent-lighthouse/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ForkPoint/agent-lighthouse/actions/workflows/ci.yml/badge.svg"></a>
     <a href="https://forkpoint.github.io/agent-lighthouse/"><img alt="Docs" src="https://img.shields.io/badge/docs-GitHub%20Pages-4f46e5"></a>
+    <a href="https://github.com/ForkPoint/agent-lighthouse/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/ForkPoint/agent-lighthouse?style=flat&color=4f46e5"></a>
     <a href="./LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
   </p>
   <p>
@@ -25,6 +26,8 @@
 ![Agent Lighthouse HTML report with the AI lighthouse logo, score summary, and website checks](docs/assets/report-screenshot.png)
 
 An example report. Its scores describe one past scan, not the site's current state.
+
+If Agent Lighthouse is useful to you, [star the repository](https://github.com/ForkPoint/agent-lighthouse). Stars help other people find it.
 
 ---
 
