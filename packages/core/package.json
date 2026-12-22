@@ -78,7 +78,7 @@
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
-    "acorn": "8.19.0",
+    "acorn": "8.19.2",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "domhandler": "^6.0.1",
@@ -90,10 +90,10 @@
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "cheerio": "^1.0.0",
     "esbuild": "^0.28.2",
-    "rollup": "^5.0.2",
+    "rollup": "^5.0.4",
     "rollup-plugin-dts": "^6.5.1",
     "tsup": "^9.0.0",
     "typescript": "~7.0.2",
