@@ -1,8 +1,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { API } from "typescript/unstable/sync";
-import * as ts from "typescript/unstable/ast/is";
+import { API } from "typescript/sync";
+import * as ts from "typescript/ast/is";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -44,7 +44,7 @@ const sources = findAuditSources(auditsDir);
 // The native API owns a compiler process; always close it, including on errors.
 const api = new API();
 try {
-  const snapshot = api.updateSnapshot({ openFiles: sources });
+  const snapshot = api.createSnapshot({ openFiles: sources });
   for (const filePath of sources) {
     const sourceFile = snapshot
       .getDefaultProjectForFile(filePath)

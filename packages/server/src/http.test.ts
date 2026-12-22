@@ -434,7 +434,10 @@ describe("POST /detect", () => {
     let sent = 0;
     const body = new ReadableStream<Uint8Array>({
       pull(controller) {
-        if (sent > MAX_PAYLOAD_BODY_BYTES) return controller.close();
+        if (sent > MAX_PAYLOAD_BODY_BYTES) {
+          controller.close();
+          return;
+        }
         sent += chunk.length;
         controller.enqueue(chunk);
       },

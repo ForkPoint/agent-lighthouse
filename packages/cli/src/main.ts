@@ -582,7 +582,10 @@ async function serve() {
 async function main() {
   const resolved = resolveCommand(args);
   if (resolved.action === CliCommand.Help) usage(0);
-  if (resolved.action === CliCommand.Serve) return serve();
+  if (resolved.action === CliCommand.Serve) {
+    await serve();
+    return;
+  }
   if (resolved.action === CliCommand.Registry) {
     const summary = getRegistrySummary();
     console.log(

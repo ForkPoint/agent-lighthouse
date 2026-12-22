@@ -260,21 +260,25 @@ export function createTaskServer(options: TaskServerOptions = {}): TaskServer {
     req.headers["content-type"]?.toLowerCase().startsWith("application/json");
 
   async function create(req: IncomingMessage, res: ServerResponse) {
-    if (!authorized(req)) return json(res, 401, { error: "unauthorized" });
-    if (!declaresJson(req))
-      return json(res, 415, { error: "unsupported_media_type" });
+    if (!authorized(req)) {
+      json(res, 401, { error: "unauthorized" });
+      return;
+    }
+    if (!declaresJson(req)) {
+      json(res, 415, { error: "unsupported_media_type" });
+      return;
+    }
     // Checked before the DNS lookup too, so refused requests cost no lookup.
-    if (running.size >= MAX_RUNNING_TASKS)
-      return json(res, 429, { error: "too_many_tasks" });
+    if (running.size >= MAX_RUNNING_TASKS) {
+      json(res, 429, { error: "too_many_tasks" });
+      return;
+    }
     // The scan cap counts scans; this counts the bodies being read, each up
     // to MAX_PAYLOAD_BODY_BYTES, so many slow uploads cannot pile up.
-    if (readingTasks >= MAX_READING_TASK_BODIES)
-      return json(
-        res,
-        429,
-        { error: "too_many_tasks" },
-        { "retry-after": "1" },
-      );
+    if (readingTasks >= MAX_READING_TASK_BODIES) {
+      json(res, 429, { error: "too_many_tasks" }, { "retry-after": "1" });
+      return;
+    }
     readingTasks++;
     let body;
     try {
@@ -284,21 +288,30 @@ export function createTaskServer(options: TaskServerOptions = {}): TaskServer {
     }
     if (!body) return;
     const input = scanInput(body, payloads);
-    if ("status" in input)
-      return json(res, input.status, {
+    if ("status" in input) {
+      json(res, input.status, {
         error: input.error,
         ...(input.message !== undefined && { message: input.message }),
       });
+      return;
+    }
     const { target, scanOptions } = input;
-    if (!(await isSafeUrl(target.href)))
-      return json(res, 422, { error: FailureReason.UnsafeTarget });
+    if (!(await isSafeUrl(target.href))) {
+      json(res, 422, { error: FailureReason.UnsafeTarget });
+      return;
+    }
     // Counts scan promises, not task status: a cancelled task is terminal at
     // once, but its scan holds a slot until the promise settles. Checked again
     // because other requests may have filled the cap during the lookup.
-    if (running.size >= MAX_RUNNING_TASKS)
-      return json(res, 429, { error: "too_many_tasks" });
+    if (running.size >= MAX_RUNNING_TASKS) {
+      json(res, 429, { error: "too_many_tasks" });
+      return;
+    }
     const snapshot = store.create(publicUrl(target));
-    if (!snapshot) return json(res, 429, { error: "too_many_tasks" });
+    if (!snapshot) {
+      json(res, 429, { error: "too_many_tasks" });
+      return;
+    }
     const task = startScanTask(
       store,
       snapshot.taskId,
@@ -315,36 +328,42 @@ export function createTaskServer(options: TaskServerOptions = {}): TaskServer {
   }
 
   async function detect(req: IncomingMessage, res: ServerResponse) {
-    if (!authorized(req)) return json(res, 401, { error: "unauthorized" });
-    if (!declaresJson(req))
-      return json(res, 415, { error: "unsupported_media_type" });
+    if (!authorized(req)) {
+      json(res, 401, { error: "unauthorized" });
+      return;
+    }
+    if (!declaresJson(req)) {
+      json(res, 415, { error: "unsupported_media_type" });
+      return;
+    }
     // The slot covers the body read too, so the cap also bounds the memory
     // that bodies in flight hold.
-    if (detecting >= MAX_RUNNING_DETECTS)
-      return json(
-        res,
-        429,
-        { error: "too_many_detections" },
-        { "retry-after": "1" },
-      );
+    if (detecting >= MAX_RUNNING_DETECTS) {
+      json(res, 429, { error: "too_many_detections" }, { "retry-after": "1" });
+      return;
+    }
     detecting++;
     try {
       const body = await readBody(req, res);
       if (!body) return;
       const { url, snapshot } = body;
-      if ((url === undefined) === (snapshot === undefined))
-        return json(res, 400, {
+      if ((url === undefined) === (snapshot === undefined)) {
+        json(res, 400, {
           error: "invalid_request",
           message: "send exactly one of url or snapshot",
         });
+        return;
+      }
       let detected;
       if (snapshot !== undefined) {
         const parsed = BrowserSnapshotSchema.safeParse(snapshot);
-        if (!parsed.success)
-          return json(res, 400, {
+        if (!parsed.success) {
+          json(res, 400, {
             error: "invalid_snapshot",
             message: firstIssue(parsed.error.issues),
           });
+          return;
+        }
         detected = detectSnapshot(parsed.data);
       } else {
         let target: URL;
@@ -352,24 +371,29 @@ export function createTaskServer(options: TaskServerOptions = {}): TaskServer {
           if (typeof url !== "string") throw new Error("no url");
           target = new URL(url);
         } catch {
-          return json(res, 400, { error: "invalid_request" });
+          json(res, 400, { error: "invalid_request" });
+          return;
         }
         detected = await detectUrl(target, publicUrl(target));
       }
       const detectionId = payloads.put(detected);
       // Not kept means no id to hand out: a page this large cannot be reused.
-      if (detectionId === undefined)
-        return json(res, 413, {
+      if (detectionId === undefined) {
+        json(res, 413, {
           error: "payload_too_large",
           message: "page too large to keep",
         });
-      return json(res, 200, { detectionId, ...detected.identity });
+        return;
+      }
+      json(res, 200, { detectionId, ...detected.identity });
+      return;
     } catch (error) {
       if (!(error instanceof DetectError)) throw error;
-      return json(res, error.status, {
+      json(res, error.status, {
         error: error.code,
         message: error.message,
       });
+      return;
     } finally {
       detecting--;
     }
@@ -384,18 +408,24 @@ export function createTaskServer(options: TaskServerOptions = {}): TaskServer {
     try {
       url = new URL(req.url ?? "/", "http://localhost");
     } catch {
-      return json(res, 400, { error: "invalid_request" });
+      json(res, 400, { error: "invalid_request" });
+      return;
     }
     if (
       allowedHosts &&
       !allowedHosts.has(req.headers.host?.toLowerCase() ?? "")
-    )
-      return json(res, 421, { error: "misdirected_request" });
+    ) {
+      json(res, 421, { error: "misdirected_request" });
+      return;
+    }
 
     const origin = req.headers.origin;
     const allowedOrigin = origin !== undefined && allowedOrigins.has(origin);
     if (req.method === "OPTIONS") {
-      if (!allowedOrigin) return json(res, 403, { error: "forbidden_origin" });
+      if (!allowedOrigin) {
+        json(res, 403, { error: "forbidden_origin" });
+        return;
+      }
       res.writeHead(204, {
         "access-control-allow-origin": origin,
         "access-control-allow-headers": "Authorization, Content-Type",
@@ -415,8 +445,10 @@ export function createTaskServer(options: TaskServerOptions = {}): TaskServer {
       (req.method === "POST" || req.method === "DELETE") &&
       !allowedOrigin &&
       !sameOrigin(req)
-    )
-      return json(res, 403, { error: "forbidden_origin" });
+    ) {
+      json(res, 403, { error: "forbidden_origin" });
+      return;
+    }
 
     // A declared length over the route's limit is refused before any read.
     // The two payload routes also count the bytes as they stream in.
@@ -424,75 +456,109 @@ export function createTaskServer(options: TaskServerOptions = {}): TaskServer {
       req.method === "POST" && PAYLOAD_ROUTES.has(url.pathname)
         ? MAX_PAYLOAD_BODY_BYTES
         : MAX_BODY_BYTES;
-    if (Number(req.headers["content-length"] ?? 0) > bodyLimit)
-      return json(res, 413, { error: "payload_too_large" });
+    if (Number(req.headers["content-length"] ?? 0) > bodyLimit) {
+      json(res, 413, { error: "payload_too_large" });
+      return;
+    }
 
     if (req.method === "GET" && url.pathname === "/") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       res.end(page);
       return;
     }
-    if (req.method === "POST" && url.pathname === "/tasks")
-      return create(req, res);
-    if (req.method === "POST" && url.pathname === "/detect")
-      return detect(req, res);
+    if (req.method === "POST" && url.pathname === "/tasks") {
+      await create(req, res);
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/detect") {
+      await detect(req, res);
+      return;
+    }
 
     const detection = DETECT_PATH.exec(url.pathname);
     if (detection) {
-      if (req.method !== "DELETE")
-        return json(res, 405, { error: "method_not_allowed" });
-      if (!authorized(req)) return json(res, 401, { error: "unauthorized" });
-      if (!payloads.delete(detection[1]!))
-        return json(res, 404, { error: "not_found" });
+      if (req.method !== "DELETE") {
+        json(res, 405, { error: "method_not_allowed" });
+        return;
+      }
+      if (!authorized(req)) {
+        json(res, 401, { error: "unauthorized" });
+        return;
+      }
+      if (!payloads.delete(detection[1]!)) {
+        json(res, 404, { error: "not_found" });
+        return;
+      }
       res.writeHead(204, { "cache-control": "no-store" });
       res.end();
       return;
     }
 
     const match = TASK_PATH.exec(url.pathname);
-    if (!match) return json(res, 404, { error: "not_found" });
+    if (!match) {
+      json(res, 404, { error: "not_found" });
+      return;
+    }
     const [, taskId, sub] = match as unknown as [
       string,
       string,
       string | undefined,
     ];
     const snapshot = store.get(taskId);
-    if (!snapshot) return json(res, 404, { error: "not_found" });
+    if (!snapshot) {
+      json(res, 404, { error: "not_found" });
+      return;
+    }
 
     if (req.method === "DELETE" && sub === undefined) {
-      if (!authorized(req)) return json(res, 401, { error: "unauthorized" });
+      if (!authorized(req)) {
+        json(res, 401, { error: "unauthorized" });
+        return;
+      }
       running.get(taskId)?.cancel();
       // A scan that ignores its signal still ends as cancelled for viewers.
       store.append(taskId, { type: "task.cancelled" });
-      return json(res, 202, { snapshot: store.get(taskId) });
+      json(res, 202, { snapshot: store.get(taskId) });
+      return;
     }
-    if (req.method !== "GET")
-      return json(res, 405, { error: "method_not_allowed" });
+    if (req.method !== "GET") {
+      json(res, 405, { error: "method_not_allowed" });
+      return;
+    }
 
     switch (sub) {
-      case undefined:
-        return json(res, 200, snapshot);
+      case undefined: {
+        json(res, 200, snapshot);
+        return;
+      }
       case "/stream":
-        if (streams >= MAX_STREAMS)
-          return json(res, 429, { error: "too_many_streams" });
+        if (streams >= MAX_STREAMS) {
+          json(res, 429, { error: "too_many_streams" });
+          return;
+        }
         streams++;
-        return openTaskStream(store, taskId, res, () => streams--);
+        openTaskStream(store, taskId, res, () => streams--);
+        return;
       case "/updates": {
         const after = Number(url.searchParams.get("after") ?? "0");
         const batch = store.eventsAfter(
           taskId,
           Number.isInteger(after) ? after : -1,
         )!;
-        return json(res, 200, { ...batch, snapshot: store.get(taskId) });
+        json(res, 200, { ...batch, snapshot: store.get(taskId) });
+        return;
       }
       case "/result": {
         const result = store.result(taskId);
-        if (snapshot.status !== TaskStatus.Succeeded || !result)
-          return json(res, 409, {
+        if (snapshot.status !== TaskStatus.Succeeded || !result) {
+          json(res, 409, {
             error: "not_ready",
             status: snapshot.status,
           });
-        return json(res, 200, result);
+          return;
+        }
+        json(res, 200, result);
+        return;
       }
     }
   }
