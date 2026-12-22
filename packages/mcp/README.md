@@ -40,6 +40,8 @@ Takes no arguments and runs no scan. It returns the installed version's `getRegi
 - Repository: https://github.com/ForkPoint/agent-lighthouse
 - CLI package: https://www.npmjs.com/package/@forkpoint/agent-lighthouse
 
+If it is useful to you, [star the repository](https://github.com/ForkPoint/agent-lighthouse). Stars help other people find it.
+
 ## License
 
 Apache-2.0

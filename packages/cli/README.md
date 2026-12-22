@@ -36,6 +36,8 @@ Run `agent-lighthouse --help` for every flag, or read the [CLI reference](https:
 - Repository: https://github.com/ForkPoint/agent-lighthouse
 - Issues: https://github.com/ForkPoint/agent-lighthouse/issues
 
+If it is useful to you, [star the repository](https://github.com/ForkPoint/agent-lighthouse). Stars help other people find it.
+
 ## License
 
 Apache-2.0

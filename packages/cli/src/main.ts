@@ -59,6 +59,7 @@ import {
 } from "node:fs";
 import { resolve } from "node:path";
 import { exec } from "node:child_process";
+import { starPrompt } from "./star-prompt";
 
 const args = process.argv.slice(2);
 
@@ -500,6 +501,16 @@ async function audit(targetUrl?: string) {
   if (shouldView && htmlPath) {
     openInBrowser(htmlPath);
   }
+  const star = starPrompt({
+    terminalReport: outputFormats.includes("terminal"),
+    silent: isSilent,
+    progressJson,
+    // isTTY is typed boolean but is undefined at runtime off a terminal.
+    // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
+    interactive: Boolean(process.stdout.isTTY && process.stderr.isTTY),
+    env: process.env,
+  });
+  if (star) console.error(`\n${star}`);
   const auditErrors = scoredAuditErrors(
     report.categories.flatMap((category) => category.checks),
   );
