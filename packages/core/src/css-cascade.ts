@@ -11,12 +11,29 @@
 export const ReferenceViewport = {
   /** A common phone width. */
   Mobile: 375,
+  /** A portrait tablet, at the `md` breakpoint of Bootstrap and Tailwind. */
+  Tablet: 768,
+  /** A landscape tablet or small laptop, at Tailwind's `lg`. */
+  Laptop: 1024,
   /** A common laptop width, and the one browsing agents typically render at. */
   Desktop: 1280,
+  /** Past Bootstrap's `xxl` (1400px). */
+  Wide: 1440,
+  /** A full-HD monitor, past Tailwind's `2xl` (1536px). */
+  FullHd: 1920,
 } as const;
 
 export type ReferenceViewport =
   (typeof ReferenceViewport)[keyof typeof ReferenceViewport];
+
+/**
+ * Every reference width, narrowest first. They straddle the breakpoints of
+ * the common CSS frameworks, so content a framework shows at some breakpoint
+ * is shown at one of them.
+ */
+export const REFERENCE_WIDTHS: readonly ReferenceViewport[] = Object.values(
+  ReferenceViewport,
+).sort((left, right) => left - right);
 
 /** CSS pixels per `em` or `rem` in a media query, which resolve against the initial font size. */
 const PX_PER_EM = 16;
@@ -147,8 +164,9 @@ function queryMatches(query: string, width: number): Tri {
 /**
  * Whether a rule's enclosing at-rules hold at a viewport width, outermost
  * first, as `parseCssRules` records them (`media (min-width: 768px)`).
- * `@supports` and `@layer` are taken to hold; `@container` and anything else
- * are unknown.
+ * `@supports` is taken to hold, since the scan cannot know the reader's
+ * browser, except a negated `@supports not (...)`, which is unknown. `@layer`
+ * holds. `@container` and anything else are unknown.
  */
 export function atRulesHold(atRules: readonly string[], width: number): Tri {
   return and(
@@ -158,7 +176,9 @@ export function atRulesHold(atRules: readonly string[], width: number): Tri {
         const list = prelude.slice(name.length).trim();
         return or(splitTopLevel(list).map((q) => queryMatches(q, width)));
       }
-      if (name === "supports" || name === "layer") return true;
+      if (name === "supports")
+        return /^supports\s+not\b/i.test(prelude) ? undefined : true;
+      if (name === "layer") return true;
       return undefined;
     }),
   );
@@ -176,6 +196,8 @@ const FORWARDING = new Set([
   "-webkit-any",
   "-moz-any",
 ]);
+/** Pseudo-elements whose argument adds its own specificity. */
+const ELEMENT_WITH_ARGUMENT = new Set(["slotted"]);
 /** Single-colon spellings that are pseudo-elements. */
 const LEGACY_ELEMENTS = new Set([
   "before",
@@ -193,12 +215,26 @@ function maxSpecificity(list: string): Specificity {
   return best;
 }
 
-/** Index of the `)` closing the `(` at `open`. */
-function closing(text: string, open: number): number {
+/** Index just past the string whose opening quote is at `open`. */
+function skipString(text: string, open: number): number {
+  const quote = text[open];
+  for (let i = open + 1; i < text.length; i += 1) {
+    if (text[i] === "\\") i += 1;
+    else if (text[i] === quote) return i + 1;
+  }
+  return text.length;
+}
+
+/** Index of the `close` matching the `open` bracket at `from`, skipping strings. */
+function closing(text: string, from: number, open = "(", close = ")"): number {
   let depth = 0;
-  for (let i = open; i < text.length; i += 1) {
-    if (text[i] === "(") depth += 1;
-    else if (text[i] === ")") {
+  for (let i = from; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '"' || ch === "'") {
+      i = skipString(text, i) - 1;
+    } else if (ch === "\\") i += 1;
+    else if (ch === open) depth += 1;
+    else if (ch === close) {
       depth -= 1;
       if (depth === 0) return i;
     }
@@ -207,11 +243,28 @@ function closing(text: string, open: number): number {
 }
 
 const IDENT = /[\w\u00a0-\uffff\\-]/;
+const HEX = /[0-9a-f]/i;
 
+/**
+ * Index just past the identifier starting at `from`. An escape is a
+ * backslash and one character, or up to six hex digits and one optional
+ * whitespace, which belongs to the escape and not to the next selector.
+ */
 function readIdent(text: string, from: number): number {
   let i = from;
   while (i < text.length && IDENT.test(text[i]!)) {
-    i += text[i] === "\\" ? 2 : 1;
+    if (text[i] !== "\\") {
+      i += 1;
+      continue;
+    }
+    i += 1;
+    let digits = 0;
+    while (digits < 6 && i < text.length && HEX.test(text[i]!)) {
+      i += 1;
+      digits += 1;
+    }
+    if (digits === 0) i += 1;
+    else if (text[i] === " " || text[i] === "\t" || text[i] === "\n") i += 1;
   }
   return i;
 }
@@ -233,8 +286,12 @@ export function specificity(selector: string): Specificity {
       i = readIdent(text, i + 1);
     } else if (ch === "[") {
       b += 1;
-      const end = text.indexOf("]", i);
-      i = end === -1 ? text.length : end + 1;
+      i = closing(text, i, "[", "]") + 1;
+    } else if (ch === "|") {
+      // A namespace prefix: the identifier before it was not a type selector.
+      if (text[i - 1] !== undefined && IDENT.test(text[i - 1]!) && c > 0)
+        c -= 1;
+      i += 1;
     } else if (ch === ":") {
       const element = text[i + 1] === ":";
       const start = i + (element ? 2 : 1);
@@ -247,7 +304,12 @@ export function specificity(selector: string): Specificity {
         args = text.slice(i + 1, close);
         i = close + 1;
       }
-      if (element || LEGACY_ELEMENTS.has(name)) c += 1;
+      if (element && ELEMENT_WITH_ARGUMENT.has(name)) {
+        const [x, y, z] = maxSpecificity(args);
+        a += x;
+        b += y;
+        c += z + 1;
+      } else if (element || LEGACY_ELEMENTS.has(name)) c += 1;
       else if (name === "where") {
         // :where() contributes nothing.
       } else if (FORWARDING.has(name)) {

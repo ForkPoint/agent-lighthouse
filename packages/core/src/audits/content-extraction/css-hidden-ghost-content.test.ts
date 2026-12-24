@@ -282,6 +282,158 @@ describe("CssHiddenGhostContentAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
+  it("counts a collapsed submenu inside a mobile-only nav copy once", async () => {
+    const SUB = "seasonal collections and gift cards ".repeat(30);
+    const result = await run(
+      `<nav class="desk">${BULK} ${SUB}</nav><div class="mob">${BULK}<ul class="collapse">${SUB}</ul></div><main><p>${VISIBLE}</p></main>`,
+      SHEET_LINK,
+      sheet(
+        "@media (min-width: 768px) { .mob { display: none } } .collapse:not(.show) { display: none }",
+      ),
+    );
+    const mobile = `${BULK} ${SUB}`.replace(/\s+/g, " ").trim().length;
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("across 1 block(s)");
+    expect(result.found).toContain(`${Math.round(mobile / 4)} est. tokens`);
+  });
+
+  it("still counts a collapsed submenu when its mobile-only nav repeats nothing", async () => {
+    const result = await run(
+      `<div class="mob">${VISIBLE}<ul class="collapse">${BULK}</ul></div><main><p>${VISIBLE}</p></main>`,
+      SHEET_LINK,
+      sheet(
+        "@media (min-width: 768px) { .mob { display: none } } .collapse:not(.show) { display: none }",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("across 1 block(s)");
+  });
+
+  it.each([
+    [
+      "Tailwind hidden 2xl:block",
+      ".hidden { display: none } @media (min-width: 1536px) { .\\32xl\\:block { display: block } }",
+      "hidden 2xl:block",
+    ],
+    [
+      "Bootstrap d-none d-xxl-block",
+      ".d-none { display: none !important } @media (min-width: 1400px) { .d-xxl-block { display: block !important } }",
+      "d-none d-xxl-block",
+    ],
+    [
+      "a tablet-only range",
+      ".t { display: none } @media (min-width: 768px) and (max-width: 1199.98px) { .t { display: block } }",
+      "t",
+    ],
+  ])(
+    "does not count content shown only at another width: %s",
+    async (_name, css, classes) => {
+      const result = await run(
+        `<main><p>${VISIBLE}</p></main><div class="${classes}">${BULK}</div>`,
+        SHEET_LINK,
+        sheet(css),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    },
+  );
+
+  it("keeps the sr-only exemption when the rule also sets a visible display", async () => {
+    const result = await run(
+      `<a class="sr-only" href="#main">Skip to content</a><main><p>${VISIBLE}</p></main>`,
+      SHEET_LINK,
+      sheet(
+        ".sr-only { position: absolute; clip: rect(0,0,0,0); display: block }",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("keeps the sr-only exemption when another rule makes it a candidate", async () => {
+    const result = await run(
+      `<a class="sr-only x" href="#main">Skip to content</a><main><p>${VISIBLE}</p></main>`,
+      SHEET_LINK,
+      sheet(
+        ".sr-only { position: absolute; clip: rect(0,0,0,0) } @media (max-width: 500px) { .x { display: none } }",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not let @supports not (...) show what a base rule hid", async () => {
+    const result = await run(
+      `<main><p>${VISIBLE}</p></main><div class="ghost">${BULK}</div>`,
+      SHEET_LINK,
+      sheet(
+        ".ghost { display: none } @supports not (display: grid) { .ghost { display: block } }",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("lets an inline !important display beat a stylesheet !important", async () => {
+    const result = await run(
+      `<main><p>${VISIBLE}</p></main><div class="ghost" style="display:block !important">${BULK}</div>`,
+      SHEET_LINK,
+      sheet(".ghost { display: none !important }"),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("reads rules inside @layer, which unlayered rules beat", async () => {
+    const hidden = await run(
+      `<main><p>${VISIBLE}</p></main><div class="hidden">${BULK}</div>`,
+      SHEET_LINK,
+      sheet("@layer utilities { .hidden { display: none } }"),
+    );
+    expect(hidden.status).toBe(CheckStatus.Fail);
+    const shown = await run(
+      `<main><p>${VISIBLE}</p></main><div class="hidden">${BULK}</div>`,
+      SHEET_LINK,
+      sheet(
+        "div { display: block } @layer utilities { .hidden { display: none } }",
+      ),
+    );
+    expect(shown.status).toBe(CheckStatus.Pass);
+  });
+
+  it("reads the rule after an @import statement", async () => {
+    const result = await run(
+      `<main><p>${VISIBLE}</p></main><div class="ghost">${BULK}</div>`,
+      SHEET_LINK,
+      sheet('@import url("x.css"); .ghost { display: none }'),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("stays fast on a large page with utility-heavy CSS", async () => {
+    const body = Array.from(
+      { length: 3000 },
+      (_v, i) =>
+        `<div class="u${i % 400} hide${i % 7}">item ${i} ${VISIBLE.slice(0, 40)}</div>`,
+    ).join("");
+    // Hiding rules last, so each one wins over the utility display rules.
+    const utilities = Array.from(
+      { length: 6000 },
+      (_v, i) => `.u${i}{display:${i % 2 ? "flex" : "block"}}`,
+    ).join(" ");
+    const hiding = Array.from(
+      { length: 300 },
+      (_v, i) => `.hide${i}{display:none}`,
+    ).join(" ");
+    const css = `${utilities} ${hiding}`;
+    const started = performance.now();
+    const result = await run(
+      `<main><p>${VISIBLE}</p></main>${body}`,
+      SHEET_LINK,
+      sheet(css),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    // Bucketing keeps this near 100ms. Matching every utility rule against
+    // every candidate took over ten seconds; the budget leaves room for a
+    // loaded CI runner.
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
   it.each([
     [".ghost { display: none }", CheckStatus.Pass],
     [".ghost { display: none !important }", CheckStatus.Fail],

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  REFERENCE_WIDTHS,
   atRulesHold,
   compareSpecificity,
   ReferenceViewport,
@@ -29,8 +30,25 @@ describe("atRulesHold", () => {
     [["media (hover: hover)"], Desktop, undefined],
     [["media (min-width: 50vw)"], Desktop, undefined],
     [["container (min-width: 400px)"], Desktop, undefined],
+    [["supports not (display: grid)"], Desktop, undefined],
+    [["layer utilities"], Mobile, true],
   ] as const)("%j at %d is %s", (atRules, width, expected) => {
     expect(atRulesHold(atRules, width)).toBe(expected);
+  });
+});
+
+describe("REFERENCE_WIDTHS", () => {
+  it("straddles the Bootstrap and Tailwind breakpoints, narrowest first", () => {
+    expect([...REFERENCE_WIDTHS]).toEqual(
+      [...REFERENCE_WIDTHS].sort((a, b) => a - b),
+    );
+    // Each framework breakpoint has a width below it and one at or above it.
+    for (const breakpoint of [
+      576, 640, 768, 992, 1024, 1200, 1280, 1400, 1536,
+    ]) {
+      expect(REFERENCE_WIDTHS.some((w) => w < breakpoint)).toBe(true);
+      expect(REFERENCE_WIDTHS.some((w) => w >= breakpoint)).toBe(true);
+    }
   });
 });
 
@@ -49,6 +67,13 @@ describe("specificity", () => {
     [":where(#a) span", [0, 0, 1]],
     ["li:nth-child(2n+1)", [0, 1, 1]],
     ["li:nth-child(2n of .x)", [0, 2, 1]],
+    ['[data-x="a]b.c#d"]', [0, 1, 0]],
+    ['a[title="(x"]:not(.y)', [0, 2, 1]],
+    ["ns|div", [0, 0, 1]],
+    ["*|*", [0, 0, 0]],
+    ["::slotted(.a)", [0, 1, 1]],
+    [".\\31 23", [0, 1, 0]],
+    [".sm\\:block p", [0, 1, 1]],
   ] as const)("%s is %j", (selector, expected) => {
     expect(specificity(selector)).toEqual(expected);
   });

@@ -48,7 +48,7 @@ function stylesheetResponse(
 
 /** At-rules that hold declarations rather than nested rules, so carry no selector. */
 const DECLARATION_AT_RULES =
-  /^@(font-face|page|viewport|counter-style|property|layer\b[^{]*$)/i;
+  /^@(font-face|page|viewport|counter-style|property|font-palette-values)\b/i;
 
 /**
  * Scan a stylesheet into flat selector/declaration pairs.
@@ -107,6 +107,12 @@ export function parseCssRules(source: string, origin = "inline"): CssRule[] {
     if (ch === "}") {
       buffer = "";
       atStack.pop();
+      continue;
+    }
+    if (ch === ";" && buffer.trimStart().startsWith("@")) {
+      // A statement at-rule (`@import`, `@charset`, `@layer a, b;`) has no
+      // block. Dropped here, it cannot leak into the next rule's selector.
+      buffer = "";
       continue;
     }
     buffer += ch;
