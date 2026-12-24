@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/form-error-messages.ts
 slug: form-error-messages
 evidence_grade: A
 disposition: "kept — rewritten to a validation-linkage coverage check 2026-08-22 (Plan 4, Task 16)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - Anthropic browser use form_input / find
@@ -68,3 +68,6 @@ The audit does not see live validation errors. A GET returns the page before any
 - Ids are collected into a set per page, so no attribute value can malform a selector.
 - `hidden`, `submit`, `button`, `reset` and `image` inputs are excluded.
 - `aria-attributes` validates that a present reference resolves, and `label` covers naming. This audit asks only whether constrained fields carry a reference at all.
+- A required field counts as linked on any resolvable `aria-describedby`, including a hint that is not an error message. The audit does not read what the referenced element says.
+- A site that adds the reference only when it renders the error is a valid ARIA pattern, but its required fields read as unlinked on a GET and fail here.
+- The cited signal grades how agents find a field by its accessible name. No cited source documents an agent reading `aria-errormessage` or an `aria-describedby` error text after a rejected submit, so the grade A rests on the shared accessibility-tree mechanism, not on a documented error-message consumer.

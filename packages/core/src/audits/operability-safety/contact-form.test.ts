@@ -6,6 +6,7 @@ import {
   mockFetchResult,
 } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("ContactFormAudit", () => {
   const audit = new ContactFormAudit();
@@ -186,6 +187,80 @@ describe("ContactFormAudit", () => {
       "/openapi.json": mockFetchResult(spec, 200),
     });
     const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+});
+
+describe("ContactFormAudit link fallback and matching", () => {
+  const audit = new ContactFormAudit();
+  const home = (body: string, url = "https://example.test/") =>
+    mockPageContext(url, `<html><body>${body}</body></html>`);
+
+  it("passes on a label that names the form's purpose", () => {
+    const page = home(
+      '<form action="/x"><label for="m">Your enquiry</label><textarea id="m" name="body"></textarea></form>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain('"enquiry"');
+    expect(result.pageUrl).toBe("https://example.test/");
+  });
+
+  it("passes on a POST support path in the OpenAPI document", () => {
+    const spec = JSON.stringify({
+      paths: { "/v1/support/tickets": { post: {} } },
+    });
+    const result = audit.audit(
+      mockCheckContext([home("<p>no forms</p>")], {
+        "/openapi.json": mockFetchResult(spec, 200),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("POST /v1/support/tickets");
+  });
+
+  it.each([
+    ['<a href="/kontakt">Kontakt</a>', "https://example.test/kontakt"],
+    ['<a href="/about">Get in touch</a>', "https://example.test/about"],
+    ['<a href="/help">Reach out</a>', "https://example.test/help"],
+  ])("is notApplicable on an unscanned link like %s", (link, href) => {
+    const result = audit.audit(mockCheckContext([home(link)]));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe(`Unscanned contact link(s): ${href}`);
+  });
+
+  it("still fails on a cross-origin contact link", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        home('<a href="https://other.test/contact">Contact</a>'),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("still fails when the contact page was sampled, even via a #fragment link", () => {
+    const contact = home("<p>Call us</p>", "https://example.test/contact");
+    const result = audit.audit(
+      mockCheckContext([home('<a href="/contact#form">Contact</a>'), contact]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("names at most three unscanned contact links", () => {
+    const links = ["a", "b", "c", "d"]
+      .map((s) => `<a href="/contact-${s}">x</a>`)
+      .join("");
+    const result = audit.audit(mockCheckContext([home(links)]));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).not.toContain("contact-d");
+    expect((result.found ?? "").split(", ")).toHaveLength(3);
+  });
+
+  it("does not throw on a malformed href", () => {
+    const result = audit.audit(
+      mockCheckContext([home('<a href="http://[bad">Contact</a>')]),
+    );
     expect(result.status).toBe(CheckStatus.Fail);
   });
 });

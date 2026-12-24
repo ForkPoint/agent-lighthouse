@@ -6,7 +6,7 @@ slug: stateful-control-introspectability
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - S12
@@ -26,7 +26,7 @@ Checks that every control whose purpose is to hold a state — toggles, switches
 
 ## Claimed mechanism (falsifiable)
 
-Falsifiable claim: an agent operates as observe → act → verify. If a toggle's only 'on' signal is class="is-active" plus a colour change, the agent's accessibility snapshot is byte-identical before and after the click, so it cannot verify the post-condition. It then either clicks again (flipping the state back) or asserts success without evidence. WebSP-Eval measures the consequence across 28 sites: toggles alone cause over 45% task failure across many models, and stateful UI elements are named the primary failure factor. Test: add aria-checked to the same toggle and re-run — the snapshot now differs pre/post and the double-toggle behaviour disappears.
+Falsifiable claim: an agent operates as observe → act → verify. If a toggle's only 'on' signal is class="is-active" plus a colour change, the agent's accessibility snapshot is byte-identical before and after the click, so it cannot verify the post-condition. It then either clicks again (flipping the state back) or asserts success without evidence. WebSP-Eval measures the consequence across 28 sites: toggles alone cause over 45% task failure across many models, and stateful UI elements are named the primary failure factor. WebSP-Eval is not among this dossier's sources, so that figure is unverified here (checked 2026-12-24). Test: add aria-checked to the same toggle and re-run — the snapshot now differs pre/post and the double-toggle behaviour disappears.
 
 ## Evidence
 
@@ -58,6 +58,9 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - A `<summary>` raises no finding of its own. Its state belongs to its parent `<details>`.
 - A disclosure trigger is a clickable element with `aria-controls`, or one immediately followed by an element whose class matches `/accordion|collapse|panel|details-content/`. The wider "sits before a collapsible panel" would need layout.
 - A control in more than one bucket is counted once, and opaque wins. A control that publishes one state and hides another is still not fully readable.
+- The page fails below a ratio of 0.9 introspectable controls, warns from 0.9 up to but excluding 1, and passes at 1.
+- Any clickable element with `aria-controls` is a disclosure trigger and must carry `aria-expanded`. That includes carousel next and previous buttons, whose APG pattern uses `aria-controls` with no expanded state.
+- `tab`, `option` and `treeitem` must carry `aria-selected` explicitly. A tab list that marks only the active tab `aria-selected="true"` and leaves the rest unset is counted opaque for every unmarked tab.
 
 ## Deferred
 

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/no-blocking-captcha.ts
 slug: no-blocking-captcha
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - openai-computer-use-guide
   - hcaptcha-docs
@@ -42,11 +42,12 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 **Mechanism claim:** An interactive CAPTCHA can gate a form: a reCAPTCHA v2 checkbox or challenge, an hCaptcha visual challenge, or Cloudflare Turnstile in managed or interactive mode. It stops an autonomous browsing agent from submitting that form on its own. The agent must hand control back to a human.
 
-**Grade: A** — OpenAI's computer-use guide names "Solving CAPTCHA challenges" as an action the agent must not perform unattended. The CAPTCHA vendors document that their interactive modes exist precisely to require a human response. The blocking path is documented consumer behavior, not inference.
+**Grade: A** — OpenAI's computer-use guide named "Solving CAPTCHA challenges" as an action the agent must not perform unattended (as of 2026-12-24 that line is gone; Gemini's guide now carries the equivalent rule, see Evidence). The CAPTCHA vendors document that their interactive modes exist precisely to require a human response. The blocking path is documented consumer behavior, not inference.
 
 **Evidence:**
 
 - OpenAI's computer-use agent guide lists "Solving CAPTCHA challenges" among the actions that require explicit user confirmation immediately before execution, and treats bypassing a site's safety barrier as requiring full human takeover — https://developers.openai.com/api/docs/guides/tools-computer-use (verified 2026-08-21)
+  - Rechecked 2026-12-24: the current guide no longer mentions CAPTCHA. It still tells implementers to "Confirm consequential actions" and to treat screen content as untrusted. Google's Gemini computer-use guide (now at https://aistudio.google.com/docs/computer-use) carries the CAPTCHA rule instead: its sample system instruction says the agent "MUST NEVER attempt to solve or bypass" CAPTCHAs, and it lists solving a CAPTCHA as an action that needs user confirmation.
 - hCaptcha states it "helps to protect your sites and apps from bots, spam, and other automated abuse" — its purpose is to deny non-human clients — https://docs.hcaptcha.com/ (verified 2026-08-21)
 - reCAPTCHA v2 gates the `g-recaptcha-response` token on the user submitting a successful response; without that interaction there is no token to post with the form — https://developers.google.com/recaptcha/docs/display (verified 2026-08-21)
 - Anthropic's browser use tool documents no CAPTCHA-handling path at all: it acts on the accessibility tree and screenshots and assumes it can reach the page — https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-tool (verified 2026-08-21)

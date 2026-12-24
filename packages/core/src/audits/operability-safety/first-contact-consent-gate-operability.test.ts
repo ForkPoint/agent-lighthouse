@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { FirstContactConsentGateOperabilityAudit } from "./first-contact-consent-gate-operability";
+import { AuditResultSchema } from "#core/schemas";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { CheckContext } from "#core/check-context";
@@ -102,5 +103,117 @@ describe("FirstContactConsentGateOperabilityAudit", () => {
     expect(meta.tier).toBe(AuditTier.Informative);
     expect(meta.weight).toBe(0);
     expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
+  });
+});
+
+describe("FirstContactConsentGateOperabilityAudit branches and edge input", () => {
+  const audit = new FirstContactConsentGateOperabilityAudit();
+  const body = (n: number) => `<main><p>${"x".repeat(n)}</p></main>`;
+
+  it.each([
+    [
+      "Cookiebot",
+      '<script src="https://consent.cookiebot.com/uc.js"></script>',
+    ],
+    ["Didomi", "<script>window.didomiConfig = {};</script>"],
+    ["IAB TCF", "<script>window.__tcfapi = function () {};</script>"],
+  ])("detects %s from the served HTML", (name, head) => {
+    const generic =
+      '<div class="cookie-banner"><button>Accept</button><button>Reject</button></div>';
+    const result = audit.audit(page(`${generic}${ARTICLE}`, head));
+    expect(result.details?.["platform"]).toBe(name);
+  });
+
+  it("needs 200 characters of main text, or a JSON-LD entity beside shorter text", () => {
+    expect(
+      audit.audit(page(`${DIALOG}${body(199)}`)).details?.["contentBehindGate"],
+    ).toBe(false);
+    expect(
+      audit.audit(page(`${DIALOG}${body(200)}`)).details?.["contentBehindGate"],
+    ).toBe(true);
+    const short = `${DIALOG}${body(10)}<script type="application/ld+json">{"@type":"Article"}</script>`;
+    expect(audit.audit(page(short)).details?.["contentBehindGate"]).toBe(true);
+  });
+
+  it("counts unnamed controls in the layer and warns", () => {
+    const result = audit.audit(
+      page(
+        `<div class="cookie-banner"><button></button><div role="button"></div><button>Reject all</button></div>${ARTICLE}`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.details?.["unnamedControls"]).toBe(2);
+    expect(result.message).toContain(
+      "2 control(s) in the layer carry no accessible name",
+    );
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("warns on a two-click refusal path", () => {
+    const result = audit.audit(
+      page(
+        `<div id="cookie-consent"><button>Accept</button><button>Cookie settings</button></div>${ARTICLE}`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("more than one click");
+  });
+
+  it("recognises 'Only necessary' and 'Continue without accepting' as direct refusal", () => {
+    for (const label of ["Only necessary", "Continue without accepting"]) {
+      const result = audit.audit(
+        page(`<div class="consent"><button>${label}</button></div>${ARTICLE}`),
+      );
+      expect(result.details?.["actionCost"]).toBe(1);
+    }
+  });
+
+  it("does not count a same-origin consent iframe as cross-origin", () => {
+    const result = audit.audit(
+      page(
+        `${DIALOG}<iframe id="consent-frame" src="/consent"></iframe>${ARTICLE}`,
+      ),
+    );
+    expect(result.details?.["crossOriginDialog"]).toBe(false);
+  });
+
+  it("does not throw on a consent iframe with an unparseable src", () => {
+    const result = audit.audit(
+      page(
+        `${DIALOG}<iframe class="consent" src="http://[bad"></iframe>${ARTICLE}`,
+      ),
+    );
+    expect(result.details?.["crossOriginDialog"]).toBe(false);
+  });
+
+  it("reads inert on the main landmark as hidden", () => {
+    const result = audit.audit(
+      page(`${DIALOG}<div role="main" inert><p>${"y".repeat(300)}</p></div>`),
+    );
+    expect(result.details?.["mainHidden"]).toBe(true);
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("reports only the first gated page", () => {
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        `<html><head>${CMP}</head><body>${DIALOG}${ARTICLE}</body></html>`,
+      ),
+      mockPageContext(
+        "https://example.com/b",
+        `<html><head>${CMP}</head><body>${DIALOG}</body></html>`,
+        1,
+      ),
+    ]);
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.pageUrl).toBe("https://example.com/");
+  });
+
+  it("does not throw on an empty body", () => {
+    const result = audit.audit(page(""));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.details?.["contentBehindGate"]).toBe(false);
   });
 });

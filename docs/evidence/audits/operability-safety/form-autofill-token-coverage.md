@@ -6,7 +6,7 @@ slug: form-autofill-token-coverage
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22; narrowed to credential tokens 2026-10-18 (profile tokens split to profile-autofill-token-coverage)"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - whatwg-autofill
@@ -56,17 +56,17 @@ Agents that sign in for a user do not type the password. Gemini in Chrome uses l
 
 ## Evidence
 
-- **[HTML Standard — Autofill](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill)** — WHATWG (spec, verified 2026-10-17)
+- **[HTML Standard — Autofill](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill)** — WHATWG (spec, verified 2026-12-24)
   - The `autocomplete` attribute is how a page tells the user agent which value a field wants. The standard defines `username`, `current-password`, `new-password` and `one-time-code`.
-- **[Design your website to work best with 1Password](https://www.1password.dev/web/compatible-website-design/)** — 1Password (vendor-doc, verified 2026-10-18)
+- **[Design your website to work best with 1Password](https://www.1password.dev/web/compatible-website-design/)** — 1Password (vendor-doc, verified 2026-12-24)
   - "Use the appropriate autocomplete attributes on fields. These attributes make it easier for 1Password to identify your fields." Its example is `autocomplete="one-time-code"`.
-- **[Use 1Password to sign in to websites with Claude](https://support.1password.com/1password-claude/)** — 1Password (vendor-doc, verified 2026-10-18)
+- **[Use 1Password to sign in to websites with Claude](https://support.1password.com/1password-claude/)** — 1Password (vendor-doc, verified 2026-12-24)
   - "1Password for Claude currently supports filling usernames, passwords, and one-time passwords from Login items". Other item types are not supported. This is an agent consumer of exactly the credential tokens.
-- **[Use Gemini in Chrome to browse for you](https://support.google.com/chrome/answer/16821166)** — Google (vendor-doc, verified 2026-10-18)
+- **[Use Gemini in Chrome to browse for you](https://support.google.com/chrome/answer/16821166)** — Google (vendor-doc, verified 2026-12-24)
   - "With your permission, it can also use login info you saved in Password Manager to sign into loyalty programs and online accounts."
-- **[Learn Forms — Autofill](https://web.dev/learn/forms/autofill)** — Google / web.dev (vendor-doc, verified 2026-10-17)
+- **[Learn Forms — Autofill](https://web.dev/learn/forms/autofill)** — Google / web.dev (vendor-doc, verified 2026-12-24)
   - `new-password` lets the browser offer a generated password, and `current-password` a saved one.
-- **[Lighthouse audit source: agent-accessibility-tree.js](https://raw.githubusercontent.com/GoogleChrome/lighthouse/main/core/audits/agentic/agent-accessibility-tree.js)** — Google Chrome / Lighthouse (repo, URL verified 2026-08-20)
+- **[Lighthouse audit source: agent-accessibility-tree.js](https://raw.githubusercontent.com/GoogleChrome/lighthouse/main/core/audits/agentic/agent-accessibility-tree.js)** — Google Chrome / Lighthouse (repo, URL verified 2026-12-24)
   - Lighthouse runs axe's `autocomplete-valid` rule, which validates a token that is present and never flags a missing one. This audit measures the missing ones.
 
 Counter-evidence: the agent itself does not read the token. Only the password manager could, acting for the agent. 1Password says the attribute makes identification "easier", not that it is required or the only signal. No source shows that Google Password Manager reads `autocomplete` tokens. Agent tools that drive forms directly (`form_input`, Playwright MCP, browser-use) locate fields by accessible name.

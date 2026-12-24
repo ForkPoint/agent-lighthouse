@@ -6,7 +6,7 @@ slug: native-control-substitution
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - playwright-locator-select-option
@@ -74,6 +74,8 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 - The id drops the proposal's `-index` suffix. The result carries the index as a weighted count.
 - The "labelled field region" is the control's enclosing `<form>`, or its parent element when there is none. A native control anywhere in that region makes the styled div decoration, and it is not counted.
+- The picker class test is a substring match, so `selected`, `selection` and `dropdown-nav` read as pickers. Any hidden input in the same form, a CSRF token included, then serves as the value carrier.
+- The combobox contract is applied to `listbox` and `menu` roles too. A standalone APG listbox, or an always-open `role="menu"` navigation list, fails for lacking `aria-expanded`, though neither pattern uses it. Found 2026-12-24 and reported for correction.
 
 ## Deferred
 

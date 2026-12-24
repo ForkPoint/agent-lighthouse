@@ -6,7 +6,7 @@ slug: third-party-dom-write-blast-radius
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - mdn-sri
@@ -30,13 +30,13 @@ An agent reads the page after load, so every origin that can execute script on i
 ## Evidence
 
 - **[Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity)** — MDN / Mozilla (vendor-doc, URL verified 2026-08-20)
-  - integrity= pins a cryptographic hash on <script> and <link>; the browser refuses the resource on mismatch. Explicit threat model: 'if an attacker gains control of the third-party host, then they can inject arbitrary malicious content into its files.' Quantifies the unpinned third-party surface that can write into the DOM an agent later reads.
+  - integrity= pins a cryptographic hash on <script> and <link>; the browser refuses the resource on mismatch. Explicit threat model: 'if an attacker gains control of the third-party host, then they can inject arbitrary malicious content into its files.' The page says nothing about AI agents or prompt injection (checked 2026-12-24). Applying SRI to what an agent reads is this dossier's inference.
 - **[Content Security Policy guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP)** — MDN / Mozilla (vendor-doc, URL verified 2026-08-20)
-  - script-src constrains which JS may load and execute (blocking external attacker-controlled scripts, inline scripts, inline handlers, javascript: URLs, eval); strict CSP with nonces/hashes is recommended over allowlists. frame-ancestors addresses framing. Gives a machine-checkable definition of 'this page's DOM writers are constrained'.
+  - script-src constrains which JS may load and execute (blocking external attacker-controlled scripts, inline scripts, inline handlers, javascript: URLs, eval); strict CSP with nonces/hashes is recommended over allowlists. frame-ancestors addresses framing. The page says nothing about AI agents (checked 2026-12-24). Reading `script-src` as a bound on what an agent reads is this dossier's inference.
 - **[Comet Prompt Injection: Agentic Browser Security](https://brave.com/blog/comet-prompt-injection/)** — Brave Software (article, URL verified 2026-08-20)
   - Perplexity Comet fed page content to its LLM without separating user instructions from page data. Injection was hidden in a Reddit comment behind a spoiler tag; Brave explicitly names 'white text on white backgrounds, HTML comments, or other invisible elements' as the hiding techniques. PoC chain: agent read hidden instructions from UGC, pulled the user's email from their Perplexity account, triggered an OTP, read the OTP from the already-logged-in Gmail tab, and posted both back to Reddit. Establishes UGC on a third-party site as a live injection surface.
 - **[Piloting Claude for Chrome](https://claude.com/blog/claude-for-chrome)** — Anthropic (vendor-doc, URL verified 2026-08-20)
-  - Red-team attack success rate 23.6% in autonomous browsing mode, 11.2% after mitigations; a browser-specific challenge set went 35.7% -> 0%. Names the exact vectors: 'hidden malicious form fields in a webpage's Document Object Model (DOM) invisible to humans, and other hard-to-catch injections such as through the URL text and tab title that only an agent might see.' This is the vendor-documented basis for auditing hidden inputs and a11y/metadata attributes.
+  - Red-team attack success rate 23.6% in autonomous browsing mode, 11.2% after mitigations; a browser-specific challenge set went 35.7% -> 0%. Names the exact vectors: 'hidden malicious form fields in a webpage's Document Object Model (DOM) invisible to humans, and other hard-to-catch injections such as through the URL text and tab title that only an agent might see.' Every mitigation it lists is on the agent side: classifiers, site permissions and action confirmations. It does not mention third-party scripts, SRI or CSP (checked 2026-12-24).
 
 ## Example failure
 
@@ -55,6 +55,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - The `found` line always ends with "runtime-injected tags not counted".
 - `requires` is `origin-reachable` and `unblocked-fetches` only. Every origin the served HTML names is counted even when the body does not render. An empty census on a page with no readable text returns `notApplicable`: a JS shell's vendors arrive at runtime. The exemption is recorded in `scripts/lib/requires-analysis.ts`.
 - Messages call each counted origin "a separate host", not "a separate company". A registrable domain is a host, not proof of an owner.
+- Third-party stylesheets (`link rel="stylesheet"`) are counted with scripts, and the result calls the total "script origins". A stylesheet cannot add text nodes to the DOM.
+- The count band (`0`, `1-3`, `4-9`, `10+`) is reported in `details.tier` but does not change the verdict. One unpinned origin with no constraining policy fails exactly as fourteen do.
 
 ## Deferred
 

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/meta-refresh.ts
 slug: meta-refresh
 evidence_grade: A
 disposition: "keep"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - whatwg-declarative-refresh
   - mdn-meta-http-equiv
@@ -39,4 +39,9 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - W3C failure technique F41 records the consequence for time-bounded consumers: "If the time interval is too short… people who are blind will not have enough time to make their screen readers read the page before the page refreshes unexpectedly." It fails SC 2.2.1, 2.2.4 and 3.2.5 — https://www.w3.org/WAI/WCAG22/Techniques/failures/F41 (verified 2026-08-21)
 - Agent tool-chains hold element handles across turns. Playwright MCP click and type take an "Exact target element reference from the page snapshot", and chrome-devtools-mcp click and fill take a snapshot uid. Those references do not survive a navigation — https://github.com/microsoft/playwright-mcp and https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md (both verified 2026-08-21)
 
-**Counter-evidence:** No vendor agent documentation names meta refresh as an agent failure mode, and the disruption is conditional on the agent still being on the page when the timer fires — a fast single-turn read may finish first. The signal is a navigation behavior, not an accessibility-tree signal, so it sits outside the mechanism that carries the rest of this category. Delay-0 instant redirects are correctly allowed by the audit. As implemented the selector is case-sensitive, so `http-equiv="Refresh"` — valid and case-insensitive in browsers — is missed.
+**Counter-evidence:** No vendor agent documentation names meta refresh as an agent failure mode, and the disruption is conditional on the agent still being on the page when the timer fires — a fast single-turn read may finish first. The signal is a navigation behavior, not an accessibility-tree signal, so it sits outside the mechanism that carries the rest of this category. Delay-0 instant redirects are correctly allowed by the audit. The selector matches `http-equiv` case-insensitively, so `http-equiv="Refresh"` is caught (checked 2026-12-24).
+
+## Implementation deviations
+
+- The engine rule fails a delay greater than 0 and at most 72000 seconds (20 hours). A longer delay passes, as does a `content` value with no leading number.
+- A `<meta http-equiv="refresh">` with no `content` attribute is not evaluated.

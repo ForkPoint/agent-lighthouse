@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { FormsNoJsAudit } from "./forms-no-js";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
+import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 
 describe("FormsNoJsAudit", () => {
   const audit = new FormsNoJsAudit();
@@ -77,5 +79,50 @@ describe("FormsNoJsAudit", () => {
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("2 form(s)");
+  });
+});
+
+describe("FormsNoJsAudit attribute edge cases", () => {
+  const audit = new FormsNoJsAudit();
+  const run = (body: string) =>
+    audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          `<html><body>${body}</body></html>`,
+        ),
+      ]),
+    );
+
+  it("is notApplicable on an empty site", async () => {
+    await expectNotApplicableOnEmpty(audit);
+  });
+
+  it("treats an empty action as missing", () => {
+    const result = run('<form action="" method="post"><input name="a"></form>');
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("0/1 forms with action");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("warns when every form has an action but one declares an empty method", () => {
+    const result = run(
+      '<form action="/a" method=""><input name="a"></form><form action="/b"><input name="b"></form>',
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("2/2 action, 1/2 method");
+  });
+
+  it("defaults a missing method to GET and passes", () => {
+    const result = run('<form action="/search"><input name="q"></form>');
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.pageUrl).toBe("https://example.test/");
+  });
+
+  it("does not throw on an empty body or unclosed forms", () => {
+    expect(run("").status).toBe(CheckStatus.NotApplicable);
+    expect(run(`${'<form action="/x">'.repeat(200)}`).status).toBe(
+      CheckStatus.Pass,
+    );
   });
 });

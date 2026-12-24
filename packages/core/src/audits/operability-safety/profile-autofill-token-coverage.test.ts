@@ -3,6 +3,7 @@ import { ProfileAutofillTokenCoverageAudit } from "./profile-autofill-token-cove
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 const page = (body: string) => `<html><body>${body}</body></html>`;
 
@@ -358,5 +359,63 @@ describe("ProfileAutofillTokenCoverageAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.C);
     expect(meta.tier).toBe(AuditTier.Informative);
     expect(meta.weight).toBe(0);
+  });
+});
+
+describe("ProfileAutofillTokenCoverageAudit — evidence pass 2026-12-24", () => {
+  it("fails with zero coverage and still names the side finding", () => {
+    const result = run(`
+      <form>
+        <label for="e">Email *</label>
+        <input id="e" name="email" type="text">
+      </form>`);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("0 of 1");
+    expect(result.message).toContain("Separately:");
+    expect(result.message).toContain("asterisk");
+  });
+
+  it("is notApplicable on a form whose fields map to no profile concept", () => {
+    const result = run(`
+      <form>
+        <label for="c">Comment</label>
+        <textarea id="c" name="comment"></textarea>
+      </form>`);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("1 form(s), no profile field");
+  });
+
+  it("warns on an unwired error with every field covered", () => {
+    const result = run(`
+      <form>
+        <label for="t">Phone</label>
+        <input id="t" name="tel" type="tel" autocomplete="tel">
+        <span class="error">Enter a phone number</span>
+      </form>`);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("1 of 1 profile field(s) covered");
+    expect(result.found).toContain("error message not wired");
+  });
+
+  it("parses through AuditResultSchema on every verdict", () => {
+    for (const html of [
+      COVERED_FORM,
+      '<form><input name="email" type="text"></form>',
+      '<form><input name="email" type="email" autocomplete="email"><input name="zip"></form>',
+      "<p>no form</p>",
+    ]) {
+      expect(() => AuditResultSchema.parse(run(html))).not.toThrow();
+    }
+  });
+
+  it("does not throw on malformed forms or odd autocomplete values", () => {
+    for (const html of [
+      "<form><input",
+      '<form><input autocomplete="&#0;\u0000 cc-number" name="x"></form>',
+      `<form>${'<input name="f" autocomplete="email">'.repeat(200)}</form>`,
+      "<form></form><form><form>",
+    ]) {
+      expect(() => run(html)).not.toThrow();
+    }
   });
 });

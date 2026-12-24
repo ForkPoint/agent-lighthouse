@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/aria-hidden-body.ts
 slug: aria-hidden-body
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - w3c-aria-12-hidden
   - probe-aria-snapshot-images
@@ -20,7 +20,7 @@ public_extra:
 
 # Page exposed to the accessibility tree (`7.10`)
 
-> operability-safety · source `_a11y.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
+> operability-safety · source `aria-hidden-body.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
 
 ## What it checks
 
@@ -38,11 +38,11 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 **Evidence:**
 
-- WAI-ARIA 1.2 is a W3C Recommendation (06 June 2023); §7.1 "Excluding Elements from the Accessibility Tree" specifies that `aria-hidden="true"` removes the element and its descendants from the tree — https://www.w3.org/TR/wai-aria-1.2/#aria-hidden (verified 2026-08-21)
-- Playwright ARIA snapshots are "a YAML representation of the accessibility tree of a page" — https://playwright.dev/docs/aria-snapshots (verified 2026-08-21)
-- Playwright MCP "Uses Playwright's accessibility tree, not pixel-based input… operates purely on structured data" — https://github.com/microsoft/playwright-mcp (verified 2026-08-21)
-- Chrome DevTools MCP `take_snapshot` gives the model "a text snapshot of the currently selected page based on the a11y tree", and interaction tools address elements only by uids from that snapshot — https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md (verified 2026-08-21)
-- axe rule: "Document content is not accessible to assistive technology if `<body aria-hidden="true">`" (impact: critical) — https://dequeuniversity.com/rules/axe/4.10/aria-hidden-body (verified 2026-08-21)
+- WAI-ARIA 1.2 is a W3C Recommendation (06 June 2023); §7.1 "Excluding Elements from the Accessibility Tree" specifies that `aria-hidden="true"` removes the element and its descendants from the tree — https://www.w3.org/TR/wai-aria-1.2/#aria-hidden (verified 2026-12-24)
+- Playwright ARIA snapshots are "a YAML representation of the accessibility tree of a page" — https://playwright.dev/docs/aria-snapshots (verified 2026-12-24)
+- Playwright MCP "Uses Playwright's accessibility tree, not pixel-based input… operates purely on structured data" — https://github.com/microsoft/playwright-mcp (verified 2026-12-24)
+- Chrome DevTools MCP `take_snapshot` gives the model "a text snapshot of the target page based on the a11y tree", and interaction tools address elements only by uids from that snapshot — https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md (verified 2026-12-24)
+- axe rule: "Document content is not accessible to assistive technology if `<body aria-hidden="true">`" (impact: critical) — https://dequeuniversity.com/rules/axe/4.10/aria-hidden-body (verified 2026-12-24)
 
 **Counter-evidence:** Screenshot/pixel-driven agents (computer-use style) are unaffected — they never consult the accessibility tree, so the failure is total for tree-based agents and invisible to vision-based ones. The condition is also vanishingly rare in static HTML. Its realistic occurrence is a modal library setting `aria-hidden` on the root at open time, which happens only after JS runs — and this pipeline never observes that. A high grade for the signal therefore coexists with a near-zero hit rate for the audit as implemented.
 

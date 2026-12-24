@@ -10,6 +10,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { CheckContext } from "#core/check-context";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 /** A homepage carrying `body`, with an optional inline stylesheet. */
 function page(body: string, css = ""): CheckContext {
@@ -245,5 +246,93 @@ describe("GhostClickableElementRatioAudit", () => {
     );
     expect(result?.status).toBe(CheckStatus.NotApplicable);
     expect(result?.explanation).toMatch(/^Not assessed: /);
+  });
+});
+
+describe("GhostClickableElementRatioAudit — evidence pass 2026-12-24", () => {
+  const audit = new GhostClickableElementRatioAudit();
+
+  it("reports 'ratio 1.00 — 0 ghost' in found on a pass", async () => {
+    const result = await audit.audit(page(semantic(2)));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("ratio 1.00 — 0 ghost of 2");
+  });
+
+  it("names the first ghost in the warn message", async () => {
+    const result = await audit.audit(
+      page(`${semantic(9)}<div id="tile" onclick="go()">x</div>`),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("0.90 floor");
+    expect(result.message).toContain("<div#tile>");
+  });
+
+  it("fails just under the floor (8 of 9 is 0.89)", async () => {
+    const result = await audit.audit(
+      page(`${semantic(8)}<div onclick="go()">x</div>`),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("ratio 0.89");
+  });
+
+  it("passes details through AuditResultSchema on pass, warn, fail and notApplicable", async () => {
+    const cases = [
+      page(semantic(3)),
+      page(`${semantic(9)}<div onclick="go()">x</div>`),
+      page('<div onclick="a()">a</div><a>b</a><button><svg></svg></button>'),
+      page("<p>Just prose.</p>"),
+    ];
+    for (const ctx of cases) {
+      const result = await audit.audit(ctx);
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
+  });
+
+  it("caps the ghost list at 20 lines while counting every ghost", async () => {
+    const ghosts = Array.from(
+      { length: 30 },
+      (_v, i) => `<div onclick="go(${i})">t${i}</div>`,
+    ).join("");
+    const result = await audit.audit(page(ghosts));
+    expect(result.details?.["ghostCount"]).toBe(30);
+    const lines = result.details?.["ghosts"] as string[];
+    expect(lines.length).toBeLessThanOrEqual(21);
+  });
+
+  it("notes a cross-origin stylesheet it did not fetch", async () => {
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        '<html><head><link rel="stylesheet" href="https://cdn.example.net/site.css"></head><body><button>Go</button></body></html>',
+      ),
+    ]);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("1 cross-origin stylesheet not fetched");
+  });
+
+  it("ignores hidden, aria-hidden and non-rendered elements", async () => {
+    const result = await audit.audit(
+      page(
+        '<button>Go</button><div hidden onclick="x()">a</div><div aria-hidden="true" onclick="x()">b</div><template><div onclick="x()">c</div></template><input type="hidden" name="t">',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["semanticCount"]).toBe(1);
+  });
+
+  it("does not throw on an empty or malformed body", async () => {
+    for (const html of ["", "<div onclick=", "<<<>>>&#xFFFF;\u0000"]) {
+      const ctx = mockCheckContext([
+        mockPageContext("https://example.com/", html),
+      ]);
+      await expect(audit.audit(ctx)).resolves.toBeDefined();
+    }
+  });
+
+  it("survives a large page", async () => {
+    const result = await audit.audit(page(semantic(5000)));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["semanticCount"]).toBe(5000);
   });
 });

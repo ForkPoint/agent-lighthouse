@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { AuditResultSchema } from "#core/schemas";
 import { UrlAddressableStateAndPaginationFallbackAudit } from "./url-addressable-state-and-pagination-fallback";
 import {
   mockPageContext,
@@ -157,5 +158,101 @@ describe("UrlAddressableStateAndPaginationFallbackAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Ternary);
+  });
+});
+
+describe("UrlAddressableStateAndPaginationFallbackAudit — evidence pass 2026-12-24", () => {
+  const audit = new UrlAddressableStateAndPaginationFallbackAudit();
+
+  it("warns on a listing that pages only through a Load more button", async () => {
+    const result = await audit.audit(
+      listing('<button class="btn">Load more</button>'),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain('"Load more" button');
+    expect(result.details?.["buttonOnly"]).toBe(1);
+  });
+
+  it("reads /page/N paths as href pagination", async () => {
+    const result = await audit.audit(
+      listing(
+        '<nav><a href="/collections/mugs/page/2">2</a><a href="/collections/mugs/page/5">5</a></nav>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["deepestIndex"]).toBe(100);
+  });
+
+  it("passes a declared total when href pagination reaches it", async () => {
+    const result = await audit.audit(
+      listing('\n<p>1,240 results</p>\n<a href="?page=62">62</a>'),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not fail a declared total within 1.5 times the rendered items", async () => {
+    const at = (total: number) =>
+      audit.audit(
+        listing(`\n<p>${total} products</p>\n<button>Load more</button>`),
+      );
+    expect((await at(30)).status).toBe(CheckStatus.Warn);
+    expect((await at(31)).status).toBe(CheckStatus.Fail);
+  });
+
+  it("reads numberOfItems from JSON-LD as the declared total", async () => {
+    const head = `<script type="application/ld+json">${JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      numberOfItems: 400,
+    })}</script>`;
+    const result = await audit.audit(listing("", head));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("declares 400 item(s) and renders 20");
+  });
+
+  it("probes at most two facets and skips cross-origin and page-parameter links", async () => {
+    const facets =
+      '<a class="facet" href="?colour=red">r</a><a class="facet" href="?colour=blue">b</a><a class="facet" href="?colour=green">g</a><a class="facet" href="https://other.example.net/?c=1">x</a><a class="filter" href="?page=3">3</a>';
+    const ctx = listing(`<a href="?page=2">2</a>${facets}`);
+    const requests: string[] = [];
+    ctx.fetch = async (o: FetchOptions) => {
+      requests.push(o.url);
+      return mockFetchResult(
+        `<html><body>${items(3)}</body></html>`,
+        200,
+        "text/html",
+      );
+    };
+    const result = await audit.audit(ctx);
+    expect(requests).toHaveLength(2);
+    expect(requests.every((u) => u.startsWith("https://example.com/"))).toBe(
+      true,
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("parses through AuditResultSchema on pass, warn and fail", async () => {
+    for (const affordance of [
+      '<a href="?page=2">2</a>',
+      "<button>Load more</button>",
+      '<div class="infinite-scroll-sentinel"></div>',
+    ]) {
+      const result = await audit.audit(listing(affordance));
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
+  });
+
+  it("does not throw on malformed hrefs, totals and JSON-LD", async () => {
+    const head =
+      '<script type="application/ld+json">{"numberOfItems":"lots"}</script>';
+    for (const affordance of [
+      '<a href="http://[::1?page=2">x</a><a class="facet" href="http://%%?c=1">y</a>',
+      "<p>99999999999999 results</p>",
+      '<a href="?page=Infinity">x</a><a href="?page=-3">y</a>',
+    ]) {
+      await expect(
+        audit.audit(listing(affordance, head)),
+      ).resolves.toBeDefined();
+    }
   });
 });

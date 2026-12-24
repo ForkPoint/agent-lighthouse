@@ -6,7 +6,7 @@ slug: drag-and-slider-dependency
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - S11
@@ -37,13 +37,13 @@ Falsifiable claim: continuous pointer gestures require an agent to synthesise a 
 
 ## Evidence
 
-- **[WebSuite: Systematically Evaluating Why Web Agents Fail](https://arxiv.org/html/2406.01623v1)** — arXiv (study, URL verified 2026-10-17)
+- **[WebSuite: Systematically Evaluating Why Web Agents Fail](https://arxiv.org/html/2406.01623v1)** — arXiv (study, URL verified 2026-12-24)
   - Slider interaction succeeded 0% for both agents tested, natbot and SeeAct, over 32 trials. No other interaction in the study's table scores lower. Date and select inputs, which take a discrete value, scored far higher.
-- **[Computer use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)** — Anthropic (vendor-doc, verified 2026-10-17)
+- **[Computer use tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)** — Anthropic (vendor-doc, verified 2026-12-24)
   - "Some UI elements (such as dropdowns and scrollbars) might be tricky for Claude to manipulate using mouse movements. If you experience this, try prompting the model to use keyboard shortcuts."
-- **[Understanding SC 2.5.7: Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)** — W3C WAI (spec, verified 2026-10-17)
+- **[Understanding SC 2.5.7: Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html)** — W3C WAI (spec, verified 2026-12-24)
   - WCAG 2.2 at level AA: "All functionality that uses a dragging movement for operation can be achieved by a single pointer without dragging", unless dragging is essential. The fixes it names are the ones this audit looks for: "an input beside a slider could allow any user to enter a precise value", and forward and backward buttons on a carousel.
-- **[Playwright — locator.setInputFiles()](https://playwright.dev/docs/api/class-locator#locator-select-option)** — Microsoft (vendor-doc, verified 2026-10-17)
+- **[Playwright — locator.setInputFiles()](https://playwright.dev/docs/api/class-locator#locator-select-option)** — Microsoft (vendor-doc, verified 2026-12-24)
   - `setInputFiles` "expects Locator to point to an input element." A drop zone with no file input gives an agent nothing to set files on.
 
 ## Example failure
@@ -62,6 +62,10 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - "The same labelled field group" is the enclosing `<fieldset>`, `<form>` or `[role="group"]`, else the parent element. A page-wide search would pass a slider beside an unrelated number field.
 - Path criticality is matched on `/cart|checkout|builder|configure|order/`. Wider words such as `seat` or `book` match ordinary editorial URLs.
 - The reorder finding is raised once per list, not once per item. One set of move buttons is one fix.
+- A complete `role="slider"` is then held to the same rule as a range input: it needs a discrete input in its group. A `select`, or an input of type `number`, `text` or `tel`, or any input with `inputmode`, counts as one.
+- Draggable means `draggable="true"` in lower case, or a class matching `sortable`, `draggable`, `drag-handle` or `reorder`. A drop zone is a class matching `drop zone`, `file drop` or `upload area`. A carousel is a class matching `carousel`, `swiper`, `slick`, `slideshow` or `flickity`, and is swipe-only when it carries `ontouchstart`, `ontouchmove`, `onpointerdown` or `data-swipe`.
+- A reorder control is a button, `[role="button"]` or link whose name, `aria-label` or class contains `up`, `down`, `move`, `position`, `order`, `top` or `bottom` as a substring, or any `select` in the list. A carousel control matches `next`, `prev`, `previous`, `forward`, `back` or `slide` the same way.
+- A page set with a gesture construct but no finding passes. A draggable list off a transaction path is such a construct.
 
 ## Deferred
 

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/aria-relationships.ts
 slug: aria-relationships
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - Anthropic browser use form_input / find
@@ -35,7 +35,7 @@ public_extra:
 
 # Complete ARIA relationships (`7.13`)
 
-> operability-safety · source `_a11y.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
+> operability-safety · source `aria-relationships.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
 
 ## What it checks
 

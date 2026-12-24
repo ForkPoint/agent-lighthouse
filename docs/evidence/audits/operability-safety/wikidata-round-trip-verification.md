@@ -6,7 +6,7 @@ slug: wikidata-round-trip-verification
 evidence_grade: C
 tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23; re-graded B/scored to C/informative 2026-10-18"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - schemaorg-sameas
@@ -63,6 +63,9 @@ Tier per evidence policy: **informative (weight 0)**.
 - One `wbgetclaims` call per entity reads P856 alone. `Special:EntityData` is never used.
 - Registrable-domain comparison uses `gatherers/domains.ts`, with a short public-suffix set rather than a bundled PSL.
 - At most two entities are resolved per scan.
+- Only one P856 is compared: the first statement of the best rank. An entity with two normal-rank official websites, where this site is the second, fails.
+- "Same name" means the first label of the two registrable domains matches (`example.net` beside `example.com`). That case warns rather than fails.
+- The P856 value is quoted in the message and in `details` without a length cap. A value near 5,000 characters would break the result schema; Wikidata's URL length limit keeps real values well under it.
 
 ## Deferred
 

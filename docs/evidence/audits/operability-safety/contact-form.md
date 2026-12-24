@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/contact-form.ts
 slug: contact-form
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: informative
 consumers:
   - "Google Search (Organization contactPoint/telephone/email influence the knowledge panel and the merchant brand profile — not an AI feature)"
@@ -46,6 +46,9 @@ AI agents increasingly handle tasks like "contact this company for a quote" on b
 ## Implementation deviations
 
 - Only sampled pages are scanned, so a contact form on an unsampled page is not observed.
+- A form counts as a contact form when its serialised action, method, input names, types or labels contain any of `contact`, `inquiry`, `enquiry`, `lead`, `get-in-touch`, `getintouch`, `reach-out`, `message`, `feedback` or `support` as a substring. The match is not word-bounded, so a form posting to `/leaderboard` counts.
+- An OpenAPI document counts when a POST path contains one of the same substrings.
+- A scan with no sampled page fails rather than returning `notApplicable`.
 - When no sampled page has a contact form and no OpenAPI path matches, the audit reads same-origin links.
 - A link whose path or text names a contact page (`contact`, `kontakt`, `support`, `inquiry`, `enquiry`, `get in touch`, `reach out`) and that the scan did not fetch makes the verdict `notApplicable`.
 - The finding names up to three such links. A site with no form and no such link still fails.

@@ -6,7 +6,7 @@ slug: ugc-trust-boundary-markers
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - google-robots-meta-tag
@@ -56,6 +56,9 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - A hosted comment system (Disqus, Commento, giscus, utterances) is detected from its embed script and reported as a region. Its thread renders after load.
 - JSON-LD `Comment`, `UserComments`, `Review`, `Question`, `Answer` and `DiscussionForumPosting` nodes form a region only when the page has no DOM region.
 - That JSON-LD fallback skips an FAQPage's `mainEntity` questions and their answers. An FAQPage is editorial. A `Question` or `Answer` elsewhere, such as under a QAPage, still counts.
+- The sanitizer check reads the whole region, theme markup included. A comment template's own avatar from another origin, such as a Gravatar image, reads as "a cross-origin image survived" and fails the region. Found 2026-12-24 and reported.
+- Any form with a `textarea` whose name contains `comment`, `review`, `message`, `feedback` or `testimonial` is a region, so a private contact form warns although its submissions are never rendered.
+- `found` joins every region line with no overall cap. On a scan with about 100 open regions it passes the result schema's 10,000-character limit (found 2026-12-24, reported).
 
 ## Deferred
 

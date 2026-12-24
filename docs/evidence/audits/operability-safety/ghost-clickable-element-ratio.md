@@ -6,7 +6,7 @@ slug: ghost-clickable-element-ratio
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - playwright-mcp-repo
@@ -24,7 +24,7 @@ sources:
 
 ## What it checks
 
-Measures the share of on-page click targets that a DOM or accessibility-tree agent cannot address at all. These are elements that look and behave clickable to a human or a vision model, but expose no native role, no ARIA role and no accessible name. They never appear in a Playwright-MCP style snapshot. Reported as ghost / (ghost + semantic) with a per-element evidence table.
+Measures the share of on-page click targets that a DOM or accessibility-tree agent cannot address at all. These are elements that look and behave clickable to a human or a vision model, but expose no native role, no ARIA role and no accessible name. They never appear in a Playwright-MCP style snapshot. Reported as the addressable share, semantic / (semantic + ghost), with one line per ghost.
 
 ## Claimed mechanism (falsifiable)
 
@@ -33,8 +33,8 @@ Falsifiable claim. An element is omitted from the serialized accessibility snaps
 ## Evidence
 
 - **[Playwright MCP server](https://github.com/microsoft/playwright-mcp)** — Microsoft (repo, URL verified 2026-08-20)
-  - Default mode is 'Playwright's accessibility tree, not pixel-based input'; browser_snapshot returns interactive elements with roles and accessible names, and every action tool takes a 'target' = 'exact target element reference from the page snapshot'. Coordinate clicking exists only behind the optional --caps=vision flag. Therefore an element absent from the a11y snapshot is literally unaddressable by the default toolchain.
-- **[browser-use DOM extraction: enhanced_snapshot.py](https://raw.githubusercontent.com/browser-use/browser-use/main/browser_use/dom/enhanced_snapshot.py)** — Browser Use (repo, URL verified 2026-08-20)
+  - Default mode is 'Playwright's accessibility tree, not pixel-based input'; browser_snapshot returns interactive elements with roles and accessible names, and every action tool takes a 'target' = 'exact target element reference from the page snapshot'. Coordinate clicking exists only behind the optional --caps=vision flag. As of 2026-12-24 the `target` parameter also accepts 'a unique element selector', so an element absent from the snapshot is not addressable by snapshot reference; the model can still reach it only if it writes a CSS selector for markup it was never shown.
+- **[browser-use DOM extraction: enhanced_snapshot.py](https://github.com/browser-use/browser-use/blob/b49a68e4060acb226da8f784194fef301c53a6d7/browser_use/dom/enhanced_snapshot.py)** — Browser Use (repo; the file was removed from `main` in the v1 rewrite, link is the last version, checked 2026-12-24)
   - Parses CDP DOMSnapshot for exactly these computed styles: display, visibility, opacity, overflow, overflow-x, overflow-y, cursor, pointer-events, position, background-color — plus bounding boxes, client rects, scroll rects, paint order and stacking contexts, and a CDP isClickable flag. Confirms production agents infer interactivity from cursor style and occlusion/paint order, so cursor:pointer-without-role and overlay occlusion are first-class, measurable inputs to a real agent's world model.
 - **[Lighthouse audit source: agent-accessibility-tree.js](https://raw.githubusercontent.com/GoogleChrome/lighthouse/main/core/audits/agentic/agent-accessibility-tree.js)** — Google Chrome / Lighthouse (repo, URL verified 2026-08-20)
   - It filters the accessibility violations Lighthouse already collects down to about 37 axe rules: button-name, link-name, input-button-name, label, autocomplete-valid, aria-allowed-attr, aria-required-attr, aria-valid-attr-value, tabindex, and the table and definition-list rules. Binary score: any violation scores 0. Crucially it inherits axe's blind spots — axe cannot fail an element that has no interactive semantics at all, and autocomplete-valid only validates tokens that are already present, never their absence.
@@ -66,6 +66,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Such an element is also not a ghost when it sits inside a link, a button, a `summary` or a widget role. A click on it is the control's click.
 - An inline handler is the element's own action and always flags it, except inside a control. There it counts only when it stops the event with `stopPropagation`, `stopImmediatePropagation` or `cancelBubble`.
 - Roles are read like the ARIA role attribute: case-insensitive, first concrete token wins. A wrapper around a `gridcell` or `scrollbar` holds a control. `progressbar` takes no input, so it does not.
+- Any element with a declared role, other than `presentation` or `none`, enters the ratio, whether or not the role is a widget. A named `role="heading"` or `role="region"` counts as semantic. An unnamed `role="status"`, `role="img"` or `role="dialog"` counts as a ghost on the empty-name arm. Found 2026-12-24 and reported for correction; it contradicts "What it checks", which counts only click targets.
+- An `<a>` without `href` is a ghost whether or not it carries a click signal, so a bare named anchor such as `<a id="top"></a>` is counted.
 
 ## Deferred
 

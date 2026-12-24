@@ -256,3 +256,84 @@ describe("SyntheticMediaDisclosureValidityAudit", () => {
     expect(meta.id.length).toBeLessThanOrEqual(64);
   });
 });
+
+describe("SyntheticMediaDisclosureValidityAudit — evidence pass 2026-12-24", () => {
+  it("warns on a trailing-slash vocabulary URI and keeps the concept", () => {
+    expect(classifyDisclosure(`${VALID_URI}/`)).toEqual({
+      kind: "trailing-slash",
+      concept: "trainedAlgorithmicMedia",
+    });
+  });
+
+  it("reads a non-AI vocabulary member such as digitalCapture as valid", async () => {
+    const result = await run({
+      "https://example.com/a.jpg": jpegWith(
+        packet(`${DIGITAL_SOURCE_BASE}digitalCapture`),
+      ),
+    });
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("fails a capture XMP on an asset whose manifest asserts a trained-algorithmic source", async () => {
+    const result = await run({
+      "https://example.com/a.jpg": jpegWith(
+        packet(`${DIGITAL_SOURCE_BASE}digitalCapture`),
+        "c2pa.actions digitalSourceType trainedAlgorithmicMedia",
+      ),
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("trained-algorithmic source");
+  });
+
+  it("samples at most three images per page", async () => {
+    const images: Record<string, Uint8Array> = {};
+    const tags: string[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      images[`https://example.com/i${i}.jpg`] = jpegWith(packet(VALID_URI));
+      tags.push(`<img src="/i${i}.jpg">`);
+    }
+    const result = await run(
+      images,
+      `<html><body>${tags.join("")}</body></html>`,
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["imagesRead"]).toBeLessThanOrEqual(3);
+  });
+
+  it("reports declared coverage across the images it read", async () => {
+    const result = await run(
+      {
+        "https://example.com/a.jpg": jpegWith(packet(VALID_URI)),
+        "https://example.com/b.jpg": jpegWith(),
+      },
+      '<html><body><img src="/a.jpg"><img src="/b.jpg"></body></html>',
+    );
+    expect(result.details?.["declaredCoverage"]).toBe(50);
+    expect(result.found).toContain("1 of 2 image(s)");
+  });
+
+  it("parses through AuditResultSchema on pass, warn and fail", async () => {
+    for (const value of [
+      VALID_URI,
+      "trainedAlgorithmicMedia",
+      "AI-generated",
+    ]) {
+      const result = await run({
+        "https://example.com/a.jpg": jpegWith(packet(value)),
+      });
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
+  });
+
+  it("does not throw on truncated, empty or non-image bytes", async () => {
+    for (const bytes of [
+      new Uint8Array([]),
+      new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0xff, 0xff]),
+      new Uint8Array(Buffer.from("<html>not an image</html>")),
+      jpegWith(`<x:xmpmeta>${"<".repeat(10000)}`),
+    ]) {
+      const result = await run({ "https://example.com/a.jpg": bytes });
+      expect(result.status).toBeDefined();
+    }
+  });
+});

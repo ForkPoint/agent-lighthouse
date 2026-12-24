@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { defaultConfig } from "#core/audit-config";
 import { planAudits } from "#core/audit-runner";
 import { ThirdPartyDomWriteBlastRadiusAudit } from "./third-party-dom-write-blast-radius";
+import { AuditResultSchema } from "#core/schemas";
 import {
   attributableFixture,
   mockCheckContext,
@@ -221,5 +222,116 @@ describe("ThirdPartyDomWriteBlastRadiusAudit", () => {
 
     const empty = audit.audit(shellSiteContext());
     expect(empty.status).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+describe("ThirdPartyDomWriteBlastRadiusAudit — evidence pass 2026-12-24", () => {
+  const audit = new ThirdPartyDomWriteBlastRadiusAudit();
+  const pinned = (host: string) =>
+    `<script src="https://${host}/t.js" integrity="sha384-abc" crossorigin="anonymous"></script>`;
+
+  it("warns, not fails, when every origin is pinned and no CSP constrains", () => {
+    const result = audit.audit(page(pinned("cdn.vendor.test")));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("Every resource is pinned");
+    expect(result.details?.["unpinnedOrigins"]).toBe(0);
+  });
+
+  it("counts an origin as unpinned when any one of its resources lacks integrity", () => {
+    const result = audit.audit(
+      page(
+        `${pinned("a.vendor.test")}<script src="https://b.vendor.test/x.js"></script>`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["origins"]).toBe(1);
+    expect(result.details?.["unpinnedOrigins"]).toBe(1);
+  });
+
+  it("warns when the CSP constrains but an unsandboxed frame is present", () => {
+    const result = audit.audit(
+      page(
+        `${vendors(1)}<iframe src="https://widget.example.net/w" width="300" height="200"></iframe>`,
+        "script-src 'nonce-r4nd0m'",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("The policy constrains what runs");
+  });
+
+  it("warns on an unsandboxed frame alone and ignores a sandboxed or pixel frame", () => {
+    const frames = audit.audit(
+      page('<p>x</p><iframe src="https://maps.example.net/e"></iframe>'),
+    );
+    expect(frames.status).toBe(CheckStatus.Warn);
+    expect(frames.found).toContain("first example.net at unset×unset");
+    const quiet = audit.audit(
+      page(
+        '<p>x</p><iframe sandbox src="https://maps.example.net/e"></iframe><iframe src="https://px.example.net/p" width="1" height="1"></iframe>',
+      ),
+    );
+    expect(quiet.status).toBe(CheckStatus.Pass);
+  });
+
+  it("reports a 49-pixel frame as a beacon and a 50-pixel frame as a surface", () => {
+    const at = (h: number) =>
+      audit.audit(
+        page(
+          `<p>x</p><iframe src="https://w.example.net/" height="${h}"></iframe>`,
+        ),
+      );
+    expect(at(49).details?.["unsandboxedFrames"]).toBe(0);
+    expect(at(50).details?.["unsandboxedFrames"]).toBe(1);
+  });
+
+  it.each([
+    ["script-src 'self' 'strict-dynamic' 'nonce-x'", true],
+    ["default-src 'self'", true],
+    ["script-src 'self' https:", false],
+    ["script-src *", false],
+    ["script-src 'unsafe-inline' 'sha256-abc'", true],
+    ["img-src 'self'", false],
+  ])("judges %s as constraining=%s", (csp, constrains) => {
+    const result = audit.audit(page(vendors(1), csp));
+    expect(result.details?.["cspConstrains"]).toBe(constrains);
+  });
+
+  it("groups hosts under a two-label public suffix", () => {
+    const result = audit.audit(
+      page(
+        '<script src="https://a.vendor.co.uk/x.js"></script><script src="https://b.vendor.co.uk/y.js"></script>',
+      ),
+    );
+    expect(result.details?.["origins"]).toBe(1);
+    expect(result.found).toContain("vendor.co.uk");
+  });
+
+  it("names twelve origins and counts the rest", () => {
+    const result = audit.audit(page(vendors(14)));
+    expect(result.found).toContain(", +2 more");
+    expect(result.details?.["domains"]).toHaveLength(12);
+  });
+
+  it("parses through AuditResultSchema on pass, warn and fail", () => {
+    for (const ctx of [
+      page("<p>x</p>"),
+      page(pinned("cdn.vendor.test")),
+      page(vendors(3)),
+    ]) {
+      expect(() => AuditResultSchema.parse(audit.audit(ctx))).not.toThrow();
+    }
+  });
+
+  it("does not throw on unparseable URLs or a malformed policy", () => {
+    for (const ctx of [
+      page(
+        '<p>x</p><script src="http://[::1"></script><iframe src="http://%%"></iframe>',
+      ),
+      page(vendors(2), ";;; script-src ;;"),
+      page(vendors(2), "\u0000\uFFFF"),
+      page('<p>x</p><script src=""></script>'),
+    ]) {
+      expect(() => audit.audit(ctx)).not.toThrow();
+    }
   });
 });

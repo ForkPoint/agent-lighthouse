@@ -6,7 +6,7 @@ slug: first-contact-consent-gate-operability
 evidence_grade: C
 tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - S1
@@ -33,10 +33,12 @@ Plausible-convention claim: an agent arriving with no cookies must spend its fir
   - Revision 2026-07-28 removed the GET stream endpoint and protocol-level sessions (Mcp-Session-Id, Last-Event-ID). Server MUST expose one POST endpoint. Server MUST validate Origin; if Origin is present and invalid it MUST return 403 Forbidden. Every POST MUST carry MCP-Protocol-Version, Mcp-Method, and (for tools/call, resources/read, prompts/get) Mcp-Name headers; these are 'REQUIRED for compliance'. Header value MUST match the _meta body value or server MUST return 400 + JSON-RPC code -32020 HeaderMismatch. Unknown protocol version -> 400 + UnsupportedProtocolVersionError. Unknown method -> 404 + -32601. x-mcp-header constraints defined; clients MUST reject (exclude from tools/list) tools that violate them. Servers SHOULD send X-Accel-Buffering: no on SSE. GET/DELETE to endpoint SHOULD now return 405.
 - **[MCP Security Best Practices (2026-07-28)](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)** — Model Context Protocol (spec, URL verified 2026-08-20)
   - Token passthrough: 'MCP servers MUST NOT accept any tokens that were not explicitly issued for the MCP server.' Scope minimization: 'Common Mistakes' list names publishing all possible scopes in scopes_supported and using wildcard/omnibus scopes (*, all, full-access). State handle hijacking replaces session hijacking now that MCP is stateless: servers MUST NOT treat possession of a state handle as authentication; SHOULD use non-deterministic handles bound server-side to the authenticated user. SSRF section: clients SHOULD require HTTPS for all OAuth-related URLs and block private/link-local ranges (169.254.0.0/16 etc.).
-- **[Playwright MCP server](https://github.com/microsoft/playwright-mcp)** — Microsoft (repo, URL verified 2026-08-20)
+- **[Playwright MCP server](https://github.com/microsoft/playwright-mcp)** — Microsoft (repo, URL verified 2026-12-24)
   - Default mode is 'Playwright's accessibility tree, not pixel-based input'; browser_snapshot returns interactive elements with roles and accessible names, and every action tool takes a 'target' = 'exact target element reference from the page snapshot'. Coordinate clicking exists only behind the optional --caps=vision flag. Therefore an element absent from the a11y snapshot is literally unaddressable by the default toolchain.
-- **[Playwright: Auto-waiting / Actionability checks](https://playwright.dev/docs/actionability)** — Microsoft (vendor-doc, URL verified 2026-08-20)
-  - Before click/check/fill/selectOption, Playwright enforces five checks: Visible (non-empty bounding box, not visibility:hidden), Stable (same bounding box over 2 animation frames), Receives Events (element is the hit target at the action point — overlays cause failure), Enabled (not [disabled]/aria-disabled), Editable (not readonly/aria-readonly). Fill requires visible+enabled+editable. This is the exact gate every Playwright-based agent (Playwright-MCP, browser-use, most CUA harnesses) passes through, so each check is a directly testable site-side failure cause.
+- **[Playwright: Auto-waiting / Actionability checks](https://playwright.dev/docs/actionability)** — Microsoft (vendor-doc, URL verified 2026-12-24)
+  - Before click/check/fill/selectOption, Playwright enforces actionability checks. The page now lists six, adding Not Inert to: Visible (non-empty bounding box, not visibility:hidden), Stable (same bounding box over 2 animation frames), Receives Events (element is the hit target at the action point — overlays cause failure), Enabled (not [disabled]/aria-disabled), Editable (not readonly/aria-readonly). Fill requires visible+enabled+editable. This is the exact gate every Playwright-based agent (Playwright-MCP, browser-use, most CUA harnesses) passes through, so each check is a directly testable site-side failure cause.
+
+**Counter-evidence:** The two MCP sources above describe the MCP transport and MCP server security. Neither says anything about consent layers, iframes or accessibility snapshots, so they support no claim on this page. The axe `aria-hidden` guidance and the WebVoyager pop-up observation in the mechanism carry no source on this dossier. The claim rests on the Playwright pages alone.
 
 ## Example failure
 
@@ -49,7 +51,9 @@ Tier per evidence policy: **informative (weight 0)** — grade C does not meet t
 ## Implementation deviations
 
 - No second fetch with a consent cookie is made. A scanner has no standing to fabricate a visitor's consent choice. Content presence is judged from the single response: a main landmark or article with at least 200 characters, or a JSON-LD main entity beside shorter text.
-- The action cost is read from the controls in the top document. A refusal control costs one click, a "manage preferences" journey costs two. A layer with neither is reported as having no refusal control, not given a number.
+- The action cost is read from the controls in the top document. A refusal control costs one click, a "manage preferences" journey costs two. A layer with neither is reported in `found` as having no refusal control. `details.actionCost` is then 0, and the audit still passes when no other defect is found, with a message that says refusal costs 0 clicks.
+- A consent platform is detected by a pattern match over the whole served HTML, body text included. Only the first page with a detected platform is reported.
+- A control belongs to the layer when its name, id, class or value, or an ancestor's id or class, matches a consent pattern such as `cookie-banner`, `consent` or `gdpr`.
 
 ## Deferred
 
