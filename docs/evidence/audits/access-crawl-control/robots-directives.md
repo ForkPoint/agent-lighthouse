@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/robots-directives.ts
 slug: robots-directives
 evidence_grade: A
 disposition: "rewritten + merged 2026-08-22 (Plan 4, Task 5) — absorbs no-noindex (1.13) and meta-robots (4.20)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 sources:
   - google-robots-meta-tag
   - google-ai-features-trust
@@ -84,7 +84,7 @@ So `<meta name="GPTBot" content="noindex">` and its kind bind no documented cons
 - `defaultPriority` is `high`. `critical` is emitted per result, only when the homepage is among the blocked pages.
 - `requires` omits `rendered-body` and `sample-adequate`. Meta tags and the `X-Robots-Tag` header arrive whether or not the body renders.
 - The audit cannot see whether robots.txt blocks the page. Google says `noindex` only works on a page robots.txt does not block.
-- Since 2026-10-19 the per-bot meta names are bot registry tokens (`packages/core/src/bot-registry.ts`), plus `googlebot-news` and `msnbot`, which have no registry row. `anthropic-ai` was dropped. Anthropic's crawler page names ClaudeBot, Claude-User and Claude-SearchBot and no other token (https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler, verified 2026-10-19). A `noindex` addressed only to `anthropic-ai` is ignored. A test pins it.
+- Since 2026-10-19 the per-bot meta names are bot registry tokens (`packages/core/src/bot-registry.ts`), plus `googlebot-news` and `msnbot`, which have no registry row. `anthropic-ai` was dropped. Anthropic's crawler page names ClaudeBot, Claude-User, Claude-SearchBot and, since late 2026, Claude-Agent, and not `anthropic-ai` (https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler, verified 2026-12-24). A `noindex` addressed only to `anthropic-ai` is ignored. A test pins it.
 - A bot prefix in `X-Robots-Tag` scopes every directive after it until the next prefix, as in Google's example `otherbot: noindex, nofollow`. Repeated field lines arrive combined with ", " (RFC 9110 §5.3), so an unprefixed directive from a later line is attributed to the last named bot. Until 2026-10-20 only the first directive after a prefix was scoped, so `gptbot: noindex, nosnippet` warned on the `nosnippet`.
 - Google allows a header prefix for any of its crawlers, but only `googlebot` and `googlebot-news` are read. A prefix such as `googlebot-image:` is ignored, which can miss a finding but never invents one. Bing documents the header form of its tags but no `bingbot:` prefix as such; the prefix is read as the header form of the documented `bingbot` meta name.
 - A header prefix must start with a letter, so the time half of a comma-split `unavailable_after` date (`25 Jun 2010, 15:00:00 PST`) is not read as a bot, and the directive after it keeps its scope.

@@ -10,6 +10,7 @@ import {
 } from "#core/__tests__/test-utils";
 import type { FetchResult } from "#core/fetcher";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { CheckContext } from "#core/check-context";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
@@ -163,5 +164,115 @@ describe("AiprefContentUsageDeclarationValidityAudit", () => {
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
     expect(meta.id.length).toBeLessThanOrEqual(64);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("AiprefContentUsageDeclarationValidityAudit edge cases", () => {
+  const audit = new AiprefContentUsageDeclarationValidityAudit();
+
+  it("fails a value outside y and n", () => {
+    const result = audit.audit(
+      site("User-agent: *\nContent-Usage: train-ai=maybe\n"),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["syntaxErrors"]).toEqual([
+      'robots.txt line 2: "train-ai=maybe" is not one of y or n',
+    ]);
+  });
+
+  it("fails a quoted string value", () => {
+    const result = audit.audit(
+      site(undefined, { "content-usage": 'train-ai="n"' }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(String(result.details?.["syntaxErrors"])).toContain(
+      "carries a string",
+    );
+  });
+
+  it("fails an empty dictionary member", () => {
+    const result = audit.audit(
+      site("User-agent: *\nContent-Usage: train-ai=n,,search=y\n"),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(String(result.details?.["syntaxErrors"])).toContain(
+      "empty dictionary member",
+    );
+  });
+
+  it("fails a path token with no dictionary after it", () => {
+    const result = audit.audit(site("User-agent: *\nContent-Usage: /blog/ \n"));
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("names the response header source in the error", () => {
+    const result = audit.audit(
+      site(undefined, { "content-usage": "ai-train=no" }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(String(result.details?.["syntaxErrors"])).toContain(
+      "Content-Usage header on https://example.com/",
+    );
+  });
+
+  it("passes a valid header with no robots.txt at all", () => {
+    const result = audit.audit(
+      site(undefined, { "content-usage": "train-ai=n, search=y" }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.displayValue).toBe("2 valid, 0 problem(s)");
+  });
+
+  it("does not read Content-Usage from a non-200 robots.txt", () => {
+    const ctx = site();
+    ctx.rootFiles["/robots.txt"] = mockFetchResult(
+      "User-agent: *\nContent-Usage: train-ai=nope\n",
+      503,
+      "text/plain",
+    );
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("No robots.txt and no Content-Usage header");
+  });
+
+  it("passes when robots.txt and header agree on the same path", () => {
+    const result = audit.audit(
+      site("User-agent: *\nContent-Usage: train-ai=n\n", {
+        "content-usage": "train-ai=n",
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("caps each reported list at twenty entries", () => {
+    const lines = Array.from(
+      { length: 30 },
+      () => "Content-Usage: bogus=y",
+    ).join("\n");
+    const result = audit.audit(site(`User-agent: *\n${lines}\n`));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect((result.details?.["syntaxErrors"] as string[]).length).toBe(20);
+  });
+
+  it("does not throw on a huge or binary robots.txt", () => {
+    expect(() =>
+      audit.audit(site("Disallow: /x\n".repeat(60_000))),
+    ).not.toThrow();
+    expect(() =>
+      audit.audit(site("Content-Usage: \u0000\uFFFD=\n")),
+    ).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const ctx of [
+      site("User-agent: *\nContent-Usage: train-ai=n\n"),
+      site("User-agent: *\nContent-Usage: ai-train=no\n"),
+      site(
+        "User-agent: *\nDisallow: /x/\nContent-Usage: /x/ train-ai=n\nContent-Usage: train-ai=n\n",
+      ),
+    ]) {
+      expect(() => AuditResultSchema.parse(audit.audit(ctx))).not.toThrow();
+    }
   });
 });

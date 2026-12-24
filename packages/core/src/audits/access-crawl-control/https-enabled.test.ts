@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { defaultConfig } from "#core/audit-config";
 import { planAudits } from "#core/audit-runner";
 import { HttpsEnabledAudit } from "./https-enabled";
+import { AuditResultSchema } from "#core/schemas";
 import {
   attributableFixture,
   mockCheckContext,
@@ -157,5 +158,41 @@ describe("HttpsEnabledAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBe(0.6);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("HttpsEnabledAudit edge cases", () => {
+  const audit = new HttpsEnabledAudit();
+
+  it("fails a plain-http base URL even when the page answered 200", () => {
+    const page = mockPageContext(
+      "http://example.com/",
+      "<html><body>Hi</body></html>",
+    );
+    const ctx = mockCheckContext([page]);
+    ctx.baseUrl = "http://example.com";
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Base URL: http://example.com");
+  });
+
+  it("warns on an HTTPS page that answered a 2xx other than 200", () => {
+    const page = mockPageContext("https://example.com/", "");
+    page.fetchResult.status = 204;
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("a 2xx response that carried no document");
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    const ok = mockCheckContext([
+      mockPageContext("https://example.com/", "<p>Hi</p>"),
+    ]);
+    const plain = mockCheckContext([]);
+    plain.baseUrl = "http://example.com";
+    for (const ctx of [ok, plain, mockCheckContext([])]) {
+      expect(() => AuditResultSchema.parse(audit.audit(ctx))).not.toThrow();
+    }
   });
 });

@@ -9,6 +9,7 @@ import {
   shellSiteContext,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckPriority, CheckStatus } from "#core/types";
 
 const doc = (head: string) =>
@@ -423,5 +424,90 @@ describe("MetaRobotsNotBlockingAudit", () => {
   it("still judges a page that served no readable text", async () => {
     const result = new MetaRobotsNotBlockingAudit().audit(shellSiteContext());
     expect(result.status).not.toBe(CheckStatus.NotApplicable);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("MetaRobotsNotBlockingAudit edge cases", () => {
+  const audit = new MetaRobotsNotBlockingAudit();
+  const at = (url: string, head: string, index = 0) =>
+    mockPageContext(
+      url,
+      `<html><head>${head}</head><body>Hi</body></html>`,
+      index,
+    );
+  const NOINDEX = '<meta name="robots" content="noindex">';
+
+  it("treats a utility route with a trailing segment as utility", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at("https://example.com/", ""),
+        at("https://example.com/account/orders", NOINDEX, 1),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("1 utility route(s) carry noindex");
+  });
+
+  it("does not treat a path that only starts like a utility route as utility", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at("https://example.com/", ""),
+        at("https://example.com/cartography", NOINDEX, 1),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("https://example.com/cartography");
+  });
+
+  it("reads max-snippet: 0 written with a space", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "https://example.com/",
+          '<meta name="robots" content="max-snippet: 0">',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("does not report snippet suppression on a utility route", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at("https://example.com/", ""),
+        at(
+          "https://example.com/search",
+          '<meta name="robots" content="nosnippet">',
+          1,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on an empty content attribute or empty header", () => {
+    const page = at("https://example.com/", '<meta name="robots" content="">');
+    page.fetchResult.headers["x-robots-tag"] = "";
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on a malformed X-Robots-Tag header", () => {
+    const page = at("https://example.com/", "");
+    page.fetchResult.headers["x-robots-tag"] = ":::, ,\u0000, googlebot:";
+    expect(() => audit.audit(mockCheckContext([page]))).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const head of [
+      "",
+      NOINDEX,
+      '<meta name="robots" content="nosnippet">',
+    ]) {
+      const result = audit.audit(
+        mockCheckContext([at("https://example.com/", head)]),
+      );
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
   });
 });

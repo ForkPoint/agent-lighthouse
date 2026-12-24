@@ -8,6 +8,7 @@ import {
   mockFetchResult,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckStatus } from "#core/types";
 
 describe("NoBlanketBlockAudit", () => {
@@ -109,5 +110,63 @@ describe("NoBlanketBlockAudit", () => {
       plan.skipped.find((stub) => stub.id === NoBlanketBlockAudit.meta.id)
         ?.status,
     ).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("NoBlanketBlockAudit edge cases", () => {
+  const audit = new NoBlanketBlockAudit();
+  const ctxFor = (body: string) =>
+    mockCheckContext([], { "/robots.txt": mockFetchResult(body, 200) });
+
+  it("fails on a wildcard-pattern blanket block", () => {
+    const result = audit.audit(ctxFor("User-agent: *\nDisallow: /*"));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("The wildcard rules disallow /");
+  });
+
+  it("still fails when a named group allows its own crawler", () => {
+    const result = audit.audit(
+      ctxFor("User-agent: GPTBot\nAllow: /\n\nUser-agent: *\nDisallow: /"),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("Named groups may allow it");
+  });
+
+  it("merges two wildcard groups before deciding", () => {
+    const result = audit.audit(
+      ctxFor("User-agent: *\nDisallow: /admin/\n\nUser-agent: *\nDisallow: /"),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("passes on a Sitemap-only file", () => {
+    const result = audit.audit(
+      ctxFor("Sitemap: https://example.com/sitemap.xml"),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("passes when only named groups block the root", () => {
+    const result = audit.audit(ctxFor("User-agent: GPTBot\nDisallow: /"));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on a huge or binary robots.txt", () => {
+    expect(() =>
+      audit.audit(ctxFor("Disallow: /x\n".repeat(60_000))),
+    ).not.toThrow();
+    expect(() => audit.audit(ctxFor("\u0000\uFFFD:::\n"))).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const body of [
+      "User-agent: *\nAllow: /",
+      "User-agent: *\nDisallow: /",
+    ]) {
+      expect(() =>
+        AuditResultSchema.parse(audit.audit(ctxFor(body))),
+      ).not.toThrow();
+    }
   });
 });

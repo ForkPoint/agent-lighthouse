@@ -9,6 +9,7 @@ import {
   mockFetchResult,
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { PageContext } from "#core/check-context";
 import {
   AuditTier,
@@ -245,5 +246,84 @@ describe("AiContentDeclarationAudit", () => {
       plan.skipped.find((stub) => stub.id === AiContentDeclarationAudit.meta.id)
         ?.status,
     ).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("AiContentDeclarationAudit edge cases", () => {
+  const audit = new AiContentDeclarationAudit();
+  const robotsCtx = (body: string, status = 200) =>
+    mockCheckContext([page("")], {
+      "/robots.txt": mockFetchResult(body, status),
+    });
+
+  it("does not read a commented-out Content-Usage rule", () => {
+    const result = audit.audit(
+      robotsCtx("User-agent: *\n# Content-Usage: train-ai=n\nAllow: /"),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not read Content-Usage from a non-200 robots.txt", () => {
+    const result = audit.audit(robotsCtx("Content-Usage: train-ai=n", 404));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("reads the robots.txt rule case-insensitively", () => {
+    const result = audit.audit(
+      robotsCtx("User-agent: *\ncontent-usage: train-ai=n"),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("train-ai=n (robots.txt)");
+  });
+
+  it("ignores a whitespace-only Content-Usage header", () => {
+    const result = audit.audit(
+      mockCheckContext([withHeader(page(""), "content-usage", "   ")]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("warns once per name when noai appears in both forms", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          '<meta name="noai"><meta name="robots" content="noai, noimageai">',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("Head-level declarations only: noai, noimageai");
+  });
+
+  it("names both the opt-out and the invented name when both appear", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          '<meta name="noai"><meta name="ai-content-declaration" content="x">',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe(
+      "Head-level declarations only: noai, ai-content-declaration",
+    );
+  });
+
+  it("does not throw on a huge or binary robots.txt", () => {
+    expect(() =>
+      audit.audit(robotsCtx("Disallow: /x\n".repeat(60_000))),
+    ).not.toThrow();
+    expect(() => audit.audit(robotsCtx("\u0000\uFFFD:::\n"))).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const ctx of [
+      robotsCtx("Content-Usage: train-ai=n"),
+      mockCheckContext([page('<meta name="noai">')]),
+      mockCheckContext([page("")]),
+    ]) {
+      expect(() => AuditResultSchema.parse(audit.audit(ctx))).not.toThrow();
+    }
   });
 });

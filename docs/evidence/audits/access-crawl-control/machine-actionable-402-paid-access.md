@@ -6,7 +6,7 @@ slug: machine-actionable-402-paid-access
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-10-19
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - duckduckgo-duckassistbot
@@ -43,11 +43,11 @@ Every deployed paid-crawl scheme puts the price in a machine-readable slot, neve
 - **[Introducing pay per crawl: Enabling content owners to charge AI crawlers](https://blog.cloudflare.com/introducing-pay-per-crawl/)** — Cloudflare (vendor-doc, URL verified 2026-08-20)
   - Exact wire format for paid crawling. Server returns HTTP 402 Payment Required with `crawler-price: USD XX.XX`. Crawler retries with `crawler-exact-price: USD XX.XX`, or pre-declares with `crawler-max-price: USD XX.XX`. Successful paid fetch returns 200 with `crawler-charged: USD XX.XX`.
 - **[Pay per crawl — AI Crawl Control](https://developers.cloudflare.com/ai-crawl-control/features/pay-per-crawl/)** — Cloudflare (vendor-doc, URL verified 2026-08-20)
-  - Feature landing page confirming pay-per-crawl ships as a product surface under AI Crawl Control (private beta). Technical detail lives in the blog post (s5); this is the canonical product doc URL to cite in remediation text.
+  - Feature landing page confirming pay-per-crawl ships as a product surface under AI Crawl Control. The page states no availability status (checked 2026-12-24). Technical detail lives in the blog post (s5); this is the canonical product doc URL to cite in remediation text.
 - **[x402 Specification v2](https://github.com/x402-foundation/x402/blob/main/specs/x402-specification-v2.md)** — x402 Foundation (spec, URL verified 2026-08-20)
   - PaymentRequired payload carries `"x402Version": 2` and an `accepts` array whose items have `scheme`, `network`, `amount`, `asset`, `payTo`, `maxTimeoutSeconds`, `extra`. "For HTTP, the canonical wire location is the base64-encoded `PAYMENT-REQUIRED` response header"; a `PAYMENT-SIGNATURE` header appears in examples. Protocol is transport-agnostic; HTTP binding lives in specs/transports-v2/http.md. Note the older repo path coinbase/x402 and specs/x402-specification.md are now 404.
 - **[RSL 1.0 Standard Specification](https://rslstandard.org/rsl)** — RSL Collective (spec, URL verified 2026-08-20)
-  - robots.txt directive `License: https://example.com/license.xml` — "The value MUST be an absolute URI"; may be global or inside a User-agent group; multiple allowed. HTTP discovery: `Link: <https://example.com/license.xml>; rel="license"; type="application/rsl+xml"`. HTML: `<link rel="license" type="application/rsl+xml" href="...">` or inline `<script type="application/rsl+xml">`. no default/well-known location is mandated. XML: root `<rsl xmlns="https://rslstandard.org/rsl" max-age>`, `<content url required, server, encrypted>`, `<license>`, `<permits|prohibits type="usage|user|geo">`, `<payment type="purchase|subscription|crawl|use|attribution|free">`, `<amount currency=ISO4217>`, `<standard>`, `<copyright type contactEmail contactUrl>`, `<legal type="warranty|disclaimer|attestation|contact|proof">`.
+  - robots.txt directive `License: https://example.com/license.xml` — "The value MUST be an absolute URI"; the directive "is global and applies to all clients regardless of its placement" (re-checked 2026-12-24); multiple allowed. HTTP discovery: `Link: <https://example.com/license.xml>; rel="license"; type="application/rsl+xml"`. HTML: `<link rel="license" type="application/rsl+xml" href="...">` or inline `<script type="application/rsl+xml">`. no default/well-known location is mandated. XML: root `<rsl xmlns="https://rslstandard.org/rsl" max-age>`, `<content url required, server, encrypted>`, `<license>`, `<permits|prohibits type="usage|user|geo">`, `<payment type="purchase|subscription|crawl|use|attribution|free">`, `<amount currency=ISO4217>`, `<standard>`, `<copyright type contactEmail contactUrl>`, `<legal type="warranty|disclaimer|attestation|contact|proof">`.
 
 ## Limits
 
@@ -80,6 +80,10 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Since 2026-10-19 messages, titles and `details` strings say how the site answers a request whose User-Agent names a bot, never that the bot itself is blocked or sees a page. The verdicts did not change.
 
 ## Deferred
+
+- **x402 version and fields not checked.** The x402 v2 spec says `x402Version` must be 2 and lists `maxTimeoutSeconds` beside the five required `accepts[]` fields. The audit accepts any `x402Version` value and requires only `scheme`, `network`, `amount`, `asset` and `payTo`.
+- **Malformed RSL content URL.** An inline RSL `<content url>` that starts with `http` but does not parse makes the audit throw; see the 2026-12-24 review.
+- **Probe strings drifted (checked 2026-12-24).** Chrome Stable for Mac is 159, the baseline still sends 155. Perplexity now publishes `Mozilla/5.0 (compatible; PerplexityBot/1.0; ...)` forms, not the AppleWebKit strings the registry sends.
 
 - **Completing a payment.** The audit reads the challenge and never acts on it.
   A scanner has no standing to make a financial transaction.

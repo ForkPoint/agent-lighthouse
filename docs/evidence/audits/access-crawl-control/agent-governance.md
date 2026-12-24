@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/agent-governance.ts
 slug: agent-governance
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-10-19
+reviewed: 2026-12-24
 sources:
   - rfc9309
   - s18
@@ -54,7 +54,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 - RFC 9309 §2.2.1: "Crawlers MUST use case-insensitive matching to find the group that matches the product token and then obey the rules of the group". If no specific match exists, "crawlers MUST obey the group with a user-agent line with the '*' value, if present". A specific group therefore overrides the catch-all for that agent — the exact capability the audit measures — https://www.rfc-editor.org/rfc/rfc9309.html (verified 2026-08-21)
 - OpenAI documents the split directly. **GPTBot** is "used to make our generative AI foundation models more useful and safe", and "Disallowing GPTBot indicates a site's content should not be used in training generative AI foundation models". **OAI-SearchBot** is "used to surface websites in search results in ChatGPT's search features", and "we recommend allowing OAI-SearchBot in your site's robots.txt file". **ChatGPT-User** is user-initiated — https://developers.openai.com/api/docs/bots (verified 2026-08-21)
-- Anthropic operates three tokens with distinct purposes — **ClaudeBot** (training-corpus collection), **Claude-User** (user-initiated fetches), **Claude-SearchBot** (search-quality analysis) — and documents per-agent robots.txt groups (`User-agent: ClaudeBot` / `Disallow: /`) — https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler (verified 2026-08-21)
+- Anthropic operates separate tokens with distinct purposes — **ClaudeBot** (training-corpus collection), **Claude-User** (user-initiated fetches), **Claude-SearchBot** (search-quality analysis), and since late 2026 **Claude-Agent** (Anthropic-hosted browsers acting for users, checked 2026-12-24) — and documents per-agent robots.txt groups (`User-agent: ClaudeBot` / `Disallow: /`) — https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler (verified 2026-08-21)
 - Perplexity documents the same distinction: **PerplexityBot** is "designed to surface and link websites in search results on Perplexity. It is not used to crawl content for AI foundation models" and respects robots.txt; **Perplexity-User** "Generally ignores robots.txt rules" — https://docs.perplexity.ai/guides/bots (verified 2026-08-21)
 - Google's robots meta documentation shows the same category separation on the output side — `nosnippet`/`max-snippet` gate use "as a direct input for AI Overviews and AI Mode" independently of ordinary indexing — https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag (verified 2026-08-21)
 - The other vendors whose tokens the audit counts document the same split (all verified 2026-10-19):

@@ -9,6 +9,7 @@ import {
   shellSiteContext,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckStatus } from "#core/types";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 
@@ -199,5 +200,73 @@ describe("NoRedirectChainsAudit", () => {
   it("still judges a page that served no readable text", async () => {
     const result = new NoRedirectChainsAudit().audit(shellSiteContext());
     expect(result.status).not.toBe(CheckStatus.NotApplicable);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("NoRedirectChainsAudit edge cases", () => {
+  const audit = new NoRedirectChainsAudit();
+  function hop(url: string, finalUrl: string, index: number, hops: number) {
+    const p = mockPageContext(url, "<html><body>Hi</body></html>", index);
+    p.fetchResult.url = url;
+    p.fetchResult.finalUrl = finalUrl;
+    if (url !== finalUrl) {
+      const stops = [
+        url,
+        ...Array.from(
+          { length: hops - 1 },
+          (_, i) => new URL(`/s-${i}`, url).href,
+        ),
+        finalUrl,
+      ];
+      p.fetchResult.redirectChain = stops
+        .slice(1)
+        .map((to, i) => ({ status: 301, from: stops[i]!, to }));
+    }
+    return p;
+  }
+
+  it("warns, not fails, at exactly half of the pages", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        hop("https://example.com/", "https://example.com/", 0, 0),
+        hop("https://example.com/old", "https://example.com/new", 1, 2),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toBe(
+      "1/2 page(s) involve redirect chains or off-site redirects.",
+    );
+  });
+
+  it("fails just above half of the pages", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        hop("https://example.com/", "https://example.com/", 0, 0),
+        hop("https://example.com/a", "https://example.com/b", 1, 2),
+        hop("https://example.com/c", "https://example.com/d", 2, 3),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("treats a www-to-apex single hop as same-site", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        hop("https://www.example.com/", "https://example.com/", 0, 1),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const pages of [
+      [hop("https://example.com/", "https://example.com/", 0, 0)],
+      [hop("https://example.com/a", "https://other.test/a", 0, 1)],
+    ]) {
+      expect(() =>
+        AuditResultSchema.parse(audit.audit(mockCheckContext(pages))),
+      ).not.toThrow();
+    }
   });
 });

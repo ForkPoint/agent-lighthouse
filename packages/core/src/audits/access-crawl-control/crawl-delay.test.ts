@@ -8,6 +8,7 @@ import {
   mockFetchResult,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckStatus } from "#core/types";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 
@@ -168,5 +169,77 @@ describe("CrawlDelayAudit", () => {
     expect(
       plan.skipped.find((stub) => stub.id === CrawlDelayAudit.meta.id)?.status,
     ).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("CrawlDelayAudit edge cases", () => {
+  const audit = new CrawlDelayAudit();
+  const ctxFor = (body: string, status = 200) =>
+    mockCheckContext([], { "/robots.txt": mockFetchResult(body, status) });
+
+  it("passes at exactly the 10-second line", () => {
+    const result = audit.audit(ctxFor("User-agent: *\nCrawl-delay: 10\n"));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("Crawl-delays: *: 10s");
+  });
+
+  it("fails just above the 10-second line", () => {
+    const result = audit.audit(ctxFor("User-agent: *\nCrawl-delay: 10.5\n"));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Excessive delays: *: 10.5s");
+  });
+
+  it("names every excessive group in the fail", () => {
+    const result = audit.audit(
+      ctxFor(
+        "User-agent: ClaudeBot\nCrawl-delay: 60\n\nUser-agent: CCBot\nCrawl-delay: 20\n",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("ClaudeBot: 60s");
+    expect(result.found).toContain("CCBot: 20s");
+  });
+
+  it("passes when the only excessive delay is for an ignoring crawler", () => {
+    const result = audit.audit(
+      ctxFor(
+        "User-agent: Googlebot\nCrawl-delay: 60\n\nUser-agent: *\nCrawl-delay: 2\n",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("Crawl-delays: *: 2s");
+  });
+
+  it("is not applicable on a non-numeric Crawl-delay", () => {
+    const result = audit.audit(ctxFor("User-agent: *\nCrawl-delay: soon\n"));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("is not applicable on an empty 200 or a 5xx robots.txt", () => {
+    expect(audit.audit(ctxFor("")).status).toBe(CheckStatus.NotApplicable);
+    expect(
+      audit.audit(ctxFor("User-agent: *\nCrawl-delay: 60", 503)).status,
+    ).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not throw on a huge or binary robots.txt", () => {
+    expect(() =>
+      audit.audit(ctxFor("Crawl-delay: 1\n".repeat(60_000))),
+    ).not.toThrow();
+    expect(() =>
+      audit.audit(ctxFor("\u0000\uFFFD:::\nCrawl-delay: \u0001")),
+    ).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const body of [
+      "User-agent: *\nCrawl-delay: 5",
+      "User-agent: *\nCrawl-delay: 50",
+    ]) {
+      expect(() =>
+        AuditResultSchema.parse(audit.audit(ctxFor(body))),
+      ).not.toThrow();
+    }
   });
 });

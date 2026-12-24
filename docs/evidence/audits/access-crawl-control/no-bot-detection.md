@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/no-bot-detection.ts
 slug: no-bot-detection
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - cloudflare-block-ai-bots
   - cloudflare-content-independence-day
@@ -44,9 +44,9 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 **Evidence:**
 
-- Cloudflare, Block AI bots. The feature blocks AI bots by behavior category: **Search** for content indexing, **Agent** for real-time automated activity, and **Training** (model development) — covering "Verified bots classified with that behavior, plus additional unverified bots that fall under these classifications". From **15 September 2026** the platform default becomes: bots classified as Training or as Agent are blocked on pages that display ads, Search remains allowed — https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/ (verified 2026-08-21)
+- Cloudflare, Block AI bots. The feature blocks AI bots by behavior category: **Search** for content indexing, **Agent** for real-time automated activity, and **Training** (model development) — each policy applying "to Verified bots with that behavior and matching unverified bots" (re-checked 2026-12-24). From **15 September 2026** the platform default becomes: bots classified as Training or as Agent are blocked on pages that display ads, Search remains allowed — https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/ (verified 2026-08-21)
 - Cloudflare, "Content Independence Day" (1 July 2025): "Cloudflare, along with a majority of the world's leading publishers and AI companies, is changing the default to block AI crawlers unless they pay creators for their content." Establishes that default-deny at the edge, not site-authored robots.txt, is now the dominant blocking mechanism — https://blog.cloudflare.com/content-independence-day-no-ai-crawl-without-compensation/ (verified 2026-08-21)
-- Perplexity crawler docs give operators explicit Cloudflare and AWS WAF allowlisting guidance and recommend combining "both User-Agent and IP address conditions", with published endpoints `https://www.perplexity.com/perplexitybot.json` and `https://www.perplexity.com/perplexity-user.json` — https://docs.perplexity.ai/guides/bots (verified 2026-08-21)
+- Perplexity crawler docs give operators explicit Cloudflare and AWS WAF allowlisting guidance and recommend combining "both User-Agent and IP address conditions", with published endpoints `https://www.perplexity.ai/perplexitybot.json` and `https://www.perplexity.ai/perplexity-user.json` — https://docs.perplexity.ai/guides/bots (verified 2026-08-21)
 - OpenAI publishes per-agent IP ranges (`openai.com/searchbot.json`, `openai.com/gptbot.json`, `openai.com/chatgpt-user.json`, `openai.com/adsbot.json`) for exactly this allowlisting purpose — https://developers.openai.com/api/docs/bots (verified 2026-08-21)
 - Anthropic publishes verified crawler IPs at `https://claude.com/crawling/bots.json` and warns that "blocking IP address(es)…may not work correctly or persistently guarantee an opt-out" — https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler (verified 2026-08-21)
 
@@ -78,6 +78,8 @@ a pause is the only way to get a verdict from a rate-limited origin.
 - No wall detected and no page scanned is not applicable. It used to warn, which judged bot defenses the scan never saw.
 
 ## Deferred
+
+- **Unsourced agent names in the warning.** The warning names "ChatGPT Agent, GoogleAgent-Mariner, and NovaAct" as agents the scripts may block. No source in this dossier documents those agents or how they meet a challenge widget (checked 2026-12-24).
 
 - Scoping the page-script search to script `src` attributes, instead of a substring search over the whole HTML.
 - A UA probe for the edge classification the same-UA scan cannot see.

@@ -12,6 +12,7 @@ import {
 } from "#core/__tests__/test-utils";
 import type { FetchResult } from "#core/fetcher";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckStatus } from "#core/types";
 
 function run(
@@ -171,5 +172,69 @@ describe("RobotsAiGroupShadowingAudit", () => {
       shellSiteContext(undefined, { "/robots.txt": robots }),
     );
     expect(result.status).toBe(CheckStatus.Pass);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("RobotsAiGroupShadowingAudit edge cases", () => {
+  const audit = new RobotsAiGroupShadowingAudit();
+  const read = (body: string, status = 200) =>
+    audit.audit(
+      mockCheckContext([], { "/robots.txt": mockFetchResult(body, status) }),
+    );
+
+  it("fails when a group holding only Crawl-delay voids wildcard Disallows", () => {
+    const result = read(
+      "User-agent: *\nDisallow: /admin\n\nUser-agent: GPTBot\nCrawl-delay: 5\n",
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain(
+      "has a group with no Allow or Disallow rule",
+    );
+  });
+
+  it("passes an empty named group when the wildcard disallows nothing", () => {
+    const result = read(
+      "User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nCrawl-delay: 5\n",
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("fails when the named group drops one wildcard Disallow", () => {
+    const result = read(
+      "User-agent: *\nDisallow: /admin\nDisallow: /checkout\n\nUser-agent: ClaudeBot\nDisallow: /admin\n",
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("ClaudeBot is allowed /checkout");
+  });
+
+  it("probes the prefix before a wildcard in a Disallow pattern", () => {
+    const result = read(
+      "User-agent: *\nDisallow: /private*.pdf\n\nUser-agent: GPTBot\nDisallow: /tmp\n",
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("is not applicable on an empty or 5xx robots.txt", () => {
+    expect(read("   ").status).toBe(CheckStatus.NotApplicable);
+    expect(read("User-agent: GPTBot\nAllow: /", 503).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("does not throw on a huge or binary robots.txt", () => {
+    const huge = `User-agent: GPTBot\n${Array.from({ length: 5000 }, (_, i) => `Disallow: /p${i}`).join("\n")}\nUser-agent: *\nDisallow: /`;
+    expect(() => read(huge)).not.toThrow();
+    expect(() => read("\u0000\uFFFD:::\nUser-agent: \u0001")).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const body of [
+      "User-agent: *\nAllow: /",
+      "User-agent: *\nDisallow: /admin\n\nUser-agent: GPTBot\nAllow: /",
+      "User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /",
+    ]) {
+      expect(() => AuditResultSchema.parse(read(body))).not.toThrow();
+    }
   });
 });

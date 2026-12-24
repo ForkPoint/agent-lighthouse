@@ -9,6 +9,7 @@ import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { CheckContext } from "#core/check-context";
 import type { FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
 /** A string-array detail, defaulted so the assertion reads the value not the optionality. */
@@ -446,5 +447,74 @@ describe("RslLicensingTermsConformanceAudit", () => {
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
     expect(meta.id.length).toBeLessThanOrEqual(64);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("RslLicensingTermsConformanceAudit edge cases", () => {
+  const audit = new RslLicensingTermsConformanceAudit();
+  const inline = (xml: string) =>
+    site({ body: `<script type="application/rsl+xml">${xml}</script>` }).ctx;
+
+  it("reports a License: value with a non-http scheme", async () => {
+    const { ctx } = site({
+      robots: "User-agent: *\nLicense: ftp://example.com/license.xml\n",
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("is not an absolute URI");
+  });
+
+  it("matches the RSL media type case-insensitively", async () => {
+    const { ctx, fetched } = site({
+      headers: {
+        link: '<https://example.com/l.xml>; rel="license"; type="Application/RSL+XML"',
+      },
+      files: { "https://example.com/l.xml": rslFile() },
+    });
+    const result = await audit.audit(ctx);
+    expect(fetched).toContain("https://example.com/l.xml");
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("reads at most three advertised licences", async () => {
+    const robots = ["a", "b", "c", "d"]
+      .map((n) => `License: https://example.com/${n}.xml`)
+      .join("\n");
+    const { ctx, fetched } = site({ robots: `User-agent: *\n${robots}\n` });
+    await audit.audit(ctx);
+    expect(fetched.filter((u) => u.endsWith(".xml"))).toHaveLength(3);
+  });
+
+  it("fails a root element that is not <rsl>", async () => {
+    const result = await audit.audit(
+      inline('<license><permits type="usage">search</permits></license>'),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(strings(result, "conformanceErrors").join(" ")).toContain(
+      "root element is not <rsl>",
+    );
+  });
+
+  it("does not throw on malformed inline RSL", async () => {
+    for (const xml of [
+      "<rsl",
+      '<rsl xmlns="https://rslstandard.org/rsl"><content url="http://[bad">',
+      "\u0000\uFFFD",
+    ]) {
+      const result = await audit.audit(inline(xml));
+      expect(Object.values(CheckStatus)).toContain(result.status);
+    }
+  });
+
+  it("returns results that satisfy the result schema", async () => {
+    for (const ctx of [
+      inline(RSL),
+      inline(RSL.replace("USD", "XYZ")),
+      site({}).ctx,
+    ]) {
+      const result = await audit.audit(ctx);
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
   });
 });

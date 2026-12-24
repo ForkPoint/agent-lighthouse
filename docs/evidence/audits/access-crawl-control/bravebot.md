@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/bravebot.ts
 slug: bravebot
 evidence_grade: D
 disposition: "obsolete tier (2026-10-18)"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 recommended_tier: obsolete
 consumers:
   - none (Brave sends no Bravebot user agent and follows Googlebot rules)

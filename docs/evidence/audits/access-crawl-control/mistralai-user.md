@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/mistralai-user.ts
 slug: mistralai-user
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - MistralAI-User
@@ -41,9 +41,9 @@ Reads the robots.txt rules that apply to MistralAI-User — its own group if it 
 
 Unusually, Mistral asserts no user-initiated robots.txt exemption.
 
-**Grade: A** — Mistral publishes all three tokens on one page, with distinct stated consequences. For this one it says the thing that matters: robots.txt "governs which sites user requests can access", and the agent is "not used for crawling the web in any automatic fashion". Like Anthropic and unlike OpenAI, Perplexity and Meta, Mistral asserts no user-initiated exemption — so the directive is expected to be honoured. Named agent, named directive, stated behaviour: grade A. The referral case for the sibling index token is weak, at a reported ~3,389 pages crawled per referral sent, but that is an argument about worth rather than about evidence.
+**Grade: A** — Mistral publishes all three tokens on one page, with distinct stated consequences. For this one it says the thing that matters: "MistralAI-User governs which sites these user requests can be made to", and the agent is "not used for crawling the web in any automatic fashion". Like Anthropic and unlike OpenAI, Perplexity and Meta, Mistral asserts no user-initiated exemption — so the directive is expected to be honoured. Named agent, named directive, stated behaviour: grade A. The referral case for the sibling index token is weak, at a reported ~3,389 pages crawled per referral sent, but that is an argument about worth rather than about evidence.
 
-**Evidence:** Mistral's robots page documents all three UAs, each carrying '+https://docs.mistral.ai/robots'. MistralAI-User/1.0. 'When users ask Vibe a question, it may visit a web page to help answer'. robots.txt 'governs which sites user requests can access'. The agent is 'not used for crawling the web in any automatic fashion, nor to crawl content for generative AI training'. MistralAI-Index/1.0: 'It indexes content for Mistral search, which helps answer user questions in Vibe', content 'not used for generative AI training of any kind'. MistralAI-Training/1.0: 'Webmasters can disallow this user agent in their robots.txt file.' The clean training/index/user separation makes per-token scoring straightforward and MistralAI-User is notably the only major user-initiated agent whose vendor does not claim a robots.txt exemption.
+**Evidence:** Mistral's robots page documents all three UAs, each carrying '+https://docs.mistral.ai/robots'. MistralAI-User/1.0. 'When users ask Vibe a question, it may visit a web page to help answer'. 'MistralAI-User governs which sites these user requests can be made to'. The agent is 'not used for crawling the web in any automatic fashion, nor to crawl content for generative AI training'. MistralAI-Index/1.0: 'It indexes content for Mistral search, which helps answer user questions in Vibe', content 'not used for generative AI training of any kind'. MistralAI-Training/1.0: 'Webmasters can disallow this user agent in their robots.txt file.' The clean training/index/user separation makes per-token scoring straightforward and MistralAI-User is notably the only major user-initiated agent whose vendor does not claim a robots.txt exemption.
 
 **Counter-evidence:** Mistral is the most extractive operator by 2026 crawl-to-refer measurement (reported at ~3,389 pages crawled per referral sent, worse than Anthropic and far worse than OpenAI), so the allow-side referral argument for MistralAI-Index is weak. Mistral bots do not appear in Cloudflare Radar's Aug 2025 named top-five breakdowns, so historical volume was small. Audits keyed only to 'MistralAI-User' will miss the two higher-impact tokens.
 

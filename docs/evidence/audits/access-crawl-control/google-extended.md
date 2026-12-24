@@ -53,6 +53,8 @@ The shared base class `_crawler-bot-audit.ts` grades access, not the shape of th
 
 ## Deferred
 
+- **Source drift (checked 2026-12-24).** The cited Google common-crawlers page no longer carries the Gemini training and grounding sentences or the 'does not impact a site's inclusion in Google Search' sentence. It now links out to a separate Google-Extended section. The quotes above need re-pointing to that page, which `sources.json` does not yet list. The page also announces planned support for a `user-agent: __usage_ai-training` group in early 2027.
+
 - **A 5xx robots.txt.** RFC 9309 §2.3.1.4 tells a crawler to assume a complete
   disallow when robots.txt is unreachable. This audit reports any non-200 as
   not applicable and does not grade that case.

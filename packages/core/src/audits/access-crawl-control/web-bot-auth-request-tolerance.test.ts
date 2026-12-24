@@ -15,6 +15,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
@@ -221,5 +222,77 @@ describe("WebBotAuthRequestToleranceAudit", () => {
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
     expect(meta.id.length).toBeLessThanOrEqual(64);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("WebBotAuthRequestToleranceAudit edge cases", () => {
+  it("passes just above the 0.4 body-collapse ratio", async () => {
+    const body = "x".repeat(Math.ceil(PAGE.length * 0.41));
+    const result = await run({ signed: answer(200, {}, body) }).result;
+    expect(result.status).not.toBe(CheckStatus.Fail);
+  });
+
+  it("fails just below the 0.4 body-collapse ratio", async () => {
+    const body = "x".repeat(Math.floor(PAGE.length * 0.39));
+    const result = await run({ signed: answer(200, {}, body) }).result;
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("% of the unsigned body");
+  });
+
+  it("does not warn when Vary names a signature header", async () => {
+    const result = await run({
+      signed: answer(
+        200,
+        { vary: "Accept-Encoding, Signature-Agent" },
+        PAGE.slice(0, PAGE.length / 3),
+      ),
+    }).result;
+    expect(strings(result, "findings")).toEqual([]);
+  });
+
+  it("treats a 401 with Accept-Signature as negotiation", async () => {
+    const result = await run({
+      signed: answer(401, {
+        "accept-signature": 'sig1=("@authority");tag="web-bot-auth"',
+      }),
+    }).result;
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["negotiatesSignatures"]).toBe(true);
+  });
+
+  it("fails a 403 without Accept-Signature", async () => {
+    const result = await run({ signed: answer(403) }).result;
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("HTTP 403");
+  });
+
+  it("is not applicable when the signed request gets no HTTP response", async () => {
+    const result = await run({
+      signed: () => mockFetchResult("", 0, "text/html"),
+    }).result;
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("signed: no HTTP response");
+  });
+
+  it("does not divide by zero on an empty baseline body", async () => {
+    const result = await run({
+      baseline: answer(200, {}, ""),
+      signed: answer(200, {}, ""),
+    }).result;
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["bodyRatio"]).toBe(1);
+  });
+
+  it("returns results that satisfy the result schema", async () => {
+    for (const signed of [
+      answer(200),
+      answer(431),
+      answer(200, {}, "x"),
+      answer(500),
+    ]) {
+      const result = await run({ signed }).result;
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
   });
 });

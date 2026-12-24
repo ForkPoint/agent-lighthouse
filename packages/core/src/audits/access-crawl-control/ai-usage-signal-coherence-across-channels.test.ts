@@ -9,6 +9,7 @@ import {
   mockFetchResult,
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { CheckContext } from "#core/check-context";
 import type { AuditResult } from "#core/types";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
@@ -541,4 +542,83 @@ it("keeps other robots channels when Content Signals exceeds its expansion limit
       expect.stringContaining("Content Signals analysis incomplete"),
     ]),
   );
+});
+
+// Edge cases added in the evidence and test pass.
+describe("AiUsageSignalCoherenceAcrossChannelsAudit edge cases", () => {
+  const audit = new AiUsageSignalCoherenceAcrossChannelsAudit();
+
+  it("ignores a tdm-reservation header outside 0 and 1", () => {
+    const result = audit.audit(
+      site({
+        robots: "User-agent: *\nContent-Usage: train-ai=y\n",
+        headers: { "tdm-reservation": "yes" },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(contradictionsOf(result)).toEqual([]);
+  });
+
+  it("ignores a Content-Usage header that is not a structured dictionary", () => {
+    const result = audit.audit(
+      site({
+        robots: "User-agent: *\nContent-Usage: train-ai=y\n",
+        headers: { "content-usage": "train-ai=((, ===" },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on an empty or malformed inline RSL document", () => {
+    for (const xml of ["", "   ", "<rsl><content url=", "\u0000\uFFFD"]) {
+      const result = audit.audit(
+        site({ body: `<script type="application/rsl+xml">${xml}</script>` }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    }
+  });
+
+  it("ignores a tdmrep.json that answers a non-200 status", () => {
+    const ctx = site({ headers: { "tdm-reservation": "1" } });
+    ctx.rootFiles["/.well-known/tdmrep.json"] = mockFetchResult(
+      '[{"location":"/","tdm-reservation":0}]',
+      404,
+      "application/json",
+    );
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not read robots.txt channels from a 5xx robots.txt", () => {
+    const ctx = site({ headers: { "content-usage": "train-ai=y" } });
+    ctx.rootFiles["/robots.txt"] = mockFetchResult(
+      "User-agent: GPTBot\nDisallow: /\n",
+      503,
+      "text/plain",
+    );
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["channels"]).toEqual([
+      "Content-Usage response header",
+    ]);
+  });
+
+  it("does not throw on a huge robots.txt", () => {
+    const robots = `User-agent: *\n${"Disallow: /x\n".repeat(60_000)}`;
+    expect(() => audit.audit(site({ robots }))).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const spec of [
+      {
+        robots: "User-agent: *\nContent-Usage: train-ai=y\n",
+        headers: { "tdm-reservation": "1" },
+      },
+      { robots: "User-agent: *\nContent-Usage: train-ai=n\n" },
+      {},
+    ] as SiteSpec[]) {
+      const result = audit.audit(site(spec));
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
+  });
 });

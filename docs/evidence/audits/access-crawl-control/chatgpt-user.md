@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/chatgpt-user.ts
 slug: chatgpt-user
 evidence_grade: C
 disposition: "informative with an unconsumed notice (2026-10-18)"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 recommended_tier: informative
 consumers:
   - ChatGPT-User fetches pages, but OpenAI says robots.txt rules may not apply to it

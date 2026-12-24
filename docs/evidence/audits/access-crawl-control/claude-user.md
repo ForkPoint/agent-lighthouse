@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/claude-user.ts
 slug: claude-user
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - Claude-User

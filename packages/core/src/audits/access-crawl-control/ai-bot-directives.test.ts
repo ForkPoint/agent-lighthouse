@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { AiBotDirectivesAudit } from "./ai-bot-directives";
 import { weightForGrade } from "#core/scorer";
+import { AuditResultSchema } from "#core/schemas";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import {
   AuditTier,
@@ -225,5 +226,73 @@ describe("AiBotDirectivesAudit — message accuracy", () => {
     expect(audit.toCheckResult(result).title).toBe(
       "A documented AI bot is blocked in robots.txt",
     );
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("AiBotDirectivesAudit edge cases", () => {
+  const audit = new AiBotDirectivesAudit();
+  const ctxFor = (body: string, status = 200) =>
+    mockCheckContext([], { "/robots.txt": mockFetchResult(body, status) });
+
+  it("fails naming both bots when both are blocked", () => {
+    const result = audit.audit(
+      ctxFor(
+        "User-agent: YouBot\nDisallow: /\n\nUser-agent: AI2Bot\nDisallow: /",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("YouBot, AI2Bot are blocked");
+  });
+
+  it("fails when only AI2Bot is blocked", () => {
+    const result = audit.audit(ctxFor("User-agent: AI2Bot\nDisallow: /"));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("AI2Bot is blocked");
+    expect(result.message).not.toContain("YouBot");
+  });
+
+  it("passes on own groups for both bots without naming inheritance", () => {
+    const result = audit.audit(
+      ctxFor("User-agent: YouBot\nAllow: /\n\nUser-agent: AI2Bot\nAllow: /"),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("allowed by their own robots.txt groups");
+  });
+
+  it("passes when only a sub-path is disallowed", () => {
+    const result = audit.audit(ctxFor("User-agent: *\nDisallow: /private/"));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("is not applicable on an empty 200 or a 5xx robots.txt", () => {
+    expect(audit.audit(ctxFor("")).status).toBe(CheckStatus.NotApplicable);
+    const result = audit.audit(ctxFor("User-agent: *\nDisallow: /", 503));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("HTTP 503");
+  });
+
+  it("passes on a Sitemap-only robots.txt", () => {
+    const result = audit.audit(ctxFor("Sitemap: https://example.com/s.xml"));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("no catch-all group");
+  });
+
+  it("does not throw on a huge or binary robots.txt", () => {
+    expect(() =>
+      audit.audit(ctxFor("Disallow: /x\n".repeat(60_000))),
+    ).not.toThrow();
+    expect(() => audit.audit(ctxFor("\u0000\uFFFD:::\n"))).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const body of [
+      "User-agent: *\nAllow: /",
+      "User-agent: *\nDisallow: /",
+    ]) {
+      expect(() =>
+        AuditResultSchema.parse(audit.audit(ctxFor(body))),
+      ).not.toThrow();
+    }
   });
 });

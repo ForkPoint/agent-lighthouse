@@ -7,6 +7,7 @@ import {
   mockCheckContext,
   mockPageContext,
 } from "#core/__tests__/test-utils";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckPriority, CheckStatus } from "#core/types";
 
 const page = (url: string, head: string, index = 0) =>
@@ -279,5 +280,98 @@ describe("CanonicalLinksAudit", () => {
       plan.skipped.find((stub) => stub.id === CanonicalLinksAudit.meta.id)
         ?.status,
     ).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("CanonicalLinksAudit edge cases", () => {
+  const audit = new CanonicalLinksAudit();
+
+  it("fails on an unparseable canonical href", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          "https://example.com/",
+          '<link rel="canonical" href="http://[::1">',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("not a valid http(s) URL");
+  });
+
+  it("treats an empty href as no canonical", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page("https://example.com/", '<link rel="canonical" href="  ">'),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("collapses duplicate canonicals naming the same URL into one", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          "https://example.com/a",
+          '<link rel="canonical" href="https://example.com/a"><link rel="canonical" href="/a">',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not warn at one of two pages sharing a non-root target", () => {
+    // The shared-target warning needs at least two pages naming it.
+    const result = audit.audit(
+      mockCheckContext([
+        self("https://example.com/x"),
+        page(
+          "https://example.com/y",
+          '<link rel="canonical" href="https://example.com/z">',
+          1,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("warns at exactly half of the declaring pages sharing one target", () => {
+    const shared = '<link rel="canonical" href="https://example.com/z">';
+    const result = audit.audit(
+      mockCheckContext([
+        page("https://example.com/a", shared),
+        page("https://example.com/b", shared, 1),
+        self("https://example.com/c", 2),
+        self("https://example.com/d", 3),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("2 of 4 page(s)");
+  });
+
+  it("does not throw on an HTML body with no head", () => {
+    const ctx = mockCheckContext([mockPageContext("https://example.com/", "")]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const ctx of [
+      mockCheckContext([self("https://example.com/")]),
+      mockCheckContext([
+        page(
+          "https://example.com/",
+          '<link rel="canonical" href="javascript:alert(1)">',
+        ),
+      ]),
+      mockCheckContext([
+        page(
+          "https://example.com/",
+          '<link rel="canonical" href="https://other.test/">',
+        ),
+      ]),
+    ]) {
+      expect(() => AuditResultSchema.parse(audit.audit(ctx))).not.toThrow();
+    }
   });
 });

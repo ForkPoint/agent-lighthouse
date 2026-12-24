@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/ai-content-declaratio
 slug: ai-content-declaration
 evidence_grade: D
 disposition: "kept — rewritten to the real directive names 2026-08-22 (Plan 4, Task 16)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 recommended_tier: experimental
 consumers: []
 consumers_note: "no AI vendor documents recognizing noai, noimageai, or tdm-reservation"
@@ -51,7 +51,7 @@ Earlier versions of this audit demanded `<meta name="ai-content-declaration">` a
 
 **Evidence:** Two distinct things live here and both are pre-consumer. (1) Opt-out declarations. The W3C TDMRep Community Group Final Report (2 Feb 2024) does formally define <meta name="tdm-reservation" content="1|0"> and <meta name="tdm-policy" content="URL">, positioned as a technical answer to EU DSM Article 4. But it is explicitly "not a W3C Standard", and it names no implementing consumer. The DeviantArt-origin noai/noimageai convention has measurable adoption: 88,000+ domains as of June 2026, 87.8% of them via the meta-tag placement, meta adoption up 26.5% month-over-month (Originality.AI). (2) AI-generated declarations: there is no HTML head standard at all — IPTC's Digital Source Type (trainedAlgorithmicMedia) targets the XMP packet embedded in image/video files or a C2PA manifest, not the page head.
 
-**Counter-evidence:** Decisive. The IETF AIPREF attachment draft of 19 Aug 2026 is Standards Track, authored by Google and Mozilla, and updates RFC 9309. It defines exactly two attachment mechanisms: the Content-Usage HTTP response header, and a Content-Usage rule in robots.txt. It defines no HTML meta element and no link relation — 'Embedded Preferences' is acknowledged and left out of scope. So the standards trajectory is running away from the head, not toward it. Google's supported-meta-tags list omits noai and tdm-reservation; Originality.AI's own study concludes "Major AI companies point elsewhere ... rather than honoring the noai meta tag specifically." OpenAI's and Anthropic's crawler docs document robots.txt only. Keep as experimental with a plainly worded caveat that these tags currently express intent with no known enforcing consumer, and track AIPREF for the header/robots.txt path — do not present them to users as protection.
+**Counter-evidence:** Decisive. The IETF AIPREF attachment draft (19 Aug 2026; re-checked in its 2026-12-14 revision) is Standards Track, authored by Google and Mozilla, and updates RFC 9309. It defines exactly two attachment mechanisms: the Content-Usage HTTP response header, and a Content-Usage rule in robots.txt. It defines no HTML meta element and no link relation — 'Embedded Preferences' is acknowledged and left out of scope. So the standards trajectory is running away from the head, not toward it. Google's supported-meta-tags list omits noai and tdm-reservation; Originality.AI's own study concludes "Major AI companies point elsewhere ... rather than honoring the noai meta tag specifically." OpenAI's crawler docs document robots.txt only. Anthropic's crawler article (checked 2026-12-24) documents robots.txt and, since 2026-10-30, an IETF AIPREF no-training signal; it documents no head-level name.txt only. Keep as experimental with a plainly worded caveat that these tags currently express intent with no known enforcing consumer, and track AIPREF for the header/robots.txt path — do not present them to users as protection.
 
 ## Implementation deviations
 
@@ -63,3 +63,7 @@ Earlier versions of this audit demanded `<meta name="ai-content-declaration">` a
 - `defaultPriority` is `low`. Grade D, tier `experimental`, weight 0.
 - The evidence gate (`requires`) declines the audit when the scan read no response from the site. A bot wall's site-wide headers are not reported as the site's declaration.
 - Re-check trigger: if `Content-Usage` is ratified and a named crawler documents honoring it, re-examine the grade. The pass branch already targets the ratified form.
+
+## Deferred
+
+- The `guidance.code` sample writes `Content-Usage: ai-train=n`. The AIPREF vocabulary key is `train-ai`; `ai-train` is the Content Signals key. The sample should read `train-ai=n` (checked against draft-ietf-aipref-vocab and draft-ietf-aipref-attach, 2026-12-24).

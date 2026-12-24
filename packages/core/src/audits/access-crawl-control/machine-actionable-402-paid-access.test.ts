@@ -6,6 +6,7 @@ import {
   mockFetchResult,
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import { BASELINE_UA } from "#core/gatherers/ua-parity";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
@@ -251,5 +252,88 @@ describe("MachineActionable402PaidAccessAudit", () => {
     expect(seen.some((url) => new URL(url).pathname === "/llms.txt")).toBe(
       false,
     );
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("MachineActionable402PaidAccessAudit edge cases", () => {
+  it("rejects a crawler-price naming a code that is not ISO 4217", async () => {
+    const result = await run({
+      challenge: { "crawler-price": "XYZ 0.01", "cache-control": "no-store" },
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(strings(result, "findings").join(" ")).toContain(
+      "not an active ISO 4217 code",
+    );
+  });
+
+  it.each([
+    ["no x402Version", x402({ x402Version: undefined })],
+    ["an empty accepts array", x402({ accepts: [] })],
+    ["an accepts entry that is not an object", x402({ accepts: ["nope"] })],
+    [
+      "a JSON value that is not an object",
+      Buffer.from("42").toString("base64"),
+    ],
+    ["bytes that are not JSON", "%%%not-base64%%%"],
+  ])("fails an x402 challenge with %s", async (_label, header) => {
+    const result = await run({
+      challenge: { "payment-required": header, "cache-control": "no-store" },
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(strings(result, "findings").join(" ")).toMatch(
+      /PAYMENT-REQUIRED|accepts\[0\] is not an object/,
+    );
+  });
+
+  it("names the missing x402 fields", async () => {
+    const result = await run({
+      challenge: {
+        "payment-required": x402({ accepts: [{ scheme: "exact" }] }),
+        "cache-control": "no-store",
+      },
+    });
+    expect(strings(result, "findings").join(" ")).toContain(
+      "accepts[0] is missing network, amount, asset, payTo",
+    );
+  });
+
+  it("accepts Cache-Control private or max-age=0 on a 402", async () => {
+    for (const cacheControl of ["private", "max-age=0"]) {
+      const result = await run({
+        challenge: {
+          "crawler-price": "USD 0.01",
+          "cache-control": cacheControl,
+        },
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+    }
+  });
+
+  it("does not count an RSL document whose crawl amount has no ISO currency", async () => {
+    const result = await run({
+      challenge: { "cache-control": "no-store" },
+      inlineRsl: RSL_CRAWL.replace('currency="USD"', 'currency="BTC"'),
+      robots: "License: https://example.com/license.xml\n",
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("does not throw on an empty or malformed inline RSL document", async () => {
+    for (const inlineRsl of ["   ", "<rsl><content", "\u0000\uFFFD"]) {
+      const result = await run({ challenge: {}, inlineRsl });
+      expect(result.status).toBe(CheckStatus.Fail);
+    }
+  });
+
+  it("returns results that satisfy the result schema", async () => {
+    for (const challenge of [
+      undefined,
+      {},
+      { "crawler-price": "USD 0.01", "cache-control": "public, max-age=600" },
+    ]) {
+      const result = await run({ challenge });
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
   });
 });

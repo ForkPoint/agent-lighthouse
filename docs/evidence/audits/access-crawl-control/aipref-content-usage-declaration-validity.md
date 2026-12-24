@@ -6,7 +6,7 @@ slug: aipref-content-usage-declaration-validity
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - s10
@@ -62,6 +62,11 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   same scope, which under-reports rather than inventing a conflict.
 - **Newer registered categories.** Only `train-ai` and `search` are accepted
   until the vocabulary draft registers more.
+  The vocabulary draft is now at -09 (2026-12-14) and defines a third category,
+  `ai-use` (checked 2026-12-24). This audit still fails `ai-use=n` as "not an
+  AIPREF category", so a declaration valid under the current draft fails.
+- **Parameters are not validated.** `parseDictionary` drops everything after
+  `;` in a member, so `train-ai=n;;;` parses as `train-ai=n`.
 
 ## Limits
 

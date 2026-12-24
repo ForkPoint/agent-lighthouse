@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ChatgptUserAudit } from "./chatgpt-user";
 import { weightForGrade } from "#core/scorer";
-import { AuditMetaSchema } from "#core/schemas";
+import { AuditMetaSchema, AuditResultSchema } from "#core/schemas";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import {
@@ -73,5 +73,55 @@ describe("ChatgptUserAudit", () => {
       "https://developers.openai.com/api/docs/bots",
     );
     expect(AuditMetaSchema.safeParse(meta).success).toBe(true);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("ChatgptUserAudit edge cases", () => {
+  const audit = new ChatgptUserAudit();
+
+  it("does not read a token that only starts with ChatGPT-User as the group", () => {
+    expect(
+      audit.audit(robots("User-agent: ChatGPT-UserAgentX\nDisallow: /")).status,
+    ).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not read a commented-out group", () => {
+    expect(
+      audit.audit(robots("# User-agent: ChatGPT-User\n# Disallow: /")).status,
+    ).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("is not applicable on an empty 200 robots.txt", () => {
+    const result = audit.audit(robots(""));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("No User-agent: ChatGPT-User group");
+  });
+
+  it("names the missing group when robots.txt has none", () => {
+    expect(audit.audit(robots("User-agent: *\nAllow: /")).found).toBe(
+      "No User-agent: ChatGPT-User group",
+    );
+  });
+
+  it("does not throw on hostile robots.txt input", () => {
+    for (const body of [
+      "\u0000\uFFFD",
+      "User-agent:\nDisallow",
+      "User-agent: ChatGPT-User\n".repeat(5_000),
+    ]) {
+      expect(() => audit.audit(robots(body))).not.toThrow();
+    }
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const body of [
+      "User-agent: ChatGPT-User\nDisallow: /",
+      "User-agent: *\nAllow: /",
+    ]) {
+      expect(() =>
+        AuditResultSchema.parse(audit.audit(robots(body))),
+      ).not.toThrow();
+    }
   });
 });

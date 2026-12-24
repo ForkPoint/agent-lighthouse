@@ -10,6 +10,7 @@ import {
   unreachedSiteContext,
   walledSiteContext,
 } from "#core/__tests__/test-utils";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckStatus } from "#core/types";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { WafProvider } from "#core/waf-detector";
@@ -198,5 +199,76 @@ describe("NoBotDetectionAudit", () => {
     const result = new NoBotDetectionAudit().audit(shellSiteContext(html));
     expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("Cloudflare Turnstile");
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("NoBotDetectionAudit edge cases", () => {
+  const audit = new NoBotDetectionAudit();
+  const shell = (head: string) =>
+    mockPageContext(
+      "https://example.com/",
+      `<html><head>${head}</head><body></body></html>`,
+    );
+
+  it.each([
+    ["DataDome", '<script src="https://js.datadome.co/tags.js"></script>'],
+    ["hCaptcha", '<script src="https://js.hcaptcha.com/1/api.js"></script>'],
+  ])("warns on a %s loader on a page with no readable text", (name, head) => {
+    const result = audit.audit(mockCheckContext([shell(head)]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe(`Detected: ${name}`);
+  });
+
+  it("matches loader hostnames case-insensitively", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        shell(
+          '<script src="https://CHALLENGES.CLOUDFLARE.COM/turnstile/v0/api.js"></script>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("Cloudflare Turnstile");
+  });
+
+  it("does not let a rate limit hide behind the blocked branch", () => {
+    const ctx = mockCheckContext([shell("")]);
+    ctx.wafProtection = {
+      isBlocked: true,
+      isRateLimit: true,
+      provider: WafProvider.Cloudflare,
+      name: "Cloudflare",
+      reason: "HTTP 429",
+    };
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not throw on an empty page body", () => {
+    const page = mockPageContext("https://example.com/", "");
+    expect(() => audit.audit(mockCheckContext([page]))).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    const walled = mockCheckContext([shell("")]);
+    walled.wafProtection = {
+      isBlocked: true,
+      provider: WafProvider.Cloudflare,
+      name: "Cloudflare",
+      reason: "challenge",
+    };
+    for (const ctx of [
+      walled,
+      mockCheckContext([
+        shell(
+          '<script src="https://www.google.com/recaptcha/api.js"></script>',
+        ),
+      ]),
+      mockCheckContext([
+        mockPageContext("https://example.com/", "<p>Welcome to the shop.</p>"),
+      ]),
+    ]) {
+      expect(() => AuditResultSchema.parse(audit.audit(ctx))).not.toThrow();
+    }
   });
 });

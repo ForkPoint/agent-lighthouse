@@ -6,7 +6,7 @@ slug: ai-usage-signal-coherence-across-channels
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-10-19
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - s7
@@ -52,7 +52,7 @@ Falsifiable. Normalise each channel to (path-scope, usage-category, allow|deny) 
 - **[Attaching AI Usage Preferences to Content (draft-ietf-aipref-attach-05)](https://datatracker.ietf.org/doc/draft-ietf-aipref-attach/)** — IETF aipref WG (draft-spec, URL verified 2026-08-20)
   - ACTIVE, version 05, 2026-08-18. Two attachment mechanisms: (1) HTTP response header `Content-Usage: train-ai=n`; (2) robots.txt directive `Content-Usage: train-ai=n` with optional path prefix, e.g. `Content-Usage: /ai-ok/ train-ai=y`, using the same path-prefix matching as Allow/Disallow. Precedence rules: preferences apply only to crawlable resources — "Disallowed paths have no associated usage preferences"; longest matching path prefix wins. No well-known location is defined.
 - **[RSL 1.0 Standard Specification](https://rslstandard.org/rsl)** — RSL Collective (spec, URL verified 2026-08-20)
-  - robots.txt directive `License: https://example.com/license.xml` — "The value MUST be an absolute URI"; may be global or inside a User-agent group; multiple allowed. HTTP discovery: `Link: <https://example.com/license.xml>; rel="license"; type="application/rsl+xml"`. HTML: `<link rel="license" type="application/rsl+xml" href="...">` or inline `<script type="application/rsl+xml">`. no default/well-known location is mandated. XML: root `<rsl xmlns="https://rslstandard.org/rsl" max-age>`, `<content url required, server, encrypted>`, `<license>`, `<permits|prohibits type="usage|user|geo">`, `<payment type="purchase|subscription|crawl|use|attribution|free">`, `<amount currency=ISO4217>`, `<standard>`, `<copyright type contactEmail contactUrl>`, `<legal type="warranty|disclaimer|attestation|contact|proof">`.
+  - robots.txt directive `License: https://example.com/license.xml` — "The value MUST be an absolute URI"; the directive "is global and applies to all clients regardless of its placement" (re-checked 2026-12-24); multiple allowed. HTTP discovery: `Link: <https://example.com/license.xml>; rel="license"; type="application/rsl+xml"`. HTML: `<link rel="license" type="application/rsl+xml" href="...">` or inline `<script type="application/rsl+xml">`. no default/well-known location is mandated. XML: root `<rsl xmlns="https://rslstandard.org/rsl" max-age>`, `<content url required, server, encrypted>`, `<license>`, `<permits|prohibits type="usage|user|geo">`, `<payment type="purchase|subscription|crawl|use|attribution|free">`, `<amount currency=ISO4217>`, `<standard>`, `<copyright type contactEmail contactUrl>`, `<legal type="warranty|disclaimer|attestation|contact|proof">`.
 - **[TDM Reservation Protocol (TDMRep) — W3C CG Final Report](https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240202/)** — W3C Community Group (spec, URL verified 2026-08-20)
   - Four techniques, not three: (1) `/.well-known/tdmrep.json` — an ARRAY of objects each with `location`, `tdm-reservation`, `tdm-policy`; (2) HTTP response headers `tdm-reservation: 1` and `tdm-policy: <url>`; (3) HTML `<meta name="tdm-reservation" content="1">` / `<meta name="tdm-policy" ...>`; (4) EPUB `tdm:reservation`/`tdm:policy`. Note the well-known file is an array of rules — a bare object is non-conformant.
 
@@ -79,6 +79,9 @@ A site that publishes no AI-usage signal in any channel is not applicable: with 
 - Silence is not applicable. No source documents a cost for declaring nothing. Notes such as a non-array `tdmrep.json` still ride in `details.notes`.
 
 ## Deferred
+
+- **AIPREF vocabulary revision -09 (checked 2026-12-24).** The vocabulary draft is now at -09, dated 2026-12-14. It adds a third category, `ai-use`, beside `train-ai` and `search`. This audit reads `train-ai`, `search` and the Content Signals `ai-input`; it does not read `ai-use`, so an `ai-use` contradiction goes unreported.
+- **New AIPREF consumer (checked 2026-12-24).** Anthropic's crawler article says that since 2026-10-30 it recognises an IETF AIPREF no-training signal, and that a ClaudeBot-specific robots.txt rule overrides it. That is a documented precedence between two channels for one operator. The audit still infers no precedence.
 
 - **EPUB TDM-Rep.** The report defines a fourth transport, `tdm:reservation` in
   EPUB metadata. A web scan never sees it.
