@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/howto-schema.ts
 slug: howto-schema
 evidence_grade: D
 disposition: "obsolete tier (2026-10-18)"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 consumers:
   - none (Google retired How-to rich results in September 2023)
 signals:
@@ -41,9 +41,9 @@ Numbered steps without markup are no longer a finding. The old audit failed them
 
 ## Evidence
 
-- Google: "As of September 13, Google Search no longer shows How-to rich results on desktop, which means this result type is now deprecated." — [Changes to HowTo and FAQ rich results](https://developers.google.com/search/blog/2023/08/howto-faq-changes) (verified 2026-10-18)
+- Google: "As of September 13, Google Search no longer shows How-to rich results on desktop, which means this result type is now deprecated." — [Changes to HowTo and FAQ rich results](https://developers.google.com/search/blog/2023/08/howto-faq-changes) (verified 2026-12-24)
 - The same post: "there's no need to proactively remove it. Structured data that's not being used does not cause problems for Search."
-- Google removed the How-to structured data documentation on 2023-09-14 — [Search Central updates](https://developers.google.com/search/updates) (verified 2026-10-18)
+- Google removed the How-to structured data documentation on 2023-09-14 — [Search Central updates](https://developers.google.com/search/updates) (verified 2026-12-24)
 - No AI vendor documents reading `HowTo` markup.
 
 **Counter-evidence:** Schema.org still defines `HowTo`, and the markup does no harm. The message says removal is optional.
@@ -59,6 +59,7 @@ A tutorial page carries `{"@type":"HowTo","step":[…]}`. The report says Google
 ## Implementation deviations
 
 - 2026-10-18: moved from informative (grade C) to the obsolete tier (grade D).
+- The type match is exact. `Recipe`, a schema.org subtype of `HowTo` that Google still supports, is not reported.
 - `applicablePageTypes` is removed (2026-10-18, after independent review). HowTo markup can sit on a product or any other page, and AGENTS.md runs common checks on every page type; the audit returns `notApplicable` when no sampled page carries the markup.
 - The heading heuristic is gone. The audit looks only for markup.
 

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { SpeakableSchemaAudit } from "./speakable-schema";
+import { AuditResultSchema } from "#core/schemas";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import {
   AuditTier,
@@ -367,5 +368,94 @@ describe("SpeakableSchemaAudit", () => {
       expect(result.status).toBe(CheckStatus.Pass);
       expect(result.message).toContain("2 of 2");
     });
+  });
+});
+
+describe("SpeakableSchemaAudit — branch coverage", () => {
+  const audit = new SpeakableSchemaAudit();
+  const jsonLd = (obj: unknown) =>
+    `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
+  const langPage = (lang: string, head: string) =>
+    mockPageContext(
+      "https://example.test/news/story",
+      `<html lang="${lang}"><head>${head}</head><body></body></html>`,
+      1,
+    );
+
+  it("parses the warn result through the result schema", () => {
+    const ctx = mockCheckContext([
+      newsPage(
+        jsonLd(newsArticle({ speakable: speakableSpec })),
+        "https://example.test/news/a",
+      ),
+      newsPage(jsonLd(newsArticle()), "https://example.test/news/b"),
+    ]);
+    const result = AuditResultSchema.parse(audit.audit(ctx));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("1 of 2 English news page(s) with speakable");
+  });
+
+  it.each(["en-US", "EN-gb", "en"])(
+    "accepts the English language tag %s",
+    (lang) => {
+      const result = audit.audit(
+        mockCheckContext([langPage(lang, jsonLd(newsArticle()))]),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+    },
+  );
+
+  it.each(["de", "eng", "", "fr-en"])(
+    "excludes the language tag %j",
+    (lang) => {
+      const result = audit.audit(
+        mockCheckContext([langPage(lang, jsonLd(newsArticle()))]),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    },
+  );
+
+  it("excludes a NewsArticle found only nested under another node", () => {
+    const wrapper = {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      mainEntity: newsArticle(),
+    };
+    const result = audit.audit(mockCheckContext([newsPage(jsonLd(wrapper))]));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not count a bare id-reference speakable, which Google does not document", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        newsPage(jsonLd(newsArticle({ speakable: "#headline" }))),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("accepts a whitespace-padded selector in an array with blanks", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        newsPage(
+          jsonLd(
+            newsArticle({
+              speakable: { xpath: ["", "  ", "/html/head/title"] },
+            }),
+          ),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on malformed JSON-LD or an empty body", () => {
+    const bad =
+      '<script type="application/ld+json">{"@type":"NewsArticle",</script>';
+    const ctx = mockCheckContext([
+      newsPage(bad),
+      mockPageContext("https://example.test/", "", 0),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { AuthorSchemaAudit } from "./author-schema";
+import { AuditResultSchema } from "#core/schemas";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
 
@@ -146,5 +147,64 @@ describe("AuthorSchemaAudit", () => {
     const result = audit.audit(ctx);
     // Should pass because Jane (the better person) is selected by reduce
     expect(result.status).toBe(CheckStatus.Pass);
+  });
+});
+
+describe("AuthorSchemaAudit — branch coverage", () => {
+  const audit = new AuthorSchemaAudit();
+
+  it("names every missing credential in the warning", () => {
+    const result = audit.audit(
+      mockCheckContext([page(ld({ "@type": "Person", name: "Jane" }))]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("missing: jobTitle, sameAs, affiliation");
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Warn);
+  });
+
+  it("reads every object in an Article author array", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          ld({
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            headline: "Post",
+            author: ["Plain string", null, { name: "Partial" }, completePerson],
+          }),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    // A typed author is counted twice: once as a Person node, once as an author.
+    expect(result.found).toContain("3 total");
+  });
+
+  it("fails when the Article author is only a string", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          ld({ "@type": "NewsArticle", headline: "N", author: "Jane Smith" }),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("No Person (author) schema found");
+  });
+
+  it("treats an empty sameAs value as missing", () => {
+    const result = audit.audit(
+      mockCheckContext([page(ld({ ...completePerson, sameAs: "" }))]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("missing: sameAs");
+  });
+
+  it("does not throw on malformed JSON-LD or an empty body", () => {
+    const ctx = mockCheckContext([
+      page('<script type="application/ld+json">{"@type":"Person",</script>'),
+      mockPageContext("https://example.test/blog/empty", "", 1),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
   });
 });

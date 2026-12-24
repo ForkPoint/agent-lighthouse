@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/speakable-schema.ts
 slug: speakable-schema
 evidence_grade: B
 disposition: "kept — rewritten to a news/article-gated check 2026-08-22 (Plan 4, Task 12)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 signals:
   - name: "`speakable` selects the sentences an assistant reads aloud"
     grade: B
@@ -38,10 +38,10 @@ Google Assistant is the only documented consumer. An earlier description also na
 
 **Evidence:**
 
-- Google Search Central's speakable page, last updated 2026-09-08, names the consumer and the behaviour. "When users ask for news about a specific topic, the Google Assistant returns up to three articles from around the web and supports audio playback using TTS for sections in the article with speakable structured data" — https://developers.google.com/search/docs/appearance/structured-data/speakable (verified 2026-12-14)
-- The property is defined by schema.org on `Article` and `WebPage`, with `cssSelector` and `xpath` as the two addressing forms, both valid as a single string or an array — https://schema.org/speakable (verified 2026-08-21)
+- Google Search Central's speakable page, last updated 2026-09-08, names the consumer and the behaviour. "When users ask for news about a specific topic, the Google Assistant returns up to three articles from around the web and supports audio playback using TTS for sections in the article with speakable structured data" — https://developers.google.com/search/docs/appearance/structured-data/speakable (verified 2026-12-24)
+- The property is defined by schema.org on `Article` and `WebPage`. Schema.org names three addressing forms: an id-value URL reference, `cssSelector` and `xpath`. Google documents only `cssSelector` and `xPath` ("Use either `cssSelector` or `xPath`; don't use both") — https://schema.org/speakable (verified 2026-12-24)
 
-**Counter-evidence:** The same Google page states "This feature is in beta and subject to change", and scopes it to "users in the U.S. that have Google Home devices set to English, and publishers that publish content in English", news content only. No other consumer exists: Apple's Applebot documentation names exactly one schema.org property, `isAccessibleForFree`, and no `speakable` (https://support.apple.com/en-us/119829, verified 2026-08-21); Amazon publishes no `speakable` documentation at all. The widely repeated claim that Alexa and Siri read `speakable` has no primary source, and a regression test now asserts that neither name appears in this audit's copy. The consumer is also on a stated migration path: Google announced on 2025-08-20 that "Over time, Gemini for Home will replace Google Assistant on existing speakers and displays", with no successor statement about `speakable`. If that transition completes without one, this audit loses its consumer entirely rather than one grade.
+**Counter-evidence:** The same Google page states "This feature is in beta and subject to change", and scopes it to "users in the U.S. that have Google Home devices set to English, and publishers that publish content in English", news content only. No other consumer exists: Apple's Applebot documentation names exactly one schema.org property, `isAccessibleForFree`, and no `speakable` (https://support.apple.com/en-us/119829, verified 2026-12-24); Amazon publishes no `speakable` documentation at all. The widely repeated claim that Alexa and Siri read `speakable` has no primary source, and a regression test now asserts that neither name appears in this audit's copy. The consumer is also on a stated migration path: Google announced on 2025-08-20 that "Over time, Gemini for Home will replace Google Assistant on existing speakers and displays", with no successor statement about `speakable`. If that transition completes without one, this audit loses its consumer entirely rather than one grade.
 
 ## Implementation deviations
 
@@ -54,6 +54,16 @@ Google Assistant is the only documented consumer. An earlier description also na
 - `cssSelector` and `xpath` both count, as a single string or an array. A
   blank string, an empty array, or a specification with no selector does not
   count.
+- A bare id-value reference (`"speakable": "#headline"`), valid in schema.org,
+  does not count, because Google documents only the two selector forms.
+- A specification that carries both `cssSelector` and `xpath` counts, though
+  Google asks for one or the other.
+- The NewsArticle gate reads top-level nodes and `@graph` members only. A
+  NewsArticle nested under another node, such as a WebPage `mainEntity`, does
+  not bring the page into scope.
+- The audit's description says that without speakable the assistant "often
+  vocalizes navigation or boilerplate". No cited source documents that.
+  Verified 2026-12-24.
 - Eligibility uses the exact names of [NewsArticle and its subtypes](https://schema.org/NewsArticle).
   The audit accepts bare names and full HTTP or HTTPS Schema.org type URLs.
   Bare names can use the default vocabulary, a Schema.org context or an explicit

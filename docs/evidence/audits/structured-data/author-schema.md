@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/author-schema.ts
 slug: author-schema
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - google-article-structured-data
   - google-article-author
@@ -22,7 +22,7 @@ sources:
 
 The v7 runner selects article-purpose pages for this check. A `general` declaration does not establish article purpose. Detection can use Open Graph article metadata or primary article prose without author, date, or Article schema fields. Schema-only evidence remains a hint. Detected matches remain informative; a precise `article` declaration uses the existing audit tier.
 
-AI systems assign higher confidence to content from named experts with verifiable credentials. Person schema with jobTitle, sameAs, and affiliation lets AI agents cross-reference author identity across platforms, boosting your content in RAG trust scoring.
+The audit looks for `Person` nodes, and for object-valued `author` entries on Article, NewsArticle or BlogPosting nodes, on those pages. It passes when one of them carries `name`, `jobTitle`, `sameAs` and `affiliation`, warns when the most complete one lacks any of the four, and fails when none is found. Google reads `author.name` with `url` or `sameAs` to disambiguate authors. No source documents a consumer for `jobTitle` or `affiliation`, or any trust or ranking effect, so the result is informative.
 
 ## Evidence
 
@@ -41,8 +41,13 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - schema.org defines `name`, `jobTitle`, `affiliation` and `sameAs` on `Person` but marks none of them required; `affiliation` is "An organization that this person is affiliated with" — https://schema.org/Person (verified 2026-08-21)
 - Structured data of any kind is present on 41% of pages as JSON-LD, up from 34% in 2022. But `Person` does not appear among the leading emitted types: WebSite 12.73%, Organization 7.16%, BreadcrumbList 5.66%, LocalBusiness 3.97%, Product 0.77%. That is partial adoption at best — https://almanac.httparchive.org/en/2024/structured-data (verified 2026-08-21)
 
-**Counter-evidence:** Google states for its AI features: "You don't need to create new machine readable files, AI text files, or markup to appear in these features. There's also no special schema.org structured data that you need to add" (https://developers.google.com/search/docs/appearance/ai-features, verified 2026-08-21) — which directly contradicts the audit's claim that author markup boosts "RAG trust scoring". No vendor documentation was found in which any named AI agent (OpenAI, Anthropic, Perplexity, Microsoft) reads author markup, and no source requires `jobTitle` or `affiliation`; the four-property pass gate is unsupported by any consumer.
+**Counter-evidence:** Google states for its AI features: "Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add" (https://developers.google.com/search/docs/appearance/ai-features, verified 2026-12-24) — which directly contradicts the audit's claim that author markup boosts "RAG trust scoring". No vendor documentation was found in which any named AI agent (OpenAI, Anthropic, Perplexity, Microsoft) reads author markup, and no source requires `jobTitle` or `affiliation`; the four-property pass gate is unsupported by any consumer.
 
 ## Implementation deviations
 
 - The audit runs on article pages only.
+- The best `Person` is chosen across all scanned article pages together, not
+  per page, and any `Person` node counts, including one that is not an
+  author. A string-valued `author` is not read.
+- The fix text the audit emits still says author markup boosts "RAG trust
+  scoring". No source supports that wording. Verified 2026-12-24.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ProductDetailsAudit } from "./advanced-product-details";
+import { AuditResultSchema } from "#core/schemas";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
 
@@ -299,5 +300,81 @@ describe("ProductDetailsAudit", () => {
       mockCheckContext([productPage(ld(productGroup()))]),
     );
     expect(result.status).toBe(CheckStatus.Pass);
+  });
+});
+
+describe("ProductDetailsAudit — branch coverage", () => {
+  const audit = new ProductDetailsAudit();
+  const base = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: "Widget",
+  };
+  const run = (obj: unknown) =>
+    audit.audit(mockCheckContext([productPage(ld(obj))]));
+
+  it("warns with two of three recommended properties missing (boundary below fail)", () => {
+    const result = run({ ...base, category: "Tools" });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("brand, availability");
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Warn);
+  });
+
+  it("warns with one recommended property missing", () => {
+    const result = run({ ...base, brand: "Example", category: "Tools" });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("Missing availability");
+  });
+
+  it("accepts manufacturer for brand and Product-level availability", () => {
+    const result = run({
+      ...base,
+      manufacturer: { "@type": "Organization", name: "Maker" },
+      category: "Tools",
+      availability: "https://schema.org/InStock",
+    });
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("All present");
+  });
+
+  it("does not read availability from an @id-only or malformed offers value", () => {
+    for (const offers of [{ "@id": "#offer" }, "InStock", [null, 3]]) {
+      const result = run({ ...base, brand: "B", category: "C", offers });
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toBe("Missing availability");
+    }
+  });
+
+  it("judges only the first Product across pages", () => {
+    const ctx = mockCheckContext([
+      productPage(ld({ ...base })),
+      productPage(
+        ld({ ...base, brand: "B", category: "C", availability: "InStock" }),
+      ),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
+  });
+
+  it("fails an empty-string name", () => {
+    const result = run({
+      ...base,
+      name: "",
+      brand: "B",
+      category: "C",
+      availability: "InStock",
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("missing the required name property");
+    expect(result.message).not.toContain("also missing");
+  });
+
+  it("does not throw on malformed JSON-LD or an empty body", () => {
+    const bad =
+      '<script type="application/ld+json">{"@type":"Product",</script>';
+    const ctx = mockCheckContext([
+      productPage(bad),
+      mockPageContext("https://example.test/products/empty", "", 1),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
   });
 });

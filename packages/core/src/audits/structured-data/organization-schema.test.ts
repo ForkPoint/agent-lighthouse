@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { OrganizationSchemaAudit } from "./organization-schema";
+import { AuditResultSchema } from "#core/schemas";
+import { parsePageContext } from "#core/page-context";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
 
@@ -116,5 +118,79 @@ describe("OrganizationSchemaAudit", () => {
     ]);
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
+  });
+});
+
+describe("OrganizationSchemaAudit — branch coverage", () => {
+  const audit = new OrganizationSchemaAudit();
+  const jsonLd = (obj: unknown) =>
+    `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
+  const full = {
+    "@context": "https://schema.org",
+    name: "Example",
+    url: "https://example.test/",
+    logo: "https://example.test/logo.png",
+  };
+
+  it("names every missing property in the warning", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(jsonLd({ "@type": "Organization", name: "Example" })),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("missing: url, logo");
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Warn);
+  });
+
+  it.each([
+    "Corporation",
+    "OnlineStore",
+    "NewsMediaOrganization",
+    "HomeAndConstructionBusiness",
+    "https://schema.org/Organization",
+  ])("accepts the organization type %s", (type) => {
+    const result = audit.audit(
+      mockCheckContext([page(jsonLd({ ...full, "@type": type }))]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not take a Person or WebSite as an organization", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          jsonLd([
+            { ...full, "@type": "Person" },
+            { ...full, "@type": "WebSite" },
+          ]),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("None");
+  });
+
+  it("reads typed Microdata", () => {
+    const url = "https://example.test/";
+    const html =
+      '<html><body><div itemscope itemtype="https://schema.org/Organization">' +
+      '<span itemprop="name">Example</span><a itemprop="url" href="https://example.test/">Home</a>' +
+      '<img itemprop="logo" src="https://example.test/logo.png"></div></body></html>';
+    const p = {
+      ...mockPageContext(url, html, 0),
+      ...parsePageContext(url, html),
+    };
+    expect(audit.audit(mockCheckContext([p])).status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on malformed JSON-LD or an empty body", () => {
+    const bad =
+      '<script type="application/ld+json">{"@type":"Organization",</script>';
+    const ctx = mockCheckContext([
+      page(bad),
+      mockPageContext("https://example.test/", "", 0),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
   });
 });

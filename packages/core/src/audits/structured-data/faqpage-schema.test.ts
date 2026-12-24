@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { FaqPageSchemaAudit } from "./faqpage-schema";
 import { weightForGrade } from "#core/scorer";
-import { AuditMetaSchema } from "#core/schemas";
+import { AuditMetaSchema, AuditResultSchema } from "#core/schemas";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { extractMicrodata } from "#core/parser";
@@ -98,5 +98,40 @@ describe("FaqPageSchemaAudit", () => {
     expect(meta.deprecated?.kind).toBe(NoticeKind.Obsolete);
     expect(meta.deprecated?.replacement).toContain("faq-sections");
     expect(AuditMetaSchema.safeParse(meta).success).toBe(true);
+  });
+});
+
+describe("FaqPageSchemaAudit — branch coverage", () => {
+  const audit = new FaqPageSchemaAudit();
+
+  it("counts every page with markup and points at the first", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(questions, "", "https://example.test/a"),
+        page(questions, ld(faq), "https://example.test/b"),
+        page(questions, ld(faq), "https://example.test/c"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("FAQPage markup on 2 page(s)");
+    expect(result.pageUrl).toBe("https://example.test/b");
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Warn);
+  });
+
+  it("ignores a nested Question without an FAQPage node", () => {
+    const qa = { "@type": "QAPage", mainEntity: faq.mainEntity };
+    expect(
+      audit.audit(mockCheckContext([page(questions, ld(qa))])).status,
+    ).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not throw on malformed JSON-LD or an empty body", () => {
+    const bad =
+      '<script type="application/ld+json">{"@type":"FAQPage",</script>';
+    const ctx = mockCheckContext([
+      page("", bad),
+      mockPageContext("https://example.test/empty", ""),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
   });
 });
