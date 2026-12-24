@@ -306,4 +306,141 @@ describe("CheckoutOfferFieldMappingAudit", () => {
     );
     expect(result.status).toBe(CheckStatus.Pass);
   });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    it("passes a name of exactly 150 characters and warns at 151", () => {
+      expect(run({ name: "n".repeat(150) }).status).toBe(CheckStatus.Pass);
+      const over = run({ name: "n".repeat(151) });
+      expect(over.status).toBe(CheckStatus.Warn);
+      expect(over.message).toContain("title is 151 characters");
+    });
+
+    it("passes a description of exactly 5,000 characters and warns at 5,001", () => {
+      expect(run({ description: "d".repeat(5_000) }).status).toBe(
+        CheckStatus.Pass,
+      );
+      const over = run({ description: "d".repeat(5_001) });
+      expect(over.status).toBe(CheckStatus.Warn);
+      expect(over.message).toContain("description is 5001 characters");
+    });
+
+    it.each([
+      ["name", "no name to map to the feed title"],
+      ["description", "no description"],
+      ["brand", "no brand name"],
+      ["image", "no image"],
+    ])("fails a Product with no %s", (field, message) => {
+      const result = run({ [field]: undefined });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(message);
+    });
+
+    it("fails a Product with no Offer", () => {
+      const audit = new CheckoutOfferFieldMappingAudit();
+      const { offers: _offers, ...noOffer } = FULL;
+      const page = mockPageContext(
+        PRODUCT_URL,
+        `<html><head>${ld(noOffer)}</head><body></body></html>`,
+        1,
+      );
+      const result = audit.audit(mockCheckContext([page]));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("no Offer on the Product");
+    });
+
+    it.each([
+      ["gtin8", "96385074"],
+      ["gtin12", "036000291452"],
+      ["gtin14", "00012345600012"],
+    ])("accepts a %s with a correct check digit", (key, value) => {
+      const result = run({ gtin13: undefined, [key]: value });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain(`gtin=${value}`);
+    });
+
+    it("fails a GTIN of a length no GTIN has", () => {
+      const result = run({ gtin13: "1234567890" });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("is not 8, 12, 13 or 14 digits");
+    });
+
+    it("fails a GTIN carrying letters", () => {
+      const result = run({ gtin13: "12345678901AB" });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("is not 8, 12, 13 or 14 digits");
+    });
+
+    it("strips spaces and dashes from a GTIN before checking it", () => {
+      const result = run({ gtin13: "123-4567 890128" });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain("gtin=1234567890128");
+    });
+
+    it("accepts a price written as a plain decimal string", () => {
+      const result = run({}, { price: "29.99" });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain("price=29.99");
+    });
+
+    it("fails a negative price", () => {
+      const result = run({}, { price: -1 });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("is not a single decimal");
+    });
+
+    it("reads the list price from a ListPrice priceSpecification", () => {
+      const result = run(
+        {},
+        {
+          price: 40,
+          priceSpecification: {
+            "@type": "UnitPriceSpecification",
+            priceType: "https://schema.org/ListPrice",
+            price: 30,
+          },
+        },
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(
+        "the sale price 40 is higher than the list price 30",
+      );
+    });
+
+    it("does not flag a sale price equal to the list price", () => {
+      const result = run(
+        {},
+        {
+          price: 30,
+          priceSpecification: {
+            "@type": "UnitPriceSpecification",
+            priceType: "https://schema.org/ListPrice",
+            price: 30,
+          },
+        },
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it.each([
+      ["https://schema.org/OutOfStock", "out_of_stock"],
+      ["https://schema.org/PreOrder", "pre_order"],
+      ["https://schema.org/BackOrder", "backorder"],
+    ])("maps availability %s to %s", (availability, mapped) => {
+      const result = run({}, { availability });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain(`availability=${mapped}`);
+    });
+
+    it("does not throw on malformed JSON-LD and is notApplicable", () => {
+      const audit = new CheckoutOfferFieldMappingAudit();
+      const page = mockPageContext(
+        PRODUCT_URL,
+        `<html><head><script type="application/ld+json">{"@type":"Product",</script></head><body></body></html>`,
+        1,
+      );
+      expect(audit.audit(mockCheckContext([page])).status).toBe(
+        CheckStatus.NotApplicable,
+      );
+    });
+  });
 });

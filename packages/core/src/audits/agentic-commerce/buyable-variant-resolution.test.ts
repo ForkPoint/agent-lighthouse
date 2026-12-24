@@ -8,6 +8,7 @@ import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { AuditResult } from "#core/types";
 import type { PageContext } from "#core/check-context";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 const strings = (result: AuditResult, key: string): string[] =>
   (result.details?.[key] ?? []) as string[];
@@ -296,5 +297,83 @@ describe("BuyableVariantResolutionAudit", () => {
       <form class="variations_form" data-product_variations='[{"variation_id":11},{"variation_id":12}]'></form>`;
     const evidence = detectVariants(product(woo));
     expect(evidence?.count).toBe(2);
+  });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    it("parses through AuditResultSchema when details are present", () => {
+      const result = run(
+        `${SIZE_SELECT}${ld(GROUP([variant("MC-M", "79.00"), variant("MC-L", "79.00")]))}`,
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(AuditResultSchema.safeParse(result).success).toBe(true);
+      expect(result.displayValue).toBe("1/1 variant surfaces resolved");
+    });
+
+    it("parses a fail result through AuditResultSchema", () => {
+      const result = run(
+        `${SIZE_SELECT}${ld({ "@context": "https://schema.org", "@type": "Product", name: "Merino Crew" })}`,
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(AuditResultSchema.safeParse(result).success).toBe(true);
+    });
+
+    it("needs two real options before a select counts as a variant choice", () => {
+      const one = `<select name="size"><option value="">Choose</option><option value="m">M</option></select>`;
+      expect(detectVariants(product(one))).toBeUndefined();
+      expect(run(one).status).toBe(CheckStatus.NotApplicable);
+    });
+
+    it("needs two data attributes before they count as variants", () => {
+      expect(
+        detectVariants(product(`<button data-variant-id="1">M</button>`)),
+      ).toBeUndefined();
+      expect(
+        detectVariants(
+          product(
+            `<button data-variant-id="1">M</button><button data-variant-id="2">L</button>`,
+          ),
+        )?.count,
+      ).toBe(2);
+    });
+
+    it("does not resolve variants from a single identified Product node", () => {
+      const result = run(`${SIZE_SELECT}${ld(variant("MC-M", "79.00"))}`);
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("exactly one Offer");
+    });
+
+    it("examines at most three product pages", () => {
+      const plain = (n: number) =>
+        mockPageContext(
+          `https://example.com/products/p${n}`,
+          `<html><body><p>Single variant.</p></body></html>`,
+          1,
+        );
+      const broken = mockPageContext(
+        "https://example.com/products/p4",
+        `<html><body>${SIZE_SELECT}</body></html>`,
+        1,
+      );
+      const result = new BuyableVariantResolutionAudit().audit(
+        mockCheckContext([plain(1), plain(2), plain(3), broken]),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toContain("3 product page(s)");
+    });
+
+    it("does not throw on malformed JSON-LD beside a variant selector", () => {
+      const result = run(
+        `${SIZE_SELECT}<script type="application/ld+json">{"@type": "Product", </script>`,
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("publishes no Offer at all");
+    });
+
+    it("does not throw on a ProductGroup whose hasVariant is not an array", () => {
+      const group = { ...GROUP([]), hasVariant: "MC-M" };
+      const result = run(`${SIZE_SELECT}${ld(group)}`);
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("hasVariant");
+    });
   });
 });

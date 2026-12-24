@@ -221,4 +221,144 @@ describe("AcpPolicyLinkSurfaceAudit", () => {
     const result = await run(`<footer>${ALL_LINKS}</footer>`);
     expect(result.pageUrl).toBe("https://example.com/");
   });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    function textPage(chars: number) {
+      return mockFetchResult(
+        `<html><head><title>Terms</title></head><body>${"a".repeat(chars)}</body></html>`,
+        200,
+        "text/html",
+      );
+    }
+
+    function noResponse(error = "Request timeout"): FetchResult {
+      const result = mockFetchResult("", 0, "");
+      result.error = error;
+      return result;
+    }
+
+    it("passes a policy reached through exactly 3 redirects", async () => {
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/terms": redirect("/t1"),
+        "/t1": redirect("/t2"),
+        "/t2": redirect("/t3"),
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain("terms_of_use=https://example.com/t3");
+    });
+
+    it("fails a hard-gate link that is plain http", async () => {
+      const links = ALL_LINKS.replace("/terms", "http://example.com/terms");
+      const result = await run(`<footer>${links}</footer>`);
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("not served over HTTPS");
+    });
+
+    it("fails a hard-gate link that answers 404", async () => {
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/privacy": mockFetchResult("gone", 404, "text/html"),
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("returned HTTP 404");
+    });
+
+    it("fails a hard-gate link that redirects to an unparseable location", async () => {
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/terms": redirect("http://["),
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("unparseable location");
+    });
+
+    it("fails a thin page one character under the 500-character floor", async () => {
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/terms": textPage(499),
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("499 characters");
+      expect(result.message).toContain("500-character floor");
+    });
+
+    it("passes a page with exactly 500 characters of text", async () => {
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/terms": textPage(500),
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("warns, keeping eligibility intact, when only a non-gate link is broken", async () => {
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/faq": mockFetchResult("gone", 404, "text/html"),
+      });
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain("Both hard gates are satisfied");
+      expect(result.message).toContain("faq returned HTTP 404");
+      expect(result.found).toContain("7/8");
+    });
+
+    it("is notApplicable when a hard-gate link gets no HTTP response", async () => {
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/terms": noResponse(),
+      });
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain("Checkout eligibility was not assessed");
+      expect(result.message).toContain("timed out");
+      expect(result.found).toContain("1 not assessed");
+    });
+
+    it("is notApplicable when only a non-gate link gets no HTTP response", async () => {
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/support": noResponse("ECONNRESET"),
+      });
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain("Both hard gates resolve");
+      expect(result.message).toContain("ECONNRESET");
+    });
+
+    it("warns without claiming eligibility when a gate is unassessed and another link is broken", async () => {
+      const links = ALL_LINKS.replace('<a href="/faq">FAQ</a>', "");
+      const result = await run(`<footer>${links}</footer>`, {
+        "/privacy": noResponse(),
+      });
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain("Checkout eligibility was not assessed");
+      expect(result.message).toContain("faq has no link");
+    });
+
+    it("treats a fetch that throws as unassessed, not as a broken link", async () => {
+      const audit = new AcpPolicyLinkSurfaceAudit();
+      const html = `<html><body><footer>${ALL_LINKS}</footer></body></html>`;
+      const ctx = mockCheckContext([
+        mockPageContext("https://example.com/", html),
+      ]);
+      ctx.fetch = async (o: FetchOptions) => {
+        if (new URL(o.url).pathname === "/terms") throw new Error("boom");
+        const path = new URL(o.url).pathname.replace(/^\//, "");
+        return mockFetchResult(policyPage(path), 200, "text/html");
+      };
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain("not assessed");
+    });
+
+    it("classifies an opaque path by its anchor text", async () => {
+      const links = ALL_LINKS.replace(
+        '<a href="/privacy">Privacy Policy</a>',
+        '<a href="/p/12345">Privacy Policy</a>',
+      );
+      const result = await run(`<footer>${links}</footer>`);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain(
+        "privacy_policy=https://example.com/p/12345",
+      );
+    });
+
+    it("skips fragment, mailto, javascript and malformed hrefs without throwing", async () => {
+      const junk = `<a href="#terms">Terms</a><a href="mailto:privacy@example.com">Privacy</a><a href="javascript:void(0)">Returns</a><a href="http://[">Shipping</a><a href="">FAQ</a>`;
+      const result = await run(`<footer>${junk}</footer>`);
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("terms_of_use has no link");
+      expect(result.found).toContain("0/8");
+    });
+  });
 });

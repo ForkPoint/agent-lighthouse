@@ -275,4 +275,97 @@ describe("UcpProfileAudit", () => {
     expect(AuditResultSchema.safeParse(result).success).toBe(true);
     expect(result.details?.["services"]).toBe(1);
   });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    const shopping = (binding: Record<string, unknown>) =>
+      profile({ services: { "dev.ucp.shopping": [binding] } });
+
+    it("is notApplicable on an empty body", () => {
+      expect(audit.audit(withUcp("   ")).status).toBe(
+        CheckStatus.NotApplicable,
+      );
+    });
+
+    it.each([401, 500, 503])("is notApplicable on HTTP %i", (status) => {
+      expect(audit.audit(withUcp(profile(), status)).status).toBe(
+        CheckStatus.NotApplicable,
+      );
+    });
+
+    it("fails a profile whose ucp object has no services key", () => {
+      const body = profile();
+      delete (body["ucp"] as Record<string, unknown>)["services"];
+      const result = audit.audit(withUcp(body));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toBe("`ucp.services` is missing or empty");
+    });
+
+    it("warns on an http endpoint", () => {
+      const result = audit.audit(
+        withUcp(
+          shopping({
+            version: "2026-04-08",
+            transport: "rest",
+            endpoint: "http://example.com/ucp/v1",
+          }),
+        ),
+      );
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain("not absolute https");
+      expect(AuditResultSchema.safeParse(result).success).toBe(true);
+    });
+
+    it("warns on an endpoint that is not a string", () => {
+      const result = audit.audit(
+        withUcp(
+          shopping({ version: "2026-04-08", transport: "rest", endpoint: 42 }),
+        ),
+      );
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain("dev.ucp.shopping (42)");
+    });
+
+    it("warns on a blank version string", () => {
+      const result = audit.audit(withUcp(profile({ version: "  " })));
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain("ucp.version");
+    });
+
+    it("counts capabilities given as an array", () => {
+      const result = audit.audit(
+        withUcp(
+          profile({
+            capabilities: [
+              { name: "dev.ucp.shopping.checkout" },
+              { name: "x.y" },
+            ],
+          }),
+        ),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.details?.["capabilities"]).toBe(2);
+    });
+
+    it("does not throw on a very large profile", () => {
+      const services: Record<string, unknown> = {};
+      for (let i = 0; i < 2_000; i++) {
+        services[`com.example.s${i}`] = [
+          {
+            version: "2026-04-08",
+            transport: "rest",
+            endpoint: `https://example.com/s${i}`,
+          },
+        ];
+      }
+      const result = audit.audit(withUcp(profile({ services })));
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.details?.["services"]).toBe(2_000);
+    });
+
+    it("fails truncated JSON", () => {
+      const result = audit.audit(withUcp('{"ucp": {"version": "2026-04-08"'));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toContain("does not parse as JSON");
+    });
+  });
 });

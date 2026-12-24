@@ -8,6 +8,7 @@ import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { AuditResult } from "#core/types";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 const strings = (result: AuditResult, key: string): string[] =>
   (result.details?.[key] ?? []) as string[];
@@ -180,5 +181,96 @@ describe("OfferTruthConsistencyAudit", () => {
       offer({ availability: "https://schema.org/OutOfStock" }),
     ].map((node) => node as Record<string, unknown>);
     expect(duplicateConflicts(different)).toHaveLength(1);
+  });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    const priced = (rendered: string, declared = "100.00") =>
+      run(
+        `${ld(offer({ price: declared }))}<h1>Merino Crew</h1><p class="price">£${rendered}</p><button>Add to cart</button>`,
+      );
+
+    it("passes a rendered price exactly 1% above the declared one", () => {
+      expect(priced("101.00").status).toBe(CheckStatus.Pass);
+    });
+
+    it("passes a rendered price exactly 1% below the declared one", () => {
+      expect(priced("99.00").status).toBe(CheckStatus.Pass);
+    });
+
+    it("fails a rendered price just over 1% away", () => {
+      const result = priced("101.50");
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(
+        "declares 100 but the product region renders",
+      );
+    });
+
+    it("fails OutOfStock markup on a page that says in stock", () => {
+      const result = run(
+        `${ld(offer({ availability: "https://schema.org/OutOfStock" }))}<h1>Merino Crew</h1><p class="price">£59.00</p><p>In stock</p>`,
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("says it is in stock");
+    });
+
+    it("passes OutOfStock markup beside a disabled buy button", () => {
+      const result = run(
+        `${ld(offer({ availability: "https://schema.org/OutOfStock" }))}<h1>Merino Crew</h1><p class="price">£59.00</p><button disabled>Add to cart</button>`,
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("passes a priceValidUntil in the future", () => {
+      const result = run(
+        `${ld(offer({ priceValidUntil: "2999-12-31" }))}${IN_STOCK}`,
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("ignores a priceValidUntil that is not a date", () => {
+      const result = run(
+        `${ld(offer({ priceValidUntil: "soon" }))}${IN_STOCK}`,
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("parses a failing result with details through AuditResultSchema", () => {
+      const result = run(`${ld(offer())}${SOLD_OUT}`);
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(AuditResultSchema.safeParse(result).success).toBe(true);
+      expect(result.details?.["contradictions"]).toBeGreaterThan(0);
+    });
+
+    it("parses a JS-only warning through AuditResultSchema", () => {
+      const result = run('<h1>Merino Crew</h1><div id="price"></div>');
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(AuditResultSchema.safeParse(result).success).toBe(true);
+    });
+
+    it("examines at most three product pages", () => {
+      const clean = (n: number) =>
+        mockPageContext(
+          `https://example.com/products/p${n}`,
+          `<html><body><main>${ld(offer())}${IN_STOCK}</main></body></html>`,
+          1,
+        );
+      const lying = mockPageContext(
+        "https://example.com/products/p4",
+        `<html><body><main>${ld(offer())}${SOLD_OUT}</main></body></html>`,
+        1,
+      );
+      const result = new OfferTruthConsistencyAudit().audit(
+        mockCheckContext([clean(1), clean(2), clean(3), lying]),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("does not throw on malformed JSON-LD", () => {
+      const result = run(
+        `<script type="application/ld+json">{"@type":"Product",</script>${IN_STOCK}`,
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("declares no offers.price");
+    });
   });
 });

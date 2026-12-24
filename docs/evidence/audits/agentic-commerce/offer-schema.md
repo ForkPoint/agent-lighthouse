@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agentic-commerce/offer-schema.ts
 slug: offer-schema
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - google-merchant-listing
   - google-auto-item-updates
@@ -44,13 +44,13 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 **Evidence:**
 
 - Google merchant listing structured data — required properties are Product `name`, `image`, `offers`, and on the Offer `price` (or `priceSpecification.price`) plus `priceCurrency` (or `priceSpecification.priceCurrency`); `availability`, `priceValidUntil`, `hasMerchantReturnPolicy` are recommended — https://developers.google.com/search/docs/appearance/structured-data/merchant-listing (verified 2026-08-21)
-- Automatic item updates: "We automatically read the structured data markup on your website using our advanced data extractors and directly pull product data from your HTML into Merchant Center". It names `price` and `priceCurrency` directly on the Offer, or via `priceSpecification` — https://support.google.com/merchants/answer/3246284 (verified 2026-08-21)
+- Automatic item updates: "We automatically read the structured data markup and other product data sources on your online store using our advanced data extractors and directly pull product data from your HTML into Merchant Center". It names `price` and `priceCurrency` directly on the Offer, or via `priceSpecification` — https://support.google.com/merchants/answer/12157888 (verified 2026-08-21)
 - "Structured data lets Google and other web platforms automatically read your site and directly pull product data from your HTML"; markup also powers the website-crawl feed input method — https://support.google.com/merchants/answer/6069143 (verified 2026-08-21)
 - Merchant Center price attribute: "Accurately submit the product's price and currency, and match with the price from your landing page, structured data, and at checkout" — https://support.google.com/merchants/answer/7052112 (verified 2026-08-21)
 - Product snippets accept `offers` as either `Offer` or `AggregateOffer` — https://developers.google.com/search/docs/appearance/structured-data/product-snippet (verified 2026-08-21)
 - schema.org defines `AggregateOffer` with `lowPrice`/`highPrice`/`offerCount` for the multi-offer case; no `price` is mandated — https://schema.org/AggregateOffer (verified 2026-08-21)
 
-**Counter-evidence:** No LLM-assistant vendor documents reading on-page Offer markup. Google states of its AI features: "You don't need to create new machine readable files, AI text files, or markup to appear in these features. There's also no special schema.org structured data that you need to add" (https://developers.google.com/search/docs/appearance/ai-features, verified 2026-08-21). OpenAI's commerce documentation routes product price and availability into ChatGPT through a product feed: "Provide a structured product feed so ChatGPT accurately indexes and displays your products with up-to-date price and availability". It never mentions schema.org page markup (https://developers.openai.com/commerce/ and https://developers.openai.com/commerce/specs/feed, verified 2026-08-21). The proven consumer path is Google's search/shopping pipeline, not a chat agent parsing the page.
+**Counter-evidence:** No LLM-assistant vendor documents reading on-page Offer markup. Google states: "Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-12-24). OpenAI's commerce documentation routes products into ChatGPT through a submitted feed: "If you sell retail products, submit a merchant feed so ChatGPT can use your catalog for product discovery". It never mentions schema.org page markup (https://developers.openai.com/commerce and https://developers.openai.com/commerce/specs/file-upload/products, verified 2026-12-24). The proven consumer path is Google's search/shopping pipeline, not a chat agent parsing the page. Google's merchant listing page adds that "Product snippets accept an Offer or AggregateOffer but merchant listings require an Offer" (verified 2026-12-24); this audit passes an `AggregateOffer` with `lowPrice`, so its pass covers the product-snippet path, not merchant listings.
 
 ## Implementation deviations
 

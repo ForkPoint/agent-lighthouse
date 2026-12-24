@@ -6,7 +6,7 @@ slug: buyable-variant-resolution
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - acp-openapi-feed
@@ -25,14 +25,19 @@ Detects PDPs that present variant selectors to humans but expose no per-variant 
 
 ## Claimed mechanism (falsifiable)
 
-Falsifiable claim: the ACP Feed API models catalogue variant-first — a Product REQUIRES id plus a variants[] array, and each Variant REQUIRES its own id, with its own price and availability. The OpenAI feed spec mirrors this with group_id, listing_has_variations, variant_dict, size and color. Google's ProductGroup markup requires productGroupID and requires each variant Product to carry sku-or-gtin plus its own offers. A PDP that shows a size or colour selector, but publishes exactly one Offer — or an AggregateOffer with only lowPrice and highPrice — therefore gives the agent no addressable purchasable unit. The row is dropped at feed validation, or the checkout session returns a message with code `invalid` or `out_of_stock`. Disproof condition: an agent successfully completing a variant purchase from a PDP with no per-variant identifier anywhere in the response.
+Falsifiable claim: the ACP Feed API models catalogue variant-first — a Product REQUIRES id plus a variants[] array, and each Variant REQUIRES its own id and title and carries its own price and availability (both optional in the schema). The OpenAI feed spec mirrors this with group_id, listing_has_variations, variant_dict, size and color. Google's ProductGroup markup requires productGroupID and requires each variant Product to carry sku-or-gtin plus its own offers. A PDP that shows a size or colour selector, but publishes exactly one Offer — or an AggregateOffer with only lowPrice and highPrice — therefore gives the agent no addressable purchasable unit. The row is dropped at feed validation, or the checkout session returns a message with code `invalid` or `out_of_stock`. Disproof condition: an agent successfully completing a variant purchase from a PDP with no per-variant identifier anywhere in the response.
 
 ## Evidence
 
 - **[openapi.feed.yaml (spec version 2026-04-17)](https://raw.githubusercontent.com/agentic-commerce-protocol/agentic-commerce-protocol/main/spec/2026-04-17/openapi/openapi.feed.yaml)** — Agentic Commerce Protocol (spec, URL verified 2026-08-20)
   - Merchant-hosted feed API (server https://merchant.example.com): POST /feeds, GET /feeds/{id}, GET /feeds/{id}/products, PATCH /feeds/{id}/products. Product object REQUIRES id and variants[] (array of Variant). Variant REQUIRES id and title; optional description, url, barcodes, price, list_price, unit_price, availability, categories, condition, variant_options, media, seller, marketplace. Critically, the model is variant-first: every sellable thing is a Variant with its own id, price and availability — a product without resolvable variants has no purchasable unit.
-- **[OpenAI Product Feed Specification](https://developers.openai.com/commerce/specs/feed/)** — OpenAI (vendor-doc, URL verified 2026-08-20)
-  - Required feed fields: item_id (<=100 chars), title (<=150), description (<=5000), brand (<=70), url, image_url, price (number + ISO 4217), availability enum {in_stock,out_of_stock,pre_order,backorder,unknown}, is_eligible_search, is_eligible_checkout, target_countries. CONDITIONAL hard requirements: availability_date required if availability is pre_order/backorder; seller_privacy_policy and seller_tos required if is_eligible_checkout=true; gtin or mpn required unless identifier_exists=no. Recommended: group_id, listing_has_variations, variant_dict, size, size_system, color, item_group_title, review_count, star_rating, q_and_a, reviews, age_restriction. Optional fulfillment field `shipping` uses format country:region:service_class:price:handling_days:transit_days. Returns fields: accepts_returns, return_deadline_in_days (positive int), accepts_exchanges, return_policy (URL, HTTPS preferred). sale_price must be less than price. Formats: .txt/.tsv/.csv (+.gz), UTF-8, lowercase underscore header row. Parser auto-selects between OpenAI schema and a Google-compatible profile.
+- **[OpenAI Product Feed Specification](https://developers.openai.com/commerce/specs/file-upload/products)** — OpenAI (vendor-doc, URL verified 2026-12-24)
+  - Nine required fields per row: item_id, title, description, url, brand, seller_name, image_url, availability, price. `target_countries` is also required. Titles and descriptions should "aim for at most 150 and 5,000 characters".
+  - `availability` takes in_stock, out_of_stock, pre_order, backorder or unknown; an omitted or unrecognised value rejects the row.
+  - Variants: one row per selection, with a distinct item_id, a shared group_id, listing_has_variations=true and a variant_dict of the selected options.
+  - gtin and mpn are optional; a supplied gtin needs 8, 12, 13 or 14 digits and a valid check digit. A sale_price must be strictly below price.
+  - Returns fields: accepts_returns, return_deadline_in_days, return_policy (URL). seller_privacy_policy and seller_tos are "Conditionally required for checkout".
+  - The page no longer describes a Google-compatible profile, `identifier_exists` or `availability_date` (checked 2026-12-24).
 - **[Product variant (ProductGroup) structured data](https://developers.google.com/search/docs/appearance/structured-data/product-variants)** — Google (vendor-doc, URL verified 2026-08-20)
   - ProductGroup REQUIRED: name, productGroupID (parent SKU, must align with inProductGroupWithID on variants). RECOMMENDED: variesBy (schema.org URLs — color, size, suggestedAge, suggestedGender, material, pattern), hasVariant (nested variant Products, or variants point back with isVariantOf). Each variant Product must carry sku or gtin (unique per variant), offers (price + availability), and the color/size values matching variesBy.
 - **[openapi.agentic_checkout.yaml (spec version 2026-04-17)](https://raw.githubusercontent.com/agentic-commerce-protocol/agentic-commerce-protocol/main/spec/2026-04-17/openapi/openapi.agentic_checkout.yaml)** — Agentic Commerce Protocol (spec, URL verified 2026-08-20)

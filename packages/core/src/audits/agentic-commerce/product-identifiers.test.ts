@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { ProductIdentifiersAudit } from "./product-identifiers";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 
 const ld = (obj: unknown) =>
   `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
@@ -158,5 +159,75 @@ describe("ProductIdentifiersAudit", () => {
     );
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toBe("sku");
+  });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    const judge = (product: Record<string, unknown>) =>
+      new ProductIdentifiersAudit().audit(
+        mockCheckContext([
+          productPage(
+            ld({
+              "@context": "https://schema.org",
+              "@type": "Product",
+              name: "Widget",
+              ...product,
+            }),
+          ),
+        ]),
+      );
+
+    it("is notApplicable on an empty site", async () => {
+      await expectNotApplicableOnEmpty(new ProductIdentifiersAudit());
+    });
+
+    it("passes a numeric GTIN", () => {
+      const result = judge({ gtin13: 1234567890128 });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toBe("gtin13");
+    });
+
+    it("reads an identifier declared on the Offer", () => {
+      const result = judge({
+        offers: { "@type": "Offer", sku: "OFFER-SKU", price: "1.00" },
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toBe("sku");
+    });
+
+    it("reads an identifier on the singular offer key", () => {
+      const result = judge({ offer: { "@type": "Offer", mpn: "MPN-1" } });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toBe("mpn");
+    });
+
+    it("fails a declared identifier whose value is null", () => {
+      const result = judge({ gtin: null });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toContain("gtin");
+    });
+
+    it("fails a declared identifier whose value is an object", () => {
+      const result = judge({ productID: { value: "x" } });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toContain("productID");
+    });
+
+    it("warns when the Product's SKU is usable but the Offer's is empty", () => {
+      const result = judge({
+        sku: "SKU-1",
+        offers: { "@type": "Offer", sku: "" },
+      });
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toBe("Usable: sku. Invalid or empty: sku.");
+    });
+
+    it("is notApplicable when the only JSON-LD is malformed", () => {
+      const result = new ProductIdentifiersAudit().audit(
+        mockCheckContext([
+          productPage('<script type="application/ld+json">{"sku":</script>'),
+        ]),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    });
   });
 });
