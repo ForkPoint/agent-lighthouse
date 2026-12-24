@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/content-extraction/server-rendered.ts
 slug: server-rendered
 evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - GPTBot
@@ -34,7 +34,7 @@ sources:
 
 ## What it checks
 
-AI crawlers like GPTBot and ClaudeBot do not execute JavaScript. Content only visible after JS execution is completely invisible to them, meaning your site effectively has no content in AI knowledge bases. Use SSR (server-side rendering) or SSG (static site generation) to serve content in the initial HTML response.
+Checks that each fetched page serves readable text in its HTML response. A one-month crawler measurement on Vercel's network found no JavaScript execution by the major AI crawlers it observed (OpenAI, Anthropic, Meta, ByteDance and Perplexity). Text that appears only after client-side rendering is not in what those crawlers read. Googlebot, and so Gemini, renders JavaScript, as Applebot may. Server-side rendering or static generation puts the text in the initial response.
 
 The audit measures each fetched page's served HTML body — everything inside `<body>` except `script`, `style`, `noscript` and `template`. A page counts as served when that text runs to more than 50 whitespace-delimited words or more than 200 characters. The character branch carries pages written in scripts that do not delimit words with spaces, where a word count of six can still mean several hundred characters of real copy.
 
@@ -48,7 +48,7 @@ The measurement covers the whole body, page chrome included. A shell that serves
 
 **Mechanism:** Content that exists in the DOM only after client-side JavaScript execution is invisible to the major non-rendering AI crawlers, which parse the raw HTML response only. Falsifiable form: a page whose main content is injected client-side is fetched with HTTP 200 by GPTBot/ClaudeBot/PerplexityBot but the injected text never appears in those systems' answers or indexes, whereas an SSR/SSG equivalent does.
 
-**Grade: B** — The best-evidenced signal in this domain, and measured rather than claimed: joint Vercel and MERJ instrumentation on nextjs.org, with supplemental data from two other sites, found zero JavaScript execution across OAI-SearchBot, ChatGPT-User, GPTBot, ClaudeBot and PerplexityBot. Independent instrumentation of named tokens is strong evidence; what keeps it off A is that no vendor states the limitation itself, so the finding rests on observation of behaviour that could change silently. The exceptions are named in the audit rather than smoothed over: Gemini inherits Googlebot's evergreen-Chromium rendering, and Apple documents that "Applebot may render the content of your website within a browser".
+**Grade: B** — The best-evidenced signal in this domain, and measured rather than claimed: joint Vercel and MERJ instrumentation on nextjs.org, with supplemental data from two other sites, found zero JavaScript execution across OAI-SearchBot, ChatGPT-User, GPTBot, ClaudeBot and PerplexityBot. The study was published on 2024-12-17 and covers one month of traffic. Independent instrumentation of named tokens is strong evidence; what keeps it off A is that no vendor states the limitation itself, so the finding rests on observation of behaviour that could change silently. The exceptions are named in the audit rather than smoothed over: Gemini inherits Googlebot's evergreen-Chromium rendering, and Apple documents that "Applebot may render the content of your website within a browser".
 
 **Evidence:** This is the best-evidenced signal in the domain. Vercel and MERJ ran joint instrumentation: Edge Middleware plus MERJ's Web Rendering Monitor, on nextjs.org, with supplemental data from monogram.io and basement.io. It found zero evidence of JavaScript execution across the major AI crawlers: OAI-SearchBot, ChatGPT-User, GPTBot, ClaudeBot, PerplexityBot, Meta's external agent and ByteDance's crawler. The crawlers still DOWNLOAD JS bundles as text — ChatGPT 11.50%, Claude 23.84% of requests — which is exactly the artefact you expect from a text extractor that fetches subresources without a render tree. Corroborated at scale by the same dataset's traffic figures (GPTBot 569M req/month, Claude 370M on Vercel's network).
 
@@ -60,6 +60,8 @@ The measurement covers the whole body, page chrome included. A shell that serves
 - The per-page rule is the shared `pageRendersText`: more than 50 words or more than 200 characters.
 - Every fetched page is judged. Empty pages are listed in `details.emptyPages`.
 - A scan with no fetched page returns `notApplicable`.
+- The verdict reads the scan's own per-page record (`renderedByPage`) first, and falls back to the shared rule only for a page the scan has no record for.
+- Thresholds are strict: exactly 50 words or exactly 200 characters is not enough.
 
 ## Deferred
 

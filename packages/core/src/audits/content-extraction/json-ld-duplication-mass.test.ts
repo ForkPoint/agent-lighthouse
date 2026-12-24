@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { JsonLdDuplicationMassAudit } from "./json-ld-duplication-mass";
+import { AuditResultSchema } from "#core/schemas";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { CheckContext } from "#core/check-context";
@@ -178,6 +179,150 @@ describe("JsonLdDuplicationMassAudit", () => {
     expect(result.found).toMatch(
       /\d+ tokens of this \d+-token page are structured data/,
     );
+  });
+
+  const words = (n: number, seed = "kettle") =>
+    Array.from({ length: n }, (_, i) => `${seed}${i}x`).join(" ");
+
+  // 104 distinct words make 100 five-word windows; the DOM carries a prefix.
+  it("counts a prose property at half overlap and not just under it", () => {
+    const text = words(104);
+    const judge = (domWords: number) =>
+      audit.audit(
+        page(
+          block({ "@type": "Article", articleBody: text }),
+          `<main><p>${words(domWords)}</p></main>`,
+        ),
+      );
+    const at = judge(54);
+    expect(at.details?.["duplicatedBodyOverlap"]).toBe(0.5);
+    expect(Number(at.details?.["duplicatedBodyTokens"])).toBeGreaterThan(0);
+    expect(at.status).toBe(CheckStatus.Warn);
+    const under = judge(53);
+    expect(under.details?.["duplicatedBodyOverlap"]).toBe(0.49);
+    expect(under.details?.["duplicatedBodyTokens"]).toBe(0);
+    expect(under.details?.["duplicatedProperty"]).toBe("articleBody");
+    expect(under.status).toBe(CheckStatus.Pass);
+  });
+
+  it("compares only prose strings of 500 characters or more", () => {
+    const judge = (chars: number) => {
+      const text = `${ARTICLE_BODY.repeat(5)}`.slice(0, chars);
+      return audit.audit(
+        page(
+          block({ "@type": "Product", description: text }),
+          `<main><p>${ARTICLE_BODY.repeat(5)}</p></main>`,
+        ),
+      );
+    };
+    expect(judge(499).details?.["duplicatedProperty"]).toBe("");
+    expect(judge(499).status).toBe(CheckStatus.Pass);
+    expect(judge(500).details?.["duplicatedProperty"]).toBe("description");
+    expect(judge(500).status).toBe(CheckStatus.Warn);
+  });
+
+  it("ignores a long string under a property that is not prose", () => {
+    const text = ARTICLE_BODY.repeat(4);
+    const result = audit.audit(
+      page(
+        block({ "@type": "Product", name: text }),
+        `<main><p>${text}</p></main>`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["duplicatedBodyTokens"]).toBe(0);
+  });
+
+  it("matches prose properties by name at any depth, ignoring case", () => {
+    const text = ARTICLE_BODY.repeat(4);
+    const result = audit.audit(
+      page(
+        block({
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: "How do I descale it?",
+              acceptedAnswer: { "@type": "Answer", Text: text },
+            },
+          ],
+        }),
+        `<main><p>${text}</p></main>`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.details?.["duplicatedProperty"]).toBe("Text");
+  });
+
+  it("names the token cost when prose repeats and the node count when only nodes repeat", () => {
+    const text = ARTICLE_BODY.repeat(4);
+    const prose = audit.audit(
+      page(
+        block({ "@type": "Article", articleBody: text }),
+        `<main><p>${text}</p></main>`,
+      ),
+    );
+    expect(prose.message).toMatch(/^\d+ tokens of structured data repeat text/);
+    const node = { "@type": "Organization", name: "Kettle Co" };
+    const twice = audit.audit(page(`${block(node)}${block(node)}`));
+    expect(twice.message).toContain(
+      "1 structured-data node(s) are declared twice",
+    );
+  });
+
+  it("emits details that survive the result schema", () => {
+    const text = ARTICLE_BODY.repeat(4);
+    const result = audit.audit(
+      page(
+        block({ "@type": "Article", articleBody: text }),
+        `<main><p>${text}</p></main>`,
+      ),
+    );
+    const parsed = AuditResultSchema.parse(result);
+    expect(parsed.details?.["blocks"]).toBe(1);
+    expect(parsed.displayValue).toMatch(/^\d+ JSON-LD tokens$/);
+  });
+
+  it("measures only the entry page", () => {
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        "<html><body><p>Home.</p></body></html>",
+        0,
+      ),
+      mockPageContext(
+        "https://example.com/kettles",
+        `<html><head>${block({ "@type": "Organization", name: "Kettle Co" })}</head><body></body></html>`,
+        1,
+      ),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("is notApplicable when every JSON-LD block is empty", () => {
+    const result = audit.audit(
+      page('<script type="application/ld+json">  </script>'),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("measures a malformed block without throwing", () => {
+    const result = audit.audit(
+      page(
+        '<script type="application/ld+json">{"@type": "Product", name: oops</script>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["blocks"]).toBe(1);
+    expect(Number(result.details?.["jsonLdTokens"])).toBeGreaterThan(0);
+  });
+
+  it("reports a zero share when the raw body is empty", () => {
+    const ctx = page(block({ "@type": "Organization", name: "Kettle Co" }));
+    ctx.pages[0]!.fetchResult.body = "";
+    const result = audit.audit(ctx);
+    expect(result.details?.["documentTokens"]).toBe(0);
+    expect(result.details?.["jsonLdShare"]).toBe(0);
   });
 
   it("never fails", async () => {

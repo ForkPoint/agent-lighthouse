@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ImageAltTextAudit } from "./image-alt-text";
+import { AuditResultSchema } from "#core/schemas";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import {
   AuditTier,
@@ -205,5 +206,77 @@ describe("ImageAltTextAudit", () => {
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.found).toContain("0/1");
+  });
+
+  const imgs = (named: number, unnamed: number) =>
+    Array.from(
+      { length: named },
+      (_, i) => `<img src="n${i}.jpg" alt="n ${i}">`,
+    ).join("") +
+    Array.from({ length: unnamed }, (_, i) => `<img src="u${i}.jpg">`).join("");
+  const at = (url: string, body: string) =>
+    mockPageContext(url, `<html><body>${body}</body></html>`);
+
+  it("fails just below the 80% floor", () => {
+    const result = audit.audit(
+      mockCheckContext([at("https://example.test/", imgs(15, 4))]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("15/19");
+    expect(result.message).toContain("(79%)");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("warns exactly at 80% and parses through the result schema", () => {
+    const result = audit.audit(
+      mockCheckContext([at("https://example.test/", imgs(8, 2))]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.pageUrl).toBe("https://example.test/");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("pools coverage across pages and names at most three worst pages", () => {
+    const pages = [
+      at("https://example.test/a", imgs(0, 1)),
+      at("https://example.test/b", imgs(0, 4)),
+      at("https://example.test/c", imgs(0, 2)),
+      at("https://example.test/d", imgs(0, 3)),
+      at("https://example.test/e", imgs(10, 0)),
+    ];
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("10/20 images");
+    expect(result.found).toContain("https://example.test/b (0/4)");
+    expect(result.found).toContain("https://example.test/d (0/3)");
+    expect(result.found).toContain("https://example.test/c (0/2)");
+    expect(result.found).not.toContain("https://example.test/a");
+    expect(result.found).not.toContain("https://example.test/e");
+    expect(result.pageUrl).toBe("https://example.test/b");
+  });
+
+  it('excludes role="none" and an upper-case aria-hidden', () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "https://example.test/",
+          '<img src="a.jpg" role="none"><img src="b.jpg" aria-hidden="TRUE"><img src="c.jpg" alt="named">',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("All 1 image(s)");
+  });
+
+  it("does not throw on empty, malformed or huge markup", () => {
+    const pages = [
+      mockPageContext("https://example.test/a", ""),
+      mockPageContext("https://example.test/b", '<img src="x.jpg" alt="<<<<'),
+      mockPageContext(
+        "https://example.test/c",
+        `<html><body>${'<img src="x.jpg" aria-labelledby="missing other">'.repeat(5000)}<span id="other">Name</span></body></html>`,
+      ),
+    ];
+    expect(() => audit.audit(mockCheckContext(pages))).not.toThrow();
   });
 });

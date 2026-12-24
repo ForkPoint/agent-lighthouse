@@ -9,6 +9,8 @@ import {
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
+import { countTokens } from "#core/gatherers/tokens";
 import type { CheckContext } from "#core/check-context";
 import {
   AuditTier,
@@ -32,6 +34,29 @@ const page = (head: string, body: string): CheckContext =>
       0,
     ),
   ]);
+
+/**
+ * A page whose preamble is exactly `target` tokens long.
+ *
+ * The preamble is everything ahead of the first content character, so the
+ * search pads a leading comment until the prefix counts `target` tokens.
+ */
+function pageWithPreamble(target: number): CheckContext {
+  const before = (pad: number) =>
+    `<html><head><!--${" a".repeat(pad)}--></head><body><main><p>`;
+  for (let pad = Math.max(0, target - 40); pad < target + 40; pad += 1) {
+    if (countTokens(before(pad)) === target) {
+      return mockCheckContext([
+        mockPageContext(
+          "https://example.com/",
+          `${before(pad)}${prose(30)}</p></main></body></html>`,
+          0,
+        ),
+      ]);
+    }
+  }
+  throw new Error(`No padding yields a ${target}-token preamble`);
+}
 
 describe("PreambleTaxTokensBeforeTheFirstContentTokenAudit", () => {
   const audit = new PreambleTaxTokensBeforeTheFirstContentTokenAudit();
@@ -145,6 +170,101 @@ describe("PreambleTaxTokensBeforeTheFirstContentTokenAudit", () => {
       expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
     },
   );
+
+  it.each([
+    [2000, CheckStatus.Pass],
+    [2001, CheckStatus.Warn],
+    [10_000, CheckStatus.Warn],
+    [10_001, CheckStatus.Fail],
+  ])("judges a %i-token preamble as %s", (tokens, status) => {
+    const result = audit.audit(pageWithPreamble(tokens));
+    expect(result.details?.["preambleTokens"]).toBe(tokens);
+    expect(result.status).toBe(status);
+  });
+
+  it("names the token count in the fail and warn messages", () => {
+    const fail = audit.audit(pageWithPreamble(10_001));
+    expect(fail.message).toContain("10001 tokens before reaching your content");
+    expect(fail.displayValue).toBe("10001 tokens of preamble");
+    expect(fail.remediation).toContain("external files");
+    const warn = audit.audit(pageWithPreamble(2001));
+    expect(warn.message).toContain("2001 tokens before reaching your content");
+    expect(warn.remediation).toContain("heaviest inline block");
+  });
+
+  // 199 characters is below the floor, 200 is on it.
+  it("needs 200 characters of extracted content", () => {
+    const short = audit.audit(
+      page("", `<main><p>${"x".repeat(199)}</p></main>`),
+    );
+    expect(short.status).toBe(CheckStatus.NotApplicable);
+    expect(short.found).toContain("199 characters extracted");
+    const enough = audit.audit(
+      page("", `<main><p>${"x".repeat(200)}</p></main>`),
+    );
+    expect(enough.status).toBe(CheckStatus.Pass);
+  });
+
+  it("measures only the entry page", () => {
+    const css = ".selector-name{color:#ffffff}".repeat(1200);
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        `<html><body><main><p>${prose(30)}</p></main></body></html>`,
+        0,
+      ),
+      mockPageContext(
+        "https://example.com/heavy",
+        `<html><head><style>${css}</style></head><body><main><p>${prose(30)}</p></main></body></html>`,
+        1,
+      ),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Pass);
+  });
+
+  // The blob is invisible, so the visible copy below it is where content starts.
+  it("does not mistake a state blob that repeats the content for the content", () => {
+    const blob = `<script>window.__STATE__ = {"text": "${prose(200)}"}</script>`;
+    const result = audit.audit(
+      page("", `${blob}<main><p>${prose(200)}</p></main>`),
+    );
+    expect(result.status).not.toBe(CheckStatus.NotApplicable);
+    expect(result.details?.["largestNode"]).toBe("<script>");
+    expect(Number(result.details?.["preambleTokens"])).toBeGreaterThan(
+      Number(result.details?.["largestNodeTokens"]),
+    );
+  });
+
+  it("reads upper-case script tags and names an inline svg", () => {
+    const upper = audit.audit(
+      page(
+        "",
+        `<SCRIPT>var x = "${"a".repeat(30_000)}";</SCRIPT><main><p>${prose(30)}</p></main>`,
+      ),
+    );
+    expect(upper.status).not.toBe(CheckStatus.NotApplicable);
+    expect(upper.details?.["largestNode"]).toBe("<script>");
+    const svg = audit.audit(
+      page(
+        "",
+        `<svg>${"<path d='M0 0L10 10'/>".repeat(500)}</svg><main><p>${prose(30)}</p></main>`,
+      ),
+    );
+    expect(svg.details?.["largestNode"]).toBe("<svg>");
+  });
+
+  it("emits details that survive the result schema", () => {
+    const result = audit.audit(pageWithPreamble(2001));
+    const parsed = AuditResultSchema.parse(result);
+    expect(parsed.details?.["extractor"]).toBe("readability");
+    expect(parsed.details?.["largestNode"]).toBe("comment");
+  });
+
+  it("declines an empty body without throwing", () => {
+    const ctx = page("", `<main><p>${prose(30)}</p></main>`);
+    ctx.pages[0]!.fetchResult.body = "";
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+  });
 
   it("registers as a scored grade-B audit", () => {
     const { meta } = PreambleTaxTokensBeforeTheFirstContentTokenAudit;

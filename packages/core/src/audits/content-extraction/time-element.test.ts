@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from "vitest";
 import { TimeElementAudit } from "./time-element";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("TimeElementAudit", () => {
   const audit = new TimeElementAudit();
@@ -205,5 +206,82 @@ describe("TimeElementAudit review follow-ups", () => {
       1,
     );
     expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
+  });
+});
+
+describe("TimeElementAudit verdict branches and hostile input", () => {
+  const audit = new TimeElementAudit();
+  const page = (url: string, body: string) =>
+    mockPageContext(url, `<html><body><main>${body}</main></body></html>`, 1);
+
+  it("passes, warns and fails by covered page count", () => {
+    const marked = page(
+      "https://example.test/a",
+      '<p>Posted <time datetime="2025-01-15">January 15, 2025</time></p>',
+    );
+    const plain = page("https://example.test/b", "<p>Posted 2025-01-15</p>");
+    const pass = audit.audit(mockCheckContext([marked]));
+    expect(pass.status).toBe(CheckStatus.Pass);
+    expect(pass.found).toBe("1/1 date-bearing pages have time markup");
+    const warn = audit.audit(mockCheckContext([marked, plain]));
+    expect(warn.status).toBe(CheckStatus.Warn);
+    expect(warn.found).toBe("1/2 date-bearing pages have time markup");
+    const fail = audit.audit(mockCheckContext([plain]));
+    expect(fail.status).toBe(CheckStatus.Fail);
+    expect(fail.message).toContain("No machine-readable time markup");
+    for (const r of [pass, warn, fail])
+      expect(AuditResultSchema.safeParse(r).success).toBe(true);
+  });
+
+  it("selects a page on a bare <time> with no date text and counts it unmarked", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page("https://example.test/", "<p><time>soon</time></p>"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("accepts a whitespace-free nonempty datetime without calendar validation", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          "https://example.test/",
+          '<p><time datetime="not-a-date">Monday</time></p>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("refuses a date followed by another digit", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page("https://example.test/", "<p>Order 2025-01-155</p>"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not select a page on a bare year or a price", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page("https://example.test/", "<p>Since 1999, from $2025.00</p>"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not throw on empty, malformed or huge markup", () => {
+    const pages = [
+      mockPageContext("https://example.test/a", "", 1),
+      mockPageContext(
+        "https://example.test/b",
+        '<time datetime="<p>2025-01-15',
+        1,
+      ),
+      page("https://example.test/c", "<p>no date here</p>".repeat(5000)),
+    ];
+    expect(() => audit.audit(mockCheckContext(pages))).not.toThrow();
   });
 });

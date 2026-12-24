@@ -12,6 +12,7 @@ import {
 } from "#core/__tests__/test-utils";
 import type { PageContext } from "#core/check-context";
 import { CheckPriority, CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 /** A page whose fetch recorded `ttfb` milliseconds to first byte. */
 function timedPage(ttfb: number, path = "/"): PageContext {
@@ -170,5 +171,56 @@ describe("ServerResponsivenessAudit", () => {
   it("still judges a page that served no readable text", async () => {
     const result = new ServerResponsivenessAudit().audit(shellSiteContext());
     expect(result.status).not.toBe(CheckStatus.NotApplicable);
+  });
+});
+
+describe("ServerResponsivenessAudit sample handling and hostile input", () => {
+  it("excludes a status-0 fetch even without an error string", () => {
+    const zero = timedPage(9_000, "/zero");
+    zero.fetchResult.status = 0;
+    const result = run(timedPage(200, "/a"), zero);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("1 page(s) could not be measured");
+  });
+
+  it("measures non-200 responses: an error page is still a server answer", () => {
+    const page = timedPage(3_000, "/missing");
+    page.fetchResult.status = 404;
+    expect(run(page).status).toBe(CheckStatus.Fail);
+  });
+
+  it("points a fail at the slowest page and parses through the schema", () => {
+    const result = run(
+      timedPage(2_600, "/a"),
+      timedPage(9_000, "/slowest"),
+      timedPage(3_000, "/c"),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.priority).toBe(CheckPriority.High);
+    expect(result.pageUrl).toBe("https://example.com/slowest");
+    expect(result.found).toContain("slowest 9000ms, 3 over 2500ms");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("warns at medium priority inside the band and parses through the schema", () => {
+    const result = run(timedPage(1_200));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.priority).toBe(CheckPriority.Medium);
+    expect(result.message).toContain("above the 800ms target");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("rounds a fractional median", () => {
+    const result = run(timedPage(800.4, "/a"));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("800ms");
+  });
+
+  it("does not throw on a very large sample", () => {
+    const pages = Array.from({ length: 500 }, (_, i) =>
+      timedPage(i * 10, `/p${i}`),
+    );
+    expect(() => run(...pages)).not.toThrow();
+    expect(run(...pages).message).toContain("2495ms");
   });
 });

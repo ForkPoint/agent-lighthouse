@@ -2,6 +2,30 @@ import { describe, it, expect } from "vitest";
 import { SvgBloatAudit } from "./svg-bloat";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
+import { countTokens } from "#core/gatherers/tokens";
+import { parseHtml } from "#core/parser";
+import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+
+/** An unhidden SVG whose serialized markup is exactly `bytes` long. */
+function svgOfBytes(bytes: number): string {
+  const markup = (n: number) =>
+    `<svg viewBox="0 0 1 1"><path d="${"M".repeat(n)}"></path></svg>`;
+  const $ = parseHtml(`<html><body>${markup(0)}</body></html>`);
+  const base = Buffer.byteLength($.html($("svg").get(0)!) ?? "");
+  return markup(bytes - base);
+}
+
+/** A base64 data URI that counts exactly `tokens` o200k tokens. */
+function dataUriOfTokens(tokens: number): string {
+  const uri = (n: number) =>
+    `data:image/png;base64,${"QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo".repeat(Math.ceil(n / 35)).slice(0, n)}`;
+  // Base64 averages about 2.5 characters a token; search around that.
+  for (let n = Math.floor(tokens * 1.5); n < tokens * 6; n += 1) {
+    if (countTokens(uri(n)) === tokens) return uri(n);
+  }
+  throw new Error(`No data URI counts ${tokens} tokens`);
+}
 
 const pathData = (bytes: number) =>
   `<path d="${"M0 0L1 1".repeat(Math.ceil(bytes / 8))}"/>`;
@@ -164,6 +188,117 @@ describe("SvgBloatAudit", () => {
     expect(Number(result.details?.["svgPathTokens"])).toBeGreaterThan(0);
     expect(result.details?.["svgCount"]).toBe(2);
     expect(result.details?.["unhiddenSvgCount"]).toBe(1);
+  });
+
+  const judge = (body: string) =>
+    audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com/",
+          `<html><body>${body}</body></html>`,
+        ),
+      ]),
+    );
+
+  it("is notApplicable on a scan that read nothing", async () => {
+    await expectNotApplicableOnEmpty(audit);
+  });
+
+  it.each([
+    [2048, CheckStatus.Pass],
+    [2049, CheckStatus.Warn],
+    [10_240, CheckStatus.Warn],
+    [10_241, CheckStatus.Fail],
+  ])("judges one unhidden %i-byte SVG as %s", (bytes, status) => {
+    const result = judge(svgOfBytes(bytes));
+    expect(result.details?.["unhiddenSvgBytes"]).toBe(bytes);
+    expect(result.status).toBe(status);
+  });
+
+  // Four SVGs at or under 2KB each, so only the total can move the verdict.
+  it("passes at exactly 8KB of small SVGs and warns one byte over", () => {
+    const at = judge(svgOfBytes(2048).repeat(4));
+    expect(at.details?.["unhiddenSvgBytes"]).toBe(8192);
+    expect(at.status).toBe(CheckStatus.Pass);
+    const over = judge(
+      svgOfBytes(2048).repeat(3) + svgOfBytes(2000) + svgOfBytes(49),
+    );
+    expect(over.details?.["unhiddenSvgBytes"]).toBe(8193);
+    expect(over.status).toBe(CheckStatus.Warn);
+    expect(over.message).toContain("unhidden SVGs total 8.0KB");
+  });
+
+  it("warns at exactly 20KB of small SVGs and fails one byte over", () => {
+    const at = judge(svgOfBytes(2048).repeat(10));
+    expect(at.details?.["unhiddenSvgBytes"]).toBe(20_480);
+    expect(at.status).toBe(CheckStatus.Warn);
+    const over = judge(
+      svgOfBytes(2048).repeat(9) + svgOfBytes(2000) + svgOfBytes(49),
+    );
+    expect(over.details?.["unhiddenSvgBytes"]).toBe(20_481);
+    expect(over.status).toBe(CheckStatus.Fail);
+    expect(over.message).toContain("Severe SVG context bloat");
+  });
+
+  it.each([
+    [999, CheckStatus.Pass],
+    [1000, CheckStatus.Warn],
+    [4999, CheckStatus.Warn],
+    [5000, CheckStatus.Fail],
+  ])("judges a %i-token data URI as %s", (tokens, status) => {
+    const result = judge(`<img src="${dataUriOfTokens(tokens)}" alt="">`);
+    expect(result.details?.["dataUriTokens"]).toBe(tokens);
+    expect(result.status).toBe(status);
+  });
+
+  it("names the data-URI cost as the warn reason when no SVG is flagged", () => {
+    const result = judge(`<img src="${dataUriOfTokens(1000)}" alt="">`);
+    expect(result.message).toContain("inlined base64 assets cost 1000 tokens");
+    expect(result.found).toContain("largest: image/png");
+  });
+
+  it("names the oversized SVG count as the warn reason", () => {
+    const result = judge(svgOfBytes(3000) + svgOfBytes(3000));
+    expect(result.message).toContain("2 unhidden SVG(s) exceed 2KB");
+    expect(result.found).toContain("Top offenders:");
+  });
+
+  it("lists at most five offenders, largest first", () => {
+    const sizes = [2100, 2560, 3500, 2700, 3200, 3000];
+    const result = judge(sizes.map(svgOfBytes).join(""));
+    const lines = (result.found ?? "").split("\n").slice(1);
+    expect(lines).toHaveLength(5);
+    expect(lines[0]).toMatch(/^3\.4KB at /);
+    expect(result.found).not.toContain("2.1KB at");
+  });
+
+  // Hiding is attribute-exact: only the literal "true" removes an SVG.
+  it("counts an SVG whose aria-hidden is not exactly true", () => {
+    const result = judge(bigSvg(3000, 'aria-hidden="false"'));
+    expect(result.details?.["unhiddenSvgCount"]).toBe(1);
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("counts path geometry in points as well as d", () => {
+    const result = judge(
+      `<svg><polygon points="${"0,0 1,1 ".repeat(50)}"/></svg>`,
+    );
+    expect(Number(result.details?.["svgPathTokens"])).toBeGreaterThan(0);
+  });
+
+  it("emits details that survive the result schema", () => {
+    const result = judge(
+      `${svgOfBytes(3000)}<img src="${dataUriOfTokens(1000)}" alt="">`,
+    );
+    const parsed = AuditResultSchema.parse(result);
+    expect(parsed.details?.["dataUriCount"]).toBe(1);
+    expect(parsed.details?.["unhiddenSvgCount"]).toBe(1);
+  });
+
+  it("does not throw on an empty body or an unterminated SVG", () => {
+    expect(() => judge("")).not.toThrow();
+    expect(judge("").status).toBe(CheckStatus.NotApplicable);
+    expect(() => judge(`<svg><path d="${"M0 0".repeat(1000)}`)).not.toThrow();
   });
 
   it("is notApplicable only when neither bucket has anything in it", () => {

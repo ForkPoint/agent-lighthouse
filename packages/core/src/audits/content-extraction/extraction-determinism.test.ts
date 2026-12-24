@@ -9,6 +9,7 @@ import {
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { CheckContext } from "#core/check-context";
 import {
   AuditTier,
@@ -196,5 +197,59 @@ describe("ExtractionDeterminismAudit", () => {
     );
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.details?.["worstPair"]).toBe("semantic vs density");
+  });
+
+  it("carries details that parse through the result schema", () => {
+    const result = audit.audit(
+      page(
+        `<main><p>${prose("copper")}</p></main><aside><p>${prose("steel", 10)}</p></aside>`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    const parsed = AuditResultSchema.parse(result);
+    expect(typeof parsed.details?.["worstPair"]).toBe("string");
+    expect(typeof parsed.details?.["worstPairSimilarity"]).toBe("number");
+    expect(Array.isArray(parsed.details?.["symmetricDifference"])).toBe(true);
+  });
+
+  it("caps the symmetric difference at twelve shingles a side", () => {
+    const result = audit.audit(
+      page(
+        `<main><p>${prose("copper", 40)}</p></main><div><p>${prose("brass", 40)}</p></div>`,
+      ),
+    );
+    const diff = result.details?.["symmetricDifference"] as
+      string[] | undefined;
+    expect(diff).toBeDefined();
+    expect(diff!.length).toBeLessThanOrEqual(24);
+    for (const shingle of diff!)
+      expect(shingle.length).toBeLessThanOrEqual(1000);
+  });
+
+  it("compares only the entry page", () => {
+    const first = mockPageContext(
+      "https://example.test/a",
+      `<html><body><main><p>${prose("copper")}</p></main></body></html>`,
+      1,
+    );
+    const second = mockPageContext(
+      "https://example.test/b",
+      "<html><body></body></html>",
+      2,
+    );
+    const result = audit.audit(mockCheckContext([first, second]));
+    expect(result.pageUrl).toBe("https://example.test/a");
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on empty, malformed or huge markup", () => {
+    expect(() => audit.audit(page(""))).not.toThrow();
+    expect(audit.audit(page("")).status).toBe(CheckStatus.NotApplicable);
+    expect(() => audit.audit(page("<main><p>unclosed <div <<<"))).not.toThrow();
+    expect(() =>
+      audit.audit(
+        page(`<main>${`<p>${prose("tin", 2)}</p>`.repeat(800)}</main>`),
+      ),
+    ).not.toThrow();
   });
 });

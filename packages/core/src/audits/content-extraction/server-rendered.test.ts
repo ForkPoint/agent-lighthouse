@@ -192,3 +192,75 @@ describe("ServerRenderedAudit — every page, not just the first", () => {
     ).toBe(CheckStatus.NotApplicable);
   });
 });
+
+describe("ServerRenderedAudit thresholds and hostile input", () => {
+  const audit = new ServerRenderedAudit();
+  const judge = (html: string) =>
+    audit.audit(
+      mockCheckContext([mockPageContext("https://example.test/", html)]),
+    );
+
+  it("needs more than 50 words: 50 short words fail, 51 pass", () => {
+    const words = (n: number) =>
+      Array.from({ length: n }, () => "ab").join(" ");
+    expect(judge(`<html><body><p>${words(50)}</p></body></html>`).status).toBe(
+      CheckStatus.Fail,
+    );
+    expect(judge(`<html><body><p>${words(51)}</p></body></html>`).status).toBe(
+      CheckStatus.Pass,
+    );
+  });
+
+  it("needs more than 200 characters on the character branch", () => {
+    expect(
+      judge(`<html><body><p>${"字".repeat(200)}</p></body></html>`).status,
+    ).toBe(CheckStatus.Fail);
+    expect(
+      judge(`<html><body><p>${"字".repeat(201)}</p></body></html>`).status,
+    ).toBe(CheckStatus.Pass);
+  });
+
+  it("does not count script, style, noscript or template text", () => {
+    const filler = "word ".repeat(80);
+    const result = judge(
+      `<html><body><script>${filler}</script><style>${filler}</style><noscript>${filler}</noscript><template>${filler}</template><div id="root"></div></body></html>`,
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.priority).toBe(CheckPriority.Critical);
+  });
+
+  it("names every empty page in details and parses through the schema", () => {
+    const shell = "<html><body><div id=app></div></body></html>";
+    const result = audit.audit(
+      mockCheckContext([
+        wordyPage("https://example.test/", 80),
+        mockPageContext("https://example.test/a", shell),
+        mockPageContext("https://example.test/b", shell),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("2 of 3 fetched page(s)");
+    expect(result.pageUrl).toBe("https://example.test/a");
+    const parsed = AuditResultSchema.parse(result);
+    expect(parsed.details?.["emptyPages"]).toEqual([
+      "https://example.test/a",
+      "https://example.test/b",
+    ]);
+    expect(parsed.details?.["renderedPages"]).toBe(1);
+  });
+
+  it("returns notApplicable with the reason when every page exceeded the DOM limits", () => {
+    const ctx = mockCheckContext([]);
+    ctx.pageAnalysisErrors = { "https://example.test/": "DOM depth limit" };
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("DOM depth limit");
+    expect(result.found).toBe("No page analysed within the DOM work limits");
+  });
+
+  it("does not throw on empty or malformed markup", () => {
+    expect(() => judge("")).not.toThrow();
+    expect(judge("").status).toBe(CheckStatus.Fail);
+    expect(() => judge("<html><body><p>unclosed <div <<<")).not.toThrow();
+  });
+});

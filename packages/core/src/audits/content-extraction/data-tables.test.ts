@@ -10,6 +10,7 @@ import {
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("DataTablesAudit", () => {
   const audit = new DataTablesAudit();
@@ -96,5 +97,79 @@ describe("DataTablesAudit", () => {
 
     const shell = instance.audit(shellSiteContext());
     expect(shell.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  const GOOD =
+    "<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>";
+  const BAD = "<table><tr><td>A</td></tr><tr><td>1</td></tr></table>";
+  const judge = (body: string) =>
+    audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          `<html><body>${body}</body></html>`,
+        ),
+      ]),
+    );
+
+  it("fails at exactly half structured and warns just above half", () => {
+    const half = judge(GOOD + BAD);
+    expect(half.status).toBe(CheckStatus.Fail);
+    expect(half.found).toBe("1/2 properly structured tables");
+    const above = judge(GOOD + GOOD + BAD);
+    expect(above.status).toBe(CheckStatus.Warn);
+    expect(above.found).toBe("2/3 properly structured tables");
+    expect(AuditResultSchema.safeParse(half).success).toBe(true);
+    expect(AuditResultSchema.safeParse(above).success).toBe(true);
+  });
+
+  it("accepts row headers in a bare <tr>, which the parser wraps in <tbody>", () => {
+    const result = judge(
+      "<table><tr><th>Speed</th><td>100ms</td></tr></table>",
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("All 1 table(s)");
+  });
+
+  it("does not accept a <thead> of <td> cells", () => {
+    const result = judge(
+      "<table><thead><tr><td>A</td></tr></thead><tbody><tr><td>1</td></tr></tbody></table>",
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("does not credit caption or colgroup without <th>", () => {
+    const result = judge(
+      "<table><caption>Prices</caption><colgroup><col></colgroup><tr><td>A</td></tr></table>",
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("counts tables across every sampled page", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/a",
+          `<html><body>${GOOD}</body></html>`,
+        ),
+        mockPageContext(
+          "https://example.test/b",
+          `<html><body>${BAD}</body></html>`,
+        ),
+      ]),
+    );
+    expect(result.found).toBe("1/2 properly structured tables");
+  });
+
+  it("does not throw on empty, malformed or huge markup", () => {
+    const pages = [
+      mockPageContext("https://example.test/a", ""),
+      mockPageContext("https://example.test/b", "<table><th<tr><td"),
+      mockPageContext(
+        "https://example.test/c",
+        `<html><body>${GOOD.repeat(3000)}</body></html>`,
+      ),
+    ];
+    expect(() => audit.audit(mockCheckContext(pages))).not.toThrow();
   });
 });

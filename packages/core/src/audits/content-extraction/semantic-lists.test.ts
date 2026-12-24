@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { SemanticListsAudit } from "./semantic-lists";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 const page = (body: string, url = "https://example.com/guide") =>
   mockPageContext(url, `<html><body>${body}</body></html>`, 1);
@@ -217,6 +218,70 @@ describe("SemanticListsAudit", () => {
       );
       expect(result.status).toBe(CheckStatus.Fail);
       expect(result.found).toContain("1 semantic list");
+    });
+  });
+
+  describe("boundaries and hostile input", () => {
+    const UL = "<ul><li>One</li><li>Two</li></ul>";
+    const pseudo = (n: number, text = "Item") =>
+      `<div>${Array.from({ length: n }, (_, i) => `<div class="card">${text} ${i}</div>`).join("")}</div>`;
+
+    it("warns at exactly half semantic and fails just below half", () => {
+      const half = run(UL + pseudo(3));
+      expect(half.status).toBe(CheckStatus.Warn);
+      expect(half.message).toContain("1 of 2 content list(s)");
+      const below = run(
+        UL + pseudo(3) + `<section>${pseudo(3, "Other")}</section>`,
+      );
+      expect(below.status).toBe(CheckStatus.Fail);
+      expect(below.message).toContain("2 of 3 content list(s)");
+      expect(AuditResultSchema.safeParse(half).success).toBe(true);
+      expect(AuditResultSchema.safeParse(below).success).toBe(true);
+    });
+
+    it("needs three same-class siblings, not two", () => {
+      expect(run(pseudo(2)).status).toBe(CheckStatus.NotApplicable);
+      expect(run(pseudo(3)).status).toBe(CheckStatus.Fail);
+    });
+
+    it("ignores same-class items longer than 200 characters", () => {
+      const at = (len: number) =>
+        `<div>${'<div class="c">'.concat("a".repeat(len), "</div>").repeat(3)}</div>`;
+      expect(run(at(200)).status).toBe(CheckStatus.Fail);
+      expect(run(at(201)).status).toBe(CheckStatus.NotApplicable);
+    });
+
+    it("does not count a <ul> with a single item", () => {
+      expect(run("<ul><li>Only</li></ul>").status).toBe(
+        CheckStatus.NotApplicable,
+      );
+    });
+
+    it("reports a step list only from three <ol> items", () => {
+      const two = run("<ol><li>A</li><li>B</li></ol>");
+      expect(two.status).toBe(CheckStatus.Pass);
+      expect(two.found).toContain("0 step list(s)");
+      const three = run("<ol><li>A</li><li>B</li><li>C</li></ol>");
+      expect(three.found).toContain("1 step list(s)");
+    });
+
+    it("needs three marker-led siblings, not two", () => {
+      const two = run("<div><p>1. First</p><p>2. Second</p></div>");
+      expect(two.status).toBe(CheckStatus.NotApplicable);
+      const bullets = run(
+        "<div><p>• Alpha</p><p>• Beta</p><p>• Gamma</p></div>",
+      );
+      expect(bullets.status).toBe(CheckStatus.Fail);
+      expect(bullets.pageUrl).toBe("https://example.com/p0");
+    });
+
+    it("does not throw on empty, malformed or huge markup", () => {
+      expect(() => run("")).not.toThrow();
+      expect(() => run("<ul><li<div class=")).not.toThrow();
+      expect(() =>
+        run(`<main>${"<ul><li>a</li><li>b</li></ul>".repeat(2000)}</main>`),
+      ).not.toThrow();
+      expect(run("").status).toBe(CheckStatus.NotApplicable);
     });
   });
 });

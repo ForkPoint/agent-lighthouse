@@ -10,6 +10,7 @@ import {
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("FigureFigcaptionAudit", () => {
   const audit = new FigureFigcaptionAudit();
@@ -104,5 +105,86 @@ describe("FigureFigcaptionAudit", () => {
 
     const shell = instance.audit(shellSiteContext());
     expect(shell.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  const figures = (captioned: number, bare: number) =>
+    mockPageContext(
+      "https://example.test/",
+      `<html><body>${'<figure><img src="a.png" alt="a"><figcaption>Cap</figcaption></figure>'.repeat(captioned)}${'<figure><img src="b.png" alt="b"></figure>'.repeat(bare)}</body></html>`,
+    );
+
+  it("fails at exactly half captioned and warns just above half", () => {
+    const half = audit.audit(mockCheckContext([figures(1, 1)]));
+    expect(half.status).toBe(CheckStatus.Fail);
+    expect(half.message).toContain("1/2 <figure>");
+    const above = audit.audit(mockCheckContext([figures(2, 1)]));
+    expect(above.status).toBe(CheckStatus.Warn);
+    expect(above.found).toBe("2/3 figures with captions");
+    expect(AuditResultSchema.safeParse(half).success).toBe(true);
+    expect(AuditResultSchema.safeParse(above).success).toBe(true);
+  });
+
+  it("counts figures across every sampled page", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        figures(1, 0),
+        mockPageContext(
+          "https://example.test/b",
+          '<html><body><figure><img src="c.png" alt="c"></figure></body></html>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("1/2 figures with captions");
+  });
+
+  it("names the image count when no figure exists", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          '<html><body><img src="a.png" alt="a"><img src="b.png" alt="b"></body></html>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("2 image(s)");
+  });
+
+  it("counts an empty figcaption as a caption", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          '<html><body><figure><img src="a.png" alt="a"><figcaption></figcaption></figure></body></html>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("judges a figure that holds no image", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          "<html><body><figure><pre>code</pre></figure></body></html>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("0/1 figures with captions");
+  });
+
+  it("does not throw on empty, malformed or huge markup", () => {
+    const pages = [
+      mockPageContext("https://example.test/a", ""),
+      mockPageContext("https://example.test/b", "<figure><figcaption<img src="),
+      mockPageContext(
+        "https://example.test/c",
+        `<html><body>${"<figure><figcaption>c</figcaption></figure>".repeat(5000)}</body></html>`,
+      ),
+    ];
+    expect(() => audit.audit(mockCheckContext(pages))).not.toThrow();
   });
 });

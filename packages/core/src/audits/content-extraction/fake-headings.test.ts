@@ -10,6 +10,7 @@ import {
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("FakeHeadingsAudit", () => {
   const audit = new FakeHeadingsAudit();
@@ -223,5 +224,122 @@ describe("FakeHeadingsAudit", () => {
 
     const shell = instance.audit(shellSiteContext());
     expect(shell.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  const one = (body: string) =>
+    audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          `<html><body><h1>Title</h1>${body}</body></html>`,
+          0,
+        ),
+      ]),
+    );
+  const fakes = (n: number) =>
+    Array.from(
+      { length: n },
+      (_, i) => `<div class="headline">Fake heading ${i}</div>`,
+    ).join("");
+
+  it("warns at exactly four findings and fails at exactly five", () => {
+    const four = one(fakes(4));
+    expect(four.status).toBe(CheckStatus.Warn);
+    expect(four.message).toContain("Found 4 fake heading(s)");
+    const five = one(fakes(5));
+    expect(five.status).toBe(CheckStatus.Fail);
+    expect(five.message).toContain("Found 5 fake heading(s)");
+    expect(AuditResultSchema.safeParse(five).success).toBe(true);
+    expect(AuditResultSchema.safeParse(four).success).toBe(true);
+  });
+
+  it("lists at most five findings in found", () => {
+    const result = one(fakes(7));
+    expect(result.message).toContain("Found 7");
+    expect(result.found).toContain("Fake heading 4");
+    expect(result.found).not.toContain("Fake heading 5");
+  });
+
+  it("flags inline font-size from 20px up, not 19px", () => {
+    expect(
+      one('<div style="font-size: 19px">Almost a heading</div>').status,
+    ).toBe(CheckStatus.Pass);
+    const hit = one('<div style="font-size: 20px">A heading</div>');
+    expect(hit.status).toBe(CheckStatus.Warn);
+    expect(hit.found).toContain('style="font-size: 20px"');
+  });
+
+  it("flags inline font-weight from 600 up and the bold keywords", () => {
+    expect(one('<span style="font-weight: 599">Light</span>').status).toBe(
+      CheckStatus.Pass,
+    );
+    expect(one('<span style="font-weight: 600">Heavy</span>').status).toBe(
+      CheckStatus.Warn,
+    );
+    expect(one('<span style="font-weight: bold">Bold</span>').status).toBe(
+      CheckStatus.Warn,
+    );
+    expect(one('<span style="font-weight: bolder">Bolder</span>').status).toBe(
+      CheckStatus.Warn,
+    );
+  });
+
+  it("ignores relative font sizes, which only px values reach", () => {
+    expect(
+      one('<div style="font-size: 2rem">Big but relative</div>').status,
+    ).toBe(CheckStatus.Pass);
+  });
+
+  it("accepts text of 120 characters and skips 121", () => {
+    expect(one(`<p class="font-bold">${"a".repeat(120)}</p>`).status).toBe(
+      CheckStatus.Warn,
+    );
+    expect(one(`<p class="font-bold">${"a".repeat(121)}</p>`).status).toBe(
+      CheckStatus.Pass,
+    );
+  });
+
+  it("truncates long finding text to 60 characters in found", () => {
+    const result = one(`<p class="headline">${"b".repeat(100)}</p>`);
+    expect(result.found).toContain(`${"b".repeat(57)}...`);
+    expect(result.found).not.toContain("b".repeat(58));
+  });
+
+  it("does not flag a styled element that holds a block-level child", () => {
+    expect(
+      one('<div class="text-2xl"><p>Card body text</p></div>').status,
+    ).toBe(CheckStatus.Pass);
+  });
+
+  it("counts a styled wrapper once, not its bold child as well", () => {
+    const result = one(
+      '<div class="text-3xl"><strong class="font-bold">Pricing</strong></div>',
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("Found 1 fake heading(s)");
+  });
+
+  it("does not flag unstyled b or strong", () => {
+    expect(
+      one("<p>Body with <b>bold</b> and <strong>strong</strong>.</p>").status,
+    ).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on empty, malformed or huge markup", () => {
+    const pages = [
+      mockPageContext("https://example.test/a", "", 0),
+      mockPageContext(
+        "https://example.test/b",
+        '<div class="headline"<<<span style="font-size:',
+        1,
+      ),
+      mockPageContext(
+        "https://example.test/c",
+        `<html><body>${'<span class="font-bold">Label</span>'.repeat(3000)}</body></html>`,
+        2,
+      ),
+    ];
+    expect(() => audit.audit(mockCheckContext(pages))).not.toThrow();
+    expect(audit.audit(mockCheckContext(pages)).status).toBe(CheckStatus.Fail);
   });
 });
