@@ -25,6 +25,13 @@ export const REGISTRY_TOOL = {
   inputSchema: { type: "object", properties: {} },
 } as const;
 
+/**
+ * The snapshots input schema as plain JSON Schema. Its inferred type names
+ * Zod's internal classes, which a published declaration cannot reference.
+ */
+const SNAPSHOTS_INPUT_SCHEMA: Record<string, unknown> =
+  browserSnapshotsJsonSchema();
+
 export const AUDIT_TOOL = {
   name: "audit_website",
   description:
@@ -32,7 +39,7 @@ export const AUDIT_TOOL = {
   inputSchema: {
     type: "object",
     properties: {
-      snapshots: browserSnapshotsJsonSchema(),
+      snapshots: SNAPSHOTS_INPUT_SCHEMA,
       url: {
         type: "string",
         description:
