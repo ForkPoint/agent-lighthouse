@@ -216,7 +216,7 @@ describe("CssHiddenGhostContentAudit", () => {
     expect(result.status).toBe(CheckStatus.Fail);
   });
 
-  it("does not let a media-query override cancel a base display:none", async () => {
+  it("does not count a block a media query shows at desktop width", async () => {
     const result = await run(
       `<main><p>${VISIBLE}</p></main><div class="ghost">${BULK}</div>`,
       SHEET_LINK,
@@ -224,7 +224,74 @@ describe("CssHiddenGhostContentAudit", () => {
         ".ghost { display: none } @media (min-width: 1024px) { .ghost { display: block } }",
       ),
     );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not count desktop-only content in the Bootstrap utility idiom", async () => {
+    const result = await run(
+      `<main><p>${VISIBLE}</p></main><div class="d-none d-md-block">${BULK}</div>`,
+      SHEET_LINK,
+      sheet(
+        ".d-none { display: none !important } @media (min-width: 768px) { .d-md-block { display: block !important } }",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not count mobile-only content that repeats nothing visible", async () => {
+    const result = await run(
+      `<main><p>${VISIBLE}</p></main><div class="d-md-none">${BULK}</div>`,
+      SHEET_LINK,
+      sheet(
+        "@media (min-width: 768px) { .d-md-none { display: none !important } }",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("counts the mobile copy of content that desktop already shows", async () => {
+    const result = await run(
+      `<nav class="desktop">${BULK}</nav><nav class="mobile">${BULK}</nav><main><p>${VISIBLE}</p></main>`,
+      SHEET_LINK,
+      sheet(
+        ".mobile { display: none } @media (max-width: 767px) { .mobile { display: block } .desktop { display: none } }",
+      ),
+    );
     expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("duplicat");
+    expect(result.message).toContain("at desktop width");
+  });
+
+  it("still counts a block a media query hides at every width it models", async () => {
+    const result = await run(
+      `<main><p>${VISIBLE}</p></main><div class="ghost">${BULK}</div>`,
+      SHEET_LINK,
+      sheet(
+        "@media screen { .ghost { display: none } } @media (hover: hover) { .ghost { display: block } }",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("lets a more specific selector show what a plain one hid, in any order", async () => {
+    const result = await run(
+      `<main><p>${VISIBLE}</p></main><section class="panel"><div class="ghost">${BULK}</div></section>`,
+      SHEET_LINK,
+      sheet(".panel .ghost { display: block } .ghost { display: none }"),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it.each([
+    [".ghost { display: none }", CheckStatus.Pass],
+    [".ghost { display: none !important }", CheckStatus.Fail],
+  ])("weighs an inline display:block against %s", async (css, status) => {
+    const result = await run(
+      `<main><p>${VISIBLE}</p></main><div class="ghost" style="display:block">${BULK}</div>`,
+      SHEET_LINK,
+      sheet(css),
+    );
+    expect(result.status).toBe(status);
   });
 
   it("still counts a block whose last display declaration is none", async () => {
@@ -248,9 +315,10 @@ describe("CssHiddenGhostContentAudit", () => {
   });
 
   // Readability reads the resolved inline style, so an overridden or invalid
-  // declaration decides nothing.
+  // declaration decides nothing. A resolved inline display:block also beats
+  // the plain class rule, so a human sees that block too.
   it.each([
-    ["display:none;display:block", CheckStatus.Fail],
+    ["display:none;display:block", CheckStatus.Pass],
     ["display:block;display:none", CheckStatus.Pass],
     ["display:none;display:nonee", CheckStatus.Pass],
   ])("resolves the inline marker %s", async (style, status) => {

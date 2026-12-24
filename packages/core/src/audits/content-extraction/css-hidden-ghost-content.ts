@@ -13,6 +13,14 @@ import { weightForGrade } from "#core/scorer";
 import type { CheckContext, PageContext } from "#core/check-context";
 import { collectPageCss, type CssRule } from "#core/gatherers/css-rules";
 import {
+  atRulesHold,
+  compareSpecificity,
+  ReferenceViewport,
+  specificity,
+  splitTopLevel,
+  type Specificity,
+} from "#core/css-cascade";
+import {
   declaredValue,
   styleHidesFromReaders,
   type Declaration,
@@ -42,7 +50,7 @@ const DUPLICATE_OVERLAP = 0.8;
 /**
  * Declarations other than `display` that take a subtree out of a human's
  * view while leaving it in the byte stream every non-rendering extractor
- * reads. `display` is resolved per selector by `hidingRules()` instead,
+ * reads. `display` is resolved through the cascade by `resolveSelf()` instead,
  * because a later declaration can show what an earlier one hid.
  */
 const HIDING_DECLARATIONS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
@@ -56,24 +64,6 @@ const HIDING_DECLARATIONS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
     label: "clip idiom",
   },
 ];
-
-/** A selector list split on its top-level commas, so `:is(.a, .b)` stays whole. */
-function splitSelectorList(list: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < list.length; i += 1) {
-    const ch = list[i];
-    if (ch === "(" || ch === "[") depth += 1;
-    else if (ch === ")" || ch === "]") depth -= 1;
-    else if (ch === "," && depth === 0) {
-      out.push(list.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  out.push(list.slice(start).trim());
-  return out.filter(Boolean);
-}
 
 /** Claims that contradict visible copy when a stale hidden variant survives. */
 const CONTRADICTION =
@@ -123,62 +113,127 @@ function inlineHidden(page: PageContext, el: unknown): boolean {
   return found;
 }
 
-interface HidingSelector {
-  /** The selector to match, one member of the rule's selector list. */
+/** The widths a stylesheet is resolved at, desktop first. */
+const VIEWPORTS = [
+  ReferenceViewport.Desktop,
+  ReferenceViewport.Mobile,
+] as const;
+
+/** One member of a rule's selector list, with what the rule declares. */
+interface SelectorRule {
   selector: string;
   /** The rule's selector list, verbatim, reported as evidence. */
   reported: string;
-  technique: string;
+  specificity: Specificity;
+  /** Position in document order, so a later rule beats an earlier equal one. */
+  order: number;
+  /** The rule's `display` declaration, if it has one. */
+  display: Declaration | undefined;
+  /** A non-`display` hiding declaration, by label, if it has one. */
+  technique: string | undefined;
+  /** Whether the rule's at-rule conditions hold, per viewport in `VIEWPORTS` order. */
+  holds: [boolean, boolean];
 }
 
 /**
- * Every selector a stylesheet leaves hidden, ignoring print-only rules.
- *
- * `display` is resolved per selector, not per rule. Within a block the last
- * declaration wins. Across rules, a later block for the identical selector
- * in the same at-rule context overrides an earlier one, and `!important`
- * outranks a plain declaration. Different selectors are never ranked against
- * each other, because there is no specificity engine: a panel opened by
- * `.panel.open{display:block}` still counts as hidden by `.panel{display:none}`,
- * and an override inside a media query does not cancel a base rule.
+ * Every selector that declares `display` or another hiding property, with the
+ * viewports its at-rules hold at. A rule under a media feature this module does
+ * not model holds at neither, so it neither hides nor shows anything.
  */
-function hidingRules(rules: CssRule[]): HidingSelector[] {
-  // Hiding text from a printer is not hiding it from a reader.
-  const live = rules.filter((rule) => !rule.atRule?.startsWith("media print"));
-
-  const display = new Map<
-    string,
-    { selector: string; reported: string; decl: Declaration }
-  >();
-  for (const rule of live) {
-    const decl = declaredValue(rule.declarations, HidingProperty.Display);
-    if (!decl) continue;
-    for (const selector of splitSelectorList(rule.selector)) {
-      const key = `${rule.atRule ?? ""}\u0000${selector}`;
-      const prior = display.get(key);
-      if (prior?.decl.important && !decl.important) continue;
-      display.set(key, { selector, reported: rule.selector, decl });
+function selectorRules(rules: CssRule[]): SelectorRule[] {
+  const out: SelectorRule[] = [];
+  rules.forEach((rule, order) => {
+    const display = declaredValue(rule.declarations, HidingProperty.Display);
+    const technique = HIDING_DECLARATIONS.find(({ pattern }) =>
+      pattern.test(rule.declarations),
+    )?.label;
+    if (!display && !technique) return;
+    const atRules = rule.atRules ?? [];
+    const holds = VIEWPORTS.map(
+      (width) => atRulesHold(atRules, width) === true,
+    ) as [boolean, boolean];
+    if (!holds[0] && !holds[1]) return;
+    for (const selector of splitTopLevel(rule.selector)) {
+      out.push({
+        selector,
+        reported: rule.selector,
+        specificity: specificity(selector),
+        order,
+        display,
+        technique,
+        holds,
+      });
     }
-  }
-
-  const out: HidingSelector[] = [];
-  for (const { selector, reported, decl } of display.values()) {
-    if (decl.value === "none")
-      out.push({ selector, reported, technique: "display:none" });
-  }
-  for (const rule of live) {
-    for (const { pattern, label } of HIDING_DECLARATIONS) {
-      if (pattern.test(rule.declarations)) {
-        out.push({
-          selector: rule.selector,
-          reported: rule.selector,
-          technique: label,
-        });
-        break;
-      }
-    }
-  }
+  });
   return out;
+}
+
+/** Elements a selector matches, or none when cheerio cannot compile it. */
+function matching(
+  $: PageContext["$"],
+  selector: string,
+  within?: unknown[],
+): unknown[] {
+  try {
+    return (
+      within ? $(within as never).filter(selector) : $(selector)
+    ).toArray();
+  } catch {
+    // A selector cheerio cannot compile, such as `:hover`, matches nothing
+    // rather than throwing the whole audit away.
+    return [];
+  }
+}
+
+/** How one element's own rules hide it, per viewport in `VIEWPORTS` order. */
+type SelfHidden = [HiddenBy | undefined, HiddenBy | undefined];
+
+interface HiddenBy {
+  selector: string;
+  technique: string;
+}
+
+/** Whether `a`'s display declaration beats `b`'s in the cascade. */
+function outranks(a: SelectorRule, b: SelectorRule): boolean {
+  const rank =
+    Number(a.display!.important) - Number(b.display!.important) ||
+    compareSpecificity(a.specificity, b.specificity) ||
+    a.order - b.order;
+  return rank > 0;
+}
+
+/**
+ * Resolve, at each viewport, whether the element's own stylesheet rules hide
+ * it. `display` follows the cascade: `!important` first, then specificity,
+ * then document order, and an inline `style` display beats every plain rule.
+ * The other hiding declarations are taken as written.
+ */
+function resolveSelf(
+  page: PageContext,
+  el: unknown,
+  rules: SelectorRule[],
+): SelfHidden {
+  const inline = declaredValue(
+    $el(page.$, el).attr("style") ?? "",
+    HidingProperty.Display,
+  );
+  return VIEWPORTS.map((_width, v) => {
+    let winner: SelectorRule | undefined;
+    for (const rule of rules) {
+      if (!rule.holds[v] || !rule.display) continue;
+      if (!winner || outranks(rule, winner)) winner = rule;
+    }
+    const shownInline =
+      inline !== undefined &&
+      inline.value !== "none" &&
+      !winner?.display!.important;
+    if (winner?.display!.value === "none" && !shownInline)
+      return { selector: winner.reported, technique: "display:none" };
+    const other = rules.find((rule) => rule.holds[v] && rule.technique);
+    return other
+      ? { selector: other.reported, technique: other.technique! }
+      : undefined;
+  }) as SelfHidden;
 }
 
 /** Text of every node not inside one of the hidden subtrees. */
@@ -201,6 +256,18 @@ function visibleText(page: PageContext, hidden: Set<unknown>): string {
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
+const textOf = (page: PageContext, el: unknown) =>
+  $el(page.$, el).text().replace(/\s+/g, " ").trim();
+
+/**
+ * Size the text a stylesheet hides from human readers on each page.
+ *
+ * Text is ghost content when it is hidden at both reference widths: a closed
+ * tab panel, a collapsed answer, a drawer. Text hidden at one width only is a
+ * responsive variant that some human does see, so it counts only when it is
+ * hidden at desktop width and repeats text that is visible there: the mobile
+ * copy of a navigation is the second copy an extractor reads.
+ */
 async function survey(ctx: CheckContext): Promise<Survey> {
   const result: Survey = {
     totalChars: 0,
@@ -217,57 +284,93 @@ async function survey(ctx: CheckContext): Promise<Survey> {
 
     const css = await collectPageCss(ctx, page);
     result.crossOrigin += css.skippedCrossOrigin.length;
+    const rules = selectorRules(css.rules);
 
-    // Candidate elements first, then one pass to drop nested duplicates, so a
-    // hidden wrapper is counted once rather than once per hidden descendant.
-    const candidates = new Map<
-      unknown,
-      { selector: string; technique: string }
-    >();
-    for (const { selector, reported, technique } of hidingRules(css.rules)) {
-      try {
-        $(selector).each((_i, el) => {
-          const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
-          if (tag === "script" || tag === "style" || tag === "noscript") return;
-          if ($el($, el).closest("body").length === 0) return;
-          // Readability drops these already, so their text costs nothing.
-          if (inlineHidden(page, el)) return;
-          const text = $el($, el).text().replace(/\s+/g, " ").trim();
-          if (!text) return;
-          // A short sr-only string is assistive text, not ghost content.
-          if (technique === "clip idiom" && text.length < SR_ONLY_CHARS) return;
-          if (!candidates.has(el))
-            candidates.set(el, { selector: reported, technique });
-        });
-      } catch {
-        // A selector cheerio cannot compile matches nothing rather than
-        // throwing the whole audit away.
+    // Candidates are elements some hiding rule matches. Every display rule is
+    // then matched against them alone, so the cascade is resolved only where
+    // it can matter.
+    const candidates = new Set<unknown>();
+    for (const rule of rules) {
+      if (rule.display?.value !== "none" && !rule.technique) continue;
+      for (const el of matching($, rule.selector)) {
+        const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
+        if (tag === "script" || tag === "style" || tag === "noscript") continue;
+        if ($el($, el).closest("body").length === 0) continue;
+        // Readability drops these already, so their text costs nothing.
+        if (inlineHidden(page, el)) continue;
+        const text = textOf(page, el);
+        if (!text) continue;
+        // A short sr-only string is assistive text, not ghost content.
+        if (
+          rule.technique === "clip idiom" &&
+          !rule.display &&
+          text.length < SR_ONLY_CHARS
+        )
+          continue;
+        candidates.add(el);
       }
     }
-
-    const outermost = new Set<unknown>();
-    for (const el of candidates.keys()) {
-      const hasHiddenAncestor = $el($, el)
-        .parents()
-        .toArray()
-        .some((parent) => candidates.has(parent));
-      if (!hasHiddenAncestor) outermost.add(el);
+    const pool = [...candidates];
+    const perElement = new Map<unknown, SelectorRule[]>();
+    for (const rule of rules) {
+      for (const el of matching($, rule.selector, pool)) {
+        const list = perElement.get(el) ?? [];
+        list.push(rule);
+        perElement.set(el, list);
+      }
+    }
+    const self = new Map<unknown, SelfHidden>();
+    for (const el of pool) {
+      const hidden = resolveSelf(page, el, perElement.get(el) ?? []);
+      if (hidden[0] || hidden[1]) self.set(el, hidden);
     }
 
-    const visible = asciiShingles(visibleText(page, outermost));
-    for (const el of outermost) {
-      const { selector, technique } = candidates.get(el)!;
-      const text = $el($, el).text().replace(/\s+/g, " ").trim();
+    // Hidden at a viewport through the element itself or any ancestor.
+    const hiddenAt = (el: unknown, v: number) =>
+      [el, ...$el($, el).parents().toArray()].some(
+        (node) => self.get(node)?.[v] !== undefined,
+      );
+    const ghost = new Set<unknown>();
+    const desktopOnly = new Set<unknown>();
+    for (const el of self.keys()) {
+      const desktop = hiddenAt(el, 0);
+      const mobile = hiddenAt(el, 1);
+      if (desktop && mobile) ghost.add(el);
+      else if (desktop) desktopOnly.add(el);
+    }
+    const outermost = (set: Set<unknown>, also: Set<unknown>) =>
+      [...set].filter(
+        (el) =>
+          !$el($, el)
+            .parents()
+            .toArray()
+            .some((parent) => set.has(parent) || also.has(parent)),
+      );
+
+    const hiddenOnDesktop = new Set(
+      [...self].filter(([, h]) => h[0] !== undefined).map(([el]) => el),
+    );
+    const visible = asciiShingles(visibleText(page, hiddenOnDesktop));
+    const add = (el: unknown, variant: boolean) => {
+      const by = self.get(el)?.[0] ?? self.get(el)?.[1];
+      const text = textOf(page, el);
+      const duplicate =
+        overlap(asciiShingles(text), visible) > DUPLICATE_OVERLAP;
+      if (variant && !duplicate) return;
       result.hiddenChars += text.length;
       result.blocks.push({
         pageUrl: page.url,
-        selector,
-        technique,
+        selector: by?.selector ?? "",
+        technique: variant
+          ? `${by?.technique ?? "display:none"} at desktop width`
+          : (by?.technique ?? "display:none"),
         chars: text.length,
-        duplicate: overlap(asciiShingles(text), visible) > DUPLICATE_OVERLAP,
+        duplicate,
         contradictory: CONTRADICTION.test(text),
       });
-    }
+    };
+    for (const el of outermost(ghost, new Set())) add(el, false);
+    for (const el of outermost(desktopOnly, ghost)) add(el, true);
   }
 
   result.blocks.sort((a, b) => b.chars - a.chars);

@@ -6,7 +6,7 @@ slug: css-hidden-ghost-content
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-23
 graduated: 2026-08-22
 sources:
   - readability-src
@@ -23,6 +23,8 @@ sources:
 ## What it checks
 
 Find text that is hidden from human readers by an external stylesheet class but is invisible-as-hidden to every extractor an agent uses, and size it in tokens. Fail if class-hidden text exceeds 15% of the page's total text tokens or 1,000 tokens absolute; separately fail on near-duplicate hidden blocks (a mobile nav or tab-panel set duplicating visible content). Report contradiction risk when hidden text contains prices, availability, or dated claims.
+
+Hidden means hidden at both a phone width (375px) and a desktop width (1280px). Text that a media query shows at one of them is a responsive variant some human does see. It counts only when it is hidden at desktop width and repeats text visible there, which is the mobile copy of a navigation.
 
 ## Claimed mechanism (falsifiable)
 
@@ -53,9 +55,12 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 - No `postcss`, `linkedom` or `css-select`. Stylesheets are read by the local `gatherers/css-rules.ts` scanner, and selectors are matched with cheerio.
 - No tokenizer. Token counts are `characters / 4`, labelled `est. tokens`.
-- No specificity and no media-query evaluation. Rules inside `@media print` are ignored. Declaration-only at-rules (`@font-face`, `@keyframes`, `@page`) are skipped. The matched selector is reported so a human can adjudicate.
+- `display` follows a small cascade in `packages/core/src/css-cascade.ts`: `!important` first, then selector specificity, then document order. A resolved inline `display` beats every plain rule. Declaration-only at-rules (`@font-face`, `@keyframes`, `@page`) are skipped. The matched selector is reported so a human can adjudicate.
+- Media queries are evaluated at 375px and 1280px, on media type and width only. `print` never holds. A rule under any other feature, such as `hover` or `prefers-color-scheme`, or under `@container`, holds at neither width, so it neither hides nor shows. `em` and `rem` resolve at 16px.
+- Desktop width is the reference for duplicates, because browsing agents typically render there. A block hidden only at phone width is what a desktop reader sees, so it never counts.
 - `display` is resolved per selector. Within a block the last declaration wins. A later rule for the identical selector in the same at-rule context overrides an earlier one, and `!important` outranks a plain declaration.
-- Different selectors are never ranked. `.panel{display:none}` stays counted even when `.panel.open{display:block}` exists. A media-query override does not cancel a base rule.
+- A rule that needs state the scan cannot see does not match. `.panel{display:none}` stays counted when only `.panel.open{display:block}` would show it, and `:hover` rules are ignored, so a hover menu counts as hidden.
+- `visibility`, `content-visibility` and the clip idiom are read as written, per width, with no cascade between them.
 - Inline `<style>` blocks and linked same-origin sheets keep document order. At most five sheets are read.
 - Cross-origin stylesheets are never fetched. Their count is appended to the `found` string.
 - Elements with an inline hidden marker (`hidden`, `aria-hidden="true"`, a resolved inline `display:none` or `visibility:hidden`) are excluded. Readability already drops them. Inline styles use the same resolver as `dom-visibility.ts`.
@@ -65,5 +70,4 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 ## Deferred
 
 - Exact resolution through `getComputedStyle` in a headless browser. It would replace the scanner.
-- Specificity between different selectors, such as `.box p` against `.box p:first-of-type`.
 - `operability-safety/invisible-instruction-scan` still matches `display:none` anywhere in a block.

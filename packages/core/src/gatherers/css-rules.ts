@@ -11,6 +11,8 @@ export interface CssRule {
   declarations: string;
   /** The enclosing at-rule prelude (`media print`, `supports (...)`), if any. */
   atRule?: string;
+  /** Every enclosing at-rule prelude, outermost first. */
+  atRules?: string[];
   /** Where the rule came from, for evidence: `inline` or the stylesheet URL. */
   origin: string;
 }
@@ -93,7 +95,9 @@ export function parseCssRules(source: string, origin = "inline"): CssRule[] {
         rules.push({
           selector: prelude.replace(/\s+/g, " "),
           declarations,
-          ...(atStack.length ? { atRule: atStack[atStack.length - 1]! } : {}),
+          ...(atStack.length
+            ? { atRule: atStack[atStack.length - 1]!, atRules: [...atStack] }
+            : {}),
           origin,
         });
       }
