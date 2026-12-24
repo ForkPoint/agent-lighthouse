@@ -6,7 +6,7 @@ slug: mcp-tool-contract-validity
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - S1
@@ -49,6 +49,9 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - `tools/list` pages go through the shared per-scan cache, keyed by endpoint and cursor. `mcp-tools-list-determinism` bypasses it on purpose.
 - A server that lists no tools is `notApplicable`.
 - 2026-10-18: a `tools/list` answered with HTTP 401 or 403 is not applicable, and the message names the sign-in requirement. The verdict was already not applicable; only the message changed.
+- The printable-ASCII rule counts a space as outside the range, so a name with a space draws two warnings: the character set and the sentinel encoding.
+- An `x-mcp-header` property must declare `type` as a single string. A type list such as `["string", "null"]` is reported as a type violation.
+- `found` reports one page more than was fetched when the four-page budget cuts the listing ("across 5 page(s)" for four pages).
 
 ## Deferred
 

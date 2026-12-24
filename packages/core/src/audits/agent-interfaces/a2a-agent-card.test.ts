@@ -338,4 +338,201 @@ describe("A2aAgentCardAudit", () => {
     expect(AuditResultSchema.safeParse(result).success).toBe(true);
     expect(result.details?.["signed"]).toBe(true);
   });
+
+  // ── Evidence and test pass 2026-12-24 ──
+
+  it("treats an empty 200 body at either path as absent", () => {
+    const ctx = mockCheckContext([], {
+      "/.well-known/agent-card.json": mockFetchResult(
+        "",
+        200,
+        "application/json",
+      ),
+      "/.well-known/agent.json": mockFetchResult(
+        "  \n",
+        200,
+        "application/json",
+      ),
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it.each([500, 403, 301])(
+    "is not applicable when agent-card.json answers HTTP %i",
+    (status) => {
+      const result = audit.audit(
+        at("/.well-known/agent-card.json", JSON.stringify(card()), status),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    },
+  );
+
+  it("names the JSON-is-not-an-object reason in found", () => {
+    const result = audit.audit(withCard('"just a string"'));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("HTTP 200, but the JSON is not an object");
+  });
+
+  it("names the does-not-parse reason in found", () => {
+    const result = audit.audit(withCard("{ name: oops"));
+    expect(result.found).toBe("HTTP 200, but the body does not parse as JSON");
+  });
+
+  it("does not throw on a byte-order mark or a NUL byte in the body", () => {
+    expect(() =>
+      audit.audit(withCard("\uFEFF" + JSON.stringify(card()))),
+    ).not.toThrow();
+    expect(() => audit.audit(withCard("{\u0000}"))).not.toThrow();
+  });
+
+  it("reads an invalid legacy-path body as absent, not broken", () => {
+    const result = audit.audit(at("/.well-known/agent.json", "{ broken"));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("falls back to the legacy card when agent-card.json holds an unrelated JSON file", () => {
+    const ctx = mockCheckContext([], {
+      "/.well-known/agent-card.json": mockFetchResult(
+        JSON.stringify({ gpc: true }),
+        200,
+        "application/json",
+      ),
+      "/.well-known/agent.json": mockFetchResult(
+        JSON.stringify(card()),
+        200,
+        "application/json",
+      ),
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.details?.["path"]).toBe("/.well-known/agent.json");
+  });
+
+  it.each(["description", "version"])("fails %s sent as a number", (key) => {
+    const result = audit.audit(withCard(card({ [key]: 7 })));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(`\`${key}\` is not a string`);
+  });
+
+  it.each(["defaultInputModes", "defaultOutputModes"])(
+    "fails %s that is not an array",
+    (key) => {
+      const result = audit.audit(withCard(card({ [key]: "text/plain" })));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toBe(`\`${key}\` is not an array`);
+    },
+  );
+
+  it("fails a supportedInterfaces entry that is not an object", () => {
+    const result = audit.audit(
+      withCard(card({ supportedInterfaces: ["https://example.com/a2a"] })),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(
+      "`supportedInterfaces` has an entry that is not an object",
+    );
+  });
+
+  it("lists every type error at once and keeps details schema-valid", () => {
+    const result = audit.audit(
+      withCard(card({ name: 1, capabilities: null, skills: "x" })),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("`name` is not a string");
+    expect(result.found).toContain("`capabilities` is not an object");
+    expect(result.found).toContain("`skills` is not an array");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("reads a null interface field as missing, which warns rather than fails", () => {
+    const result = audit.audit(
+      withCard(
+        card({
+          supportedInterfaces: [
+            {
+              url: "https://example.com/a2a",
+              protocolBinding: null,
+              protocolVersion: "1.0",
+            },
+          ],
+        }),
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain(
+      "supportedInterfaces[0] lacks protocolBinding",
+    );
+  });
+
+  it("reads a whitespace-only name as missing", () => {
+    const result = audit.audit(withCard(card({ name: "   " })));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("missing Required fields: name");
+  });
+
+  it("warns on an interface URL that does not parse", () => {
+    const result = audit.audit(
+      withCard(
+        card({
+          supportedInterfaces: [
+            {
+              url: "not a url",
+              protocolBinding: "JSONRPC",
+              protocolVersion: "1.0",
+            },
+          ],
+        }),
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("not absolute https or wss: not a url");
+  });
+
+  it("warns on a 0.3-shape card whose top-level url is plain http", () => {
+    const body = card({ url: "http://example.com/a2a" });
+    delete body["supportedInterfaces"];
+    const result = audit.audit(withCard(body));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("http://example.com/a2a");
+    expect(result.details?.["legacyShape"]).toBe(true);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("joins the legacy-path, missing-field and insecure-URL problems in one warning", () => {
+    const body = card({
+      supportedInterfaces: [
+        {
+          url: "http://example.com/a2a",
+          protocolBinding: "JSONRPC",
+          protocolVersion: "1.0",
+        },
+      ],
+    });
+    delete body["skills"];
+    const result = audit.audit(
+      at("/.well-known/agent.json", JSON.stringify(body)),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("pre-1.0 path");
+    expect(result.found).toContain("missing Required fields: skills");
+    expect(result.found).toContain("http://example.com/a2a");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("reports an empty signatures list as unsigned", () => {
+    const result = audit.audit(withCard(card({ signatures: [] })));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["signed"]).toBe(false);
+  });
+
+  it("passes a card with ten thousand skills and non-ASCII text", () => {
+    const skills = Array.from({ length: 10_000 }, (_, i) => ({
+      id: `s${i}`,
+      name: "Réserver une table 予約",
+      description: "x",
+    }));
+    const result = audit.audit(withCard(card({ name: "Агент 予約", skills })));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
 });

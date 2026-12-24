@@ -6,7 +6,7 @@ slug: mcp-registry-listing-ownership
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - mcp-registry-authentication
@@ -62,6 +62,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - The proof is fetched at `https://<apex>/.well-known/mcp-registry-auth`, not read from the scan's root files. The namespace binds to the apex, not the scanned host.
 - 2026-10-17: a first-party listing no longer fails when the proof file is absent or malformed. The authentication guide checks the proof at login by DNS TXT or HTTP file and requires neither to persist, so a TXT-only domain was failed wrongly. An absent file is reported in `details.ownershipProof` only. A malformed one is a warning.
 - 2026-10-18: when no registry search gets an answer (network error or a non-200 status), the audit is not applicable. Only an answered search can show that no listing exists; it used to fail as "no registry listing".
+- The audit queries `https://registry.modelcontextprotocol.io/v0.1/servers?search=<term>`. The cited API record is the `v0/servers` listing.
+- A search that answers HTTP 200 counts as answered even when its body is not JSON or carries no `servers` array. Such a body yields no listings, so the audit fails as "no registry listing".
 
 ## Deferred
 

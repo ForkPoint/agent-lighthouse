@@ -368,4 +368,65 @@ describe("McpVersionDowngradeAudit", () => {
     expect(result.found).toContain("probe C HTTP no answer");
     expect(result.message).not.toContain("Also:");
   });
+
+  it("fails at critical on a 500 HTML answer to the impossible revision", async () => {
+    const result = await run({
+      a: mockFetchResult(
+        "<html>Internal Server Error</html>",
+        500,
+        "text/html",
+      ),
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("HTTP 500 and no JSON-RPC error");
+    expect(result.found).toContain("supported not advertised in the rejection");
+  });
+
+  it("still judges probe A when probes B and C get no answer", async () => {
+    const ctx: CheckContext = mockCheckContext([], servers());
+    ctx.fetch = async (o: FetchOptions) => {
+      const probe = probeOf(o);
+      if (probe.header === "1900-01-01") return REJECTION;
+      if (probe.header === CURRENT && probe.body === "2025-11-25")
+        throw new Error("socket hang up");
+      if (!probe.header) throw new Error("socket hang up");
+      return DISCOVER_OK;
+    };
+    const result = (await audit.audit(ctx)) as Result;
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("probe B HTTP no answer");
+    expect(result.found).toContain("probe C HTTP no answer");
+  });
+
+  it("warns when a headerless request answers 200 with a body that is not JSON-RPC", async () => {
+    const result = await run({
+      c: mockFetchResult("ok", 200, "text/plain"),
+    });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("no `MCP-Protocol-Version` header");
+  });
+
+  it("names only the malformed entries of a partly valid supported list", async () => {
+    const result = await run({
+      a: rpcError(-32022, {
+        supported: [CURRENT, "latest", 5],
+        requested: "1900-01-01",
+      }),
+      discover: json({
+        jsonrpc: "2.0",
+        id: "al-1",
+        result: { supportedVersions: [CURRENT, "latest"] },
+      }),
+    });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain('lists "latest"');
+    expect(result.message).not.toContain('"2026-07-28", ');
+  });
+
+  it("does not throw on a huge rejection body", async () => {
+    const result = await run({
+      a: mockFetchResult("x".repeat(2_000_000), 400, "application/json"),
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
 });

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/openapi-schemas.ts
 slug: openapi-schemas
 evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - anthropic-define-tools
   - openai-function-calling
@@ -69,6 +69,8 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
   - nothing broken and nothing declared is `empty`, and the audit declines.
 - `x-` keys are skipped. Inside a path item only the eight method keys are judged.
 - A media type's `schema` counts when present, including a `{"$ref": ...}` schema. The reference is not resolved.
+- Pass needs every operation to carry a response schema and every write to carry a request schema. Warn needs at least half of each. Anything less fails.
+- The response walk stops at the first response object that has a `content` object, whether or not that content holds a schema. An operation whose first such response (in key order, numeric codes first) is schema-less counts as having no response schema, even if a later response has one.
 
 ## Deferred
 

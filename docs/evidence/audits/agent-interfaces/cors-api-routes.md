@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/cors-api-routes.ts
 slug: cors-api-routes
 evidence_grade: C
 disposition: "kept — rebuilt spec-driven, na without an API surface 2026-08-22 (Plan 4, Task 16)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 recommended_tier: informative
 consumers:
   - MCP Apps (browser-sandboxed, author-declared APIs)
@@ -59,3 +59,4 @@ MCP Apps run in a sandboxed iframe, and the MCP Apps documentation states that a
 - At most two endpoints are probed, with OPTIONS first and GET as the fallback. Both carry `Origin: https://example.invalid`, and the OPTIONS probe also carries `Access-Control-Request-Method: GET`. A browser always sends Origin, and many gateways emit ACAO only when it is present; before 2026-10-18 the probes sent neither header and read such APIs as missing CORS.
 - Every target passes `isSafeUrl()`. A refused target warns with the reason.
 - The grade stays C, tier `informative`. Re-examine it if a vendor documents a browser-sandboxed agent that needs publisher-side ACAO.
+- An `Access-Control-Allow-Origin` is read on any answer, whatever its status. The value is trimmed, and a blank value counts as no header.

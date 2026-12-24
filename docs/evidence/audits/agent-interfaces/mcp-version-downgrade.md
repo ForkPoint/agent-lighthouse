@@ -6,7 +6,7 @@ slug: mcp-version-downgrade
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - S1
@@ -48,4 +48,7 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - `server/discover` comes from the shared per-scan cache.
 - An unreachable endpoint is `notApplicable`. `mcp-modern-era-reachability` scores reachability.
 - The audit does not retry with a revision from `data.supported`. Being told how to recover is the MUST it checks.
+- Probe A on HTTP 200 fails as "accepted" whatever the body says. A `-32022` error with a full `supported` list, sent on HTTP 200, is reported as validating no protocol version at all. A `-32022` on any other non-400 status only warns. Open: see the 2026-12-24 review.
+- The 2025-03-26 default for a headerless request comes from the 2025-06-18 transport page. Neither cited 2026-07-28 page states it.
+- Probe C reads `result.protocolVersion` to see which revision answered. A `DiscoverResult` carries `supportedVersions`, not `protocolVersion`, so a headerless 200 answered with a `DiscoverResult` is always the "modern result" warning.
 - 2026-10-18: an unauthenticated probe answered with HTTP 401 or 403 is not applicable. The server requires sign-in, so its version negotiation cannot be judged without credentials. It used to fail at critical. Reachability and the 401 challenge are judged by `mcp-modern-era-reachability` and `mcp-oauth-discovery-chain`.

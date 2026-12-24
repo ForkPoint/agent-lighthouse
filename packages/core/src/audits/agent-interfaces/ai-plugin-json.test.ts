@@ -1,11 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { AiPluginJsonAudit } from "./ai-plugin-json";
 import { weightForGrade } from "#core/scorer";
-import { AuditMetaSchema } from "#core/schemas";
+import { AuditMetaSchema, AuditResultSchema } from "#core/schemas";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import {
   AuditTier,
+  CheckPriority,
   CheckStatus,
   EvidenceGrade,
   NoticeKind,
@@ -90,5 +91,52 @@ describe("AiPluginJsonAudit", () => {
     for (const body of [MANIFEST, "{}", "[]", "<html>", ""]) {
       expect(runWith(body).status).not.toBe(CheckStatus.Fail);
     }
+  });
+
+  // ── evidence and test pass 2026-12-24 ──
+
+  it.each([500, 403, 301])(
+    "is not applicable on HTTP %i even with a manifest body, naming the status",
+    (status) => {
+      const result = runWith(MANIFEST, status);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toBe(
+        `${PATH} answered HTTP ${status} without a plugin manifest`,
+      );
+    },
+  );
+
+  it("says nothing was published when the path is absent", () => {
+    const result = new AiPluginJsonAudit().audit(mockCheckContext([], {}));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("No ai-plugin.json published");
+  });
+
+  it("lists every manifest key it found, in a schema-valid result", () => {
+    const result = runWith(MANIFEST);
+    expect(result.found).toBe(
+      "Plugin manifest with schema_version, name_for_model, description_for_model, name_for_human",
+    );
+    expect(result.priority).toBe(CheckPriority.Low);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("is not applicable on a JSON array that holds a manifest", () => {
+    expect(runWith(`[${MANIFEST}]`).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("judges the body, not the media type: a manifest served as text/plain still warns", () => {
+    expect(runWith(MANIFEST, 200, "text/plain").status).toBe(CheckStatus.Warn);
+  });
+
+  it("does not throw on a byte-order mark, NUL bytes or a very large manifest", () => {
+    const big = JSON.stringify({
+      name_for_model: "site",
+      description_for_model: "x".repeat(2_000_000),
+    });
+    for (const body of ["\uFEFF" + MANIFEST, "\u0000\u0000", big]) {
+      expect(() => runWith(body)).not.toThrow();
+    }
+    expect(runWith(big).status).toBe(CheckStatus.Warn);
   });
 });

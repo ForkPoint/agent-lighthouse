@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/openapi-description-quali
 slug: openapi-description-quality
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - fastmcp-openapi
   - openai-gpt-actions-intro
@@ -46,3 +46,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - No OpenAPI document is `notApplicable`, through the shared `NO_OPENAPI_SPEC` constant. That enrols the audit in `absent-artifact-contract.test.ts`.
 - The `paths` walk comes from `gatherers/openapi.ts`.
 - A malformed `paths` is not failed here, unlike `openapi-endpoints`, `openapi-schemas` and `openapi-operation-ids`. No readable operation means nothing to check, so the result is `notApplicable`. No source documents a description consumer worse off for a broken `paths` than for an absent one.
+- A description counts when its trimmed length is more than 15 characters, so 16 is the first passing length. At least 90% described passes, at least 50% warns, below 50% fails.
+- Only the `description` key is read. An operation carrying only `summary` counts as undescribed.
+- Only operation-level `parameters` are counted. Path-level parameters are not read, and a `$ref` parameter is counted as an undescribed item named `(unnamed)`, since the reference is not resolved.
+- `details.missingDescriptions` lists at most 10 items. The message counts the rest.

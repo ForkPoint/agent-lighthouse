@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/openapi-endpoints.ts
 slug: openapi-endpoints
 evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - ms-copilot-openapi-guidance
   - openai-gpt-actions-openapi

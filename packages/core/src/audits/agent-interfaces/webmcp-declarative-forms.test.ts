@@ -179,4 +179,122 @@ describe("WebmcpDeclarativeFormsAudit", () => {
       expect(code).toContain(attr);
     }
   });
+  // ── messages, counts and hostile markup ──
+
+  it("names the nameless forms in a fail", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(`
+          <form tooldescription="One"><input name="a" /></form>
+          <form><input name="b" toolparamdescription="B" /></form>
+          <form toolautosubmit><input name="c" /></form>
+        `),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("0/3 forms registered as tools");
+    // toolautosubmit alone is annotated markup, but not "nameless" markup.
+    expect(result.message).toContain(
+      "2 form(s) carry WebMCP markup without a toolname",
+    );
+  });
+
+  it("names the nameless forms in a partial-coverage warn", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(`
+          <form toolname="search" tooldescription="Search the site"><input name="q" /></form>
+          <form tooldescription="No name"><input name="x" /></form>
+        `),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("(tools: search)");
+    expect(result.message).toContain("1 form(s) carry WebMCP markup");
+  });
+
+  it("treats a whitespace-only toolname as absent", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page('<form toolname="   " tooldescription="x"></form>'),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("uses the plural when several named tools lack a description", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          '<form toolname="a"></form><form toolname="b" tooldescription="  "></form>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("a, b have no tooldescription");
+  });
+
+  it("uses the singular for one undescribed tool", () => {
+    const result = audit.audit(
+      mockCheckContext([page('<form toolname="a"></form>')]),
+    );
+    expect(result.message).toContain("a has no tooldescription");
+  });
+
+  it("counts param descriptions per named form", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(`
+          <form toolname="a" tooldescription="A tool"><input toolparamdescription="p" /></form>
+          <form toolname="b" tooldescription="B tool"><input name="q" /></form>
+        `),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "2/2 forms registered as tools; 1/2 with toolparamdescription",
+    );
+  });
+
+  it("reports the first page with a named form", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page('<form tooldescription="x"></form>'),
+        page(
+          '<form toolname="a" tooldescription="A tool"></form>',
+          "https://example.com/shop",
+          1,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.pageUrl).toBe("https://example.com/shop");
+  });
+
+  it("reads upper-case attribute names, as HTML does", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page('<form TOOLNAME="a" ToolDescription="A tool"></form>'),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on unclosed or nested form markup", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          '<form toolname="a" tooldescription="A tool"><form><input name="q"',
+        ),
+        page("", "https://example.com/empty", 1),
+      ]),
+    );
+    expect([CheckStatus.Pass, CheckStatus.Warn]).toContain(result.status);
+  });
+
+  it("is not applicable on a scan with no pages", () => {
+    expect(audit.audit(mockCheckContext([])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
 });

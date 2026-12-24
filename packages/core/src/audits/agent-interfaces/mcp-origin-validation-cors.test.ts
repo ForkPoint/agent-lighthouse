@@ -291,4 +291,98 @@ describe("McpOriginValidationCorsAudit", () => {
     expect(meta.defaultPriority).toBe(CheckPriority.High);
     expect(meta.id.length).toBeLessThanOrEqual(64);
   });
+  it("passes a credential-accepting endpoint that reflects Origin without credentials and refuses the throwaway Origin", async () => {
+    const r = AuditResultSchema.parse(
+      await run({
+        challenges: true,
+        baselineStatus: 401,
+        originStatus: 403,
+        allowOrigin: "reflect",
+      }).result,
+    );
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["originDifferentiates"]).toBe(true);
+    expect(r.details?.["credentialAccepting"]).toBe(true);
+  });
+
+  it("treats a wildcard Access-Control-Allow-Headers as admitting Authorization", async () => {
+    const r = AuditResultSchema.parse(
+      await run({ allowOrigin: "*", allowHeaders: "*" }).result,
+    );
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("admits an Authorization header");
+  });
+
+  it("reads Access-Control-Allow-Credentials case-insensitively", async () => {
+    const ctx = mockCheckContext([], {
+      "/.well-known/mcp/servers.json": mockFetchResult(
+        JSON.stringify({ servers: [{ url: ENDPOINT }] }),
+        200,
+        "application/json",
+      ),
+    });
+    ctx.fetch = async (o: FetchOptions): Promise<FetchResult> => {
+      const res = mockFetchResult('{"jsonrpc":"2.0"}', 200);
+      const origin = o.headers?.["Origin"];
+      if (origin) {
+        res.headers["access-control-allow-origin"] = origin;
+        res.headers["access-control-allow-credentials"] = " TRUE ";
+      }
+      return res;
+    };
+    const r = AuditResultSchema.parse(await audit.audit(ctx));
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.details?.["allowCredentials"]).toBe(true);
+  });
+
+  it("does not score a wildcard with credentials on an endpoint with no auth surface", async () => {
+    const r = AuditResultSchema.parse(
+      await run({ allowOrigin: "*", allowCredentials: true }).result,
+    );
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(strings(r, "notes").join(" ")).toContain("Reported, not scored");
+  });
+
+  // The preflight's headers win whenever it answers, even when it carries no
+  // CORS headers and the Origin-bearing POST does.
+  it("reads CORS off the preflight, not the POST, when the preflight answers", async () => {
+    const ctx = mockCheckContext([], {
+      "/.well-known/mcp/servers.json": mockFetchResult(
+        JSON.stringify({ servers: [{ url: ENDPOINT }] }),
+        200,
+        "application/json",
+      ),
+    });
+    ctx.fetch = async (o: FetchOptions): Promise<FetchResult> => {
+      if (o.method === HttpMethod.Options) return mockFetchResult("", 405);
+      const res = mockFetchResult('{"jsonrpc":"2.0"}', 200);
+      const origin = o.headers?.["Origin"];
+      if (origin) {
+        res.headers["access-control-allow-origin"] = origin;
+        res.headers["access-control-allow-credentials"] = "true";
+      }
+      return res;
+    };
+    const r = AuditResultSchema.parse(await audit.audit(ctx));
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["preflightStatus"]).toBe(405);
+    expect(r.details?.["allowOrigin"]).toBe("");
+  });
+
+  it("caps allowHeaders in details at 200 characters", async () => {
+    const r = AuditResultSchema.parse(
+      await run({ allowHeaders: `x-${"a".repeat(500)}` }).result,
+    );
+    expect((r.details?.["allowHeaders"] as string).length).toBe(200);
+  });
+  // Allow-Credentials lets a browser attach cookies, so the pairing fails even
+  // with no challenge and no Authorization header.
+  it("fails reflected Origin plus credentials on an endpoint with no challenge", async () => {
+    const r = AuditResultSchema.parse(
+      await run({ allowOrigin: "reflect", allowCredentials: true }).result,
+    );
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.details?.["credentialAccepting"]).toBe(false);
+    expect(r.displayValue).toBe("Reflected origin + credentials");
+  });
 });

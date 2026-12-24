@@ -418,4 +418,131 @@ describe("OpenApiSchemasAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.found).toBe("0 operations");
   });
+  function withPaths(paths: unknown) {
+    return mockCheckContext([], {
+      "/openapi.json": mockFetchResult(JSON.stringify({ paths }), 200),
+    });
+  }
+  const good = { responses: responseWithSchema };
+  const bare = { responses: { "204": { description: "none" } } };
+
+  it("warns at exactly half the response schemas", () => {
+    const result = audit.audit(
+      withPaths({ "/a": { get: good }, "/b": { get: bare } }),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("1/2 response, 0/0 request");
+  });
+
+  it("fails just under half the response schemas", () => {
+    const result = audit.audit(
+      withPaths({
+        "/a": { get: good },
+        "/b": { get: bare },
+        "/c": { get: bare },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("Low schema coverage: 1/3");
+  });
+
+  it("warns at exactly half the request schemas when every response has one", () => {
+    const result = audit.audit(
+      withPaths({
+        "/a": { post: { ...good, requestBody: requestWithSchema } },
+        "/b": { put: good },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("2/2 response, 1/2 request");
+  });
+
+  it("fails under half the request schemas even with full response coverage", () => {
+    const result = audit.audit(
+      withPaths({
+        "/a": { post: { ...good, requestBody: requestWithSchema } },
+        "/b": { put: good },
+        "/c": { patch: good },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("3/3 response, 1/3 request");
+  });
+
+  it("does not count a requestBody on GET or DELETE as a write", () => {
+    const result = audit.audit(
+      withPaths({ "/a": { get: good, delete: good } }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("2/2 response schemas, 0/0 request schemas");
+    expect(result.message).not.toContain("write operation");
+  });
+
+  it("counts a $ref schema as present without resolving it", () => {
+    const ref = {
+      responses: {
+        "200": {
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/Missing" },
+            },
+          },
+        },
+      },
+    };
+    expect(audit.audit(withPaths({ "/a": { get: ref } })).status).toBe(
+      CheckStatus.Pass,
+    );
+  });
+
+  it("counts a whole-response $ref as schema-less (recorded deferral)", () => {
+    const ref = { responses: { "200": { $ref: "#/components/responses/Ok" } } };
+    const result = audit.audit(withPaths({ "/a": { get: ref } }));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("0/1 response, 0/0 request");
+  });
+
+  it("appends the unreadable count to a warn and a fail", () => {
+    const warn = audit.audit(
+      withPaths({ "/a": { get: good }, "/b": { get: bare }, "/z": null }),
+    );
+    expect(warn.status).toBe(CheckStatus.Warn);
+    expect(warn.found).toBe("1/2 response, 0/0 request; 1 unreadable");
+    const fail = audit.audit(withPaths({ "/b": { get: bare }, "/z": 3 }));
+    expect(fail.status).toBe(CheckStatus.Fail);
+    expect(fail.found).toBe("0/1 response, 0/0 request; 1 unreadable");
+  });
+
+  it("ignores non-object requestBody, content and media types without throwing", () => {
+    const result = audit.audit(
+      withPaths({
+        "/a": {
+          post: {
+            requestBody: "json",
+            responses: { "200": { content: ["application/json"] } },
+          },
+          put: {
+            requestBody: { content: { "application/json": null } },
+            responses: [],
+          },
+        },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("0/2 response, 0/2 request");
+  });
+
+  it("declines a non-200, HTML or non-object document", () => {
+    const valid = JSON.stringify({ paths: { "/a": { get: good } } });
+    for (const file of [
+      mockFetchResult(valid, 500),
+      mockFetchResult("<html><body>x</body></html>", 200),
+      mockFetchResult('"string"', 200),
+    ]) {
+      const result = audit.audit(
+        mockCheckContext([], { "/openapi.json": file }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    }
+  });
 });

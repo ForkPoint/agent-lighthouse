@@ -6,7 +6,7 @@ slug: mcp-oauth-discovery-chain
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - S6
@@ -55,6 +55,10 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - An unreachable endpoint is `notApplicable`. `mcp-modern-era-reachability` scores reachability.
 - An open endpoint with no PRM is `notApplicable`. A server that challenges and then publishes no PRM fails.
 - MUST-level breaks fail. RECOMMENDED and SHOULD-level items warn.
+- The canonical server URI is the declared endpoint URL with scheme and host lowercased and one trailing slash removed. The PRM `resource` is compared to that string exactly, so a `resource` with a trailing slash fails.
+- A `server/discover` answer other than 401 or 200, such as 403, is treated like an open endpoint: with no PRM the audit is `notApplicable`.
+- A private or link-local authorization server is also reported as publishing no metadata, because the gate refuses its well-known fetch.
+- The `S256` and RFC 9207 `authorization_response_iss_parameter_supported` warnings are client-hardening checks. Neither cited MCP page nor RFC 9728 states them as requirements.
 
 ## Deferred
 

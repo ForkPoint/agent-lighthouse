@@ -469,4 +469,124 @@ describe("CorsApiRoutesAudit", () => {
       expect(meta.defaultPriority).toBe(CheckPriority.Low);
     });
   });
+  describe("boundaries and hostile input", () => {
+    const threePaths = spec({
+      openapi: "3.1.0",
+      servers: [{ url: "https://example.com/api" }],
+      paths: { "/a": { get: {} }, "/b": { get: {} }, "/c": { get: {} } },
+    });
+
+    it("probes at most two endpoints", async () => {
+      const { fetch, seen } = corsFetch(undefined);
+      const ctx = mockCheckContext([], { "/openapi.json": threePaths });
+      ctx.fetch = fetch;
+      const result = await audit.audit(ctx);
+      expect(result.found).toBe(
+        "2 of 2 endpoint(s) answered, none with Access-Control-Allow-Origin",
+      );
+      const urls = new Set(seen.map((line) => line.split(" ")[1]));
+      expect([...urls]).toEqual([
+        "https://example.com/api/a",
+        "https://example.com/api/b",
+      ]);
+    });
+
+    it("passes on a wildcard from the second endpoint beside a named origin on the first", async () => {
+      const ctx = mockCheckContext([], { "/openapi.json": threePaths });
+      ctx.fetch = async ({ url }) => {
+        const r = mockFetchResult("", 204);
+        r.headers["access-control-allow-origin"] = url.endsWith("/b")
+          ? "*"
+          : "https://partner.example.test";
+        return r;
+      };
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toBe(
+        "https://example.com/api/b -> access-control-allow-origin: *",
+      );
+    });
+
+    it("trims a padded wildcard and treats a blank header as absent", async () => {
+      const padded = corsFetch("  *  ");
+      const ctx = mockCheckContext([], { "/openapi.json": simpleSpec });
+      ctx.fetch = padded.fetch;
+      expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
+
+      const blank = corsFetch("   ");
+      const ctx2 = mockCheckContext([], { "/openapi.json": simpleSpec });
+      ctx2.fetch = blank.fetch;
+      const result = await audit.audit(ctx2);
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toContain("none with Access-Control-Allow-Origin");
+    });
+
+    it("reads the header on a non-2xx answer", async () => {
+      const { fetch } = corsFetch("*", 401);
+      const ctx = mockCheckContext([], { "/openapi.json": simpleSpec });
+      ctx.fetch = fetch;
+      expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
+    });
+
+    it("reports unreachable when one target is refused and the other throws", async () => {
+      const ctx = mockCheckContext([], {
+        "/openapi.json": spec({
+          openapi: "3.1.0",
+          servers: [
+            { url: "http://10.0.0.5/api" },
+            { url: "https://example.com/api" },
+          ],
+          paths: {},
+        }),
+      });
+      ctx.fetch = async () => {
+        throw new Error("ECONNRESET");
+      };
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain("could not be reached");
+      expect(result.found).toBe("http://10.0.0.5/api -> unreachable");
+    });
+
+    it("accepts a Swagger 2.0 version key", async () => {
+      const { fetch } = corsFetch("*");
+      const ctx = mockCheckContext([], {
+        "/openapi.json": spec({ swagger: "2.0", paths: { "/x": { get: {} } } }),
+      });
+      ctx.fetch = fetch;
+      expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
+    });
+
+    it("is na on a non-200, a blank body or a non-string version", async () => {
+      for (const file of [
+        mockFetchResult(
+          JSON.stringify({ openapi: "3.1.0", paths: {} }),
+          404,
+          "application/json",
+        ),
+        mockFetchResult("   ", 200, "application/json"),
+        spec({ openapi: 3, paths: {} }),
+        spec({ openapi: "3.1.0", paths: [] }),
+      ]) {
+        const result = await audit.audit(
+          mockCheckContext([], { "/openapi.json": file }),
+        );
+        expect(result.status).toBe(CheckStatus.NotApplicable);
+      }
+    });
+
+    it("ignores a non-array servers value and falls back to the site root", async () => {
+      const { fetch, seen } = corsFetch("*");
+      const ctx = mockCheckContext([], {
+        "/openapi.json": spec({
+          openapi: "3.1.0",
+          servers: { url: "https://elsewhere.example.test" },
+          paths: { "/x": { get: {} } },
+        }),
+      });
+      ctx.fetch = fetch;
+      expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
+      expect(seen[0]).toBe("OPTIONS https://example.com/x");
+    });
+  });
 });

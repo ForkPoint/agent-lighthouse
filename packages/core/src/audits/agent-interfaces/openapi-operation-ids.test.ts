@@ -303,4 +303,92 @@ describe("OpenApiOperationIdsAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.found).toBe("0 operations");
   });
+  function withPaths(paths: unknown) {
+    return mockCheckContext([], {
+      "/openapi.json": mockFetchResult(JSON.stringify({ paths }), 200),
+    });
+  }
+
+  it("counts an empty-string or non-string operationId as missing", () => {
+    const result = audit.audit(
+      withPaths({
+        "/a": { get: { operationId: "" } },
+        "/b": { get: { operationId: 42 } },
+        "/c": { get: { operationId: "okId" } },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("2 missing");
+  });
+
+  it("reports missing and duplicate counts together in a warn", () => {
+    const result = audit.audit(
+      withPaths({
+        "/a": { get: { operationId: "same" }, post: { operationId: "same" } },
+        "/b": { get: {} },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("1 missing, 1 duplicate(s)");
+    expect(result.message).toContain("out of 3 operation(s)");
+  });
+
+  it("names missing and duplicate counts beside an illegal id in a fail", () => {
+    const result = audit.audit(
+      withPaths({
+        "/a": {
+          get: { operationId: "bad id" },
+          post: { operationId: "bad id" },
+        },
+        "/b": { get: {} },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(
+      "Illegal operationId(s): bad id; 1 missing; 1 duplicate(s)",
+    );
+  });
+
+  it("fails a non-ASCII operationId", () => {
+    const result = audit.audit(
+      withPaths({ "/a": { get: { operationId: "suche_größe" } } }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("suche_größe");
+  });
+
+  it("appends the unreadable count to the fail found line", () => {
+    const result = audit.audit(
+      withPaths({ "/a": { get: { operationId: "a b" } }, "/z": null }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Illegal operationId(s): a b; 1 unreadable");
+    expect(result.message).toContain("Skipped 1 unreadable entry");
+  });
+
+  it("declines a non-200, HTML or non-object document", () => {
+    const valid = JSON.stringify({
+      paths: { "/a": { get: { operationId: "a" } } },
+    });
+    for (const file of [
+      mockFetchResult(valid, 404),
+      mockFetchResult("<!DOCTYPE html><html></html>", 200),
+      mockFetchResult("[1,2]", 200),
+      mockFetchResult("", 200),
+    ]) {
+      const result = audit.audit(
+        mockCheckContext([], { "/openapi.json": file }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    }
+  });
+
+  it("handles a large document without throwing", () => {
+    const paths: Record<string, unknown> = {};
+    for (let i = 0; i < 5000; i++)
+      paths[`/r${i}`] = { get: { operationId: `op${i}` } };
+    const result = audit.audit(withPaths(paths));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("5000 unique operationId(s)");
+  });
 });

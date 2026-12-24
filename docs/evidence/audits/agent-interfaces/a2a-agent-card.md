@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/a2a-agent-card.ts
 slug: a2a-agent-card
 evidence_grade: B
 disposition: "new 2026-10-18 — consumer-evidence review, IANA well-known gap"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 public_extra:
   - Limits
 recommended_tier: scored
@@ -98,3 +98,4 @@ The reference A2A client, given a domain, sends a GET to `/.well-known/agent-car
 - The reader lives in `_a2a-card.ts` beside the audit and exports `NO_AGENT_CARD`, which enrols the audit in `absent-artifact-contract.test.ts`.
 - 2026-10-18 review: grade A to B (see Scoring). The A2A-key test now applies at both paths: a real-site scan found a server that answers every `/.well-known/*` path with one unrelated JSON document, and the audit warned that it missed all eight Required fields. The 0.3-shape warning is gone because the reference SDK converts that shape. The legacy-path message no longer says clients have no fallback, since Copilot Studio still names `agent.json`. `AgentInterface` Required fields are now checked.
 - 2026-10-19 review: interface fields of the wrong type now fail. A probe with `url: 42`, `protocolBinding: {}` and `protocolVersion: []` passed before, because the missing-value check treats any non-empty value as present. The fields are proto strings, so the reference SDK's parse rejects them like any other wrongly typed field. An empty string still warns as a missing value.
+- 2026-12-24 review: a 0.3-shape card whose top-level `url` is `null` passes. The type check skips `null`, the Required-field check exempts `supportedInterfaces` for the 0.3 shape, and the insecure-URL check reads only string URLs. Such a card names no endpoint at all.

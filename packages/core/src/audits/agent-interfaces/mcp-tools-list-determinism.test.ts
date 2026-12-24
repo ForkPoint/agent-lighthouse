@@ -391,4 +391,72 @@ describe("McpToolsListDeterminismAudit", () => {
       "Also: call 2 returned the same tools in a different order",
     );
   });
+  it("passes the smallest positive ttlMs", async () => {
+    const result = await run(() => healthy({ ttlMs: 1 }));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("ttlMs 1");
+  });
+
+  it("reads a null ttlMs as absent", async () => {
+    const result = await run(() => healthy({ ttlMs: null }));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("no `ttlMs`");
+  });
+
+  it("passes cacheScope public on an endpoint with no challenge", async () => {
+    const result = await run(() => healthy({ cacheScope: "public" }));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("cacheScope public");
+  });
+
+  it("does not warn on cacheScope public when a 401 carries no WWW-Authenticate", async () => {
+    const result = await run(
+      () => healthy({ cacheScope: "public" }),
+      mockFetchResult("", 401, "text/plain"),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("follows at most four pages per call", async () => {
+    const ctx: CheckContext = mockCheckContext([], servers());
+    let posts = 0;
+    ctx.fetch = async (o: FetchOptions) => {
+      const body = JSON.parse(o.body ?? "{}") as { method?: string };
+      if (body.method !== "tools/list") return mockFetchResult("{}", 404);
+      posts += 1;
+      return mockFetchResult(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          result: { ...healthy(), tools: [TOOL_A], nextCursor: "again" },
+        }),
+        200,
+        "application/json",
+      );
+    };
+    const result = (await audit.audit(ctx)) as Result;
+    expect(posts).toBe(12);
+    expect(result.found).toContain("across 4 page(s)");
+  });
+
+  it("is notApplicable when every tools/list call answers a server error", async () => {
+    const ctx: CheckContext = mockCheckContext([], servers());
+    ctx.fetch = async () => mockFetchResult("oops", 500, "text/plain");
+    const result = (await audit.audit(ctx)) as Result;
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("0 of 3 call(s) answered");
+  });
+
+  it("is notApplicable when tools is not an array", async () => {
+    const result = await run(() => ({ ...healthy(), tools: "none" }));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not throw on an invalid JSON body", async () => {
+    const ctx: CheckContext = mockCheckContext([], servers());
+    ctx.fetch = async () =>
+      mockFetchResult('{"jsonrpc":"2.0","result":', 200, "application/json");
+    const result = (await audit.audit(ctx)) as Result;
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
 });

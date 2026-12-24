@@ -466,4 +466,157 @@ describe("WebmcpRegisteredToolsAudit", () => {
       expect(meta.defaultPriority).toBe(CheckPriority.Low);
     });
   });
+
+  // ── evidence and test pass 2026-12-24 ──
+
+  /** A registration padded with a leading comment to exactly `length` chars. */
+  const paddedRegistration = (name: string, length: number) => {
+    const call = `document.modelContext.registerTool({name:"${name}"});`;
+    const pad = length - call.length - 4;
+    return `/*${"x".repeat(pad)}*/${call}`;
+  };
+
+  it("reads a script of exactly 128 Ki chars and skips one a char longer", () => {
+    const at = paddedRegistration("at_limit", 128 * 1024);
+    const over = paddedRegistration("over_limit", 128 * 1024 + 1);
+    expect(at.length).toBe(128 * 1024);
+    const result = audit.audit(
+      mockCheckContext([page(script(at) + script(over))]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "1 tool named in inline WebMCP registrations: at_limit",
+    );
+  });
+
+  it("stops reading a page after 512 Ki chars of candidate scripts, and resets per page", () => {
+    const full = ["a", "b", "c", "d"]
+      .map((name) => script(paddedRegistration(name, 128 * 1024)))
+      .join("");
+    const result = audit.audit(
+      mockCheckContext([
+        page(full + script('document.modelContext.registerTool({name:"e"});')),
+        page(
+          script('document.modelContext.registerTool({name:"f"});'),
+          "https://example.com/next",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "5 tools named in inline WebMCP registrations: a, b, c, d, f",
+    );
+  });
+
+  it("does not spend the page budget on scripts that never mention modelContext", () => {
+    const filler = script(`/*${"x".repeat(128 * 1024 - 4)}*/`).repeat(5);
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          filler + script('document.modelContext.registerTool({name:"late"});'),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("late");
+  });
+
+  it.each([
+    ["application/json", CheckStatus.NotApplicable],
+    ["text/babel", CheckStatus.NotApplicable],
+    ["importmap", CheckStatus.NotApplicable],
+    ["TEXT/JAVASCRIPT", CheckStatus.Pass],
+    ["module", CheckStatus.Pass],
+  ])("treats a script of type %s as %s", (type, want) => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          `<script type="${type}">document.modelContext.registerTool({name:"typed"});</script>`,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(want);
+  });
+
+  it("reads a script identified only by language=javascript", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          '<script language="javascript">document.modelContext.registerTool({name:"lang"});</script>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("ignores a registration inside noscript", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          '<noscript><script>document.modelContext.registerTool({name:"inert"});</script></noscript>',
+        ),
+      ]),
+    );
+    expect(result.status).not.toBe(CheckStatus.Pass);
+  });
+
+  it("is not applicable, without throwing, on a script that does not parse", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(script('document.modelContext.registerTool({name:"broken"')),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("warns on a whitespace-only or non-string tool name", () => {
+    for (const name of ['"   "', "42", "null"]) {
+      const result = audit.audit(
+        mockCheckContext([
+          page(script(`document.modelContext.registerTool({name: ${name}});`)),
+        ]),
+      );
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toBe(
+        "WebMCP modelContext referenced, no tool name observable",
+      );
+    }
+  });
+
+  it("ignores modelContext on a receiver other than document or navigator", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(script('app.modelContext.registerTool({name:"other"});')),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not read provideContext on the current document surface", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(
+            'document.modelContext.provideContext({tools:[{name:"current"}]});',
+          ),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("reports several tools in plural and keeps first-seen order", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          script(
+            'navigator.modelContext.provideContext({tools:[{name:"b"},{name:"a"}]}); document.modelContext.registerTool({name:"b"});',
+          ),
+        ),
+      ]),
+    );
+    expect(result.found).toBe(
+      "2 tools named in inline WebMCP registrations: b, a",
+    );
+  });
 });

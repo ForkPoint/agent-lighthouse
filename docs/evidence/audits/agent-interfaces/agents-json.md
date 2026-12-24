@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/agents-json.ts
 slug: agents-json
 evidence_grade: D
 disposition: "obsolete tier (2026-10-18)"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 recommended_tier: obsolete
 consumers:
   - none-known (no client documents reading /.well-known/agents.json)
@@ -68,6 +68,7 @@ The check never asks a site to publish the file. It exists to tell an owner who 
 
 - 2026-10-18: moved from informative (grade C) to the obsolete tier (grade D). The 2026-10-17 review had already found that the evidence supported D.
 - The soft-404 warnings (HTML 200, unparseable body, wrong shape, `text/html` media type) are gone. Those are not obsolete documents; they are now `notApplicable`. The soft-404 signal stays scored in `agent-interfaces/openapi-exists`.
+- The media type is not read. A valid document served as `text/html` still warns; an HTML body does not.
 
 ## Record before the obsolete tier
 

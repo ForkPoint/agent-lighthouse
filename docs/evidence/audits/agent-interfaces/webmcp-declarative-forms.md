@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/webmcp-declarative-forms.
 slug: webmcp-declarative-forms
 evidence_grade: B
 disposition: "kept — rewritten to the W3C/Baseline declarative-webmcp attributes 2026-08-22 (Plan 4, Task 10)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 signals:
   - name: declarative WebMCP attributes read by the browser
     grade: B
@@ -31,6 +31,8 @@ WebMCP's Declarative API lets you expose HTML forms as agent-callable tools by a
 - A named form without `tooldescription` warns.
 - `toolparamdescription` coverage is reported in `found` and never gates the status.
 - The grade is B because the API is an origin trial. It becomes an A candidate if the trial ships or the W3C work is ratified.
+- The denominator is every `<form>` on every crawled page. A form repeated in a shared header or footer counts once per page, and a named form repeated across pages is listed once per page in the message.
+- Attribute names are matched case-insensitively, as HTML parses them.
 
 ## Evidence
 

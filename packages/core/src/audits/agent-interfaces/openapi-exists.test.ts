@@ -306,4 +306,161 @@ describe("OpenApiExistsAudit", () => {
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Warn);
   });
+  // ── boundaries and hostile input ────────────────────────────
+
+  it("counts linkset entries in the pass message", async () => {
+    const two = JSON.stringify({ linkset: [{ anchor: "a" }, { anchor: "b" }] });
+    const ctx = mockCheckContext([], {
+      "/.well-known/api-catalog": mockFetchResult(
+        two,
+        200,
+        "application/linkset+json",
+      ),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("2 linkset entries");
+  });
+
+  it("rejects an api-catalog with an empty linkset, a non-array linkset or a non-JSON body", async () => {
+    for (const body of [
+      '{"linkset": []}',
+      '{"linkset": {"anchor": "x"}}',
+      "not json at all",
+      "   ",
+    ]) {
+      const ctx = mockCheckContext([], {
+        "/.well-known/api-catalog": mockFetchResult(
+          body,
+          200,
+          "application/linkset+json",
+        ),
+      });
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    }
+  });
+
+  it("ignores a non-200 api-catalog", async () => {
+    const ctx = mockCheckContext([], {
+      "/.well-known/api-catalog": mockFetchResult(
+        CATALOG,
+        404,
+        "application/linkset+json",
+      ),
+    });
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("falls through an HTML /openapi.json to a valid /openapi.yaml", async () => {
+    const ctx = mockCheckContext([], {
+      "/openapi.json": mockFetchResult("<html></html>", 200, "text/html"),
+      "/openapi.yaml": mockFetchResult(YAML_SPEC, 200, "application/yaml"),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("/openapi.yaml");
+  });
+
+  it("falls through a non-200 /openapi.json", async () => {
+    const ctx = mockCheckContext([], {
+      "/openapi.json": mockFetchResult(SPEC, 500, "application/json"),
+    });
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("warns on a version key that is not a string or a paths that is not an object", async () => {
+    for (const doc of [
+      { openapi: 3.1, paths: {} },
+      { openapi: "3.1.0", paths: [] },
+      { openapi: "3.1.0" },
+      [],
+    ]) {
+      const ctx = mockCheckContext([], {
+        "/openapi.json": mockFetchResult(
+          JSON.stringify(doc),
+          200,
+          "application/json",
+        ),
+      });
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toBe(
+        "/openapi.json -> 200, not an OpenAPI document",
+      );
+    }
+  });
+
+  it("rejects YAML served as text/html", async () => {
+    const ctx = mockCheckContext([], {
+      "/openapi.yaml": mockFetchResult(YAML_SPEC, 200, "text/html"),
+    });
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("ignores an alternate link whose href looks like a spec but whose type is unrelated", async () => {
+    const ctx = mockCheckContext([
+      page('<link rel="alternate" type="text/html" href="/openapi.json">'),
+    ]);
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("ignores a service-desc link with an empty href", async () => {
+    const ctx = mockCheckContext([page('<link rel="service-desc" href="">')]);
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("resolves a relative href against the base URL and reports the page", async () => {
+    const ctx = mockCheckContext([
+      page('<link rel="service-desc" href="spec/openapi.json">'),
+    ]);
+    const seen: string[] = [];
+    ctx.fetch = async ({ url }) => {
+      seen.push(url);
+      return mockFetchResult(SPEC, 200, "application/json");
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(seen).toEqual(["https://example.com/spec/openapi.json"]);
+    expect(result.found).toBe(
+      "<link> -> https://example.com/spec/openapi.json -> valid OpenAPI document",
+    );
+  });
+
+  it("warns without throwing when following the link throws", async () => {
+    const ctx = mockCheckContext([
+      page('<link rel="service-desc" href="/broken/openapi.json">'),
+    ]);
+    ctx.fetch = async () => {
+      throw new Error("socket hang up");
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("no valid OpenAPI document");
+  });
+
+  it("warns when the linked spec is served as HTML", async () => {
+    const ctx = mockCheckContext([
+      page('<link rel="service-desc" href="/openapi.json">'),
+    ]);
+    ctx.fetch = async () => mockFetchResult(SPEC, 200, "text/html");
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Warn);
+  });
+
+  it("refuses a non-HTTP link scheme", async () => {
+    const ctx = mockCheckContext([
+      page('<link rel="service-desc" href="ftp://example.test/openapi.json">'),
+    ]);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("refused");
+  });
+
+  it("does not let a WAF block override a found document", async () => {
+    const ctx = mockCheckContext([], {
+      "/openapi.json": mockFetchResult(SPEC, 200, "application/json"),
+    });
+    ctx.wafProtection = { isBlocked: true, name: "Edge", reason: "challenge" };
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
+  });
 });

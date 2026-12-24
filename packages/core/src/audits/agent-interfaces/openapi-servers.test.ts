@@ -1,8 +1,27 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { OpenApiServersAudit } from "./openapi-servers";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { CheckStatus } from "#core/types";
+
+// probeOpenApiServer gates every server URL with isSafeUrl, which performs a
+// real DNS lookup. Stub it with an offline stand-in that still refuses
+// non-HTTP schemes, unparseable URLs, loopback and private ranges.
+vi.mock("#core/fetcher", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("#core/fetcher")>();
+  return {
+    ...actual,
+    isSafeUrl: async (url: string) => {
+      try {
+        const { protocol, hostname } = new URL(url);
+        if (protocol !== "http:" && protocol !== "https:") return false;
+        return !/^(localhost$|127\.|\[?::1\]?$|10\.|192\.168\.)/.test(hostname);
+      } catch {
+        return false;
+      }
+    },
+  };
+});
 
 function specWithServers(servers: unknown): string {
   return JSON.stringify({ openapi: "3.0.3", servers, paths: {} });
@@ -135,5 +154,99 @@ describe("OpenApiServersAudit", () => {
     });
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+  function ctxWithServers(servers: unknown, status = 200) {
+    const ctx = mockCheckContext([], {
+      "/openapi.json": mockFetchResult(specWithServers(servers), 200),
+    });
+    const seen: string[] = [];
+    ctx.fetch = async ({ url }) => {
+      seen.push(url);
+      return mockFetchResult("", status);
+    };
+    return { ctx, seen };
+  }
+
+  it("passes on 399 and warns on 400 (status boundary)", async () => {
+    const ok = ctxWithServers([{ url: "https://example.test/api" }], 399);
+    expect((await audit.audit(ok.ctx)).status).toBe(CheckStatus.Pass);
+    const bad = ctxWithServers([{ url: "https://example.test/api" }], 400);
+    const result = await audit.audit(bad.ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("https://example.test/api -> HTTP 400");
+  });
+
+  it("passes on a 2xx at the lower boundary and on a redirect", async () => {
+    for (const status of [200, 204, 301]) {
+      const { ctx } = ctxWithServers(
+        [{ url: "https://example.test/" }],
+        status,
+      );
+      expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
+    }
+  });
+
+  it("probes only the first entry with a url, skipping entries without one", async () => {
+    const { ctx, seen } = ctxWithServers([
+      { description: "no url" },
+      "not an object",
+      { url: "" },
+      { url: "https://first.example.test/v1" },
+      { url: "https://second.example.test/v1" },
+    ]);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(seen).toEqual(["https://first.example.test/v1"]);
+  });
+
+  it("fails on servers that is null, an object or a string", async () => {
+    for (const servers of [
+      null,
+      { url: "https://example.test" },
+      "https://example.test",
+    ]) {
+      const { ctx } = ctxWithServers(servers);
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toBe("servers is not an array");
+    }
+  });
+
+  it("fails when every url is a non-string", async () => {
+    const { ctx } = ctxWithServers([{ url: 42 }, { url: null }]);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("No url in servers entries");
+  });
+
+  // A relative url is legal OpenAPI but is not resolved or fetched; the
+  // dossier records skipping it as deferred work, so today it warns.
+  it("warns without fetching on a relative server url", async () => {
+    const { ctx, seen } = ctxWithServers([{ url: "/api" }]);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("/api -> unreachable");
+    expect(seen).toEqual([]);
+  });
+
+  it("refuses a private server url without fetching it", async () => {
+    const { ctx, seen } = ctxWithServers([
+      { url: "http://127.0.0.1:8080/api" },
+    ]);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(seen).toEqual([]);
+  });
+
+  it("declines a non-200 or HTML openapi.json", async () => {
+    for (const file of [
+      mockFetchResult(specWithServers([{ url: "https://example.test" }]), 404),
+      mockFetchResult("<html><body>spa shell</body></html>", 200),
+    ]) {
+      const result = await audit.audit(
+        mockCheckContext([], { "/openapi.json": file }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    }
   });
 });

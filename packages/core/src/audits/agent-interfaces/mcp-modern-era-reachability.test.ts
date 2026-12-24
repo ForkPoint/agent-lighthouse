@@ -423,4 +423,119 @@ describe("McpModernEraReachabilityAudit", () => {
     expect(result.message).toContain("1 capability group(s), and no legacy");
     expect(result.found).toMatch(/serverInfo example-shop$/);
   });
+  it("records the challenge scheme of a 401 in found", async () => {
+    const result = (await run((o) => {
+      if (o.method !== HttpMethod.Post) return mockFetchResult("", 405);
+      const res = mockFetchResult("", 401, "text/plain");
+      res.headers["www-authenticate"] = 'DPoP realm="mcp"';
+      return res;
+    })) as Result;
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("era=auth-gated; challenge=DPoP");
+  });
+
+  // Without a challenge, a 401 is not the auth-gated branch: nothing modern
+  // came back, so the audit probes for a legacy server.
+  it("treats a 401 without WWW-Authenticate as an unusable endpoint", async () => {
+    const result = (await run((o) =>
+      o.method === HttpMethod.Post
+        ? mockFetchResult("", 401, "text/plain")
+        : mockFetchResult("", 405),
+    )) as Result;
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("HTTP 401: empty response body");
+    expect(result.found).toContain("era=unusable");
+  });
+
+  it("does not read an SSE GET whose first event is not endpoint as the deprecated transport", async () => {
+    const result = (await run((o) => {
+      if (o.method === HttpMethod.Post) return json(DISCOVER_OK);
+      if (o.method === HttpMethod.Get)
+        return mockFetchResult(
+          "event: message\ndata: {}\n\nevent: endpoint\ndata: /x\n\n",
+          200,
+          "text/event-stream",
+        );
+      return mockFetchResult("", 405);
+    })) as Result;
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("era=modern");
+  });
+
+  it("does not read an endpoint event on a non-200 GET as the deprecated transport", async () => {
+    const result = (await run((o) => {
+      if (o.method === HttpMethod.Post) return json(DISCOVER_OK);
+      if (o.method === HttpMethod.Get)
+        return mockFetchResult(
+          "event: endpoint\ndata: /x\n\n",
+          500,
+          "text/event-stream",
+        );
+      return mockFetchResult("", 405);
+    })) as Result;
+    expect(result.found).toContain("era=modern");
+    expect(result.message).toContain("GET returns HTTP 500");
+  });
+
+  it("is notApplicable when servers.json has no servers array", async () => {
+    const files = {
+      "/.well-known/mcp/servers.json": mockFetchResult(
+        "{not json",
+        200,
+        "application/json",
+      ),
+    };
+    const result = (await run(modernWire, files)) as Result;
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("Malformed declaration (no-array)");
+  });
+
+  it("fails as unusable on a huge non-JSON body without throwing", async () => {
+    const big = "x".repeat(2_000_000);
+    const result = (await run((o) =>
+      o.method === HttpMethod.Post
+        ? mockFetchResult(big, 200, "application/json")
+        : mockFetchResult("", 405),
+    )) as Result;
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("era=unusable");
+  });
+
+  it("fails as unusable on a JSON-RPC error that is neither -32022 nor -32601", async () => {
+    const result = (await run((o) =>
+      o.method === HttpMethod.Post
+        ? json(
+            {
+              jsonrpc: "2.0",
+              id: "al-1",
+              error: { code: -32603, message: "Internal error" },
+            },
+            200,
+          )
+        : mockFetchResult("", 405),
+    )) as Result;
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("JSON-RPC error -32603");
+  });
+
+  it("names the newest revision from an unsorted -32022 list", async () => {
+    const result = (await run((o) =>
+      o.method === HttpMethod.Post
+        ? json(
+            {
+              jsonrpc: "2.0",
+              id: "al-1",
+              error: {
+                code: -32022,
+                message: "unsupported",
+                data: { supported: ["2025-11-25", "2025-03-26", 4] },
+              },
+            },
+            400,
+          )
+        : mockFetchResult("", 405),
+    )) as Result;
+    expect(result.found).toContain("newest supported 2025-11-25");
+    expect(result.message).toContain("2025-11-25, 2025-03-26");
+  });
 });

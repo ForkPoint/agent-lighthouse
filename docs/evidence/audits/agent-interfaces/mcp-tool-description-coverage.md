@@ -6,7 +6,7 @@ slug: mcp-tool-description-coverage
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - S4
@@ -54,6 +54,9 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - A description under 40 characters is counted as a stub but still clears the tool-description gate.
 - `constrainedStringRatio` is advisory and never gated. A free-text parameter is legitimate.
 - At most four pages are read. `details.pagesTruncated` reports a cut.
+- Failing needs a tool with no description, an undescribed required parameter, or parameter coverage under 90%. With none of those, a stub description or a missing `instructions` string is a `warn`. The spec marks `instructions` optional, so its absence alone keeps an otherwise complete surface from passing.
+- A `title` counts toward `titleCoverage` only when it differs from the tool's `name`.
+- An array of primitives, such as `tags: string[]`, is one leaf parameter.
 - 2026-10-18: a `tools/list` answered with HTTP 401 or 403 is not applicable, and the message names the sign-in requirement. The verdict was already not applicable; only the message changed.
 
 ## Deferred

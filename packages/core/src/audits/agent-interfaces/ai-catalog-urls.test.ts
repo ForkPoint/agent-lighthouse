@@ -254,4 +254,123 @@ describe("AiCatalogUrlsAudit", () => {
     expect(code).toContain("entries");
     expect(code).not.toContain("services");
   });
+
+  // ── evidence and test pass 2026-12-24 ──
+
+  it.each([
+    [199, CheckStatus.Fail],
+    [200, CheckStatus.Pass],
+    [399, CheckStatus.Pass],
+    [400, CheckStatus.Fail],
+    [402, CheckStatus.Fail],
+    [429, CheckStatus.Pass],
+  ])(
+    "reads HTTP %i at the reachability boundary as %s",
+    async (status, want) => {
+      const ctx = ctxWith([entry({ url: "https://example.com/a" })]);
+      ctx.fetch = responder(() => status);
+      expect((await audit.audit(ctx)).status).toBe(want);
+    },
+  );
+
+  it("names exactly three broken entries without a remainder, and counts a fourth", async () => {
+    const named = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        entry({ displayName: `E${i}`, url: `https://example.com/e${i}` }),
+      );
+    const three = ctxWith(named(3));
+    three.fetch = responder(() => 404);
+    const r3 = await audit.audit(three);
+    expect(r3.message).toContain("E2 (HTTP 404).");
+    expect(r3.message).not.toContain("more");
+    const four = ctxWith(named(4));
+    four.fetch = responder(() => 404);
+    const r4 = await audit.audit(four);
+    expect(r4.message).toContain(", and 1 more.");
+    expect(r4.message).not.toContain("E3");
+  });
+
+  it('labels a transport failure "unreachable" in the message', async () => {
+    const ctx = ctxWith([
+      entry({ displayName: "Down", url: "https://example.com/a" }),
+    ]);
+    ctx.fetch = responder(() => 0);
+    const result = await audit.audit(ctx);
+    expect(result.message).toContain("Down (unreachable)");
+    expect(result.message).not.toContain("not safe to probe");
+  });
+
+  it("refuses a non-HTTP scheme and keeps live entries as a warning", async () => {
+    const ctx = ctxWith([
+      entry({ displayName: "Live", url: "https://example.com/a" }),
+      entry({ displayName: "Ftp", url: "ftp://example.com/card.json" }),
+    ]);
+    ctx.fetch = responder(() => 200);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("Ftp (refused)");
+    expect(result.message).toContain("not safe to probe");
+    expect(result.found).toBe("1/2 entry urls reachable");
+  });
+
+  it("probes an entry that carries both url and data", async () => {
+    const ctx = ctxWith([
+      entry({ url: "https://example.com/a", data: { inline: true } }),
+    ]);
+    const seen: string[] = [];
+    ctx.fetch = async ({ url }) => {
+      seen.push(url);
+      return mockFetchResult("", 404);
+    };
+    const result = await audit.audit(ctx);
+    expect(seen).toEqual(["https://example.com/a"]);
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("uses singular wording for one skipped inline entry on a pass", async () => {
+    const ctx = ctxWith([
+      entry({ url: "https://example.com/a" }),
+      entry({ data: "# inline" }),
+    ]);
+    ctx.fetch = responder(() => 200);
+    const result = await audit.audit(ctx);
+    expect(result.message).toContain("1 inline entry was skipped");
+    expect(result.found).toBe(
+      "1/1 entry urls reachable; 1 inline entry skipped",
+    );
+  });
+
+  it("probes every one of two hundred linked entries, with no cap", async () => {
+    const entries = Array.from({ length: 200 }, (_, i) =>
+      entry({ url: `https://example.com/e${i}` }),
+    );
+    const ctx = ctxWith(entries);
+    let calls = 0;
+    ctx.fetch = async () => {
+      calls += 1;
+      return mockFetchResult("", 200);
+    };
+    const result = await audit.audit(ctx);
+    expect(calls).toBe(200);
+    expect(result.found).toBe("200/200 entry urls reachable");
+  });
+
+  it("is not applicable on an invalid JSON manifest, without probing", async () => {
+    const ctx = mockCheckContext([], {
+      "/.well-known/ai-catalog.json": mockFetchResult(
+        "{ not json",
+        200,
+        "application/json",
+      ),
+    });
+    let calls = 0;
+    ctx.fetch = async () => {
+      calls += 1;
+      return mockFetchResult("", 200);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("is not a valid ARD manifest");
+    expect(calls).toBe(0);
+  });
 });

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/openapi-exists.ts
 slug: openapi-exists
 evidence_grade: B
 disposition: "merged 2026-08-22 (Plan 4, Task 7) — absorbs openapi-link (4.18); 4.18's redeem resolves here"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 sources:
   - rfc-9727
   - iana-well-known-uris
@@ -66,6 +66,8 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - `/api/openapi.json`, `/v1/openapi.json`, `/swagger.json` and `/api-docs` are not probed. The link follow covers that ground.
 - The `Link:` response header is not read.
 - YAML is not parsed. The check anchors on `^openapi:` or `^swagger:` plus `^paths:`, behind a non-HTML content type.
+- A served `/openapi.json` that is not an OpenAPI document warns and ends the check. `/openapi.yaml` and advertised links are not consulted after it.
+- "Served as data" means a 200, a non-blank body and a media type other than `text/html`. The body itself is not sniffed for HTML.
 
 ## Deferred
 
