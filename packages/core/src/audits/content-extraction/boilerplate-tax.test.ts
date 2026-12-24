@@ -232,8 +232,8 @@ describe("BoilerplateTaxAudit", () => {
       }));
     const five = audit.audit(site(pages(5)));
     const six = audit.audit(site(pages(6)));
-    expect((five.details?.["analyzedPages"] as string[]).length).toBe(5);
-    expect((six.details?.["analyzedPages"] as string[]).length).toBe(5);
+    expect(five.details?.["analyzedPages"]).toHaveLength(5);
+    expect(six.details?.["analyzedPages"]).toHaveLength(5);
     expect(six.details?.["analyzedPages"]).not.toContain(
       "https://example.com/p5",
     );

@@ -185,7 +185,9 @@ describe("TableMarkdownRoundTripLossAudit", () => {
         <tr><td>Team</td><td>plain</td></tr>
       </table>`),
     );
-    const findings = (result.details?.["findings"] as string[]).join(" ");
+    const findings = ((result.details?.["findings"] ?? []) as string[]).join(
+      " ",
+    );
     expect(findings).toContain("nested table");
     expect(result.status).not.toBe(CheckStatus.Pass);
   });

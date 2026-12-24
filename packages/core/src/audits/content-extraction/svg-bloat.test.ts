@@ -12,7 +12,7 @@ function svgOfBytes(bytes: number): string {
   const markup = (n: number) =>
     `<svg viewBox="0 0 1 1"><path d="${"M".repeat(n)}"></path></svg>`;
   const $ = parseHtml(`<html><body>${markup(0)}</body></html>`);
-  const base = Buffer.byteLength($.html($("svg").get(0)!) ?? "");
+  const base = Buffer.byteLength($.html($("svg").get(0)));
   return markup(bytes - base);
 }
 

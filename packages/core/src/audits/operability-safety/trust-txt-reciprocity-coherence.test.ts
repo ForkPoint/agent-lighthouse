@@ -372,7 +372,7 @@ describe("TrustTxtReciprocityCoherenceAudit — evidence pass 2026-12-24", () =>
 
   it("does not throw on a huge, binary or equals-free trust.txt", async () => {
     for (const trustTxt of [
-      `${"member=https://a.example.org\n".repeat(20000)}`,
+      "member=https://a.example.org\n".repeat(20000),
       "\u0000\uFFFE=\u0001\n",
       "no equals sign on any line\n#only=comment\n",
     ]) {

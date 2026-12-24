@@ -207,7 +207,7 @@ describe("JsonLdDuplicationMassAudit", () => {
 
   it("compares only prose strings of 500 characters or more", () => {
     const judge = (chars: number) => {
-      const text = `${ARTICLE_BODY.repeat(5)}`.slice(0, chars);
+      const text = ARTICLE_BODY.repeat(5).slice(0, chars);
       return audit.audit(
         page(
           block({ "@type": "Product", description: text }),

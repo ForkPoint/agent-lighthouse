@@ -417,7 +417,10 @@ describe("AiCrawlerEdgeParityAudit edge cases", () => {
       () => mockFetchResult("Forbidden", 403, "text/html"),
       () => mockFetchResult(THIN, 200, "text/html"),
     ]) {
-      const result = await run({ robots: ALLOW_ALL, probe });
+      const result = await run({
+        robots: ALLOW_ALL,
+        ...(probe ? { probe } : {}),
+      });
       expect(() => AuditResultSchema.parse(result)).not.toThrow();
     }
   });

@@ -382,7 +382,7 @@ describe("RootTextFileResolutionIntegrityAudit classification edges", () => {
       "2 of 2 random .txt probes answered 200/200",
     );
     expect(result.message).toContain("a catch-all of an unclassified kind");
-    expect(result.details?.discoveryProbeReliable).toBe(false);
+    expect(result.details?.["discoveryProbeReliable"]).toBe(false);
   });
 
   it("fails when only one of the two probes answers 200", async () => {

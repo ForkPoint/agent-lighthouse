@@ -359,7 +359,7 @@ describe("InvisibleInstructionScanAudit — evidence pass 2026-12-24", () => {
     const result = await run(hidden(long));
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.message).toContain("...");
-    expect(result.message.length).toBeLessThan(long.length + 200);
+    expect(result.message?.length).toBeLessThan(long.length + 200);
   });
 
   it("is notApplicable on a page whose body holds only scripts and styles", async () => {

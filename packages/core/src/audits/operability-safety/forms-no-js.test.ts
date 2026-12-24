@@ -121,8 +121,6 @@ describe("FormsNoJsAudit attribute edge cases", () => {
 
   it("does not throw on an empty body or unclosed forms", () => {
     expect(run("").status).toBe(CheckStatus.NotApplicable);
-    expect(run(`${'<form action="/x">'.repeat(200)}`).status).toBe(
-      CheckStatus.Pass,
-    );
+    expect(run('<form action="/x">'.repeat(200)).status).toBe(CheckStatus.Pass);
   });
 });

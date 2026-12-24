@@ -482,7 +482,7 @@ describe("BotContentDeltaDeclaredAudit edge cases", () => {
 
   it("returns results that satisfy the result schema", async () => {
     for (const bot of [undefined, page(STUB_TEXT)]) {
-      const result = await run({ bot });
+      const result = await run(bot === undefined ? {} : { bot });
       expect(() => AuditResultSchema.parse(result)).not.toThrow();
     }
   });

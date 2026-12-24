@@ -101,7 +101,7 @@ describe("SequentialHeadingsAudit", () => {
     );
     const result = audit.audit(mockCheckContext(pages));
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.found.split("; ")).toHaveLength(3);
+    expect(result.found?.split("; ")).toHaveLength(3);
     expect(result.found).not.toContain("example.com/d");
   });
 

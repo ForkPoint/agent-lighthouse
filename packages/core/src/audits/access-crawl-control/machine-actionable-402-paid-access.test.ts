@@ -332,7 +332,7 @@ describe("MachineActionable402PaidAccessAudit edge cases", () => {
       {},
       { "crawler-price": "USD 0.01", "cache-control": "public, max-age=600" },
     ]) {
-      const result = await run({ challenge });
+      const result = await run(challenge === undefined ? {} : { challenge });
       expect(() => AuditResultSchema.parse(result)).not.toThrow();
     }
   });

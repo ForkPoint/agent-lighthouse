@@ -167,7 +167,7 @@ describe("HeaderFooterAudit", () => {
     );
     const result = audit.audit(mockCheckContext(pages));
     expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.found.length).toBeLessThanOrEqual(5000);
+    expect(result.found?.length).toBeLessThanOrEqual(5000);
     expect(result.found).toMatch(/^1\/121 pages with both landmarks/);
     expect(result.found).toContain("(truncated)");
     expect(AuditResultSchema.safeParse(result).success).toBe(true);

@@ -7,7 +7,6 @@ import {
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
-import type { AuditResult } from "#core/types";
 import { AuditResultSchema } from "#core/schemas";
 import {
   AuditTier,
@@ -25,8 +24,11 @@ vi.mock("#core/fetcher", async (importOriginal) => {
   };
 });
 
-const strings = (result: AuditResult, key: string): string[] =>
-  (result.details?.[key] ?? []) as string[];
+const strings = (
+  // Takes a result as the audit returns it or as the schema parses it.
+  result: { details?: Record<string, unknown> | undefined },
+  key: string,
+): string[] => (result.details?.[key] ?? []) as string[];
 
 const ENDPOINT = "https://mcp.example.com/mcp";
 
@@ -373,7 +375,7 @@ describe("McpOriginValidationCorsAudit", () => {
     const r = AuditResultSchema.parse(
       await run({ allowHeaders: `x-${"a".repeat(500)}` }).result,
     );
-    expect((r.details?.["allowHeaders"] as string).length).toBe(200);
+    expect(r.details?.["allowHeaders"]).toHaveLength(200);
   });
   // Allow-Credentials lets a browser attach cookies, so the pairing fails even
   // with no challenge and no Authorization header.

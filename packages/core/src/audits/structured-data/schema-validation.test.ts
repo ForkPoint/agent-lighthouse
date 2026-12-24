@@ -258,7 +258,7 @@ describe("SchemaValidationAudit — branch coverage", () => {
       mockCheckContext([page(html, "https://example.test/x")]),
     );
     expect(result.message).toContain("2 of 2 schema block(s)");
-    expect(result.message.match(/Thing on \/x/g)).toHaveLength(1);
+    expect(result.message?.match(/Thing on \/x/g)).toHaveLength(1);
   });
 
   it("reports a malformed script with no readable entities", () => {

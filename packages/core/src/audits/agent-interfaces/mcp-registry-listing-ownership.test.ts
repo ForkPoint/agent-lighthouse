@@ -11,7 +11,6 @@ import {
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
-import type { AuditResult } from "#core/types";
 import { CheckStatus } from "#core/types";
 import { AuditResultSchema } from "#core/schemas";
 
@@ -25,8 +24,11 @@ vi.mock("#core/fetcher", async (importOriginal) => {
   };
 });
 
-const strings = (result: AuditResult, key: string): string[] =>
-  (result.details?.[key] ?? []) as string[];
+const strings = (
+  // Takes a result as the audit returns it or as the schema parses it.
+  result: { details?: Record<string, unknown> | undefined },
+  key: string,
+): string[] => (result.details?.[key] ?? []) as string[];
 
 const ENDPOINT = "https://mcp.example.com/mcp";
 const VALID_PROOF = "v=MCPv1; k=ed25519; p=dGhpcyBpcyBhIGtleQ==";

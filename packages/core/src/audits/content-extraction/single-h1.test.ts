@@ -154,7 +154,7 @@ describe("SingleH1Audit", () => {
     );
     const result = audit.audit(mockCheckContext(pages));
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.found.length).toBeLessThanOrEqual(5000);
+    expect(result.found?.length).toBeLessThanOrEqual(5000);
     expect(AuditResultSchema.safeParse(result).success).toBe(true);
   });
 

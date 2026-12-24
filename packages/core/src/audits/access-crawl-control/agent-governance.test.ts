@@ -395,7 +395,7 @@ describe("AgentGovernanceAudit edge cases", () => {
     ]) {
       const result = audit.audit(ctxFor(body));
       expect(() => AuditResultSchema.parse(result)).not.toThrow();
-      expect(result.details?.trainingAgents).toBeDefined();
+      expect(result.details?.["trainingAgents"]).toBeDefined();
     }
   });
 });

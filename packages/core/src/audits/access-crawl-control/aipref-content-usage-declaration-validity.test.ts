@@ -252,7 +252,7 @@ describe("AiprefContentUsageDeclarationValidityAudit edge cases", () => {
     ).join("\n");
     const result = audit.audit(site(`User-agent: *\n${lines}\n`));
     expect(result.status).toBe(CheckStatus.Fail);
-    expect((result.details?.["syntaxErrors"] as string[]).length).toBe(20);
+    expect(result.details?.["syntaxErrors"]).toHaveLength(20);
   });
 
   it("does not throw on a huge or binary robots.txt", () => {
