@@ -6,7 +6,7 @@ slug: conditional-request-support
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - google-http-status-codes
@@ -21,7 +21,7 @@ sources:
 
 ## What it checks
 
-Sitemaps and feeds are the two resources AI crawlers poll far more often than they fetch pages. Verifies that they emit stable revalidation validators, and honour If-None-Match and If-Modified-Since with a 304, instead of shipping a full body on every poll.
+robots.txt, sitemaps and feeds are files a crawler re-reads on a schedule. Verifies that they emit stable revalidation validators, and honour If-None-Match and If-Modified-Since with a 304, instead of shipping a full body on every poll.
 
 ## Claimed mechanism (falsifiable)
 
@@ -68,3 +68,9 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   requests, not for revalidation.
 - **`Content-Encoding` is not recorded.** The paired requests hold encoding
   constant, which keeps the body-hash comparison sound.
+- **The 50,000-URL warning cannot fire.** The shared sitemap walk keeps at
+  most 500 entries and marks itself truncated past that, and the check runs
+  only on an untruncated walk.
+- **No source measures AI-crawler polling.** Google documents its 304
+  handling; no cited source states how often any AI crawler re-reads a
+  sitemap or feed. The IndexNow entry above is unrelated to revalidation.

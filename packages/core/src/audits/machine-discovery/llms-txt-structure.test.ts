@@ -121,4 +121,67 @@ describe("LlmsTxtStructureAudit", () => {
     expect(result.found).toContain("blockquote");
     expect(result.found).toContain("1 H2");
   });
+  describe("summary window and edge cases", () => {
+    it("counts a blockquote on the third non-blank line after the H1", () => {
+      const result = audit.audit(
+        ctxWith("# Site\n\nintro one\n\nintro two\n\n> Summary\n\n## Docs"),
+      );
+      expect(result.found).toContain("blockquote summary found");
+      expect(result.message).not.toContain("incomplete");
+    });
+
+    it("does not count a blockquote on the fourth non-blank line", () => {
+      const result = audit.audit(
+        ctxWith("# Site\n\none\n\ntwo\n\nthree\n\n> Summary\n\n## Docs"),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain("no blockquote summary");
+    });
+
+    it("counts H2 sections and names the count", () => {
+      const result = audit.audit(
+        ctxWith("# Site\n> S\n## A\n## B\n##   C\n##\n## "),
+      );
+      expect(result.found).toBe("blockquote summary found, 3 H2 section(s)");
+    });
+
+    it("ignores a heading inside an unclosed fence to the end of the file", () => {
+      const result = audit.audit(ctxWith("# Site\n> S\n~~~\n## Hidden"));
+      expect(result.found).toContain("0 H2 section(s)");
+    });
+
+    it("is not applicable when the only heading sits inside a fence", () => {
+      const result = audit.audit(ctxWith("```\n# Example\n```\ntext"));
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toBe("No # heading found");
+    });
+
+    it("is not applicable on an empty 200 body", () => {
+      const result = audit.audit(ctxWith(""));
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    });
+
+    it("is not applicable on a non-200 status", () => {
+      const result = audit.audit(
+        mockCheckContext([], {
+          "/llms.txt": mockFetchResult("# Site\n> S\n## A", 503),
+        }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toContain("HTTP 503");
+    });
+
+    it("handles CRLF line endings", () => {
+      const result = audit.audit(
+        ctxWith("# Site\r\n\r\n> S\r\n\r\n## Docs\r\n"),
+      );
+      expect(result.found).toBe("blockquote summary found, 1 H2 section(s)");
+    });
+
+    it("does not throw on a very large file", () => {
+      const body = "# Site\n> S\n" + "## Section\n- [a](/a)\n".repeat(100_000);
+      const result = audit.audit(ctxWith(body));
+      expect(result.found).toContain("100000 H2 section(s)");
+    });
+  });
 });

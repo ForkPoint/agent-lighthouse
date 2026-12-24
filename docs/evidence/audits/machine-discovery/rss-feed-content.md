@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/rss-feed-content.ts
 slug: rss-feed-content
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 sources:
   - rss-content-module
   - rfc-4287-atom
@@ -51,8 +51,12 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - Google documents machine consumption of feeds: "Google accepts RSS 2.0 and Atom 1.0 feeds" as sitemaps, so a named crawler demonstrably parses these documents — https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap (verified 2026-10-18)
 - The RSS 2.0 specification acknowledges the full-content usage explicitly: "An item may also be complete in itself, if so, the description contains the text" — https://www.rssboard.org/rss-specification (verified 2026-08-21)
 
-**Counter-evidence:** The strongest documented feed consumer reads feeds only as a source of recent URLs. Google's sitemap documentation describes RSS and Atom as providing "information about recent URLs", not article bodies. The claimed "index without visiting each page" path is therefore not documented for any named crawler (https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap, verified 2026-10-18). The RSS 2.0 spec blesses excerpt feeds as an equal, conformant choice: "its description is a synopsis of the story, and the link points to the full story". A truncated feed is therefore a publishing decision, not a defect (https://www.rssboard.org/rss-specification, verified 2026-08-21). RFC 4287 goes further: "the absence of atom:summary is not an error, and Atom Processors MUST NOT fail to function correctly as a consequence of such an absence" (https://www.rfc-editor.org/rfc/rfc4287.html, verified 2026-08-21). Neither OpenAI's (https://developers.openai.com/api/docs/bots) nor Perplexity's (https://docs.perplexity.ai/docs/resources/perplexity-crawlers) crawler documentation mentions feeds at all (both verified 2026-08-21), and Google states that no additional files or markup are needed for its AI features (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-08-21). The audit's 500-character bar has no source in any specification.
+**Counter-evidence:** The strongest documented feed consumer reads feeds only as a source of recent URLs. Google's sitemap documentation says such a feed "only provides information on recent URLs", not article bodies. The claimed "index without visiting each page" path is therefore not documented for any named crawler (https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap, verified 2026-10-18). The RSS 2.0 spec blesses excerpt feeds as an equal, conformant choice: "its description is a synopsis of the story, and the link points to the full story". A truncated feed is therefore a publishing decision, not a defect (https://www.rssboard.org/rss-specification, verified 2026-08-21). RFC 4287 goes further: "the absence of atom:summary is not an error, and Atom Processors MUST NOT fail to function correctly as a consequence of such an absence" (https://www.rfc-editor.org/rfc/rfc4287.html, verified 2026-08-21). Neither OpenAI's (https://developers.openai.com/api/docs/bots) nor Perplexity's (https://docs.perplexity.ai/docs/resources/perplexity-crawlers) crawler documentation mentions feeds at all (both verified 2026-08-21), and Google states that no additional files or markup are needed for its AI features (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-08-21). The audit's 500-character bar has no source in any specification.
 
 ## Implementation deviations
 
 - **Report only, from 2026-10-18.** The 2026-10-18 consumer review (policy.md, "Informative or obsolete") keeps this audit informative with an `unconsumed` notice and removes every warn and fail. A feed with fewer than half full items used to fail, and partial coverage used to warn. Both now pass with the count. A feed with no items moved from warn to not applicable. The description and guidance no longer claim that AI agents index articles from the feed.
+- **What counts as content.** Only the first feed found is read. An item
+  counts when `content:encoded`, `description` or Atom `content` is longer
+  than 500 characters; Atom `summary` is not read. A CDATA body is measured
+  as written, so HTML markup counts toward the 500.

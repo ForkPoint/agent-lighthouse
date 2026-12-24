@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { SitemapExistsAudit } from "./sitemap-exists";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
 
 describe("SitemapExistsAudit", () => {
   const audit = new SitemapExistsAudit();
@@ -115,4 +115,89 @@ it("does not report missing sitemap coverage when a shared index has unreadable 
   expect((await new SitemapExistsAudit().audit(ctx)).status).toBe(
     CheckStatus.NotApplicable,
   );
+});
+
+describe("SitemapExistsAudit edge cases", () => {
+  const urlset =
+    '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/a</loc></url></urlset>';
+
+  it("passes on a sitemap declared only in robots.txt", async () => {
+    const ctx = mockCheckContext([], {
+      "/robots.txt": mockFetchResult(
+        "User-agent: *\nAllow: /\nSitemap: https://example.com/maps/main.xml",
+        200,
+      ),
+    });
+    ctx.fetch = async ({ url }) =>
+      url === "https://example.com/maps/main.xml"
+        ? mockFetchResult(urlset, 200, "application/xml")
+        : mockFetchResult("", 404);
+    const result = await new SitemapExistsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("<urlset> found");
+  });
+
+  it("fails as malformed when the declared sitemap is not XML", async () => {
+    const ctx = mockCheckContext([], {
+      "/robots.txt": mockFetchResult(
+        "Sitemap: https://example.com/maps/main.xml",
+        200,
+      ),
+    });
+    ctx.fetch = async ({ url }) =>
+      url === "https://example.com/maps/main.xml"
+        ? mockFetchResult('{"not": "xml"}', 200, "application/json")
+        : mockFetchResult("", 404);
+    const result = await new SitemapExistsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(
+      "No <urlset> or <sitemapindex> found in response",
+    );
+  });
+
+  it("fails absence when every conventional path answers 500", async () => {
+    const ctx = mockCheckContext([], {
+      "/sitemap.xml": mockFetchResult("error", 500),
+    });
+    ctx.fetch = async () => mockFetchResult("error", 500);
+    const result = await new SitemapExistsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("No sitemap found for this site");
+    expect(result.priority).toBe(CheckPriority.Critical);
+  });
+
+  it("does not throw on truncated XML", async () => {
+    const ctx = mockCheckContext([], {
+      "/sitemap.xml": mockFetchResult(
+        '<?xml version="1.0"?><urlset><url><loc>https://example.com/a',
+        200,
+        "application/xml",
+      ),
+    });
+    await expect(new SitemapExistsAudit().audit(ctx)).resolves.toBeDefined();
+  });
+
+  it("does not throw on a sitemap with a byte-order mark and CRLF", async () => {
+    const ctx = mockCheckContext([], {
+      "/sitemap.xml": mockFetchResult(
+        "\uFEFF" + urlset.replace(/></g, ">\r\n<"),
+        200,
+        "application/xml",
+      ),
+    });
+    const result = await new SitemapExistsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+  it("passes an empty <urlset>: structure is valid, entries are not required", async () => {
+    const ctx = mockCheckContext([], {
+      "/sitemap.xml": mockFetchResult(
+        '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>',
+        200,
+        "application/xml",
+      ),
+    });
+    const result = await new SitemapExistsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("<urlset> found");
+  });
 });

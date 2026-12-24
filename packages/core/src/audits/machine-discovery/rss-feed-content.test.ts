@@ -5,7 +5,7 @@ import {
   mockPageContext,
   mockFetchResult,
 } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { CheckStatus, NoticeKind } from "#core/types";
 
 const longText = "x".repeat(600);
 const shortText = "short summary";
@@ -191,5 +191,47 @@ describe("RssFeedContentAudit", () => {
     };
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
+  });
+});
+
+describe("RssFeedContentAudit thresholds and formats", () => {
+  const audit = new RssFeedContentAudit();
+  const ctxFor = (body: string, type = "application/rss+xml") =>
+    mockCheckContext([], { "/rss.xml": mockFetchResult(body, 200, type) });
+
+  it("does not count exactly 500 characters as full content", async () => {
+    const result = await audit.audit(ctxFor(feed(["y".repeat(500)])));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("0/1 items have substantial content");
+  });
+
+  it("counts 501 characters as full content", async () => {
+    const result = await audit.audit(ctxFor(feed(["y".repeat(501)])));
+    expect(result.found).toBe("1/1 items");
+  });
+
+  it("reads content:encoded when the description is an excerpt", async () => {
+    const body = `<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item><title>T</title><description>teaser</description><content:encoded><![CDATA[<p>${"z".repeat(600)}</p>]]></content:encoded></item></channel></rss>`;
+    const result = await audit.audit(ctxFor(body));
+    expect(result.found).toBe("1/1 items");
+  });
+
+  it("reads Atom <content> and ignores a long <summary>", async () => {
+    const body = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>F</title><entry><title>A</title><id>urn:a</id><updated>2026-01-01T00:00:00Z</updated><content type="html">${"c".repeat(600)}</content></entry><entry><title>B</title><id>urn:b</id><updated>2026-01-01T00:00:00Z</updated><summary>${"s".repeat(600)}</summary></entry></feed>`;
+    const result = await audit.audit(ctxFor(body, "application/atom+xml"));
+    expect(result.found).toBe("1/2 items have substantial content");
+  });
+
+  it("does not throw on a truncated feed", async () => {
+    await expect(
+      audit.audit(ctxFor("<rss><channel><item><description>abc")),
+    ).resolves.toBeDefined();
+  });
+
+  it("carries the unconsumed notice and weight 0", () => {
+    expect(RssFeedContentAudit.meta.weight).toBe(0);
+    expect(RssFeedContentAudit.meta.deprecated?.kind).toBe(
+      NoticeKind.Unconsumed,
+    );
   });
 });

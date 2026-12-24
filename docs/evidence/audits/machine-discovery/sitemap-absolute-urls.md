@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/sitemap-absolute-urls.ts
 slug: sitemap-absolute-urls
 evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - "Googlebot / Google AI Overviews & AI Mode"
@@ -30,7 +30,7 @@ sources:
 
 ## What it checks
 
-Sitemap URLs must be absolute (starting with https://) so AI crawlers can resolve them without ambiguity.
+Every `<loc>` in the site's sitemap must start with `http://` or `https://`. The [Sitemaps protocol](https://www.sitemaps.org/protocol.html) says a URL "must begin with the protocol" and drops invalid URLs "from further consideration", and [Google](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap) asks for "fully-qualified, absolute URLs" (both verified 2026-12-24). A protocol-relative `//host/path` counts as relative.
 
 ## Evidence
 
@@ -55,3 +55,8 @@ Sitemap URLs must be absolute (starting with https://) so AI crawlers can resolv
   and sampling. Relative or malformed `loc` values in the site's own files are
   kept, so content audits can report them.
 - **A sibling-only sitemap does not count** as this site's sitemap.
+- **Malformed and absent are split.** No sitemap, or one with no entries, is
+  not applicable. A sitemap file with no `<urlset>` or `<sitemapindex>` fails
+  here as well as in `sitemap-exists`: it is present and broken.
+- **The scheme test is case-sensitive.** `HTTPS://host/` counts as relative,
+  although URL schemes are case-insensitive. No source asks for lower case.

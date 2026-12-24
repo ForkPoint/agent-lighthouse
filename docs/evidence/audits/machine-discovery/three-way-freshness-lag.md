@@ -6,7 +6,7 @@ slug: three-way-freshness-lag
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - indexnow-doc
@@ -68,3 +68,17 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - **The IndexNow sources carry one point only:** organic rediscovery takes days
   to weeks. The Google sitemap doc supports the `<lastmod>` assertion, and RFC
   4287 supports reading `atom:updated`.
+- **The page date includes the `Last-Modified` header.** The newest page
+  date is the newest of `Last-Modified`, JSON-LD `dateModified` and
+  `datePublished`, and the `article:modified_time`,
+  `article:published_time`, `og:updated_time` and `date` meta tags. A
+  server that stamps `Last-Modified` with the response time makes every
+  older sitemap `lastmod` look like a lag. `sitemap-lastmod-verifiability`
+  refuses that header as contradicting evidence; this audit does not.
+- **Thresholds and the build-timestamp rule have no consumer source.** The
+  seven-day window, and the claim that consumers polling on
+  `<lastBuildDate>` skip new items, are not stated by any cited source.
+  Only the Bing IndexNow post carries the "days or even weeks" sentence;
+  the IndexNow documentation page does not (both read 2026-12-24).
+- **The noindex test reads `name` before `content`.** A robots meta tag
+  written with `content` first is not counted as noindex.

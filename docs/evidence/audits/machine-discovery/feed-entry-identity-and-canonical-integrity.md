@@ -6,7 +6,7 @@ slug: feed-entry-identity-and-canonical-integrity
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - rfc4287
@@ -67,3 +67,18 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - **Sources.** RFC 4287 §4.1.2 and the RSS 2.0 `<guid>` rule carry the
   identity assertions. Google's duplicate-URL guidance carries the canonical
   and redirect assertions.
+- **Rules the cited sources do not carry.** Five fail arms rest on no
+  source in this dossier, as read on 2026-12-24:
+  - An RSS item with no `<guid>` fails. RSS 2.0 makes every item element
+    optional; `<guid>` is a recommendation, not a requirement.
+  - An item link that is not `https://` fails. No source requires HTTPS.
+  - A byte-order mark before the first element fails as something "strict
+    parsers reject". XML 1.0 permits a UTF-8 byte-order mark.
+  - A feed served as a non-feed type such as `text/html` fails. No source
+    names a consumer that rejects it.
+  - Any redirect from the item link fails. Google treats a redirect as a
+    strong canonical signal for its target, which supports reporting it, not
+    that the feed is broken.
+- **Item links are compared after URL parsing.** The feed gatherer stores
+  each link parsed, so host case and a missing root slash do not cause a
+  canonical mismatch.

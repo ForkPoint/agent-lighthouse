@@ -76,4 +76,60 @@ describe("LlmsTxtLinkDescriptionsAudit", () => {
       "HTTP 200 with an HTML page, redirected to https://example.com/, not the file",
     );
   });
+  describe("edge cases", () => {
+    const ctxWith = (body: string, status = 200) =>
+      mockCheckContext([], { "/llms.txt": mockFetchResult(body, status) });
+
+    it("is not applicable on a non-200 status", () => {
+      const result = audit.audit(
+        ctxWith("- [A](https://example.test/a): x", 500),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toBe("HTTP 500");
+    });
+
+    it("reports no links on an empty 200 body", () => {
+      const result = audit.audit(ctxWith(""));
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toBe("No links found");
+    });
+
+    it("counts a repeated URL once", () => {
+      const result = audit.audit(
+        ctxWith(
+          "# S\n- [A](https://example.test/a): one\n- [A again](https://example.test/a)",
+        ),
+      );
+      expect(result.found).toBe("1/1 have descriptions");
+    });
+
+    it("does not read a note on the next line as the description", () => {
+      const result = audit.audit(
+        ctxWith("# S\n- [A](https://example.test/a):\n  described below"),
+      );
+      expect(result.found).toBe("0/1 have descriptions");
+    });
+
+    it("counts a bare-URL bullet with a separator-led description", () => {
+      const result = audit.audit(
+        ctxWith("# S\n- **Docs**: https://example.test/docs — the guides"),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toBe("1/1 have descriptions");
+    });
+
+    it("does not throw on a large hostile body of unclosed brackets", () => {
+      const body = "[".repeat(200_000) + "](" + "(".repeat(200_000);
+      expect(() => audit.audit(ctxWith(body))).not.toThrow();
+    });
+
+    it("names the count of a large described list", () => {
+      const body = Array.from(
+        { length: 5000 },
+        (_, i) => `- [P${i}](https://example.test/p${i}): page ${i}`,
+      ).join("\n");
+      const result = audit.audit(ctxWith(`# S\n${body}`));
+      expect(result.message).toBe("All 5000 links include descriptions.");
+    });
+  });
 });

@@ -203,4 +203,84 @@ describe("LlmsTxtLinksValidAudit", () => {
     expect(follow).toEqual([true]);
     expect(result.status).toBe(CheckStatus.Pass);
   });
+  describe("boundaries and caps", () => {
+    it("checks all 20 links when the file lists exactly 20", async () => {
+      const paths = Array.from({ length: 20 }, (_, i) => `/q${i}`);
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult(listing(paths), 200),
+      });
+      ctx.fetch = fetchStub({});
+      const result = await audit.audit(ctx);
+      expect(result.found).toBe("20 link(s) checked; 20 valid");
+    });
+
+    it("samples 20 of 21 links", async () => {
+      const paths = Array.from({ length: 21 }, (_, i) => `/q${i}`);
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult(listing(paths), 200),
+      });
+      ctx.fetch = fetchStub({});
+      const result = await audit.audit(ctx);
+      expect(result.found).toContain("20 of 21 link(s) checked");
+    });
+
+    it("names ten broken links and counts the rest", async () => {
+      const paths = Array.from({ length: 12 }, (_, i) => `/dead${i}`);
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult(listing(paths), 200),
+      });
+      ctx.fetch = async () => mockFetchResult("", 404);
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.message).toContain("12 of 12 checked link(s) are broken");
+      expect(result.found).toContain("(+2 more)");
+      expect(result.found).toContain("https://example.com/dead9 (404)");
+      expect(result.found).not.toContain("dead10 (404)");
+    });
+
+    it("lists at most five unverifiable links beside a broken one", async () => {
+      const paths = ["/gone", ...Array.from({ length: 7 }, (_, i) => `/w${i}`)];
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult(listing(paths), 200),
+      });
+      ctx.fetch = async ({ url }) =>
+        mockFetchResult("", url.endsWith("/gone") ? 410 : 403);
+      const result = await audit.audit(ctx);
+      expect(result.found).toContain("Broken: https://example.com/gone (410)");
+      expect(result.found).toContain("7 could not be verified");
+      expect(result.found).toContain("https://example.com/w4 (403)");
+      expect(result.found).not.toContain("https://example.com/w5 (403)");
+    });
+
+    it("counts a 500 and a 301 that did not resolve as broken", async () => {
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult(listing(["/err", "/loop"]), 200),
+      });
+      ctx.fetch = fetchStub({
+        "https://example.com/err": 500,
+        "https://example.com/loop": 301,
+      });
+      const result = await audit.audit(ctx);
+      expect(result.message).toContain("2 of 2 checked link(s) are broken");
+    });
+
+    it("is not applicable when llms.txt itself answers 503", async () => {
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult(listing(["/a"]), 503),
+      });
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toBe("HTTP 503");
+    });
+
+    it("does not throw on an empty 200 body", async () => {
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult("", 200),
+      });
+      ctx.fetch = fetchStub({});
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toBe("No links found");
+    });
+  });
 });

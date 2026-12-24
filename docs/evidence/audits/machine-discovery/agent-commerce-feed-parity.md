@@ -6,7 +6,7 @@ slug: agent-commerce-feed-parity
 evidence_grade: C
 tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - openai-feed-spec-confirm
@@ -28,7 +28,7 @@ Merchants can use these observations to investigate their landing pages and reco
 ## Evidence
 
 - Google Merchant Center uses website data to update submitted price, sale price, availability and condition. Its product data specification requires price and availability to agree with the landing page. [Automatic item updates](https://support.google.com/merchants/answer/3246284?hl=en) (verified 2026-12-15) and [Product data specification](https://support.google.com/merchants/answer/7052112).
-- OpenAI specifies nine basic fields plus `target_countries` and `store_country` for submitted product discovery data. Ads and checkout have separate requirements. JPEG and PNG are examples of direct image URLs. [OpenAI Product Feed Spec](https://developers.openai.com/commerce/specs/feed/) (verified 2026-12-15).
+- OpenAI specifies nine basic fields plus `target_countries` for submitted product discovery data; the page no longer names `store_country` (checked 2026-12-24). Ads and checkout have separate requirements. JPEG and PNG are examples of direct image URLs. [OpenAI Product Feed Spec](https://developers.openai.com/commerce/specs/feed/) (verified 2026-12-15).
 
 **Grade C.** These sources document submitted feed fields and Google's updates for specific landing-page values. No documented consumer uses this set of page observations as a feed or as a test of submitted feed conformance.
 
@@ -55,6 +55,14 @@ A sampled product page lacks a named offer seller and displays its price only af
 - A named seller reference can resolve to a node in the page graph.
 - A country signal has the shape of an alpha-2 code. Shipping destinations and offer regions can supply a signal.
 - The checkout offer field mapping audit examines one scanned page. This audit reports observations across the sitemap sample.
+- **Two caps follow neither source.** The item_id cap is 100 characters;
+  Google's product data specification sets 50 for `id`, and OpenAI's feed
+  spec sets none. The brand cap of 70 is Google's; OpenAI's spec sets none.
+  OpenAI's 5,000-character description figure is a recommendation ("aim for
+  at most"), Google's is a limit.
+- **The GTIN check is looser than Google's.** Google also rejects restricted
+  prefixes (02, 04, 2) and coupon prefixes (98–99); this audit checks length
+  and check digit only.
 
 ## Deferred
 

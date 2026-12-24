@@ -6,7 +6,7 @@ slug: root-text-file-resolution-integrity
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - indexnow-doc
@@ -24,12 +24,12 @@ Proves the origin can actually serve and correctly 404 root-level .txt resources
 
 ## Claimed mechanism (falsifiable)
 
-IndexNow proves ownership by fetching https://host/{key}.txt and byte-comparing the body to {key}; a non-matching body yields HTTP 403 ('key not found in file') and the submission is discarded by every participating engine (Bing, Yandex, Naver, Seznam, Yep, Amazon). Falsifiable claim: if GET https://host/<random-32-hex>.txt returns 200 rather than 404, the origin has a catch-all that returns non-key content for arbitrary root .txt paths. Key rotation, key removal and key-file health are then undetectable. The same catch-all makes every probe-based discovery file — llms.txt, ai.txt, security.txt — indistinguishable from a soft-404. Predicts: sites failing this probe cannot be given a trustworthy 'llms.txt present' verdict either, because a 200 response there carries no information.
+IndexNow proves ownership by fetching https://host/{key}.txt and checking that the body matches {key} (the FAQ: 'The text inside must exactly match your API key'); a non-matching body yields HTTP 403 ('key not found, file found but key not in the file'), and because a submission is 'shared across all IndexNow-enabled search engines', it fails for every participating engine (Bing, Yandex, Naver, Seznam, Yep, Amazon). Falsifiable claim: if GET https://host/<random-32-hex>.txt returns 200 rather than 404, the origin has a catch-all that returns non-key content for arbitrary root .txt paths. Key rotation, key removal and key-file health are then undetectable. The same catch-all makes every probe-based discovery file — llms.txt, ai.txt, security.txt — indistinguishable from a soft-404. Predicts: sites failing this probe cannot be given a trustworthy 'llms.txt present' verdict either, because a 200 response there carries no information.
 
 ## Evidence
 
 - **[IndexNow Protocol Documentation](https://www.indexnow.org/documentation)** — IndexNow (Microsoft/Yandex) (spec, URL verified 2026-08-20)
-  - Ownership is proven by hosting a UTF-8 text file at the host root named {key}.txt whose body is the key. Key must be 8-128 chars from [a-zA-Z0-9-]. Verification is a byte comparison. HTTP 403 is returned when the key is 'not found in the key file' or invalid. 422 signals a host or schema mismatch, 429 a rate limit, and 202 means 'key validation pending'. keyLocation restricts submittable URLs to the key file's directory and deeper. Batch POST accepts up to 10,000 URLs.
+  - Ownership is proven by hosting a UTF-8 text file at the host root named {key}.txt whose body is the key. Key must be 8-128 chars from [a-zA-Z0-9-]. The FAQ says the text 'must exactly match your API key'; neither page describes the comparison at byte level. HTTP 403 is returned 'In case of key not valid (e.g. key not found, file found but key not in the file)'. 422 signals a host or schema mismatch, 429 a rate limit, and 202 means 'URL received. IndexNow key validation pending.'. keyLocation restricts submittable URLs to the key file's directory and deeper. Batch POST accepts up to 10,000 URLs.
 - **[IndexNow FAQ — participating search engines](https://www.indexnow.org/faq)** — IndexNow (vendor-doc, URL verified 2026-08-20)
   - Participating engines: Amazon, Bing, Naver, Seznam.cz, Yandex, Yep. Submissions to the global endpoint are shared with all participants. States IndexNow 'helps keep your content current in AI-powered search results' but names no specific LLM/Copilot consumer — the AI-consumer link is a vendor claim, not a documented pipeline.
 - **[IndexNow: Instantly Index your Web Content in Search Engines](https://blogs.bing.com/webmaster/october-2021/IndexNow-Instantly-Index-your-web-content-in-Search-Engines)** — Microsoft Bing Webmaster Blog (vendor-doc, URL verified 2026-08-20)
@@ -66,8 +66,13 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   on its final answer.
 - **The audit never guesses an IndexNow key.** The catch-all precondition is
   what is measurable from outside.
-- **The audit rests on IndexNow's byte-comparison behaviour**, not on the FAQ's
+- **The audit rests on IndexNow's exact-match key check** (the FAQ's word; the
+  documentation does not say byte comparison), not on the FAQ's
   AI-consumer claim.
+- **The robots.txt content-type arm has no cited source.** RFC 9309 asks for
+  `text/plain`, but it is not in this dossier's sources, and the message's
+  "strict parsers reject" names no parser. A robots.txt served as another
+  type fails this audit.
 
 ## Deferred
 

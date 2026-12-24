@@ -370,3 +370,77 @@ describe("RootTextFileResolutionIntegrityAudit", () => {
     expect(meta.id.length).toBeLessThanOrEqual(64);
   });
 });
+
+describe("RootTextFileResolutionIntegrityAudit classification edges", () => {
+  it("names an unclassified catch-all for distinct plain-text bodies", async () => {
+    const { result: pending } = run({
+      probe: (url) => mockFetchResult(`file ${url}`, 200, "text/plain"),
+    });
+    const result = await pending;
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain(
+      "2 of 2 random .txt probes answered 200/200",
+    );
+    expect(result.message).toContain("a catch-all of an unclassified kind");
+    expect(result.details?.discoveryProbeReliable).toBe(false);
+  });
+
+  it("fails when only one of the two probes answers 200", async () => {
+    const { result: pending } = run({
+      probe: (_url, index) =>
+        index === 0
+          ? mockFetchResult("not found", 404, "text/plain")
+          : mockFetchResult("x", 200, "text/plain"),
+    });
+    const result = await pending;
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("1 of 2 random .txt probes answered 200");
+  });
+
+  it("accepts text/plain with a charset parameter", async () => {
+    const { result: pending } = run({
+      robotsType: "Text/Plain; charset=utf-8",
+    });
+    const result = await pending;
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.displayValue).toBe("Probes reliable");
+  });
+
+  it("names a robots.txt that carries no content type", async () => {
+    const { result: pending } = run({ robotsType: "" });
+    const result = await pending;
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain('served as "no content type"');
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("is not applicable when the base URL is not absolute", async () => {
+    const audit = new RootTextFileResolutionIntegrityAudit();
+    const ctx = mockCheckContext(
+      [mockPageContext("https://example.com/", "<html></html>")],
+      {},
+    );
+    ctx.baseUrl = "not a url";
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe('baseUrl: "not a url"');
+  });
+
+  it("is not applicable when the origin fails the address check", async () => {
+    const audit = new RootTextFileResolutionIntegrityAudit();
+    const ctx = mockCheckContext(
+      [mockPageContext("http://127.0.0.1/", "<html></html>")],
+      {},
+    );
+    ctx.baseUrl = "http://127.0.0.1";
+    let sent = 0;
+    ctx.fetch = async () => {
+      sent++;
+      return mockFetchResult("", 404);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toBe("This origin is not safe to probe.");
+    expect(sent).toBe(0);
+  });
+});

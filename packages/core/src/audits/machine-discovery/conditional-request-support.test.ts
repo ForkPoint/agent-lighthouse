@@ -8,6 +8,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
@@ -182,5 +183,68 @@ describe("ConditionalRequestSupportAudit", () => {
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
     expect(meta.id.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe("ConditionalRequestSupportAudit single validators and coverage", () => {
+  it("passes with an ETag alone", async () => {
+    const r = await run({ etag: '"only-etag"' }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(strings(r, "perSurface").join(" ")).toContain(
+      "if-modified-since not asked",
+    );
+  });
+
+  it("passes with Last-Modified alone", async () => {
+    const r = await run({ lastModified: "Wed, 20 Aug 2026 10:00:00 GMT" })
+      .result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(strings(r, "perSurface").join(" ")).toContain(
+      "validators Last-Modified,",
+    );
+  });
+
+  it("warns on Cache-Control: private", async () => {
+    const r = await run({
+      etag: '"v1"',
+      lastModified: "Wed, 20 Aug 2026 10:00:00 GMT",
+      cacheControl: "private, max-age=60",
+    }).result;
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(r.message).toContain("2 problem(s) remain");
+    expect(strings(r, "warnings").join(" ")).toContain(
+      "Cache-Control: private",
+    );
+  });
+
+  it("parses through the result schema on fail", async () => {
+    const r = await run({}).result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(() => AuditResultSchema.parse(r)).not.toThrow();
+  });
+
+  it("is not applicable when no surface got an HTTP response", async () => {
+    const audit = new ConditionalRequestSupportAudit();
+    const ctx = mockCheckContext([], {
+      "/robots.txt": mockFetchResult("User-agent: *\nAllow: /\n", 200),
+    });
+    ctx.fetch = async ({ url }) => ({
+      ...mockFetchResult("", 0),
+      url,
+      finalUrl: url,
+      error: "timeout",
+    });
+    const r = await audit.audit(ctx);
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(r.message).toContain("No discovery surface could be read");
+    expect(r.message).toContain("Not assessed:");
+  });
+
+  it("is not applicable when no discovery surface exists at all", async () => {
+    const audit = new ConditionalRequestSupportAudit();
+    const ctx = mockCheckContext([]);
+    ctx.fetch = async ({ url }) => ({ ...mockFetchResult("", 404), url });
+    const r = await audit.audit(ctx);
+    expect(r.status).toBe(CheckStatus.NotApplicable);
   });
 });

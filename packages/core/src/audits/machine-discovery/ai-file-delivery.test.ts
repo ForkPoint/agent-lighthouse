@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { AiFileDeliveryAudit } from "./ai-file-delivery";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import type { FetchResult } from "#core/fetcher";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
 
 /** A 200 response with the given content type and extra headers. */
 const file = (
@@ -164,5 +164,74 @@ describe("AiFileDeliveryAudit", () => {
       expect(result.status).toBe(CheckStatus.Fail);
       expect(result.message).toContain("nosniff");
     });
+  });
+});
+
+describe("AiFileDeliveryAudit per-file expectations", () => {
+  const audit = new AiFileDeliveryAudit();
+
+  it("fails a sitemap served as text/plain at medium priority", () => {
+    const ctx = mockCheckContext([], {
+      "/sitemap.xml": file("<urlset/>", "text/plain", cached),
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain(
+      "sitemap.xml: expected application/xml, got text/plain",
+    );
+    expect(result.priority).toBe(CheckPriority.Medium);
+  });
+
+  it("accepts YAML types for openapi.json and JSON for ai-catalog.json", () => {
+    const ctx = mockCheckContext([], {
+      "/openapi.json": file("openapi: 3.1.0", "application/yaml", cached),
+      "/.well-known/ai-catalog.json": file("{}", "application/json", cached),
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("ai-catalog.json");
+    expect(result.message).toContain("openapi.json");
+  });
+
+  it("accepts text/markdown for llms.txt", () => {
+    const ctx = mockCheckContext([], {
+      "/llms.txt": file("# Site", "text/markdown; charset=utf-8", cached),
+    });
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Pass);
+  });
+
+  it("counts s-maxage as caching", () => {
+    const ctx = mockCheckContext([], {
+      "/llms.txt": file("# Site", "text/plain", {
+        "cache-control": "public, s-maxage=600",
+      }),
+    });
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Pass);
+  });
+
+  it("names an empty Content-Type as the actual type", () => {
+    const ctx = mockCheckContext([], {
+      "/llms.txt": file("# Site", "", cached),
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("expected text/plain, got ");
+  });
+
+  it("lists every uncached file in the warning", () => {
+    const ctx = mockCheckContext([], {
+      "/llms.txt": file("# Site", "text/plain"),
+      "/sitemap.xml": file("<urlset/>", "application/xml"),
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("llms.txt, sitemap.xml");
+  });
+
+  it("does not throw on a huge body", () => {
+    const ctx = mockCheckContext([], {
+      "/llms.txt": file("x".repeat(3_000_000), "text/plain", cached),
+    });
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Pass);
   });
 });

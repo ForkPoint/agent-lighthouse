@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { InContentLinksAudit } from "./in-content-links";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
 
 /** A page whose only internal links live in the global nav and footer. */
 const CHROME_ONLY = `<html><body>
@@ -149,5 +149,49 @@ describe("InContentLinksAudit", () => {
   it("is not applicable when no pages were scanned", () => {
     const result = audit.audit(mockCheckContext([]));
     expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+describe("InContentLinksAudit site-wide verdicts", () => {
+  const audit = new InContentLinksAudit();
+  const page = (url: string, html: string) => mockPageContext(url, html);
+
+  it("warns, not fails, when only some pages are linkless", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page("https://example.com/a", CHROME_ONLY),
+        page("https://example.com/b", TWO_IN_CONTENT),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain(
+      "1/2 page(s) have thin in-content linking",
+    );
+    expect(result.priority).toBe(CheckPriority.Low);
+  });
+
+  it("fails at medium when every page links only off-site from its content", () => {
+    const html =
+      '<html><body><main><a href="https://other.example.net/a">a</a><a href="https://other.example.net/b">b</a></main></body></html>';
+    const result = audit.audit(
+      mockCheckContext([page("https://example.com/x", html)]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.priority).toBe(CheckPriority.Medium);
+    expect(result.found).toBe(
+      "0 distinct in-content destination(s) across 1 page(s)",
+    );
+  });
+
+  it("drops a header nested inside the article and skips unparseable hrefs", () => {
+    const html =
+      '<html><body><article><header><a href="/crumb">c</a></header><p><a href="http://[::1">bad</a><a href="/one">1</a><a href="/two">2</a></p></article></body></html>';
+    const result = audit.audit(
+      mockCheckContext([page("https://example.com/x", html)]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "2 distinct in-content destination(s) across 1 page(s)",
+    );
   });
 });

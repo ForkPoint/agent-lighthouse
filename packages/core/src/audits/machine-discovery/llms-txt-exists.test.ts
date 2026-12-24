@@ -5,7 +5,7 @@ import {
   mockPageContext,
   mockFetchResult,
 } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { CheckStatus, NoticeKind } from "#core/types";
 
 const pageWithHead = (head: string) =>
   mockPageContext(
@@ -177,6 +177,86 @@ describe("LlmsTxtExistsAudit", () => {
       expect(result.status).toBe(CheckStatus.Pass);
       expect(result.message).toContain("links to llms.txt");
       expect(result.message).toMatch(/no AI vendor documents reading/i);
+    });
+  });
+  describe("edge cases", () => {
+    it("is not applicable on a 500 with no link, naming the status", () => {
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult("err", 500),
+      });
+      const result = audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toContain("HTTP 500");
+      expect(result.found).toContain("no discovery <link>");
+    });
+
+    it("accepts a heading after leading whitespace and a byte-order mark", () => {
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult("\uFEFF\n\n  # Site\n", 200),
+      });
+      const result = audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.message).toContain("starts with a # heading");
+    });
+
+    it("names the missing heading on an empty 200 body", () => {
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult("", 200),
+      });
+      const result = audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.message).toContain("does not start with a # heading");
+    });
+
+    it("quotes at most 40 characters of a body without a heading", () => {
+      const ctx = mockCheckContext([], {
+        "/llms.txt": mockFetchResult("y".repeat(2_000_000), 200),
+      });
+      const result = audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain(`"${"y".repeat(40)}..."`);
+      expect(result.found).not.toContain("y".repeat(41));
+    });
+
+    it("ignores a link whose rel is not a discovery relation", () => {
+      const ctx = mockCheckContext(
+        [pageWithHead('<link rel="stylesheet" href="/llms.txt">')],
+        { "/llms.txt": mockFetchResult("", 404) },
+      );
+      const result = audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toContain("no discovery <link>");
+    });
+
+    it("skips an unparseable href without throwing", () => {
+      const ctx = mockCheckContext(
+        [pageWithHead('<link rel="alternate" href="http://[::1">')],
+        { "/llms.txt": mockFetchResult("# Site", 200) },
+      );
+      const result = audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain("no discovery <link>");
+    });
+
+    it("matches a cross-origin absolute link by its pathname", () => {
+      const ctx = mockCheckContext(
+        [
+          pageWithHead(
+            '<link rel="alternate" href="https://cdn.example.test/LLMS.TXT">',
+          ),
+        ],
+        { "/llms.txt": mockFetchResult("# Site", 200) },
+      );
+      expect(audit.audit(ctx).found).toContain(
+        "discovery <link> → https://cdn.example.test/LLMS.TXT",
+      );
+    });
+
+    it("carries the unconsumed notice and weight 0", () => {
+      expect(LlmsTxtExistsAudit.meta.weight).toBe(0);
+      expect(LlmsTxtExistsAudit.meta.deprecated?.kind).toBe(
+        NoticeKind.Unconsumed,
+      );
     });
   });
 });

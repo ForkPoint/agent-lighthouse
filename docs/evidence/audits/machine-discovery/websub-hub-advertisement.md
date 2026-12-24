@@ -6,7 +6,7 @@ slug: websub-hub-advertisement
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23; re-graded C/informative to B/scored 2026-10-18"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - websub
@@ -46,7 +46,7 @@ WebSub is a W3C Recommendation. Publishers MUST implement at least one discovery
 - **[RFC 4287 — The Atom Syndication Format](https://www.rfc-editor.org/rfc/rfc4287)** — IETF (spec, URL verified 2026-08-20)
   - Sec 4.1.2: atom:entry MUST contain exactly one atom:id and exactly one atom:updated. The id is a permanent, universally unique IRI that 'must not change across different instantiations of the entry'. The updated time is the 'most recent modification time that the publisher considers significant'. atom:entry MUST also contain atom:summary in two cases: when atom:content carries a src attribute, and is thus empty, and when content is Base64-encoded. MUST NOT contain more than one atom:summary.
 - **[schema.org DataFeed](https://schema.org/DataFeed)** — schema.org (spec, URL verified 2026-08-20)
-  - DataFeed = 'a single feed providing structured information about one or more entities or topics'; hierarchy Thing > CreativeWork > Dataset > DataFeed; primary property dataFeedElement accepting DataFeedItem/Text/Thing; DataFeedItem examples use dateCreated, dateModified, item. Adoption is only 1K-10K domains per Google's web index (July 2026 aggregation) — too thin to score against.
+  - DataFeed = 'a single feed providing structured information about one or more entities or topics'; hierarchy Thing > CreativeWork > Dataset > DataFeed; primary property dataFeedElement accepting DataFeedItem/Text/Thing; DataFeedItem examples use dateCreated, dateModified, item. Adoption is only 1K-10K domains per Google's web index (July 2026 aggregation; still 1K-10K in November 2026) — too thin to score against.
 
 ## Example failure
 
@@ -60,6 +60,13 @@ Tier per evidence policy: **scored (weight 0.6)**, ternary. A broken advertiseme
 
 ## Implementation deviations
 
+- **The absolute-URL rule is stricter than WebSub.** On 2026-12-24 the
+  Recommendation (updated 02 June 2026) says nothing requiring an absolute
+  `rel=self` or `rel=hub`, and its own content-negotiation examples use a
+  relative self link (`</feed.json>; rel="self"`). "Exactly one" self link is
+  a SHOULD. The audit still warns on a relative self or hub link, and its
+  message says "WebSub requires an absolute URL". The Example failure below
+  assumes a relative self cannot be resolved; no cited source shows that.
 - **Renamed** from `websub-hub-advertisement-and-self-link-correctness`, which
   exceeds the 64-character id cap. Both halves ship.
 - **Nothing here is a failure.** A broken advertisement degrades push to

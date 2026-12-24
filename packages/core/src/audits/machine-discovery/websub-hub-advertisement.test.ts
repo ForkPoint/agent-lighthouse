@@ -8,6 +8,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 import {
   AuditTier,
   CheckStatus,
@@ -343,5 +344,63 @@ describe("WebsubHubAdvertisementAudit", () => {
       const r = await run(site).result;
       expect(r.status, JSON.stringify(site)).not.toBe(CheckStatus.Fail);
     }
+  });
+});
+
+describe("WebsubHubAdvertisementAudit branches and details", () => {
+  it("warns on a hub with no rel=self", async () => {
+    const r = await run({
+      documentLinks: '<link rel="hub" href="https://hub.example.net/"/>',
+    }).result;
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(r.message).toContain("no rel=self, so a hub cannot verify");
+    expect(r.details?.["feedsWithValidSelf"]).toBe(0);
+  });
+
+  it("probes at most two hubs per feed", async () => {
+    const hubs = [1, 2, 3]
+      .map((n) => `<link rel="hub" href="https://hub${n}.example.net/"/>`)
+      .join("");
+    const { result, requests } = run({
+      documentLinks: `<link rel="self" href="https://example.com/feed.xml"/>${hubs}`,
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    const probed = requests.filter((o) => o.url.includes("hub"));
+    expect(probed.map((o) => o.url)).toEqual([
+      "https://hub1.example.net/",
+      "https://hub2.example.net/",
+    ]);
+  });
+
+  it("accepts a 2xx other than 200 from the hub, and counts 399 as dead", async () => {
+    const ok = await run({ documentLinks: SELF_AND_HUB, hubStatus: 204 })
+      .result;
+    expect(ok.status).toBe(CheckStatus.Pass);
+    const dead = await run({ documentLinks: SELF_AND_HUB, hubStatus: 302 })
+      .result;
+    expect(dead.status).toBe(CheckStatus.Warn);
+    expect(dead.message).toContain("answered HTTP 302");
+  });
+
+  it("parses through the result schema on pass and warn", async () => {
+    for (const site of [
+      { documentLinks: SELF_AND_HUB },
+      { documentLinks: SELF_AND_HUB, hubStatus: 500 },
+    ]) {
+      const r = await run(site).result;
+      const parsed = AuditResultSchema.parse(r);
+      expect(parsed.details?.["observations"]).toEqual(
+        strings(r, "observations"),
+      );
+    }
+  });
+
+  it("does not throw on a malformed feed document that names a hub", async () => {
+    const r = await run({
+      feedXml:
+        '<feed xmlns="http://www.w3.org/2005/Atom"><link rel="hub" href="https://hub.example.net/"><entry>',
+    }).result;
+    expect(r).toBeDefined();
   });
 });

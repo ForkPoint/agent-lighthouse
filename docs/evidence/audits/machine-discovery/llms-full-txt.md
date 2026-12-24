@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/llms-full-txt.ts
 slug: llms-full-txt
 evidence_grade: C
 disposition: "informative, weight 0 (approved 2026-08-21)"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 recommended_tier: informative
 tier_rationale: "Recommended delete; ships informative. The retirement was re-verified on 2026-08-24 and withdrawn — the file is a documented community convention with no consumer, which is what informative reports (evidence sweep, 2026-08-24)."
 consumers: []
@@ -29,7 +29,7 @@ sources:
 
 ## What it checks
 
-Whether `GET /llms-full.txt` returns 200 with a body that is not an HTML page. llms-full.txt is a companion convention to llms.txt: the site's content in one markdown file. Nothing else about the file is checked.
+Whether `GET /llms-full.txt` returns 200 with a body that is not an HTML page. An empty 200 body counts as present. llms-full.txt is a companion convention to llms.txt: the site's content in one markdown file. Nothing else about the file is checked.
 
 ## Why it matters
 
@@ -45,7 +45,7 @@ Informative, weight 0. Every result carries an `unconsumed` notice: no AI vendor
 
 **Mechanism:** Publishing /llms-full.txt containing the site's complete documentation as one markdown file causes AI agents to ingest the full corpus in a single fetch, improving answer accuracy versus llms.txt alone. FALSIFIABLE TEST: presence in any published spec; AI-agent fetch rate; whether file size is ingestible within production context windows.
 
-**Evidence:** This is the weakest signal in the domain. It is not in the spec at all — both llmstxt.org v2 and its changes page and llms-full.txt appears in neither; it is a community extension popularized when Mintlify enabled it platform-wide in Nov 2024. Adoption is marginal and purely derivative: 15 of the Tranco top 1,000 (1.5%), and tellingly zero sites publish llms-full.txt without also publishing llms.txt, meaning no one adopts it on its own merits. Google's Lighthouse gatherer does not fetch it (source verified: root /llms.txt only). No vendor documentation from OpenAI, Anthropic, Google or Perplexity references consuming it. The single pro-claim is Mintlify relaying Profound's assertion that 'LLMs are accessing llms-full.txt even more frequently than the original llms.txt' — with no sample size, no methodology, and no dataset, from a vendor that sells the feature.
+**Evidence:** This is the weakest signal in the domain. It is not in the spec at all — both llmstxt.org v2 and its changes page and llms-full.txt appears in neither; it is a community extension popularized by Mintlify, which generates it for every hosted docs site (its docs give no rollout date). Adoption is marginal and purely derivative: 16 of the Tranco top 1,000 in the September 2026 scan (15 in June 2026), and tellingly zero sites publish llms-full.txt without also publishing llms.txt, meaning no one adopts it on its own merits. Google's Lighthouse gatherer does not fetch it (source verified: root /llms.txt only). No vendor documentation from OpenAI, Anthropic, Google or Perplexity references consuming it. The single pro-claim is Mintlify relaying Profound's assertion that 'LLMs are accessing llms-full.txt even more frequently than the original llms.txt' — with no sample size, no methodology, and no dataset, from a vendor that sells the feature.
 
 **Grade:** C, the policy's community-convention row. Documentation publishers use the file, and nothing documents consuming it. The signal grade used to read D while the audit read C; both now read C (2026-10-18).
 
