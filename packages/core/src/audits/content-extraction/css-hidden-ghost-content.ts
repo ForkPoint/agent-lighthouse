@@ -13,6 +13,15 @@ import { weightForGrade } from "#core/scorer";
 import type { CheckContext, PageContext } from "#core/check-context";
 import { collectPageCss, type CssRule } from "#core/gatherers/css-rules";
 import {
+  atRulesHold,
+  compareSpecificity,
+  REFERENCE_WIDTHS,
+  ReferenceViewport,
+  specificity,
+  splitTopLevel,
+  type Specificity,
+} from "#core/css-cascade";
+import {
   declaredValue,
   styleHidesFromReaders,
   type Declaration,
@@ -42,7 +51,7 @@ const DUPLICATE_OVERLAP = 0.8;
 /**
  * Declarations other than `display` that take a subtree out of a human's
  * view while leaving it in the byte stream every non-rendering extractor
- * reads. `display` is resolved per selector by `hidingRules()` instead,
+ * reads. `display` is resolved through the cascade by `resolveSelf()` instead,
  * because a later declaration can show what an earlier one hid.
  */
 const HIDING_DECLARATIONS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
@@ -56,24 +65,6 @@ const HIDING_DECLARATIONS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
     label: "clip idiom",
   },
 ];
-
-/** A selector list split on its top-level commas, so `:is(.a, .b)` stays whole. */
-function splitSelectorList(list: string): string[] {
-  const out: string[] = [];
-  let depth = 0;
-  let start = 0;
-  for (let i = 0; i < list.length; i += 1) {
-    const ch = list[i];
-    if (ch === "(" || ch === "[") depth += 1;
-    else if (ch === ")" || ch === "]") depth -= 1;
-    else if (ch === "," && depth === 0) {
-      out.push(list.slice(start, i).trim());
-      start = i + 1;
-    }
-  }
-  out.push(list.slice(start).trim());
-  return out.filter(Boolean);
-}
 
 /** Claims that contradict visible copy when a stale hidden variant survives. */
 const CONTRADICTION =
@@ -123,62 +114,215 @@ function inlineHidden(page: PageContext, el: unknown): boolean {
   return found;
 }
 
-interface HidingSelector {
-  /** The selector to match, one member of the rule's selector list. */
+/** Index of the desktop width in `REFERENCE_WIDTHS`: the reference for duplicates. */
+const DESKTOP = REFERENCE_WIDTHS.indexOf(ReferenceViewport.Desktop);
+
+/** One member of a rule's selector list, with what the rule declares. */
+interface SelectorRule {
   selector: string;
   /** The rule's selector list, verbatim, reported as evidence. */
   reported: string;
-  technique: string;
+  specificity: Specificity;
+  /** Position in document order, so a later rule beats an earlier equal one. */
+  order: number;
+  /** Declared inside `@layer`, which unlayered declarations beat. */
+  layered: boolean;
+  /** The rule's `display` declaration, if it has one. */
+  display: Declaration | undefined;
+  /** A non-`display` hiding declaration, by label, if it has one. */
+  technique: string | undefined;
+  /** Whether the rule's at-rule conditions hold, per width in `REFERENCE_WIDTHS`. */
+  holds: boolean[];
 }
 
 /**
- * Every selector a stylesheet leaves hidden, ignoring print-only rules.
- *
- * `display` is resolved per selector, not per rule. Within a block the last
- * declaration wins. Across rules, a later block for the identical selector
- * in the same at-rule context overrides an earlier one, and `!important`
- * outranks a plain declaration. Different selectors are never ranked against
- * each other, because there is no specificity engine: a panel opened by
- * `.panel.open{display:block}` still counts as hidden by `.panel{display:none}`,
- * and an override inside a media query does not cancel a base rule.
+ * Every selector that declares `display` or another hiding property, with the
+ * widths its at-rules hold at. A rule under a media feature this module does
+ * not model holds at none, so it neither hides nor shows anything.
  */
-function hidingRules(rules: CssRule[]): HidingSelector[] {
-  // Hiding text from a printer is not hiding it from a reader.
-  const live = rules.filter((rule) => !rule.atRule?.startsWith("media print"));
-
-  const display = new Map<
-    string,
-    { selector: string; reported: string; decl: Declaration }
-  >();
-  for (const rule of live) {
-    const decl = declaredValue(rule.declarations, HidingProperty.Display);
-    if (!decl) continue;
-    for (const selector of splitSelectorList(rule.selector)) {
-      const key = `${rule.atRule ?? ""}\u0000${selector}`;
-      const prior = display.get(key);
-      if (prior?.decl.important && !decl.important) continue;
-      display.set(key, { selector, reported: rule.selector, decl });
+function selectorRules(rules: CssRule[]): SelectorRule[] {
+  const out: SelectorRule[] = [];
+  rules.forEach((rule, order) => {
+    const display = declaredValue(rule.declarations, HidingProperty.Display);
+    const technique = HIDING_DECLARATIONS.find(({ pattern }) =>
+      pattern.test(rule.declarations),
+    )?.label;
+    if (!display && !technique) return;
+    const atRules = rule.atRules ?? [];
+    const holds = REFERENCE_WIDTHS.map(
+      (width) => atRulesHold(atRules, width) === true,
+    );
+    if (!holds.includes(true)) return;
+    const layered = atRules.some((prelude) => /^layer\b/i.test(prelude));
+    for (const selector of splitTopLevel(rule.selector)) {
+      out.push({
+        selector,
+        reported: rule.selector,
+        specificity: specificity(selector),
+        order,
+        layered,
+        display,
+        technique,
+        holds,
+      });
     }
-  }
-
-  const out: HidingSelector[] = [];
-  for (const { selector, reported, decl } of display.values()) {
-    if (decl.value === "none")
-      out.push({ selector, reported, technique: "display:none" });
-  }
-  for (const rule of live) {
-    for (const { pattern, label } of HIDING_DECLARATIONS) {
-      if (pattern.test(rule.declarations)) {
-        out.push({
-          selector: rule.selector,
-          reported: rule.selector,
-          technique: label,
-        });
-        break;
-      }
-    }
-  }
+  });
   return out;
+}
+
+/** Bucket key for a selector: its rightmost id, class or type, or `*`. */
+function ruleKey(selector: string): string {
+  // The rightmost compound, outside any parentheses or brackets.
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < selector.length; i += 1) {
+    const ch = selector[i];
+    if (ch === "(" || ch === "[") depth += 1;
+    else if (ch === ")" || ch === "]") depth -= 1;
+    else if (depth === 0 && /[\s>+~]/.test(ch!)) start = i + 1;
+  }
+  const compound = selector
+    .slice(start)
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, "")
+    .replace(/::?[\w-]+/g, "");
+  // An escape can hide a separator; such a selector is tested everywhere.
+  if (compound.includes("\\")) return "*";
+  const id = /#([\w-]+)/.exec(compound);
+  if (id) return `#${id[1]}`;
+  const cls = /\.([\w-]+)/.exec(compound);
+  if (cls) return `.${cls[1]}`;
+  const type = /^([a-z][\w-]*)/i.exec(compound);
+  if (type) return type[1]!.toLowerCase();
+  return "*";
+}
+
+/** The bucket keys an element can match: its id, each class, its type, and `*`. */
+function elementKeys(page: PageContext, el: unknown): string[] {
+  const $e = $el(page.$, el);
+  const keys = ["*"];
+  const tag = (el as { tagName?: string }).tagName?.toLowerCase();
+  if (tag) keys.push(tag);
+  const id = $e.attr("id");
+  if (id) keys.push(`#${id}`);
+  for (const name of ($e.attr("class") ?? "").split(/\s+/))
+    if (name) keys.push(`.${name}`);
+  return keys;
+}
+
+/** Elements a selector matches in the document, or none when cheerio cannot compile it. */
+function matching($: PageContext["$"], selector: string): unknown[] {
+  try {
+    return $(selector).toArray();
+  } catch {
+    // A selector cheerio cannot compile, such as `:hover`, matches nothing
+    // rather than throwing the whole audit away.
+    return [];
+  }
+}
+
+/** A selector made only of a type, an id and classes, such as `div.card#x`. */
+const SIMPLE_COMPOUND =
+  /^(?:[a-z][\w-]*)?(?:[.#][a-z_-][\w-]*)+$|^[a-z][\w-]*$/i;
+
+/**
+ * The members of `pool` a selector matches, or none when cheerio cannot
+ * compile it. A simple compound, which is most of a utility stylesheet, is
+ * matched by reading attributes, without compiling a selector.
+ */
+function matchingWithin(
+  $: PageContext["$"],
+  selector: string,
+  pool: unknown[],
+): unknown[] {
+  if (SIMPLE_COMPOUND.test(selector)) {
+    const type = /^[a-z][\w-]*/i.exec(selector)?.[0]?.toLowerCase();
+    const ids = [...selector.matchAll(/#([\w-]+)/g)].map((m) => m[1]!);
+    const classes = [...selector.matchAll(/\.([\w-]+)/g)].map((m) => m[1]!);
+    return pool.filter((el) => {
+      const node = el as {
+        tagName?: string;
+        attribs?: Record<string, string>;
+      };
+      if (type && node.tagName?.toLowerCase() !== type) return false;
+      const attribs = node.attribs ?? {};
+      if (ids.some((id) => attribs["id"] !== id)) return false;
+      const own = new Set((attribs["class"] ?? "").split(/\s+/));
+      return classes.every((name) => own.has(name));
+    });
+  }
+  try {
+    return $(pool as never)
+      .filter(selector)
+      .toArray();
+  } catch {
+    return [];
+  }
+}
+
+interface HiddenBy {
+  selector: string;
+  technique: string;
+}
+
+/** How one element's own rules hide it, per width in `REFERENCE_WIDTHS`. */
+type SelfHidden = Array<HiddenBy | undefined>;
+
+/**
+ * Whether `a`'s display declaration beats `b`'s in the cascade: importance,
+ * then layer (unlayered beats layered for normal declarations, the reverse
+ * for `!important`), then specificity, then document order.
+ */
+function outranks(a: SelectorRule, b: SelectorRule): boolean {
+  const important = a.display!.important;
+  const layer = a.layered === b.layered ? 0 : a.layered === important ? 1 : -1;
+  const rank =
+    Number(important) - Number(b.display!.important) ||
+    (important === b.display!.important ? layer : 0) ||
+    compareSpecificity(a.specificity, b.specificity) ||
+    a.order - b.order;
+  return rank > 0;
+}
+
+/**
+ * Resolve, at each reference width, whether the element's own stylesheet
+ * rules hide it. `display` follows the cascade in `outranks`. An inline
+ * `display` beats every plain rule, and an inline `!important` beats every
+ * rule. The other hiding declarations are taken as written, except the clip
+ * idiom on a short string, which is assistive text.
+ */
+function resolveSelf(
+  page: PageContext,
+  el: unknown,
+  rules: SelectorRule[],
+  shortText: boolean,
+): SelfHidden {
+  const inline = declaredValue(
+    $el(page.$, el).attr("style") ?? "",
+    HidingProperty.Display,
+  );
+  return REFERENCE_WIDTHS.map((_width, v) => {
+    let winner: SelectorRule | undefined;
+    for (const rule of rules) {
+      if (!rule.holds[v] || !rule.display) continue;
+      if (!winner || outranks(rule, winner)) winner = rule;
+    }
+    const inlineWins =
+      inline !== undefined && (inline.important || !winner?.display!.important);
+    const hiddenByDisplay = inlineWins
+      ? inline.value === "none"
+      : winner?.display!.value === "none";
+    if (hiddenByDisplay && winner && !inlineWins)
+      return { selector: winner.reported, technique: "display:none" };
+    const other = rules.find(
+      (rule) =>
+        rule.holds[v] &&
+        rule.technique &&
+        !(rule.technique === "clip idiom" && shortText),
+    );
+    return other
+      ? { selector: other.reported, technique: other.technique! }
+      : undefined;
+  });
 }
 
 /** Text of every node not inside one of the hidden subtrees. */
@@ -201,6 +345,19 @@ function visibleText(page: PageContext, hidden: Set<unknown>): string {
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
 
+const textOf = (page: PageContext, el: unknown) =>
+  $el(page.$, el).text().replace(/\s+/g, " ").trim();
+
+/**
+ * Size the text a stylesheet hides from human readers on each page.
+ *
+ * Text is ghost content when it is hidden at every reference width: a closed
+ * tab panel, a collapsed answer, a drawer. Text a media query shows at some
+ * width is a responsive variant some human does see, so it counts only when
+ * it is hidden at desktop width and repeats text visible there: the mobile
+ * copy of a navigation is the second copy an extractor reads. Each text is
+ * counted once, through the outermost block that counts it.
+ */
 async function survey(ctx: CheckContext): Promise<Survey> {
   const result: Survey = {
     totalChars: 0,
@@ -217,55 +374,123 @@ async function survey(ctx: CheckContext): Promise<Survey> {
 
     const css = await collectPageCss(ctx, page);
     result.crossOrigin += css.skippedCrossOrigin.length;
+    const rules = selectorRules(css.rules);
+    const buckets = new Map<string, SelectorRule[]>();
+    for (const rule of rules) {
+      const key = ruleKey(rule.selector);
+      const list = buckets.get(key) ?? [];
+      list.push(rule);
+      buckets.set(key, list);
+    }
 
-    // Candidate elements first, then one pass to drop nested duplicates, so a
-    // hidden wrapper is counted once rather than once per hidden descendant.
-    const candidates = new Map<
-      unknown,
-      { selector: string; technique: string }
-    >();
-    for (const { selector, reported, technique } of hidingRules(css.rules)) {
-      try {
-        $(selector).each((_i, el) => {
-          const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
-          if (tag === "script" || tag === "style" || tag === "noscript") return;
-          if ($el($, el).closest("body").length === 0) return;
-          // Readability drops these already, so their text costs nothing.
-          if (inlineHidden(page, el)) return;
-          const text = $el($, el).text().replace(/\s+/g, " ").trim();
-          if (!text) return;
-          // A short sr-only string is assistive text, not ghost content.
-          if (technique === "clip idiom" && text.length < SR_ONLY_CHARS) return;
-          if (!candidates.has(el))
-            candidates.set(el, { selector: reported, technique });
-        });
-      } catch {
-        // A selector cheerio cannot compile matches nothing rather than
-        // throwing the whole audit away.
+    // Candidates are elements some hiding rule matches, each checked once.
+    const text = new Map<unknown, string>();
+    const rejected = new Set<unknown>();
+    // A selector repeated across rules or breakpoints is matched once.
+    const hidingSelectors = new Set(
+      rules
+        .filter((rule) => rule.display?.value === "none" || rule.technique)
+        .map((rule) => rule.selector),
+    );
+    for (const selector of hidingSelectors) {
+      for (const el of matching($, selector)) {
+        if (text.has(el) || rejected.has(el)) continue;
+        const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
+        const content =
+          tag === "script" || tag === "style" || tag === "noscript"
+            ? ""
+            : textOf(page, el);
+        // Readability drops inline-hidden nodes already, so their text costs nothing.
+        if (
+          !content ||
+          $el($, el).closest("body").length === 0 ||
+          inlineHidden(page, el)
+        )
+          rejected.add(el);
+        else text.set(el, content);
       }
     }
 
-    const outermost = new Set<unknown>();
-    for (const el of candidates.keys()) {
-      const hasHiddenAncestor = $el($, el)
-        .parents()
-        .toArray()
-        .some((parent) => candidates.has(parent));
-      if (!hasHiddenAncestor) outermost.add(el);
+    // Each rule is tested only against the candidates that carry its
+    // bucket key, the way a browser hashes its rules, and its selector is
+    // compiled once for that whole set.
+    const byKey = new Map<string, unknown[]>();
+    for (const el of text.keys()) {
+      for (const key of elementKeys(page, el)) {
+        const list = byKey.get(key) ?? [];
+        list.push(el);
+        byKey.set(key, list);
+      }
+    }
+    const own = new Map<unknown, SelectorRule[]>();
+    for (const [key, list] of buckets) {
+      const pool = byKey.get(key);
+      if (!pool) continue;
+      for (const rule of list) {
+        for (const el of matchingWithin($, rule.selector, pool)) {
+          const mine = own.get(el) ?? [];
+          mine.push(rule);
+          own.set(el, mine);
+        }
+      }
+    }
+    const self = new Map<unknown, SelfHidden>();
+    for (const [el, content] of text) {
+      const hidden = resolveSelf(
+        page,
+        el,
+        own.get(el) ?? [],
+        content.length < SR_ONLY_CHARS,
+      );
+      if (hidden.some(Boolean)) self.set(el, hidden);
     }
 
-    const visible = asciiShingles(visibleText(page, outermost));
-    for (const el of outermost) {
-      const { selector, technique } = candidates.get(el)!;
-      const text = $el($, el).text().replace(/\s+/g, " ").trim();
-      result.hiddenChars += text.length;
+    // Each element's ancestors, read once, and its hidden state per width
+    // through itself or any ancestor.
+    const ancestors = new Map<unknown, unknown[]>();
+    for (const el of self.keys())
+      ancestors.set(el, $el($, el).parents().toArray());
+    const hiddenAt = (el: unknown): boolean[] =>
+      REFERENCE_WIDTHS.map((_w, v) =>
+        [el, ...ancestors.get(el)!].some(
+          (node) => self.get(node)?.[v] !== undefined,
+        ),
+      );
+    const hiddenOnDesktop = new Set(
+      [...self].filter(([, h]) => h[DESKTOP] !== undefined).map(([el]) => el),
+    );
+
+    const visible = asciiShingles(visibleText(page, hiddenOnDesktop));
+
+    // Ancestors before descendants, so an outer counted block covers its
+    // contents and a nested block is never counted a second time.
+    const ordered = [...self.keys()].sort(
+      (a, b) => ancestors.get(a)!.length - ancestors.get(b)!.length,
+    );
+    const counted = new Set<unknown>();
+    for (const el of ordered) {
+      if (ancestors.get(el)!.some((parent) => counted.has(parent))) continue;
+      const at = hiddenAt(el);
+      const everywhere = at.every(Boolean);
+      const onDesktop = at[DESKTOP]!;
+      if (!everywhere && !onDesktop) continue;
+      const content = text.get(el)!;
+      const duplicate =
+        overlap(asciiShingles(content), visible) > DUPLICATE_OVERLAP;
+      // A responsive variant that repeats nothing is a view some human reads.
+      if (!everywhere && !duplicate) continue;
+      counted.add(el);
+      const by = self.get(el)![DESKTOP] ?? self.get(el)!.find(Boolean);
+      result.hiddenChars += content.length;
       result.blocks.push({
         pageUrl: page.url,
-        selector,
-        technique,
-        chars: text.length,
-        duplicate: overlap(asciiShingles(text), visible) > DUPLICATE_OVERLAP,
-        contradictory: CONTRADICTION.test(text),
+        selector: by?.selector ?? "",
+        technique: everywhere
+          ? (by?.technique ?? "display:none")
+          : `${by?.technique ?? "display:none"} at desktop width`,
+        chars: content.length,
+        duplicate,
+        contradictory: CONTRADICTION.test(content),
       });
     }
   }

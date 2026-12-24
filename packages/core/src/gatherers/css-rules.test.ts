@@ -68,6 +68,35 @@ describe("parseCssRules", () => {
     expect(rules.map((r) => r.selector)).toEqual([".a"]);
   });
 
+  it("reads the rules inside an @layer block", () => {
+    const rules = parseCssRules(
+      "@layer utilities { .hidden { display: none } }",
+    );
+    expect(rules).toMatchObject([
+      { selector: ".hidden", atRules: ["layer utilities"] },
+    ]);
+  });
+
+  it("records every enclosing at-rule, outermost first", () => {
+    const [rule] = parseCssRules(
+      "@supports (display: grid) { @media (min-width: 768px) { .a { display: none } } }",
+    );
+    expect(rule!.atRules).toEqual([
+      "supports (display: grid)",
+      "media (min-width: 768px)",
+    ]);
+  });
+
+  it.each([
+    ['@import url("x.css");'],
+    ['@charset "utf-8";'],
+    ["@layer base, utilities;"],
+  ])("does not leak the statement %s into the next selector", (statement) => {
+    const rules = parseCssRules(`${statement} .ghost { display: none }`);
+    expect(rules).toMatchObject([{ selector: ".ghost" }]);
+    expect(rules[0]!.atRule).toBeUndefined();
+  });
+
   it("skips a keyframes body", () => {
     const rules = parseCssRules(
       "@keyframes spin { from { opacity: 0 } to { opacity: 1 } } .a { color: red }",
