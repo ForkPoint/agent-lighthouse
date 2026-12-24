@@ -441,7 +441,7 @@ describe("McpOauthDiscoveryChainAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toContain("authorization_servers 3");
     expect(result.found).toContain("AS metadata read 2");
-    expect(seen.some((u) => u.startsWith(c))).toBe(false);
+    expect(seen.map((u) => new URL(u).host)).not.toContain(new URL(c).host);
   });
 
   it("probes both servers when exactly two are declared", async () => {
