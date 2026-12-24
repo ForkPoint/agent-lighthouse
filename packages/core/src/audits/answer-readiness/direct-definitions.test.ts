@@ -531,4 +531,33 @@ describe("DirectDefinitionsAudit video-format wording", () => {
       expect(result.status).toBe(CheckStatus.NotApplicable);
     },
   );
+  it("warns without a prose note when the page states no definition", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page("<h1>Glossary</h1><p>Browse our terms below.</p>"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).not.toContain("state the definition in prose");
+    expect(result.found).not.toContain("prose-only");
+    expect(result.found).toContain("0 of 1");
+  });
+
+  it("counts prose-only pages in found", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          "<h1>What is chunking?</h1><p>Chunking is the practice of splitting a document into retrievable passages.</p>",
+        ),
+      ]),
+    );
+    expect(result.found).toContain("1 prose-only");
+  });
+
+  it("does not throw on unclosed definition markup", () => {
+    const result = audit.audit(
+      mockCheckContext([page("<h1>Glossary</h1><dl><dt>RAG<dd>Retrieval")]),
+    );
+    expect(result.status).not.toBe(CheckStatus.Fail);
+  });
 });

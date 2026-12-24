@@ -20,13 +20,17 @@ sources:
 
 ## What it checks
 
-AI answer engines skip teaser content that gates answers behind sign-ups or downloads. Provide substantive answers directly on the page.
+The audit looks for teaser phrases that send the reader elsewhere for the answer, such as "click here to read more", "subscribe to unlock" or "download the full guide". It matches eight phrase patterns in each page's main content. A page where two or more different patterns match fails. When no page fails, a non-home page with fewer than 50 words warns. Otherwise the audit passes.
+
+AI crawlers fetch HTML and do not fill forms or run JavaScript, so an answer revealed only after a sign-up or download is absent from what they read. No source measures teaser phrases against citation.
 
 ## Implementation deviations
 
 - Teasers are matched in the text of the largest `<main>`, or of the body when no `<main>` holds text (`getMainContentText`).
 - The low-content warning skips the homepage and XML pages. JS-driven homepages often serve little text.
 - A clean result returns `notApplicable` when the scan read no page text (`scanReadPageText`). The low-content branch skips the homepage, which is often the only page on a shell scan.
+- The teaser test ignores page length. A long article that also carries two teaser phrases fails, even though its answer is on the page.
+- Each pattern counts once per page, so one phrase repeated many times never fails.
 
 ## Evidence
 

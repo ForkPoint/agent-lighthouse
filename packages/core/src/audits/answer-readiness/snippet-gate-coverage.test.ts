@@ -272,4 +272,53 @@ describe("SnippetGateCoverageAudit", () => {
         ?.status,
     ).toBe(CheckStatus.NotApplicable);
   });
+  const body = `<main><h1>Resoling</h1><p>${LONG_ANSWER}</p>${FILLER}</main>`;
+
+  it("is notApplicable when the page has no main-content text", () => {
+    const result = run("<main>   </main>");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("No main-content text");
+  });
+
+  it.each(["noindex", "none", "max-snippet:0"])(
+    "gates every crawler on robots %s",
+    (token) => {
+      const result = run(body, `<meta name="robots" content="${token}">`);
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("every crawler");
+    },
+  );
+
+  it("treats max-snippet:-1 as unlimited", () => {
+    const result = run(body, '<meta name="robots" content="max-snippet:-1">');
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("passes when max-snippet is at least the answer length", () => {
+    const result = run(
+      body,
+      `<meta name="robots" content="max-snippet:${LONG_ANSWER.length}">`,
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not gate Applebot on noindex", () => {
+    const result = run(body, '<meta name="applebot" content="noindex">');
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("lists a directive under an undocumented name as not evaluated", () => {
+    const result = run(body, "", { "x-robots-tag": "gptbot: nosnippet" });
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain(
+      "not evaluated, outside the documented robots names",
+    );
+  });
+
+  it("does not throw on a garbled X-Robots-Tag header", () => {
+    const result = run(body, "", {
+      "x-robots-tag": ":::, ,max-snippet:abc, : nosnippet",
+    });
+    expect(Object.values(CheckStatus)).toContain(result.status);
+  });
 });

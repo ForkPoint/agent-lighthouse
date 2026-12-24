@@ -70,4 +70,77 @@ describe("FaqSectionsAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.found).toContain("No pages scanned");
   });
+  it.each(["FAQs", "Common questions", "Questions & Answers", "Q&A", "FAQ’s"])(
+    "reads %s as an FAQ label",
+    (label) => {
+      const result = audit.audit(mockCheckContext([page(`<h3>${label}</h3>`)]));
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toBe(label);
+    },
+  );
+
+  it("does not read FAQ inside a longer word", () => {
+    const result = audit.audit(
+      mockCheckContext([page("<h2>FAQuarium tours</h2>")]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("accepts a full-width question mark in a question accordion", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          "<details><summary>退货政策是什么？</summary><p>三十天内退货。</p></details>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("1 answered question accordion(s)");
+  });
+
+  it("does not count a question accordion with no answer text", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page("<details><summary>What is it?</summary>  </details>"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe(
+      "No readable FAQ labels or question accordions found",
+    );
+  });
+
+  it("does not count a summary that is not a question", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          "<details><summary>Shipping</summary><p>Free over 50.</p></details>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not count a hidden question accordion", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          "<details hidden><summary>What is it?</summary><p>An answer.</p></details>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not read FAQPage JSON-LD on its own", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com/",
+          '<html><head><script type="application/ld+json">{"@type":"FAQPage","mainEntity":[]}</script></head><body><p>Hi</p></body></html>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
 });

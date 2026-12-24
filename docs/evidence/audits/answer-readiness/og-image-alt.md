@@ -34,7 +34,9 @@ sources:
 
 ## What it checks
 
-AI agents cannot process images directly and rely on og:image:alt text to understand your page's visual content. Without alt text, the OG image is invisible to text-based AI systems that generate answers and summaries about your page.
+The audit reads the first scanned page. When `og:image` is set, a non-empty `og:image:alt` passes and a missing one fails. When `og:image` is absent, the audit warns.
+
+The Open Graph protocol defines `og:image:alt` as a description of the image. Link-preview unfurlers read Open Graph tags. No AI answer engine documents reading `og:image:alt`.
 
 ## Evidence
 
@@ -45,3 +47,7 @@ AI agents cannot process images directly and rely on og:image:alt text to unders
 **Evidence:** The OGP spec establishes og:description and og:image as standard, near-universally deployed properties with real social-unfurler consumers. Their mechanism is well understood and cheap to satisfy. AI answer surfaces do render thumbnails and blurbs alongside citations, which makes the claim plausible.
 
 **Counter-evidence:** Plausible is all it is. Google names only og:title and og:site_name in its documentation — og:description is conspicuously absent from the snippet-sources doc, and og:image is absent from image-appearance docs. Apple's Applebot page describes "a representative image" for snippet-enabled pages without attributing it to og:image. OpenAI, Anthropic and Perplexity say nothing about Open Graph at all. Treat these as social-sharing hygiene reported for completeness, not as AI-readiness scoring inputs.
+
+## Implementation deviations
+
+- A page with no `og:image` warns, with the message "og:image:alt is not applicable". The alt text is about an artifact the page does not publish, so this should be `notApplicable`; the warn is a known disagreement with the absent-artifact rule.

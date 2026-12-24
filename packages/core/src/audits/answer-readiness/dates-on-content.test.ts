@@ -380,4 +380,47 @@ describe("DatesOnContentAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.pageUrl).toBe("https://example.com/blog/b");
   });
+  it("prefers an update signal on a later page over an earlier publication date", () => {
+    const first = mockPageContext(
+      "https://example.com/blog/one",
+      '<html><body><main><p>Published <time datetime="2025-01-15">January 15, 2025</time></p></main></body></html>',
+    );
+    const second = mockPageContext(
+      "https://example.com/blog/two",
+      '<html><head><meta property="article:modified_time" content="2025-03-01"></head><body><main><p>Text.</p></main></body></html>',
+      1,
+    );
+    const result = audit.audit(mockCheckContext([first, second]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("last updated");
+    expect(result.pageUrl).toBe("https://example.com/blog/two");
+  });
+
+  it("reports the first page's publication date when no page carries an update", () => {
+    const page = (url: string, date: string, i: number) =>
+      mockPageContext(
+        url,
+        `<html><body><main><p>Published <time datetime="${date}">${date}</time></p></main></body></html>`,
+        i,
+      );
+    const result = audit.audit(
+      mockCheckContext([
+        page("https://example.com/blog/one", "2025-01-15", 0),
+        page("https://example.com/blog/two", "2025-02-20", 1),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("2025-01-15");
+  });
+
+  it("does not throw on malformed JSON-LD", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      '<html><head><script type="application/ld+json">{"@type":"Article","datePublished":</script></head><body><main><p>Text.</p></main></body></html>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect([CheckStatus.Fail, CheckStatus.NotApplicable]).toContain(
+      result.status,
+    );
+  });
 });

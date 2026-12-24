@@ -134,4 +134,45 @@ describe("UniqueMetaAudit", () => {
       plan.skipped.find((stub) => stub.id === UniqueMetaAudit.meta.id)?.status,
     ).toBe(CheckStatus.NotApplicable);
   });
+  it("groups URLs that differ only in query or fragment", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com/shoe?variant=1",
+          doc("Shoe", "A shoe"),
+          0,
+        ),
+        mockPageContext(
+          "https://example.com/shoe?variant=2#x",
+          doc("Shoe", "A shoe"),
+          1,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("names every duplicate pair against the first page", () => {
+    const result = audit.audit(
+      mockCheckContext(
+        ["a", "b", "c"].map((id, i) =>
+          mockPageContext(`https://example.com/${id}`, doc("Same", "Same"), i),
+        ),
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(
+      '"https://example.com/b" duplicates "https://example.com/a"; "https://example.com/c" duplicates "https://example.com/a"',
+    );
+  });
+
+  it("treats titles that differ only in surrounding whitespace as duplicates", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext("https://example.com/a", doc("  Same ", "D"), 0),
+        mockPageContext("https://example.com/b", doc("Same", " D "), 1),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
 });

@@ -62,3 +62,4 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - A third extractor. `content-extraction/extraction-determinism` already compares three.
 - Per-page assessment. Only `ctx.pages[0]` is measured.
 - Exact ancestor chains for JSON-LD spans. The reported chain is the last node whose text contains the string.
+- Neither `sources:` id supports the mechanism. `lh-a11ytree` is Lighthouse's agent accessibility-tree audit and `S11` is the WebSuite web-agent study. The mechanism cites Jina Reader and Firecrawl as "S10" and "S11" in a local numbering; the registry holds them as `jina-reader` and `firecrawl-docs`. The source list needs replacing (reviewed 2026-12-24).

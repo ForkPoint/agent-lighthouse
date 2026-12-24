@@ -241,3 +241,54 @@ describe("TextFragmentAddressabilityAudit", () => {
     expect(result.message).toContain("block boundary");
   });
 });
+
+describe("TextFragmentAddressabilityAudit — added cases", () => {
+  it("fails on force-load-at-top among other Document-Policy directives, in any case", () => {
+    const result = run(SIMPLE, "", {
+      "document-policy": "oversized-images=2.0, Force-Load-At-Top",
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("force-load-at-top");
+  });
+
+  it("uses the start,end form for a span over 300 characters", () => {
+    const words = Array.from({ length: 70 }, (_, i) => `word${i}`).join(" ");
+    const long = `Resoling ${words} ends here.`;
+    expect(long.length).toBeGreaterThan(300);
+    const result = run(`<main><h2>Resoling</h2><p>${long}</p></main>`);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toMatch(
+      /#:~:text=Resoling%20word0%20word1%20word2%20word3,/,
+    );
+  });
+
+  it("percent-encodes hyphens and commas in the emitted fragment", () => {
+    const result = run(
+      "<main><h2>Resoling</h2><p>A well-made boot, resoled twice, lasts a decade.</p></main>",
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("well%2Dmade");
+    expect(result.found).toContain("%2C");
+  });
+
+  it("takes an answer span from a definition list", () => {
+    const result = run(
+      `<main><dl><dt>Resoling</dt><dd>${ANSWER}</dd></dl></main>`,
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("1/1 answer span(s) addressable");
+  });
+
+  it("skips an answer span under three words", () => {
+    const result = run("<main><h2>Price</h2><p>Free shipping.</p></main>");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not throw on malformed FAQ JSON-LD", () => {
+    const result = run(
+      SIMPLE,
+      '<script type="application/ld+json">{"@type":"FAQPage","mainEntity":[{</script>',
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+});

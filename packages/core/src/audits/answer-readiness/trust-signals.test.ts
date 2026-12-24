@@ -300,4 +300,23 @@ describe("TrustSignalsAudit", () => {
     expect(result.found).not.toContain("deferred");
     expect(result.status).toBe(CheckStatus.Fail);
   });
+  it("judges a regional English homepage", () => {
+    const page = homepage(
+      `<main><p>Rated 4.8 out of 5 across 1,204 reviews.</p>${CITATIONS}</main>`,
+      ' lang="EN-GB"',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
+  });
+
+  it("judges a homepage with an empty lang attribute", () => {
+    const page = homepage("<main><p>Welcome.</p></main>", ' lang=" "');
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("None found");
+  });
+
+  it("does not throw on an empty document", () => {
+    const page = mockPageContext("https://example.com/", "");
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
 });

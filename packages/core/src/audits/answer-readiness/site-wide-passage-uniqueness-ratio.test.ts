@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { SiteWidePassageUniquenessRatioAudit } from "./site-wide-passage-uniqueness-ratio";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { CheckContext } from "#core/check-context";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
@@ -207,5 +208,51 @@ describe("SiteWidePassageUniquenessRatioAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
+  });
+  it("fails when the median page is under 30% its own sentences", () => {
+    const ctx = site(
+      ["a", "b", "c"].map((id) => ({
+        url: `https://example.com/${id}`,
+        sentences: [...SHARED, ...own(`seed${id}`, 1)],
+      })),
+    );
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("The median page is only");
+    expect(Number(result.details?.["medianUniqueFraction"])).toBeLessThan(0.3);
+    expect(() => AuditResultSchema.parse(result)).not.toThrow();
+  });
+
+  it("keeps the boilerplate threshold at three pages up to sixty pages", () => {
+    const pages = Array.from({ length: 60 }, (_v, i) => ({
+      url: `https://example.com/p${i}`,
+      sentences: own(`seed${i}`, 2),
+    }));
+    expect(
+      audit.audit(site(pages)).details?.["boilerplateThresholdPages"],
+    ).toBe(3);
+  });
+
+  it("does not count a sentence one page repeats as boilerplate", () => {
+    const ctx = site([
+      {
+        url: "https://example.com/a",
+        sentences: [...own("alpha"), SHARED[0]!, SHARED[0]!, SHARED[0]!],
+      },
+      { url: "https://example.com/b", sentences: own("bravo") },
+      { url: "https://example.com/c", sentences: own("charlie") },
+    ]);
+    expect(audit.audit(ctx).details?.["boilerplateSentences"]).toBe(0);
+  });
+
+  it("is notApplicable when pages carry no extractable sentences", () => {
+    const ctx = mockCheckContext(
+      ["a", "b", "c"].map((id, i) =>
+        mockPageContext(`https://example.com/${id}`, "", i),
+      ),
+    );
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("0 usable page(s)");
   });
 });

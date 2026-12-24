@@ -311,4 +311,52 @@ describe("ReviewSignalsAudit", () => {
     expect(meta.weight).toBeCloseTo(0.6);
     expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Ternary);
   });
+  const shop = (body: string, url = "https://example.com/products/widget") =>
+    mockPageContext(url, `<html><body>${body}</body></html>`);
+
+  it("counts an empty widget that carries an aria-label", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        shop('<div class="star-rating" aria-label="Rated 4.5 out of 5"></div>'),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("review widget markup");
+  });
+
+  it("does not count a hidden review widget", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        shop('<div class="yotpo-main" hidden>4.5 stars</div>'),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("Not found");
+  });
+
+  it("lists weak signals from every page and points at the first", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        shop(
+          '<div class="jdgm-widget">4.8 stars</div>',
+          "https://example.com/a",
+        ),
+        shop('<div class="loox-rating">5 stars</div>', "https://example.com/b"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("review widget markup; review widget markup");
+    expect(result.pageUrl).toBe("https://example.com/a");
+  });
+
+  it("still warns on a widget when the JSON-LD beside it is malformed", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        shop(
+          '<script type="application/ld+json">{"@type":"Product","aggregateRating":</script><div class="okendo-widget">4.2 stars</div>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
 });

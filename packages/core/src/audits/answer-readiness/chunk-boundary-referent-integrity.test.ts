@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { ChunkBoundaryReferentIntegrityAudit } from "./chunk-boundary-referent-integrity";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { CheckContext } from "#core/check-context";
 import {
   AuditTier,
@@ -139,5 +140,55 @@ describe("ChunkBoundaryReferentIntegrityAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.defaultPriority).toBe(CheckPriority.High);
+  });
+  it("warns between 0.8 and 0.95 and passes at 0.95", () => {
+    const broken = `<h2>Storage</h2><p>${FILLER}</p>`;
+    const cleanN = (n: number) =>
+      Array.from({ length: n }, (_, i) => clean(`Step ${i}`)).join("");
+    // 9 clean of 10 -> 0.90.
+    const warn = audit.audit(page(cleanN(9) + broken));
+    expect(warn.status).toBe(CheckStatus.Warn);
+    expect(warn.displayValue).toBe("90% self-contained");
+    expect(warn.message).toContain("1 of 10 sections");
+    // 19 clean of 20 -> 0.95, the pass floor.
+    const pass = audit.audit(page(cleanN(19) + broken));
+    expect(pass.status).toBe(CheckStatus.Pass);
+    expect(pass.found).toContain("1 of 20 chunks");
+  });
+
+  it("does not flag entity absence below forty words", () => {
+    const result = audit.audit(
+      page(`${clean("Boiling")}<h2>Storage</h2><p>Keep it dry.</p>`),
+    );
+    expect(result.found ?? "").not.toContain("entityAbsent");
+  });
+
+  it("treats an h3 as a chunk boundary", () => {
+    const result = audit.audit(
+      page(`<h3>Storage</h3><p>${FILLER}</p><h3>Care</h3><p>${FILLER}</p>`),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["chunks"]).toBe(2);
+  });
+
+  it("is notApplicable when every heading has an empty section", () => {
+    const result = audit.audit(page("<h2>One</h2><h2>Two</h2>"));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("carries details that pass the result schema", () => {
+    const result = audit.audit(
+      page(`${clean("Boiling")}<h2>Storage</h2><p>${FILLER}</p>`),
+    );
+    expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    expect(result.details?.["failingChunks"]).toBe(1);
+    expect(result.details?.["score"]).toBe(0.5);
+  });
+
+  it("does not throw on a huge section", () => {
+    const result = audit.audit(
+      page(`<h2>Storage</h2><p>The copper kettle ${FILLER.repeat(2000)}</p>`),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
   });
 });

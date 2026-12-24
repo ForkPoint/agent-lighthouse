@@ -51,7 +51,7 @@ describe("ContentWithoutClickthroughAudit", () => {
     expect(result.message).toContain("Insufficient content");
   });
 
-  // hiutdenim.co.uk shape: a short first <main> shadowing the real content
+  // A short first <main> shadowing the real content
   // region. The low-content warning must read the largest <main>, not the first.
   it("counts the largest <main>, so a stub first <main> does not trigger the warning", () => {
     const stub = "a".repeat(49);
@@ -192,5 +192,66 @@ describe("ContentWithoutClickthroughAudit", () => {
 
     const shell = instance.audit(shellSiteContext());
     expect(shell.status).toBe(CheckStatus.NotApplicable);
+  });
+  const words = (n: number) =>
+    Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
+  const post = (body: string, url = "https://example.com/blog/post") =>
+    mockPageContext(url, `<html><body><main>${body}</main></body></html>`);
+
+  it("warns at 49 words and passes at 50", () => {
+    const below = audit.audit(mockCheckContext([post(`<p>${words(49)}</p>`)]));
+    expect(below.status).toBe(CheckStatus.Warn);
+    expect(below.found).toContain("Only 49 words");
+    const at = audit.audit(mockCheckContext([post(`<p>${words(50)}</p>`)]));
+    expect(at.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not fail a page with a single teaser phrase", () => {
+    const result = audit.audit(
+      mockCheckContext([post(`<p>${words(60)} Click here to read more.</p>`)]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("counts a repeated teaser pattern once", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        post(
+          `<p>${words(60)} Click to read more. Click here to read more.</p>`,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("names every teaser page in the failure", () => {
+    const body = `<p>${words(60)} Subscribe to unlock the answer. Register to access the data.</p>`;
+    const result = audit.audit(
+      mockCheckContext([
+        post(body, "https://example.com/a"),
+        post(body, "https://example.com/b"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("on 2 page(s)");
+    expect(result.found).toContain(
+      "https://example.com/a: Subscribe to unlock",
+    );
+  });
+
+  it("does not read teasers outside the main content", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body><main><p>${words(60)}</p></main><footer>Subscribe to read our newsletter. Sign up to see offers.</footer></body></html>`,
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on an empty body", () => {
+    const page = mockPageContext("https://example.com/blog/post", "");
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("Only 0 words");
   });
 });

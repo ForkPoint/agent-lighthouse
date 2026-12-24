@@ -168,4 +168,49 @@ describe("UniqueDataAudit plural context words", () => {
     );
     expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
   });
+  const para = (text: string, url = "https://example.com/deep/content/page") =>
+    mockPageContext(
+      url,
+      `<html><body><main><p>${text}</p></main></body></html>`,
+      1,
+    );
+
+  it.each([
+    ["a grouped count", "The study sampled 12,400 households.", "12,400"],
+    [
+      "a participant count",
+      "Researchers measured 48 participants.",
+      "48 participants",
+    ],
+    ["a decimal percentage", "The benchmark measured 3.5% error.", "3.5%"],
+  ])("counts %s in research context", (_label, text, figure) => {
+    const result = audit.audit(mockCheckContext([para(text)]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain(figure);
+  });
+
+  it("does not count a figure without research context", () => {
+    const result = audit.audit(
+      mockCheckContext([para("We grew 40% last year.")]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("drops a price written after the figure", () => {
+    const result = audit.audit(
+      mockCheckContext([para("Our survey costs 1,000 € per seat.")]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("counts pages and lists at most five sorted figures", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        para("A survey found 10%, 20%, 30% and 40% agreed."),
+        para("A study found 50% and 60% agreed.", "https://example.com/two"),
+      ]),
+    );
+    expect(result.message).toContain("on 2 page(s)");
+    expect(result.found).toBe("Examples: 10%, 20%, 30%, 40%, 50%");
+  });
 });

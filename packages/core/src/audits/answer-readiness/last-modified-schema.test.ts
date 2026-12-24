@@ -137,4 +137,55 @@ describe("LastModifiedSchemaAudit", () => {
     expect(result.message).toContain("no datePublished for comparison");
     expect(result.found).toBe("dateModified: 2025-01-20T10:00:00Z");
   });
+  const ld = (json: object, url = "https://example.com/blog/post", i = 0) =>
+    mockPageContext(
+      url,
+      `<html><head><script type="application/ld+json">${JSON.stringify(json)}</script></head><body></body></html>`,
+      i,
+    );
+
+  it.each(["2025-02-30", "2025-13-01", "2025-01-01T25:00:00Z", "", "   "])(
+    "ignores an invalid dateModified %j",
+    (value) => {
+      const result = audit.audit(
+        mockCheckContext([ld({ "@type": "Article", dateModified: value })]),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    },
+  );
+
+  it("finds dateModified on a later page", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        ld({ "@type": "Article", datePublished: "2025-01-01" }),
+        ld(
+          { "@type": "BlogPosting", dateModified: "2025-03-01" },
+          "https://example.com/blog/two",
+          1,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.pageUrl).toBe("https://example.com/blog/two");
+  });
+
+  it("does not read dateModified from a non-article node", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        ld({ "@type": "Product", dateModified: "2025-03-01" }),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("No dateModified");
+  });
+
+  it("does not throw on malformed JSON-LD", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      '<script type="application/ld+json">{"@type":"Article","dateModified":</script>',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
 });

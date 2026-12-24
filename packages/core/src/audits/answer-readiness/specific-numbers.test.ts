@@ -58,4 +58,41 @@ describe("SpecificNumbersAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("2 page");
   });
+  const main = (text: string) =>
+    mockPageContext(
+      "https://example.com",
+      `<html><body><main><p>${text}</p></main></body></html>`,
+    );
+
+  it.each([
+    ["a percentage with a space", "Uptime was 99 % last year.", "99 %"],
+    ["a euro amount", "Plans start at €12 a month.", "€12"],
+    [
+      "a range with a unit",
+      "Delivery takes 3-5 business days.",
+      "3-5 business days",
+    ],
+    ["a hyphenated unit", "We offer a 30-day trial.", "30-day"],
+    ["grouped thousands", "We served 1,250,000 visitors.", "1,250,000"],
+  ])("passes on %s", (_label, text, match) => {
+    const result = audit.audit(mockCheckContext([main(text)]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain(match);
+  });
+
+  it("does not read figures outside the main content", () => {
+    const page = mockPageContext(
+      "https://example.com",
+      "<html><body><header>Save 20% today</header><main><p>Our kettles are fast.</p></main></body></html>",
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
+
+  it("does not throw on an empty document", () => {
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com", "")]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Not found");
+  });
 });

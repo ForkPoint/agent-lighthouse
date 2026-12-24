@@ -18,7 +18,9 @@ sources:
 
 ## What it checks
 
-AI engines prefer answers with concrete data points over vague statements. Include specific numbers, percentages, and metrics in your content.
+The audit searches the main content of every scanned page for a concrete figure: a percentage, a currency amount, a grouped number such as 10,000, a range or number with a unit, or a hyphenated unit such as 30-day. One figure on any page passes. No figure on any page fails.
+
+The GEO study measured higher visibility in generative engines for pages rewritten to add statistics. No AI vendor documents preferring pages with numbers, and C-SEO Bench found such rewrites largely ineffective.
 
 ## Implementation deviations
 

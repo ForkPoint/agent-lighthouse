@@ -159,4 +159,70 @@ describe("AuthorSameAsAudit", () => {
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Pass);
   });
+  const ld = (json: string) =>
+    mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body><script type="application/ld+json">${json}</script></body></html>`,
+    );
+
+  it("lists at most three sameAs URLs in found", () => {
+    const page = ld(
+      JSON.stringify({
+        "@type": "Article",
+        author: {
+          "@type": "Person",
+          name: "Jane",
+          sameAs: [
+            "https://a.example.test/1",
+            42,
+            "https://b.example.test/2",
+            "https://c.example.test/3",
+            "https://d.example.test/4",
+          ],
+        },
+      }),
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("4 external profile URL(s)");
+    expect(result.found).not.toContain("d.example.test");
+  });
+
+  it("fails when author is a plain string", () => {
+    const page = ld('{"@type":"Article","author":"Jane Smith"}');
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Not found");
+  });
+
+  it("fails on a non-http sameAs string", () => {
+    const page = ld(
+      '{"@type":"Article","author":{"@type":"Person","name":"J","sameAs":"javascript:alert(1)"}}',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
+
+  it("fails on an empty sameAs array", () => {
+    const page = ld(
+      '{"@type":"Article","author":{"@type":"Person","name":"J","sameAs":[]}}',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
+
+  it("passes on a standalone Person node with sameAs", () => {
+    const page = ld(
+      '{"@type":"Person","name":"Jane","sameAs":["https://profiles.example.test/jane"]}',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("https://profiles.example.test/jane");
+  });
+
+  it("does not throw on malformed JSON-LD or a page without JSON-LD", () => {
+    const bad = ld('{"@type":"Article","author":');
+    const none = mockPageContext("https://example.com/x", "");
+    expect(audit.audit(mockCheckContext([bad, none])).status).toBe(
+      CheckStatus.Fail,
+    );
+  });
 });

@@ -20,7 +20,9 @@ sources:
 
 ## What it checks
 
-AI crawlers use title and description pairs to distinguish between pages. Duplicate meta across pages causes agents to merge or skip content, meaning some of your pages will be invisible in AI-generated answers. Give each page a unique title and description.
+The audit compares the title and meta description of every scanned page. Two pages with the same pair fail. All pairs distinct pass. Fewer than two distinct pages is not applicable.
+
+Google asks for a distinct title and description on each page, so its snippets can tell pages apart. No AI vendor documents merging or skipping pages over duplicate metadata.
 
 ## Evidence
 
@@ -28,7 +30,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 ## Implementation deviations
 
-- Pages are grouped by canonical URL, so query-parameter variants count once.
+- Pages are grouped by URL with the query string and fragment removed, so query-parameter variants count once. The grouping key reads `page.meta["canonical"]`, which the parser fills only from a `<meta name="canonical">` tag. A `<link rel="canonical">` is not read, so two different paths that both name one canonical URL are compared as two pages.
 - Fewer than two distinct canonical pages returns `notApplicable`. A JS-shell scan often holds one page.
 
 ## Evidence (2026-08-21)

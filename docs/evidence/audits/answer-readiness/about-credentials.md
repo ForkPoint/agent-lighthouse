@@ -26,7 +26,9 @@ sources:
 
 ## What it checks
 
-AI engines crawl your about page to build an organizational authority profile. Without an about page containing team credentials, expertise, and experience details, agents cannot assess your organization's authority, reducing your content's trust score in AI-generated recommendations.
+Whether the site has an About page, and whether that page uses credential words such as team, experience, expertise or certified. The audit looks at seven common paths (`/about/`, `/about-us/`, `/about`, `/pages/about`, `/pages/about-us`, `/pages/our-story`, `/our-story`) and at scanned pages whose URL contains `/about`, `/our-story` or `/who-we-are`. Two or more credential words pass. One or none warns. No page at any path fails.
+
+No vendor documents an AI system that reads an About page or scores its keywords. The check reports a convention, not a consumer path.
 
 ## Evidence
 

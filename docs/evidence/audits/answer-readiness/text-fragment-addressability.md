@@ -66,3 +66,4 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - Entity-encoded smart quotes are flagged by codepoint. Comparing the encoded source with the rendered glyph needs raw byte offsets the parser does not keep.
 - Bare text beside block children inside the element after a heading is matched but not taken as the span.
 - A list after a heading is not split into one candidate per item.
+- Of the four `sources:` ids only `S12` (web.dev Text fragments) is about text fragments. `S2` is Playwright actionability and `S3` and `S4` are MCP specification pages. The "(S2, S3)" in the claimed mechanism used a local numbering, not these registry ids. Those three entries need replacing (reviewed 2026-12-24).

@@ -183,4 +183,36 @@ describe("PublicationDateAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.message).toContain("No publication date");
   });
+  it("finds a publication date on a later article page", () => {
+    const first = mockPageContext(
+      "https://example.com/blog/one",
+      "<html><body><main><p>No date here.</p></main></body></html>",
+    );
+    const second = mockPageContext(
+      "https://example.com/blog/two",
+      '<html><head><meta property="article:published_time" content="2025-04-01"></head><body><main><p>Text.</p></main></body></html>',
+      1,
+    );
+    const result = audit.audit(mockCheckContext([first, second]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.pageUrl).toBe("https://example.com/blog/two");
+    expect(result.found).toContain("2025-04-01");
+  });
+
+  it("ignores an impossible JSON-LD datePublished", () => {
+    const page = mockPageContext(
+      "https://example.com/blog/my-post",
+      '<html><head><script type="application/ld+json">{"@type":"Article","datePublished":"2025-02-31"}</script></head><body><main><p>Body</p></main></body></html>',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("does not throw on an empty article body", () => {
+    const page = mockPageContext("https://example.com/blog/my-post", "");
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
 });
