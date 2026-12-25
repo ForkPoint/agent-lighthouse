@@ -277,3 +277,17 @@ describe("SensitivePathsAudit edge cases", () => {
     }
   });
 });
+
+describe("SensitivePathsAudit malformed links", () => {
+  const audit = new SensitivePathsAudit();
+
+  it("reads a link with a malformed percent escape instead of throwing", async () => {
+    const ctx = mockCheckContext(
+      [pageLinking("/%E0%A4/intro", "/cart", "/%ZZ/checkout")],
+      {},
+    );
+    const result = await audit.audit(ctx);
+    expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    expect(Object.values(CheckStatus)).toContain(result.status);
+  });
+});

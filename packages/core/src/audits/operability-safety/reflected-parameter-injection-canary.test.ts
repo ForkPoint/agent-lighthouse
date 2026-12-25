@@ -310,3 +310,24 @@ describe("ReflectedParameterInjectionCanaryAudit — evidence pass 2026-12-24", 
     }
   });
 });
+
+describe("ReflectedParameterInjectionCanaryAudit oversized responses", () => {
+  it("counts a response past the DOM work limits as unmeasured instead of throwing", async () => {
+    const audit = new ReflectedParameterInjectionCanaryAudit();
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        "<html><body><p>Mugs.</p></body></html>",
+      ),
+    ]);
+    ctx.fetch = async () =>
+      mockFetchResult(
+        `<html><body>${"<div>".repeat(5000)}</body></html>`,
+        200,
+        "text/html",
+      );
+    const result = await audit.audit(ctx);
+    expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+});

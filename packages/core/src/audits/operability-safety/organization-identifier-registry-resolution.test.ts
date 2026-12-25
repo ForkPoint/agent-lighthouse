@@ -539,3 +539,21 @@ describe("OrganizationIdentifierRegistryResolutionAudit — evidence pass 2026-1
     await expect(result).resolves.toBeDefined();
   });
 });
+
+describe("OrganizationIdentifierRegistryResolutionAudit malformed registry answers", () => {
+  it("treats a null GLEIF record as no record instead of throwing", async () => {
+    const { result } = runRaw(
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: "Example",
+        leiCode: VALID_LEI,
+      },
+      '{"data":[null]}',
+    );
+    const r = await result;
+    expect(() => AuditResultSchema.parse(r)).not.toThrow();
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message ?? "").not.toContain("TypeError");
+  });
+});
