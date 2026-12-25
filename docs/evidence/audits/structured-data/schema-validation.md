@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/schema-validation.ts
 slug: schema-validation
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - w3c-json-ld-11
   - w3c-jsonld-api
@@ -66,3 +66,13 @@ The individual evidence review and limits appear in [Browser-rendered snapshot a
   crawler scoring claim to browser task success.
 - Truncated, redacted and still-loading captures produce missing-evidence
   records, not verdicts.
+- The entity walk visits every nested object, not only top-level entities.
+  A nested node inherits the parent's `@context`, so the `@context` check
+  holds for it. The `@type` check does not match the evidence: a typeless
+  nested map (`"offers": { "price": "1" }`) or a JSON-LD value object
+  (`{ "@value": "…", "@language": "en" }`) fails the audit, though JSON-LD
+  1.1 makes `@type` optional on both. The Counter-evidence above limits the
+  graded mechanism to top-level blocks. Verified 2026-12-24.
+- The context inheritance writes the inherited `@context` into each nested
+  object of the page's parsed JSON-LD, so later readers of the same page see
+  it too.

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/llms-txt-structure.ts
 slug: llms-txt-structure
 evidence_grade: C
 disposition: "merged 2026-08-22 (Plan 4, Task 4) — informative, weight 0"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 sources:
   - llmstxt-spec-link
   - llms-txt-core-source
@@ -73,8 +73,8 @@ The grade is additionally capped by that of `llms-txt-exists` (1.1): a formattin
 **Evidence:**
 
 - The llms.txt specification lists the blockquote as an element of the format — "A blockquote with a short summary of the project, containing key information" — while stating the H1 "is the only required section" — https://llmstxt.org/ (verified 2026-08-21)
-- The reference implementation parses the blockquote into a named `summary` field: `summ_pat` = `(?:^>\s*(?P<summary>.+?$)$)?`, returned alongside `title`, `info` and `sections` — a real, inspectable consumer — https://raw.githubusercontent.com/AnswerDotAI/llms-txt/main/llms_txt/core.py (verified 2026-08-21)
-- That parser ships as a published package with the `llms_txt2ctx` CLI that turns the file into LLM context — https://pypi.org/project/llms-txt/ (verified 2026-08-21)
+- The reference implementation parses the blockquote into a named `summary` field: `summ_pat` = `(?:^>\s*(?P<summary>.+?$)$)?`, returned alongside `title`, `info` and `sections` — a real, inspectable consumer — https://raw.githubusercontent.com/AnswerDotAI/llms-txt/main/llms_txt/core.py (verified 2026-08-21). On 2026-12-24 `core.py` imports the parser from `llms_txt/miniparse.py`, where the same optional `summary` group sits in the header pattern.
+- That parser ships as a published package — https://pypi.org/project/llms-txt/ (verified 2026-12-24, version 0.0.8). The `llms_txt2ctx` CLI that turned the file into LLM context was removed in v2, per https://llmstxt.org/changes.html.
 
 **Counter-evidence:** Chrome's own Lighthouse llms.txt audit validates only an H1, one markdown link and a 50-character minimum — it does not check for a blockquote (https://github.com/GoogleChrome/lighthouse/blob/main/core/audits/agentic/llms-txt.js, verified 2026-08-21). Google states Search "ignores" llms.txt entirely (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-08-21).
 
@@ -82,11 +82,11 @@ The grade is additionally capped by that of `llms-txt-exists` (1.1): a formattin
 
 **Evidence:**
 
-- The spec defines "Zero or more markdown sections delimited by H2 headers, containing 'file lists'". It attaches behaviour to exactly one heading: the "'Optional' section is used, by convention, for secondary information: links an agent can skip when a shorter context is needed". That is the only agent-visible semantics the format assigns to a heading — https://llmstxt.org/ (verified 2026-08-21)
+- The spec defines "Zero or more markdown sections delimited by H2 headers, containing 'file lists'". v1 attached behaviour to exactly one heading, the "'Optional' section ... links an agent can skip when a shorter context is needed" (https://llmstxt.org/, verified 2026-08-21). The v2 changes page records that this meaning was removed, so on 2026-12-24 the format assigns no agent-visible semantics to any heading; the reference parser treats `Optional` as an ordinary section key.
 - The reference implementation returns `sections` as a dict mapping section names to their parsed link lists, so an H2 heading is a real addressable key — https://raw.githubusercontent.com/AnswerDotAI/llms-txt/main/llms_txt/core.py (verified 2026-08-21)
 - Chrome ships an agentic-browsing Lighthouse audit for llms.txt, giving the format vendor-tool recognition — https://developer.chrome.com/docs/lighthouse/agentic-browsing/llms-txt (verified 2026-08-21)
 
-**Counter-evidence:** "Zero or more" makes a section-free llms.txt fully conformant, so the v1 "at least one `##`" bar was stricter than the standard it cited. No source claims a measured difference in agent behaviour between a sectioned and an unsectioned file. Two months of measured server logs recorded only 37 of ~770 llms.txt/llms-full.txt fetches coming from named AI assistants (https://evilmartians.com/chronicles/which-ai-actually-reads-your-site-two-months-of-llm-traffic-measured, verified 2026-08-21). OpenAI's (https://developers.openai.com/api/docs/bots) and Perplexity's (https://docs.perplexity.ai/docs/resources/perplexity-crawlers) crawler pages mention llms.txt only as the index of their own documentation. Neither says its crawlers read another site's llms.txt (both verified 2026-10-18).
+**Counter-evidence:** "Zero or more" makes a section-free llms.txt fully conformant, so the v1 "at least one `##`" bar was stricter than the standard it cited. No source claims a measured difference in agent behaviour between a sectioned and an unsectioned file. Two months of measured server logs recorded about 770 llms.txt/llms-full.txt fetches (the post's earlier count of 37 from named AI assistants is gone since its October 2026 update) (https://evilmartians.com/chronicles/which-ai-actually-reads-your-site-two-months-of-llm-traffic-measured, verified 2026-08-21). OpenAI's (https://developers.openai.com/api/docs/bots) and Perplexity's (https://docs.perplexity.ai/docs/resources/perplexity-crawlers) crawler pages mention llms.txt only as the index of their own documentation. Neither says its crawlers read another site's llms.txt (both verified 2026-10-18).
 
 ## Implementation deviations
 
@@ -96,6 +96,11 @@ The grade is additionally capped by that of `llms-txt-exists` (1.1): a formattin
   and
   [merged/machine-discovery/llms-txt-sections.md](../../merged/machine-discovery/llms-txt-sections.md).
 - **`>Summary` without a space counts** as a blockquote, as CommonMark allows.
-- **The H1 test matches `llms-txt-exists`.** A bare `#Site` counts, so one file
-  cannot pass one audit and fail the other on the heading.
+- **The H1 test is close to `llms-txt-exists`, not identical.** A bare `#Site`
+  counts in both. This audit looks for a line starting with a single `#`
+  anywhere outside fences; `llms-txt-exists` asks only whether the trimmed
+  body starts with `#`. A file that opens with `## Docs` and has no single-`#`
+  line is H1-positive there and not applicable here; a file whose `# Title`
+  sits below a preamble is the reverse. Both audits carry weight 0,
+  so neither case changes a score.
 - **Report only, from 2026-10-18.** The 2026-10-18 consumer review (policy.md, "Informative or obsolete") keeps this audit informative with an `unconsumed` notice and removes every warn and fail. A partial file used to warn and a flat file used to fail. Both now pass with the missing elements named, and the message says Chrome Lighthouse checks only the H1 and links.

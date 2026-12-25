@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/sensitive-paths.ts
 slug: sensitive-paths
 evidence_grade: A
 disposition: "kept — rewritten to crawl hygiene 2026-08-22 (Plan 4, Task 11)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 signals:
   - name: path-level robots.txt Disallow honoured by named AI crawlers
     grade: A
@@ -80,3 +80,7 @@ A warn or fail carries the `Disallow` lines that would make the audit pass.
 - A missing robots.txt fails when low-value families were observed. A dedicated warn would score deleting robots.txt better than serving an empty one.
 - The `sensitive-paths` id is unchanged, though the name no longer describes the check.
 - Query-only low-value spaces such as `/?s=term` are not detected. The vendor evidence says nothing about query parameters.
+
+## Deferred
+
+- **Malformed percent-encoding.** A same-origin link or sitemap URL whose path carries malformed percent-encoding (for example `/%E0%A4%A/cart`) makes `decodeURIComponent` throw, and the audit errors instead of returning a verdict (found 2026-12-24).

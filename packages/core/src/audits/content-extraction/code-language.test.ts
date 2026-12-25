@@ -12,7 +12,7 @@ import { runAudits } from "#core/audit-runner";
 import { buildScanEvidence } from "#core/scan-evidence";
 import type { PageContext } from "#core/check-context";
 import type { ScanConfig } from "#core/audit-config";
-import { CheckResultSchema } from "#core/schemas";
+import { AuditResultSchema, CheckResultSchema } from "#core/schemas";
 
 describe("CodeLanguageAudit", () => {
   const audit = new CodeLanguageAudit();
@@ -233,5 +233,52 @@ describe("CodeLanguageAudit one block per pre", () => {
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toBe("1/1 annotated code blocks");
+  });
+
+  const pre = (cls?: string) =>
+    cls === undefined
+      ? "<pre><code>x = 1</code></pre>"
+      : `<pre><code class="${cls}">x = 1</code></pre>`;
+  const judge = (body: string) =>
+    audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          `<html><body>${body}</body></html>`,
+        ),
+      ]),
+    );
+
+  it("fails at exactly half annotated and warns just above half", () => {
+    const half = judge(pre("language-js") + pre());
+    expect(half.status).toBe(CheckStatus.Fail);
+    expect(half.found).toBe("1/2 annotated code blocks");
+    const above = judge(pre("language-js") + pre("language-py") + pre());
+    expect(above.status).toBe(CheckStatus.Warn);
+    expect(above.message).toContain("2/3 code block(s)");
+    expect(AuditResultSchema.safeParse(half).success).toBe(true);
+    expect(AuditResultSchema.safeParse(above).success).toBe(true);
+  });
+
+  it("does not count an empty language- token or an embedded one", () => {
+    expect(judge(pre("language-")).status).toBe(CheckStatus.Fail);
+    expect(judge(pre("not-language-python")).status).toBe(CheckStatus.Fail);
+    expect(judge(pre("hljs language-rust")).status).toBe(CheckStatus.Pass);
+  });
+
+  it("assesses the first visible code element when the first is hidden", () => {
+    const result = judge(
+      '<pre><code hidden>junk</code><code class="language-go">x</code></pre>',
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on empty, malformed or huge markup", () => {
+    expect(() => judge("")).not.toThrow();
+    expect(judge("").status).toBe(CheckStatus.NotApplicable);
+    expect(() => judge('<pre><code class="language-<<<')).not.toThrow();
+    const huge = judge(pre("language-js").repeat(5000));
+    expect(huge.status).toBe(CheckStatus.Pass);
+    expect(huge.message).toContain("All 5000 code block(s)");
   });
 });

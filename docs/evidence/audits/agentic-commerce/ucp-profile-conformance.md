@@ -6,7 +6,7 @@ slug: ucp-profile-conformance
 evidence_grade: B
 tier: informative
 disposition: "new — versioned UCP capability and payment declaration checks"
-reviewed: 2026-10-23
+reviewed: 2026-12-24
 consumers:
   - Google Merchant UCP integration — business profiles declare checkout capabilities and payment configuration
 sources:

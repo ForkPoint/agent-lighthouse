@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { defaultConfig } from "#core/audit-config";
 import { planAudits } from "#core/audit-runner";
 import { TokenRatioAudit } from "./token-ratio";
+import { AuditResultSchema } from "#core/schemas";
+import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import {
   attributableFixture,
   mockCheckContext,
@@ -154,6 +156,77 @@ describe("TokenRatioAudit", () => {
       expect(details(body(endTag))[tag]).toBeLessThanOrEqual(plain[tag]! + 2);
     },
   );
+
+  it("is notApplicable on a scan that read nothing", async () => {
+    await expectNotApplicableOnEmpty(audit);
+  });
+
+  it("is notApplicable when the body is only whitespace", () => {
+    const ctx = mockCheckContext([
+      mockPageContext("https://example.com/", "<html></html>", 0),
+    ]);
+    ctx.pages[0]!.fetchResult.body = "  \n\t ";
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("Empty body");
+  });
+
+  it("is notApplicable with its measurement when no main content is extracted", () => {
+    const html = `<html><head><script>${"var x=1;".repeat(50)}</script></head><body></body></html>`;
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com/", html, 0)]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("no readable main content");
+    expect(result.details?.["contentTokens"]).toBe(0);
+    expect(Number(result.details?.["script"])).toBeGreaterThan(0);
+    expect(() => AuditResultSchema.parse(result)).not.toThrow();
+  });
+
+  it("emits details that survive the result schema", () => {
+    const html = `<html><body><main><p>${"words here ".repeat(80)}</p></main></body></html>`;
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com/", html, 0)]),
+    );
+    const parsed = AuditResultSchema.parse(result);
+    expect(parsed.details?.["extractor"]).toBe("readability");
+    expect(result.displayValue).toMatch(
+      /^\d+\.\d% content \(\d+ of \d+ o200k tokens, extracted by readability\)$/,
+    );
+  });
+
+  it("measures only the entry page", () => {
+    const lean = `<html><body><main><p>${"words here ".repeat(80)}</p></main></body></html>`;
+    const heavy = `<html><body><main><p>Buy</p></main><script>${"var x=1;".repeat(5000)}</script></body></html>`;
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext("https://example.com/", lean, 0),
+        mockPageContext("https://example.com/heavy", heavy, 1),
+      ]),
+    );
+    expect(result.pageUrl).toBe("https://example.com/");
+    expect(result.details?.["script"]).toBe(0);
+  });
+
+  it("does not throw on an unclosed script or a very large body", () => {
+    const unclosed = `<html><body><main><p>${"words here ".repeat(80)}</p></main><script>var x = 1;`;
+    expect(() =>
+      audit.audit(
+        mockCheckContext([
+          mockPageContext("https://example.com/", unclosed, 0),
+        ]),
+      ),
+    ).not.toThrow();
+    const huge = `<html><body><main><p>${"words here ".repeat(80)}</p></main><!--${"x".repeat(2_100_000)}--></body></html>`;
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com/", huge, 0)]),
+    );
+    const d = result.details as Record<string, number>;
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(
+      d["script"]! + d["style"]! + d["comment"]! + d["text"]! + d["structure"]!,
+    ).toBe(d["deliveredTokens"]);
+  });
 
   it("splits the denominator into buckets that sum to the delivered tokens", () => {
     const html = `<html><head><style>${".a{color:red}".repeat(50)}</style></head><body><!-- note --><main><p>${"words here ".repeat(80)}</p></main><script>${"var x=1;".repeat(50)}</script></body></html>`;

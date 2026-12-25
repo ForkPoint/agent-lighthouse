@@ -10,6 +10,7 @@ import {
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("LanguageAttributeAudit", () => {
   const audit = new LanguageAttributeAudit();
@@ -129,5 +130,104 @@ describe("LanguageAttributeAudit", () => {
   it("still judges a page that served no readable text", async () => {
     const result = new LanguageAttributeAudit().audit(shellSiteContext());
     expect(result.status).not.toBe(CheckStatus.NotApplicable);
+  });
+
+  it("fails a single page whose lang is whitespace only", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          '<html lang="   "><body>Text</body></html>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("No lang attribute");
+    expect(result.pageUrl).toBe("https://example.test/");
+  });
+
+  it("does not accept a lang attribute placed on <body> instead of <html>", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          '<html><body lang="en"><p lang="en">Text</p></body></html>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("does not treat meta Content-Language as a fallback", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          '<html><head><meta http-equiv="Content-Language" content="en"></head><body>Text</body></html>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("passes any non-empty value without validating it as BCP 47", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          '<html lang="not-a-real-tag!"><body>Text</body></html>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("uses the multi-page messages when more than one page is judged", () => {
+    const good = mockPageContext(
+      "https://example.test/a",
+      '<html lang="en"><body>A</body></html>',
+    );
+    const bad = mockPageContext(
+      "https://example.test/b",
+      "<html><body>B</body></html>",
+    );
+    const pass = audit.audit(
+      mockCheckContext([
+        good,
+        mockPageContext(
+          "https://example.test/c",
+          '<html lang="de"><body>C</body></html>',
+        ),
+      ]),
+    );
+    expect(pass.status).toBe(CheckStatus.Pass);
+    expect(pass.message).toBe(
+      "Every scanned page declares a non-empty lang attribute.",
+    );
+    expect(pass.pageUrl).toBeUndefined();
+
+    const fail = audit.audit(mockCheckContext([good, bad]));
+    expect(fail.status).toBe(CheckStatus.Fail);
+    expect(fail.message).toBe(
+      "1/2 scanned pages lack a non-empty lang attribute.",
+    );
+    expect(fail.found).toContain("1/2 pages with a non-empty lang attribute");
+    expect(AuditResultSchema.safeParse(fail).success).toBe(true);
+    expect(AuditResultSchema.safeParse(pass).success).toBe(true);
+  });
+
+  it("does not throw on empty or malformed markup", () => {
+    const pages = [
+      mockPageContext("https://example.test/empty", ""),
+      mockPageContext("https://example.test/broken", "<html lang=<<<<body"),
+      mockPageContext(
+        "https://example.test/huge",
+        `<html lang="en"><body>${"<div>x</div>".repeat(20000)}</body></html>`,
+      ),
+    ];
+    expect(() => audit.audit(mockCheckContext(pages))).not.toThrow();
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("https://example.test/empty");
   });
 });

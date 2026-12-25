@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/security-header-hygiene
 slug: security-header-hygiene
 evidence_grade: C
 disposition: "narrowed 2026-08-24 (contradiction sweep, Part 2 Task 11) — security.txt only, informative, weight 0"
-reviewed: 2026-08-24
+reviewed: 2026-12-24
 recommended_tier: informative
 consumers:
   - security researchers
@@ -112,6 +112,8 @@ Carried here only to record where the `nosniff` sub-signal went. `X-Content-Type
 - No security.txt, or a location never fetched, is `notApplicable` with distinct messages. A non-conforming file warns at low priority. A valid file passes. `fail` is never returned.
 - `nosniff` parsing impact lives in `machine-discovery/ai-file-delivery`. CSP is read only by `operability-safety/third-party-dom-write-blast-radius`.
 - The four absorbed v1 dossiers stay in `docs/evidence/merged/operability-safety/`.
+- The `Content-Type` header is not read. "Plain text" is judged only by sniffing the body for an HTML opening.
+- When `/.well-known/security.txt` answers 200 with HTML, that soft-404 warns even if the legacy `/security.txt` is a valid file. The legacy location is read only when the well-known one is not 200.
 
 ## Deferred
 

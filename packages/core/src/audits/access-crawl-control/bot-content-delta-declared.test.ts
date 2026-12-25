@@ -8,6 +8,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { BASELINE_UA, CONTROL_UA } from "#core/gatherers/ua-parity";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckStatus } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
@@ -425,5 +426,64 @@ describe("BotContentDeltaDeclaredAudit", () => {
     expect(result.message).toContain("GPTBot");
     expect(result.message).toContain("https://example.com/blog/resoling");
     expect(result.found).toMatch(/\d+ URL\(s\)/);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("BotContentDeltaDeclaredAudit edge cases", () => {
+  const EXTRA = Array.from(
+    { length: 40 },
+    (_v, i) => `Bonus note ${i} lists keyword phrases for crawler eyes only.`,
+  );
+
+  it("passes just above the 0.7 similarity floor", async () => {
+    // A prefix of the browser text: ratio and shingle similarity both ~0.72.
+    const result = await run({ bot: page(SENTENCES.slice(0, 29).join(" ")) });
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("fails just below the 0.7 similarity floor", async () => {
+    const result = await run({ bot: page(SENTENCES.slice(0, 26).join(" ")) });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("nothing declares it");
+  });
+
+  it("does not flag a crawler page under 1.25 times the browser length", async () => {
+    const bot = page(`${FULL_TEXT} ${EXTRA.slice(0, 5).join(" ")}`);
+    const result = await run({ bot });
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("flags a crawler page over 1.25 times the browser length", async () => {
+    const bot = page(`${FULL_TEXT} ${EXTRA.slice(0, 14).join(" ")}`);
+    const result = await run({ bot });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("bot-only variant");
+  });
+
+  it("is not applicable when every crawler probe answers 500", async () => {
+    const result = await run({ bot: page(STUB_TEXT), botStatus: 500 });
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("none comparable");
+  });
+
+  it("does not throw on an empty or malformed crawler body", async () => {
+    for (const bot of ["", "<html><body><main>", "\u0000\uFFFD<<<>>>"]) {
+      const result = await run({ bot });
+      expect(Object.values(CheckStatus)).toContain(result.status);
+    }
+  });
+
+  it("does not throw on malformed JSON-LD in the browser page", async () => {
+    const browser = `<html><head><script type="application/ld+json">{"@type": "Article", </script></head><body><main><p>${FULL_TEXT}</p></main></body></html>`;
+    const result = await run({ browser, bot: page(STUB_TEXT) });
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("returns results that satisfy the result schema", async () => {
+    for (const bot of [undefined, page(STUB_TEXT)]) {
+      const result = await run(bot === undefined ? {} : { bot });
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
   });
 });

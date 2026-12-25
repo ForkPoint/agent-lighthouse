@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/no-redirect-chains.ts
 slug: no-redirect-chains
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-10-17
+reviewed: 2026-12-24
 sources:
   - google-http-status-codes
   - google-crawl-budget-docs

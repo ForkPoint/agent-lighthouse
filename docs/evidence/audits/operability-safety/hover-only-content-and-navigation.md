@@ -6,7 +6,7 @@ slug: hover-only-content-and-navigation
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - S2
@@ -31,11 +31,11 @@ Falsifiable claim. A submenu revealed only by an ancestor :hover rule is display
 ## Evidence
 
 - **[Playwright: Auto-waiting / Actionability checks](https://playwright.dev/docs/actionability)** — Microsoft (vendor-doc, URL verified 2026-08-20)
-  - Before click/check/fill/selectOption, Playwright enforces five checks: Visible (non-empty bounding box, not visibility:hidden), Stable (same bounding box over 2 animation frames), Receives Events (element is the hit target at the action point — overlays cause failure), Enabled (not [disabled]/aria-disabled), Editable (not readonly/aria-readonly). Fill requires visible+enabled+editable. This is the exact gate every Playwright-based agent (Playwright-MCP, browser-use, most CUA harnesses) passes through, so each check is a directly testable site-side failure cause.
+  - Before an action, Playwright runs actionability checks: Visible (non-empty bounding box, not visibility:hidden), Stable (same bounding box over 2 animation frames), Receives Events (element is the hit target at the action point — overlays cause failure), Enabled (not [disabled]/aria-disabled), Editable (not readonly/aria-readonly), and, as of 2026-12-24, Not Inert. Click requires Visible, Stable, Receives Events, Enabled and Not Inert. This is the exact gate every Playwright-based agent (Playwright-MCP, browser-use, most CUA harnesses) passes through, so each check is a directly testable site-side failure cause.
 - **[WebSuite: Systematically Evaluating Why Web Agents Fail](https://arxiv.org/html/2406.01623v1)** — arXiv (study, URL verified 2026-08-20)
   - Per-UI-primitive success rates for natbot and SeeAct. Worst patterns: slider interaction 0% for both agents; tooltip-based information retrieval 0% for both; complex form filling 12.5% (natbot) / 0% (SeeAct). Aggregate: operational actions 85.2%/76.2%, menu navigation 93.8%/81.3%, informational actions 43.8%/40.6%. Taxonomy covers click (button, link, icon button, slider, switch, accordion, dropdown menu, dialog button, snackbar), type (text/date/phone), select (checkbox, multicheck, select, datagrid row).
 - **[Playwright MCP server](https://github.com/microsoft/playwright-mcp)** — Microsoft (repo, URL verified 2026-08-20)
-  - Default mode is 'Playwright's accessibility tree, not pixel-based input'; browser_snapshot returns interactive elements with roles and accessible names, and every action tool takes a 'target' = 'exact target element reference from the page snapshot'. Coordinate clicking exists only behind the optional --caps=vision flag. Therefore an element absent from the a11y snapshot is literally unaddressable by the default toolchain.
+  - Default mode is 'Playwright's accessibility tree, not pixel-based input'; browser_snapshot returns interactive elements with roles and accessible names, and every action tool takes a 'target' = 'exact target element reference from the page snapshot'. Coordinate clicking exists only behind the optional --caps=vision flag. As of 2026-12-24 the `target` parameter also accepts 'a unique element selector', so an element absent from the snapshot has no reference, but is not strictly unaddressable.
 - **[MCP Specification 2026-07-28 — Versioning and Compatibility](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)** — Model Context Protocol (spec, URL verified 2026-08-20)
   - 'There is no negotiation handshake.' Terminology: Modern = 2026-07-28+ (per-request _meta); Legacy = 2025-11-25 and earlier (initialize handshake). Unsupported version MUST return error code -32022 with data.supported[] and data.requested. Verbatim compatibility matrix: Modern client + Legacy server = fails. Legacy client + Modern server = fails. Only dual-era implementations bridge. Extensions negotiated via capabilities.extensions map with mandatory reverse-DNS prefix.
 - **[MCP Specification 2026-07-28 — Streamable HTTP Transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)** — Model Context Protocol (Anthropic / MCP Working Groups) (spec, URL verified 2026-08-20)
@@ -57,6 +57,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - A `title` that repeats what the element already says is not counted. That covers its text, `aria-label`, `aria-labelledby` target text and the `alt` of an image inside it, in any letter case. A title whose content words (three letters or more) all appear there also repeats it.
 - Form controls, `<iframe>`, `<frame>`, `<link>` and `<abbr>` are exempt from the title check. Their `title` is a label the platform already exposes.
 - The two halves are graded apart. A lost destination fails. A title-only string or an unreferenced hover card warns, because the agent still reaches every page.
+- The hover-card arm counts every element whose class contains `tooltip`, `popover` or `hovercard` and that no `aria-describedby` or `aria-labelledby` references. It does not check that the element holds text, or that it is the card rather than its trigger, so a `has-tooltip` trigger class is counted.
+- A scan that finds nothing but skipped a cross-origin stylesheet passes, with the partial read named in `found`, rather than returning `notApplicable`.
 
 ## Deferred
 

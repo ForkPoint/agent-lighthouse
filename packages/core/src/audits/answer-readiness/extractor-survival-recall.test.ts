@@ -9,6 +9,7 @@ import {
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { CheckContext } from "#core/check-context";
 import {
   AuditTier,
@@ -107,8 +108,9 @@ describe("ExtractorSurvivalRecallAudit", () => {
   });
 
   // Regression: the JSON-LD span's host element was looked up with the string
-  // interpolated into a `:contains()` selector. gov.uk publishes "Register your
-  // vehicle as off the road (SORN)"; cut to 40 characters the closing bracket
+  // interpolated into a `:contains()` selector. A government service page
+  // published "Register your vehicle as off the road (SORN)"; cut to 40
+  // characters the closing bracket
   // is gone, css-what threw "Parenthesis not matched", and the runner replaced
   // the whole verdict with `scan-error`. Brackets, quotes and backslashes are
   // ordinary things for a site to publish.
@@ -327,5 +329,78 @@ describe("ExtractorSurvivalRecallAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.details?.["jsonLdSpansLost"]).toBe(2);
     expect(result.found).toContain("JSON-LD still carries");
+  });
+  // `n` sections in the article plus one section in `wrapper`. Each section
+  // carries one key span (its opener), and the h1 one more.
+  const withLost = (n: number, wrapper: string) => {
+    const sections = Array.from(
+      { length: n },
+      (_, i) =>
+        `<h2>Section number ${i} title</h2><p>Section ${i} opens here. ${PROSE.repeat(3)}</p>`,
+    ).join("");
+    const lost = `<h2>Lost heading</h2><p>Lost opener sentence text here. ${PROSE}</p>`;
+    const [open, close] = wrapper.split("|");
+    return mockCheckContext([
+      mockPageContext(
+        "https://example.com/kettles",
+        `<html><head><title>Kettles</title></head><body><main><article><h1>Copper kettle</h1>${sections}${open}${lost}${close}</article></main></body></html>`,
+        1,
+      ),
+    ]);
+  };
+
+  it("warns at exactly 90% recall in Readability alone, not as Readability-only", () => {
+    // 9 of 10 key spans survive Readability; the aggressive extractor keeps all.
+    const result = audit.audit(
+      withLost(8, '<div class="sidebar-widget">|</div>'),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.details?.["recall"]).toBe(0.9);
+    expect(result.details?.["readabilityOnly"]).toBe(false);
+    expect(result.message).toContain("lost by one of the two extractors");
+  });
+
+  it("caps a Readability-only loss below 90% at a warning", () => {
+    const result = audit.audit(
+      withLost(5, '<div class="sidebar-widget">|</div>'),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.details?.["readabilityOnly"]).toBe(true);
+    expect(result.message).toContain("the aggressive extractor keeps them");
+    expect(result.found).toContain("This is a warning, not a failure");
+  });
+
+  it("passes at 97% recall and warns just below it", () => {
+    // 1 lost of 34 -> 0.971; 1 lost of 32 -> 0.969.
+    const above = audit.audit(
+      withLost(32, '<div class="sidebar-widget">|</div>'),
+    );
+    expect(above.status).toBe(CheckStatus.Pass);
+    expect(above.message).toContain("33 of 34 key spans survive");
+    const below = audit.audit(
+      withLost(30, '<div class="sidebar-widget">|</div>'),
+    );
+    expect(below.status).toBe(CheckStatus.Warn);
+  });
+
+  it("fails when the aggressive extractor keeps less than 90%", () => {
+    const at = audit.audit(withLost(8, "<aside>|</aside>"));
+    expect(at.details?.["aggressiveRecall"]).toBe(0.9);
+    expect(at.status).toBe(CheckStatus.Warn);
+    const below = audit.audit(withLost(7, "<aside>|</aside>"));
+    expect(below.status).toBe(CheckStatus.Fail);
+    expect(below.displayValue).toBe("89% of facts survive");
+  });
+
+  it("carries details that pass the result schema", () => {
+    const result = audit.audit(withLost(5, "<aside>|</aside>"));
+    expect(() => AuditResultSchema.parse(result)).not.toThrow();
+  });
+
+  it("does not throw on unclosed markup", () => {
+    const result = audit.audit(
+      page("<main><article><h1>Copper kettle<h2>Boiling<p>It boils"),
+    );
+    expect(Object.values(CheckStatus)).toContain(result.status);
   });
 });

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/no-broken-ai-endpoints.t
 slug: no-broken-ai-endpoints
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - Cloudflare AI Crawl Control / Bot Management
@@ -42,7 +42,18 @@ sources:
 
 ## What it checks
 
-AI agents follow URLs in your ai-catalog.json, llms.txt, and navigation.json to build a map of your site's AI-consumable resources. Broken links cause agents to lose trust in your manifest files entirely, potentially ignoring all listed endpoints. Fix or remove broken URLs.
+Collects the absolute URLs listed in `/.well-known/ai-catalog.json` (`services[].url`), `/llms.txt` (markdown links and bare URLs) and `/navigation.json` (every `url` or `href` key), checks the first 20 that pass `isSafeUrl`, and reports which answer with an error. A HEAD is tried first, then a GET; a URL containing `/mcp` or `/api/` that still answers 400 or more is also sent a JSON-RPC `initialize` POST. Any status from 200 to 399 counts as reachable.
+
+| State                                     | Result |
+| :---------------------------------------- | :----- |
+| none of the three files is published      | `na`   |
+| a file is published but lists no URL      | `warn` |
+| every listed URL fails the address check  | `warn` |
+| every checked URL is reachable            | `pass` |
+| some checked URLs answer 400+ or nothing  | `warn` |
+| every checked URL answers 400+ or nothing | `fail` |
+
+No cited source documents an agent that reads these files and then distrusts them after a broken link. The two grade-A signals below are about soft 404s and WAF blocking, not about links inside a manifest.
 
 ## Evidence
 
@@ -60,14 +71,21 @@ AI agents follow URLs in your ai-catalog.json, llms.txt, and navigation.json to 
 
 **Mechanism:** Edge bot-management sitting in front of the origin can deny AI crawlers and agents outright, or gate them behind payment, so a site with perfect content structure can still be entirely invisible to AI systems. Falsifiable form: fetch the same URL with an AI-crawler User-Agent versus a browser User-Agent; divergent status codes (403 / 401 / 402 / challenge page for the former) prove an access gate independent of content quality.
 
-**Grade: A** — Vendor-documented at a scale that changes the default posture of the web. Cloudflare began blocking AI crawlers by default for new domains on 1 July 2025. It has announced that from 15 September 2026, new domains on ad-displaying sites block Training and Agent class bots by default. A named intermediary publishing what it blocks, and when, is well past the grade-A bar — a site with perfect structure can be entirely invisible behind it. How it is audited is deliberately narrow, because User-Agent probing is unreliable in both directions: Cloudflare documented Perplexity impersonating Chrome from unlisted IPs at 3–6M requests a day, and scrapers routinely spoof GPTBot.
+**Grade: A** — Vendor-documented at a scale that changes the default posture of the web. Cloudflare changed its default to block AI crawlers on 1 July 2025. It has announced that from 15 September 2026, new domains on ad-displaying sites block Training and Agent class bots by default. A named intermediary publishing what it blocks, and when, is well past the grade-A bar — a site with perfect structure can be entirely invisible behind it. How it is audited is deliberately narrow, because User-Agent probing is unreliable in both directions: Cloudflare documented Perplexity impersonating Chrome from unlisted IPs at 3–6M requests a day, and scrapers routinely spoof GPTBot.
 
-**Evidence:** Fully documented vendor behaviour at large scale. Cloudflare began blocking AI crawlers by default for new domains on 1 July 2025, making permission the default posture across a very large share of the web. It has since announced a change for 15 September 2026. New domains will block 'Training' and 'Agent' class bots by default on ad-displaying pages, while leaving 'Search' allowed, and has extended managed robots.txt with a `use` signal (immediate / reference / full). Pay-per-crawl operationalises the gate in HTTP. Crawlers 'either present payment intent via request headers for successful HTTP 200 access, or receive an HTTP 402 Payment Required response with pricing', at a minimum of $0.001 per crawl. Critically, an existing WAF or Bot Management block rule overrides pay-per-crawl's charge behaviour, and silently converts a monetizable crawl into a hard block. Adoption context: of 3,816 top-10k domains with robots.txt, ~14% carried AI-bot directives; GPTBot was the most-disallowed at 312 domains. Verification is moving to cryptography — Cloudflare's Web Bot Auth implements RFC 9421 HTTP Message Signatures with Signature-Input / Signature / Signature-Agent headers and a JWKS key directory at /.well-known/http-message-signatures-directory.
+**Evidence:** Fully documented vendor behaviour at large scale. Cloudflare changed its default to block AI crawlers on 1 July 2025 (the announcement does not say the change was limited to new domains), making permission the default posture across a very large share of the web. It has since announced a change for 15 September 2026. New domains will block 'Training' and 'Agent' class bots by default on ad-displaying pages, while leaving 'Search' allowed, and has extended managed robots.txt with a `use` signal (immediate / reference / full). Pay-per-crawl operationalises the gate in HTTP. Crawlers 'either present payment intent via request headers for successful HTTP 200 access, or receive an HTTP 402 Payment Required response with pricing', Critically, an existing WAF or Bot Management block rule overrides pay-per-crawl's charge behaviour, and silently converts a monetizable crawl into a hard block. Adoption context: of 3,816 top-10k domains with robots.txt, ~14% carried AI-bot directives; GPTBot was the most-disallowed at 312 domains. Verification is moving to cryptography — Cloudflare's Web Bot Auth implements RFC 9421 HTTP Message Signatures with Signature-Input / Signature / Signature-Agent headers and a JWKS key directory at /.well-known/http-message-signatures-directory.
 
 **Counter-evidence:** Two caveats that shape how this must be audited. (1) User-Agent-based probing is unreliable in both directions: Cloudflare documented Perplexity using a Chrome-impersonating stealth crawler on unlisted IPs across rotating ASNs at 3–6M requests/day to evade no-crawl directives, and conversely malicious scrapers routinely spoof GPTBot. An audit that merely sets a UA header measures the WAF's UA rules, not real agent access — genuine verification requires the vendors' published IP ranges (openai.com/gptbot.json, claude.com/crawling/bots.json, perplexity.com/perplexitybot.json) or Web Bot Auth signatures. (2) Blocking is often a deliberate, rational business decision, not a defect. Cloudflare's crawl-to-refer data puts Anthropic at about 71,000 crawls per HTML referral in the June 2025 window, with the caveat that Claude's native app sends no Referer. That makes uncompensated crawl a real cost. The audit should REPORT the gate neutrally as 'AI agents are blocked here' rather than scoring it as a failure, since the site owner may have chosen it.
 
 ## Implementation deviations
 
+- **Refusals count as broken.** A 401, 403 or 429 is counted as broken,
+  unlike `llms-txt-links-valid`, which treats those as unverifiable. A WAF
+  that refuses the scanner can therefore fail this audit.
+- **Relative llms.txt links are not checked.** The shared markdown-link
+  parser and the bare-URL regex read absolute URLs only.
+- **The `ai-catalog.json` shape is `services[].url`.** The ARD file at
+  `/.well-known/ard.json` is not read.
 - **A list that `isSafeUrl()` emptied warns, not passes.** The message names
   how many URLs were listed and says none could be requested.
 - **No published manifest is not applicable.** That covers ai-catalog.json,

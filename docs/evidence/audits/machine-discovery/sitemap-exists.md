@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/sitemap-exists.ts
 slug: sitemap-exists
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - "Applebot (Siri, Spotlight, Safari, Apple Intelligence grounding)"
@@ -84,5 +84,13 @@ A content-page scan does not infer a subpath site root. Declare the mount's home
 
 ## Deferred
 
+- Absence fails at `critical` priority on every site. Google's sitemap
+  overview (https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview,
+  read 2026-12-24) says a site of about 500 pages or fewer that is
+  comprehensively linked internally might not need one. That source is not in
+  this dossier's `sources:` list yet, and the fail is not scoped to large or
+  poorly linked sites. The failure description also names Perplexity and
+  ChatGPT search, which no cited source documents reading sitemaps.
+- An empty `<urlset>` passes as "valid structure"; entries are not required.
 - Gzip sitemap decoding.
 - Index traversal deeper than one level.

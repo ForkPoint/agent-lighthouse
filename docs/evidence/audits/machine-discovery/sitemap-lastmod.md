@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/sitemap-lastmod.ts
 slug: sitemap-lastmod
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - "Applebot (Siri, Spotlight, Safari, Apple Intelligence grounding)"
@@ -40,7 +40,9 @@ sources:
 
 ## What it checks
 
-AI crawlers use <lastmod> to decide which pages to re-index and which to skip. Without these dates, crawlers must re-fetch every page on every visit.
+The share of `<url>` entries in the site's sitemap that carry a non-empty `<lastmod>`. At least 80% passes; less fails at medium priority. No sitemap, or one with no entries, is not applicable. A sitemap file with no `<urlset>` or `<sitemapindex>` fails.
+
+Bing calls `<lastmod>` "a key signal" for recrawl priority, and Google uses it "if it's consistently and verifiably accurate" ([Google](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap), verified 2026-12-24). The date is not checked here; `sitemap-lastmod-verifiability` compares it with the page.
 
 ## Evidence
 
@@ -69,3 +71,9 @@ AI crawlers use <lastmod> to decide which pages to re-index and which to skip. W
 - **Subpath sitemap scope.** On a subpath homepage, the shared sitemap gatherer
   treats that directory as the site root. It keeps only same-origin URLs under
   it, before the entry cap. A sibling-only sitemap does not count.
+- **The 80% threshold has no source.** Bing and Google describe `<lastmod>`
+  as a recrawl signal; neither states a coverage share. The fail description
+  says crawlers "must re-fetch every page on every visit" without dates;
+  no cited source says that.
+- **The message rounds.** 399 of 500 is 79.8%, which fails and reads
+  "Only 80%".

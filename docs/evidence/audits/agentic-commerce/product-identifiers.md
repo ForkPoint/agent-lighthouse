@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agentic-commerce/product-identifiers.ts
 slug: product-identifiers
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - google-merchant-listing
   - google-merchant-identifiers
@@ -37,11 +37,11 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 **Evidence:**
 
 - Google merchant listing structured data lists three recommended Product properties. `gtin | gtin8 | gtin12 | gtin13 | gtin14 | isbn` — "Include all applicable global identifiers". `mpn` — identifies "the product for a given manufacturer". `sku` — "the merchant-specific identifier for the product" — https://developers.google.com/search/docs/appearance/structured-data/merchant-listing (verified 2026-08-21)
-- Google on unique product identifiers: "Accurate matching to products can't be assured when GTIN is missing." It adds that "Products submitted without any unique product identifiers are difficult to classify and may not be eligible for all Shopping programs or features". It states that GTIN is "strongly recommended for all products with a GTIN assigned by the manufacturer" — https://support.google.com/merchants/answer/6324461 (verified 2026-08-21)
-- OpenAI's product feed spec requires `item_id` — "Merchant product ID (unique per variant)". It carries an optional `gtin` — "Universal product identifier", GTIN/UPC/ISBN, 8-14 digits — and `mpn`, max 70 characters — the identifier set an agent shopping index actually stores — https://developers.openai.com/commerce/specs/feed (verified 2026-08-21)
-- Product snippets list product identifiers (SKU, GTIN, MPN) among the recommended properties Google parses — https://developers.google.com/search/docs/appearance/structured-data/product-snippet (verified 2026-08-21)
+- Google on unique product identifiers: "Accurate matching to products can't be assured when GTIN is missing." It adds that "Products submitted without any unique product identifiers are difficult to classify and may not be eligible for all Shopping programs or features". It marks GTIN "Recommended for all products with a GTIN assigned by the manufacturer" — https://support.google.com/merchants/answer/6324461 (verified 2026-12-24)
+- OpenAI's product feed spec requires `item_id` — a "Stable ID, unique per item or variant within your feed". It carries an optional `gtin` — "One assigned GTIN: exactly 8, 12, 13, or 14 digits, including a valid check digit" — and an optional `mpn`, a "Manufacturer-assigned part number" — the identifier set an agent shopping index actually stores — https://developers.openai.com/commerce/specs/file-upload/products (verified 2026-12-24)
+- Product snippet examples carry `sku` and `mpn` on the Product — https://developers.google.com/search/docs/appearance/structured-data/product-snippet (verified 2026-12-24)
 
-**Counter-evidence:** Identifiers are _recommended_, never required, in every structured-data spec checked, and Google notes that store-brand, private-label and customized products legitimately have no GTIN — so a hard fail is stronger than any vendor's guidance (https://support.google.com/merchants/answer/6324461). Google's automatic item updates cover only price, sale price, availability and condition — identifiers are not part of that page-crawl extraction (https://support.google.com/merchants/answer/3246284). The strongest agent-side consumer path (OpenAI/ACP) receives identifiers through a merchant feed or API rather than by parsing page markup (https://developers.openai.com/commerce/, https://www.agenticcommerce.dev/, verified 2026-08-21). Product markup adoption itself is thin: `Product` appears on 0.77% of crawled mobile pages (https://almanac.httparchive.org/en/2024/structured-data).
+**Counter-evidence:** Identifiers are _recommended_, never required, in every structured-data spec checked, and Google notes that "if your product is a store brand, it generally won't have a GTIN, so you don't need to submit one" — so a hard fail is stronger than any vendor's guidance (https://support.google.com/merchants/answer/6324461). Google's automatic item updates cover only price, sale price, availability and condition — identifiers are not part of that page-crawl extraction (https://support.google.com/merchants/answer/12157888). The strongest agent-side consumer path (OpenAI/ACP) receives identifiers through a merchant feed or API rather than by parsing page markup (https://developers.openai.com/commerce/, https://www.agenticcommerce.dev/, verified 2026-08-21). Product markup adoption itself is thin: `Product` appears on 0.77% of crawled mobile pages (https://almanac.httparchive.org/en/2024/structured-data).
 
 ## Implementation deviations
 
@@ -49,3 +49,8 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
   `packages/core/src/product-schema.ts`. Each `ProductGroup` variant is read
   with the group's shared properties beneath its own. A `ProductGroup` with no
   variants is read as the product.
+- Only the first resolved product of the whole scan is examined, with its
+  own offers. Identifiers on later products, or on other scanned pages, do
+  not change the verdict.
+- `productID` counts as an identifier beside `gtin*`, `mpn` and `sku`. A
+  value is usable when it is a non-empty string or a finite number.

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/aria-attributes.ts
 slug: aria-attributes
 evidence_grade: A
 disposition: "keep"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - w3c-aria-12-states
   - probe-aria-snapshot-images
@@ -20,7 +20,7 @@ public_extra:
 
 # Valid ARIA attributes (`7.12`)
 
-> operability-safety · source `_a11y.ts` · review verdict **keep** · evidence grade **A** · disposition: **keep**
+> operability-safety · source `aria-attributes.ts` · review verdict **keep** · evidence grade **A** · disposition: **keep**
 
 ## What it checks
 
@@ -38,12 +38,12 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 **Evidence:**
 
-- WAI-ARIA 1.2, W3C Recommendation 06 June 2023, defines each state/property's allowed value type and that user agents expose the default when a state is undefined for the role — https://www.w3.org/TR/wai-aria-1.2/#state_prop_def (verified 2026-08-21)
-- Playwright ARIA snapshots include "specific ARIA attributes, such as `checked`, `disabled`, `expanded`, `invalid`, `level`, `pressed`, or `selected`" alongside role and accessible name — https://playwright.dev/docs/aria-snapshots (verified 2026-08-21)
-- Playwright MCP builds the model's whole view of the page from that tree ("Uses Playwright's accessibility tree, not pixel-based input") — https://github.com/microsoft/playwright-mcp (verified 2026-08-21)
-- Chrome DevTools MCP `take_snapshot` is "based on the a11y tree" and its click/fill tools consume uids from it — https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md (verified 2026-08-21)
-- axe rule: ARIA values "must be spelled correctly and correspond to values that make sense for a particular attribute in order to perform the intended accessibility function". A checkbox role "will become non-functional if given a value outside the three allowed options" (impact: critical) — https://dequeuniversity.com/rules/axe/4.10/aria-valid-attr-value (verified 2026-08-21)
-- Accessible Name and Description Computation 1.1 (W3C Recommendation, 18 December 2018) governs the idref-based `aria-labelledby`/`aria-describedby` values this audit validates — https://www.w3.org/TR/accname-1.1/ (verified 2026-08-21)
+- WAI-ARIA 1.2, W3C Recommendation 06 June 2023, defines each state/property's allowed value type and that user agents expose the default when a state is undefined for the role — https://www.w3.org/TR/wai-aria-1.2/#state_prop_def (verified 2026-12-24)
+- Playwright ARIA snapshots include "specific ARIA attributes, such as `checked`, `disabled`, `expanded`, `invalid`, `level`, `pressed`, or `selected`" alongside role and accessible name — https://playwright.dev/docs/aria-snapshots (verified 2026-12-24)
+- Playwright MCP builds the model's whole view of the page from that tree ("Uses Playwright's accessibility tree, not pixel-based input") — https://github.com/microsoft/playwright-mcp (verified 2026-12-24)
+- Chrome DevTools MCP `take_snapshot` is "based on the a11y tree" and its click/fill tools consume uids from it — https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md (verified 2026-12-24)
+- axe rule: ARIA values "must be spelled correctly and correspond to values that make sense for a particular attribute in order to perform the intended accessibility function". A checkbox role "will become non-functional if given a value outside the three allowed options" (impact: critical) — https://dequeuniversity.com/rules/axe/4.10/aria-valid-attr-value (verified 2026-12-24)
+- Accessible Name and Description Computation 1.1 (W3C Recommendation, 18 December 2018) governs the idref-based `aria-labelledby`/`aria-describedby` values this audit validates — https://www.w3.org/TR/accname-1.1/ (verified 2026-12-24)
 
 **Counter-evidence:** The four bundled rules are not equally load-bearing for an agent: `aria-prohibited-attr` (e.g. an `aria-label` on a plain `<div>`) has no effect on any state the agent acts upon, while `aria-valid-attr-value` on `aria-expanded`/`aria-checked` does. No vendor agent doc names ARIA attribute validity specifically; the proven consumer path is the browser's accessibility tree, which the agent tools then serialise. The audit's idref checks also resolve against static HTML, so hydration-deferred targets are flagged although a real browser resolves them.
 

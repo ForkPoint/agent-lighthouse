@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/duplicate-id.ts
 slug: duplicate-id
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - mdn-getelementbyid
   - w3c-accname-11
@@ -21,7 +21,7 @@ public_extra:
 
 # Unique IDs for ARIA references (`7.14`)
 
-> operability-safety · source `_a11y.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
+> operability-safety · source `duplicate-id.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
 
 ## What it checks
 
@@ -39,11 +39,11 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 **Evidence:**
 
-- `getElementById`: "IDs should be unique inside a document. If two or more elements in a document have the same ID, this method returns the first element found" — https://developer.mozilla.org/en-US/docs/Web/API/Document/getElementById (verified 2026-08-21)
-- Accessible Name and Description Computation 1.1 is a W3C Recommendation of 18 December 2018. It defines the LabelledBy step: "For each IDREF: Set the current node to the node referenced by the IDREF… Compute the text alternative of the current node" — https://www.w3.org/TR/accname-1.1/ (verified 2026-08-21). The same step text is carried in the 1.2 Working Draft — https://www.w3.org/TR/accname-1.2/ (verified 2026-08-21)
-- Playwright ARIA snapshots serialise each node's role and accessible name for the model — https://playwright.dev/docs/aria-snapshots (verified 2026-08-21)
+- `getElementById`: "IDs should be unique inside a document. If two or more elements in a document have the same ID, this method returns the first element found" — https://developer.mozilla.org/en-US/docs/Web/API/Document/getElementById (verified 2026-12-24)
+- Accessible Name and Description Computation 1.1 is a W3C Recommendation of 18 December 2018. It defines the LabelledBy step: "For each IDREF: Set the current node to the node referenced by the IDREF… Compute the text alternative of the current node" — https://www.w3.org/TR/accname-1.1/ (verified 2026-12-24). The same step text is carried in the 1.2 Working Draft — https://www.w3.org/TR/accname-1.2/ (verified 2026-12-24)
+- Playwright ARIA snapshots serialise each node's role and accessible name for the model — https://playwright.dev/docs/aria-snapshots (verified 2026-12-24)
 - Playwright MCP and Chrome DevTools MCP both address elements by reference/uid taken from an accessibility-tree snapshot, so a wrong name is what the agent selects on — https://github.com/microsoft/playwright-mcp and https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md (both verified 2026-08-21)
-- axe rule: the id "must be unique to prevent the second instance from being overlooked by assistive technology"; "only the first instance gets acted upon by client-side scripting" (impact: critical) — https://dequeuniversity.com/rules/axe/4.10/duplicate-id-aria (verified 2026-08-21)
+- axe rule: the id "must be unique to prevent the second instance from being overlooked by assistive technology"; "only the first instance gets acted upon by client-side scripting" (impact: critical) — https://dequeuniversity.com/rules/axe/4.10/duplicate-id-aria (verified 2026-12-24)
 
 **Counter-evidence:** Deque frames the effect as the second instance being _overlooked_ rather than misresolved. The harm materialises only when a duplicated id is actually the target of an ARIA reference or a `for` attribute. A duplicated id that nothing references changes nothing in the accessibility tree. Duplicate ids from repeated third-party embeds are true positives the site owner cannot fix. Independently of the signal's grade, this audit as wired can essentially never report the failure: `reviewOnFail` turns it into an incomplete result, which another page's pass then overrides.
 
@@ -58,3 +58,5 @@ The review appears in [Browser-rendered snapshot assessment](../../../architectu
 ## Implementation deviations
 
 The accessibility engine indexes exact ID values and explicit labels once per document root during a rule pass. It preserves CSS escape behavior for NULs and uses the original selector for values containing supplementary characters or unmatched surrogates. The rule runner detects duplicates from group membership without allocating related-node lists that its result does not use. Each new pass rebuilds the indexes, including when the same DOM has changed.
+
+The engine marks `duplicate-id-aria` as a review rule. A duplicate id it finds is reported as incomplete, not as a failure. The audit therefore never fails: it warns when no sampled page passes, and passes otherwise.

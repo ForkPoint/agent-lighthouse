@@ -8,7 +8,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { BASELINE_UA } from "#core/gatherers/ua-parity";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
-import { CheckStatus } from "#core/types";
+import { RedirectFailure, CheckStatus } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
@@ -316,5 +316,156 @@ describe("AgentUaCommerceParityAudit", () => {
     const result = await run({ robots: ALLOW_ALL });
     expect(result.found).toContain("ChatGPT-User");
     expect(result.found).toContain("OAI-SearchBot");
+  });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    // Main text of BODY is 1,439 characters; 60% of it is 863.4.
+    const BODY_TEXT_CHARS = "the resole kit ships in three sizes "
+      .repeat(40)
+      .trim().length;
+    const page = (chars: number) =>
+      `<html><body><main><p>${"a".repeat(chars)}</p></main></body></html>`;
+
+    function noResponse(error: string): FetchResult {
+      const res = mockFetchResult("", 0, "");
+      res.error = error;
+      return res;
+    }
+
+    it("fails a probe one character under the 60% text floor", async () => {
+      const chars = Math.ceil(BODY_TEXT_CHARS * 0.6) - 1;
+      const result = await run({
+        robots: ALLOW_ALL,
+        probe: (url) =>
+          url === PDP_URL
+            ? mockFetchResult(page(chars), 200, "text/html")
+            : undefined,
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("a stub, not the page");
+    });
+
+    it("passes a probe at the 60% text floor", async () => {
+      const chars = Math.ceil(BODY_TEXT_CHARS * 0.6);
+      const result = await run({
+        robots: ALLOW_ALL,
+        probe: (url) =>
+          url === PDP_URL
+            ? mockFetchResult(page(chars), 200, "text/html")
+            : undefined,
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("warns on a 503 to the agent where the browser got 200", async () => {
+      const result = await run({
+        robots: ALLOW_ALL,
+        probe: (url) =>
+          url === PDP_URL ? mockFetchResult("", 503, "text/html") : undefined,
+      });
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain("HTTP 503 where a browser got 200");
+    });
+
+    it("warns on a redirect loop answered only to the agent", async () => {
+      const result = await run({
+        robots: ALLOW_ALL,
+        probe: (url) =>
+          url === PDP_URL ? noResponse(RedirectFailure.Loop) : undefined,
+      });
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain(
+        "a redirect loop where a browser got 200",
+      );
+    });
+
+    it("is notApplicable when every differing probe got no HTTP response", async () => {
+      const result = await run({
+        robots: ALLOW_ALL,
+        probe: (url) =>
+          url === PDP_URL ? noResponse("Request timeout") : undefined,
+      });
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain("coverage is incomplete");
+      expect(result.message).toContain("timed out before any HTTP response");
+      expect(result.found).toContain("2 not assessed");
+    });
+
+    it("lists the unassessed probes beside a warn", async () => {
+      const result = await run({
+        robots: ALLOW_ALL,
+        probe: (url) => {
+          if (url === PDP_URL) return noResponse("ECONNRESET");
+          if (url.endsWith("/terms")) return mockFetchResult("", 429);
+          return undefined;
+        },
+      });
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain("Not assessed:");
+      expect(result.message).toContain("ECONNRESET");
+    });
+
+    it("is notApplicable when the browser baseline itself is refused everywhere", async () => {
+      const audit = new AgentUaCommerceParityAudit();
+      const ctx = mockCheckContext([
+        mockPageContext("https://example.com/", HOME),
+        mockPageContext(PDP_URL, PDP, 1),
+      ]);
+      ctx.fetch = async () => mockFetchResult("", 503, "text/html");
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain("browser-UA requests were not answered");
+    });
+
+    it("probes the cart when no page was scanned but /cart answers", async () => {
+      const result = await run({
+        product: false,
+        robots:
+          "User-agent: *\nAllow: /\n\nUser-agent: ChatGPT-User\nDisallow: /cart\n",
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(
+        "robots.txt disallows ChatGPT-User at https://example.com/cart",
+      );
+    });
+
+    it("summarises findings past the fourth", async () => {
+      const result = await run({
+        robots: "User-agent: *\nDisallow: /\n",
+        secondProduct: "https://example.com/products/second",
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toMatch(/\(\d+ more\)/);
+    });
+
+    it("treats a robots.txt that is not 200 as admitting every agent", async () => {
+      const audit = new AgentUaCommerceParityAudit();
+      const ctx = mockCheckContext(
+        [
+          mockPageContext("https://example.com/", HOME),
+          mockPageContext(PDP_URL, PDP, 1),
+        ],
+        {
+          "/robots.txt": mockFetchResult(
+            "User-agent: *\nDisallow: /",
+            500,
+            "text/plain",
+          ),
+        },
+      );
+      ctx.fetch = async () => mockFetchResult(BODY, 200, "text/html");
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("does not throw on an empty probe body", async () => {
+      const result = await run({
+        robots: ALLOW_ALL,
+        probe: (url) =>
+          url === PDP_URL ? mockFetchResult("", 200, "text/html") : undefined,
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("0% of the text");
+    });
   });
 });

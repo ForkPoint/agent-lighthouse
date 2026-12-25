@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/accessible-names.ts
 slug: accessible-names
 evidence_grade: A
 disposition: "keep"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - Anthropic browser use form_input / find
@@ -35,7 +35,7 @@ public_extra:
 
 # Buttons and links have accessible names (`7.7`)
 
-> operability-safety · source `_a11y.ts` · review verdict **keep** · evidence grade **A** · disposition: **keep**
+> operability-safety · source `accessible-names.ts` · review verdict **keep** · evidence grade **A** · disposition: **keep**
 
 ## What it checks
 

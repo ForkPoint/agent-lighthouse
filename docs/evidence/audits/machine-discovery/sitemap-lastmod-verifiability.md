@@ -6,7 +6,7 @@ slug: sitemap-lastmod-verifiability
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - google-sitemap-formats
@@ -19,7 +19,7 @@ sources:
 
 ## What it checks
 
-Cross-validates every sampled sitemap <lastmod> against three independent page-level modification signals and scores agreement, rather than merely reporting that lastmod exists. Detects the two dominant failure modes: build-stamped lastmod (every URL updated on every deploy) and frozen lastmod (CMS never updates it).
+Cross-validates every sampled sitemap <lastmod> against the page-level modification signals it publishes (the `Last-Modified` header, JSON-LD `dateModified`/`datePublished`, and the `article:modified_time`, `last-modified` and `og:updated_time` meta tags) and scores agreement, rather than merely reporting that lastmod exists. Detects the two dominant failure modes: build-stamped lastmod (every URL updated on every deploy) and frozen lastmod (CMS never updates it).
 
 ## Claimed mechanism (falsifiable)
 
@@ -38,7 +38,7 @@ Only pages the audit read enter the comparison. A sampled page that was not sent
 
 ## Example failure
 
-A Hugo site regenerates every page on each deploy, so sitemap.xml lists 4,000 URLs all with lastmod=2026-08-19T04:11:00Z. The JSON-LD dateModified on those pages ranges from 2019 to 2026. Google and every pull crawler downweight the sitemap's lastmod entirely. A genuinely revised pricing page published 2026-08-18 therefore gets no priority over 4,000 unchanged archive pages, and is re-fetched weeks later. Meanwhile the site owner's SEO tool reports '100% of URLs have lastmod' as a pass.
+A Hugo site regenerates every page on each deploy, so sitemap.xml lists 4,000 URLs all with lastmod=2026-08-19T04:11:00Z. The JSON-LD dateModified on those pages ranges from 2019 to 2026. Google documents using lastmod only when it is consistently and verifiably accurate, so it can discard these values. A genuinely revised pricing page published 2026-08-18 then gets no lastmod-driven priority over 4,000 unchanged archive pages. How long the recrawl then takes is not documented. Meanwhile the site owner's SEO tool reports '100% of URLs have lastmod' as a pass.
 
 ## Scoring
 
@@ -77,6 +77,10 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
   the stamp shape, the header is not compared at all.
 
 ## Deferred
+
+- **Any unread sampled page makes a clean sample not applicable.** One page
+  that answers 404 or 503 beside five that agree returns not applicable, not
+  pass. A fail or warn found on the read part still reports.
 
 - **Only the first level of a `<sitemapindex>` is walked**, per the shared
   gatherer.

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/https-enabled.ts
 slug: https-enabled
 evidence_grade: B
 disposition: "keep; re-graded A to B 2026-10-18 (the A belonged to the WAF signal, which moved to ai-crawler-edge-parity); B rests on Chrome 154 alone"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - Chrome 154+ (prompts before opening a public plain-http site)

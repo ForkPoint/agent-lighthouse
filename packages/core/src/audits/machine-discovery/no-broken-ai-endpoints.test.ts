@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { NoBrokenAiEndpointsAudit } from "./no-broken-ai-endpoints";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
 
 // NOTE: The audit calls isSafeUrl() (which runs dns.lookup) before fetching.
 // We use literal public IP hosts so dns.lookup resolves locally without a
@@ -235,5 +235,86 @@ describe("NoBrokenAiEndpointsAudit", () => {
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.found).toContain("Broken: 1");
+  });
+});
+
+describe("NoBrokenAiEndpointsAudit caps and parsing", () => {
+  const audit = new NoBrokenAiEndpointsAudit();
+
+  it("checks at most the first twenty URLs", async () => {
+    const lines = Array.from({ length: 25 }, (_, i) => `http://8.8.8.8/p${i}`);
+    const ctx = mockCheckContext([], {
+      "/llms.txt": mockFetchResult(lines.join("\n"), 200, "text/plain"),
+    });
+    const seen = new Set<string>();
+    ctx.fetch = async (opts) => {
+      seen.add(opts.url);
+      return mockFetchResult("", 200);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toBe("All 20 AI endpoint URL(s) are reachable.");
+    expect(seen.has("http://8.8.8.8/p19")).toBe(true);
+    expect(seen.has("http://8.8.8.8/p20")).toBe(false);
+  });
+
+  it("strips trailing punctuation from a bare URL in llms.txt", async () => {
+    const ctx = mockCheckContext([], {
+      "/llms.txt": mockFetchResult(
+        `See ${OK_URL}. Also \`${OK_URL}\`, and (${OK_URL}).`,
+        200,
+        "text/plain",
+      ),
+    });
+    const seen: string[] = [];
+    ctx.fetch = async (opts) => {
+      seen.push(opts.url);
+      return mockFetchResult("", 200);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.message).toBe("All 1 AI endpoint URL(s) are reachable.");
+    expect(new Set(seen)).toEqual(new Set([OK_URL]));
+  });
+
+  it("counts a 3xx answer as reachable", async () => {
+    const ctx = mockCheckContext([], {
+      "/llms.txt": mockFetchResult(OK_URL, 200, "text/plain"),
+    });
+    ctx.fetch = async () => mockFetchResult("", 301);
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
+  });
+
+  it("skips an ai-catalog.json that is not valid JSON", async () => {
+    const ctx = mockCheckContext([], {
+      "/.well-known/ai-catalog.json": mockFetchResult(
+        "{ not json",
+        200,
+        "application/json",
+      ),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("No URLs to validate");
+  });
+
+  it("skips a navigation.json that is not valid JSON", async () => {
+    const ctx = mockCheckContext([], {
+      "/navigation.json": mockFetchResult("[[[", 200, "application/json"),
+    });
+    expect((await audit.audit(ctx)).found).toBe("No URLs to validate");
+  });
+
+  it("names at most five broken URLs", async () => {
+    const lines = Array.from({ length: 7 }, (_, i) => `http://8.8.8.8/b${i}`);
+    const ctx = mockCheckContext([], {
+      "/llms.txt": mockFetchResult(lines.join("\n"), 200, "text/plain"),
+    });
+    ctx.fetch = async () => mockFetchResult("", 500);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("7 of 7");
+    expect(result.message).toContain("http://8.8.8.8/b4 (500)");
+    expect(result.message).not.toContain("http://8.8.8.8/b5");
+    expect(result.priority).toBe(CheckPriority.High);
   });
 });

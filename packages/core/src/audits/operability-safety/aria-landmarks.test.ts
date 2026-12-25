@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { AriaLandmarksAudit } from "./aria-landmarks";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("AriaLandmarksAudit", () => {
   const audit = new AriaLandmarksAudit();
@@ -104,5 +105,63 @@ describe("AriaLandmarksAudit", () => {
     const result = audit.audit(mockCheckContext([]));
     expect(result.status).toBe(CheckStatus.Warn);
     expect(result.found).toContain("No pages scanned");
+  });
+});
+
+describe("AriaLandmarksAudit boundaries and hostile input", () => {
+  const audit = new AriaLandmarksAudit();
+  const page = (html: string, url = "https://example.test/") =>
+    mockPageContext(url, html);
+
+  it("fails at exactly two missing landmarks and lists both", () => {
+    const html = `<html><body><header>h</header><main>m</main></body></html>`;
+    const result = audit.audit(mockCheckContext([page(html)]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(
+      "Present: banner/header, main; Missing: navigation, contentinfo/footer",
+    );
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("fails an empty body with all four landmarks missing", () => {
+    const result = audit.audit(mockCheckContext([page("")]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain(
+      "Missing: banner/header, main, navigation, contentinfo/footer",
+    );
+  });
+
+  it("puts the contentinfo snippet in the warn fix when only the footer is missing", () => {
+    const html = `<html><body><header>h</header><nav>n</nav><main>m</main></body></html>`;
+    const result = audit.audit(mockCheckContext([page(html)]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.details?.code).toBe(
+      '<footer role="contentinfo">...</footer>',
+    );
+  });
+
+  it("carries the page url on pass, warn and fail", () => {
+    const full = `<header></header><nav></nav><main></main><footer></footer>`;
+    const url = "https://example.test/landing";
+    expect(audit.audit(mockCheckContext([page(full, url)])).pageUrl).toBe(url);
+    expect(
+      audit.audit(mockCheckContext([page("<main></main>", url)])).pageUrl,
+    ).toBe(url);
+  });
+
+  it("assesses only the first sampled page", () => {
+    const full = `<header></header><nav></nav><main></main><footer></footer>`;
+    const ctx = mockCheckContext([
+      page(full, "https://example.test/"),
+      page("<div></div>", "https://example.test/bare"),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on malformed or oversized markup", () => {
+    const junk = `<html><body><header><nav><main><<<>>>${"<div>".repeat(5000)}</body>`;
+    const result = audit.audit(mockCheckContext([page(junk)]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("Missing: contentinfo/footer");
   });
 });

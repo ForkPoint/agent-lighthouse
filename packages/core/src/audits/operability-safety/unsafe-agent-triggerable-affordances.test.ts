@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { AuditResultSchema } from "#core/schemas";
 import { defaultConfig } from "#core/audit-config";
 import { planAudits } from "#core/audit-runner";
 import { UnsafeAgentTriggerableAffordancesAudit } from "./unsafe-agent-triggerable-affordances";
@@ -166,5 +167,94 @@ describe("UnsafeAgentTriggerableAffordancesAudit", () => {
 
     const shell = instance.audit(shellSiteContext());
     expect(shell.status).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+describe("UnsafeAgentTriggerableAffordancesAudit — evidence pass 2026-12-24", () => {
+  const audit = new UnsafeAgentTriggerableAffordancesAudit();
+
+  it.each([
+    ["/items/7?do=purge", "destructive action parameter"],
+    ["/list?cmd=unsubscribe&id=3", "destructive action parameter"],
+    ["/signout", "state-changing path"],
+    ["/delete-account?x=1", "state-changing path"],
+    ["/orders/9?confirm=1", "confirmation parameter"],
+    ["/shop?add_to_cart=12", "cart mutation"],
+  ])("fails %s as a %s", (href, label) => {
+    const result = audit.audit(page(`<p>x</p><a href="${href}">go</a>`));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain(`${href} (${label})`);
+  });
+
+  it.each([
+    "/items?action=deleted-items",
+    "/docs/logout-guide",
+    "/orders?confirm=0",
+    "mailto:a@example.com?action=delete",
+    "#action=delete",
+  ])("does not flag %s", (href) => {
+    const result = audit.audit(page(`<p>x</p><a href="${href}">go</a>`));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it.each([
+    'data-method="delete"',
+    'data-remote="true"',
+    "onclick=\"return confirm('Sure?')\"",
+  ])("accepts a link guarded by %s", (attr) => {
+    const result = audit.audit(
+      page(`<p>x</p><a href="/x?action=delete" ${attr}>go</a>`),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("fails links before warning on GET forms when both are present", () => {
+    const result = audit.audit(
+      page(
+        '<p>x</p><a href="/logout">out</a><form action="/x?action=cancel"></form>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["unguardedLinks"]).toBe(1);
+    expect(result.details?.["getForms"]).toBe(1);
+  });
+
+  it("ignores Disallow: / when deciding a path is disallowed", () => {
+    const result = audit.audit(
+      page('<p>x</p><a href="/logout">out</a>', "User-agent: *\nDisallow: /\n"),
+    );
+    expect(result.details?.["disallowedPaths"]).toBe(0);
+    expect(result.message).not.toContain("partial mitigation");
+  });
+
+  it("names five findings and counts the rest", () => {
+    const links = Array.from(
+      { length: 7 },
+      (_v, i) => `<a href="/i/${i}?action=delete">d</a>`,
+    ).join("");
+    const result = audit.audit(page(`<p>x</p>${links}`));
+    expect(result.found).toContain(", +2 more");
+    expect(result.details?.["urls"]).toHaveLength(7);
+  });
+
+  it("parses through AuditResultSchema on pass, warn and fail", () => {
+    for (const body of [
+      "<p>x</p>",
+      '<p>x</p><form action="/x?action=cancel"></form>',
+      '<p>x</p><a href="/logout">out</a>',
+    ]) {
+      expect(() =>
+        AuditResultSchema.parse(audit.audit(page(body))),
+      ).not.toThrow();
+    }
+  });
+
+  it("does not throw on unresolvable hrefs or a binary robots.txt", () => {
+    for (const ctx of [
+      page('<p>x</p><a href="http://[::1?action=delete">x</a>'),
+      page('<p>x</p><a href="/logout">x</a>', "\u0000Disallow:\uFFFF\n"),
+    ]) {
+      expect(() => audit.audit(ctx)).not.toThrow();
+    }
   });
 });

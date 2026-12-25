@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/llms-txt-link-descriptio
 slug: llms-txt-link-descriptions
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 sources:
   - llmstxt-spec-link
   - llms-txt-core-source
@@ -48,11 +48,18 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 - The llms.txt spec defines the link entry as "a required markdown hyperlink `[name](url)`, then optionally a `:` and notes about the file" — the description is part of the format, and explicitly optional — https://llmstxt.org/ (verified 2026-08-21)
 - The reference implementation emits each link as an object with `title`, `url` and an optional `desc`, so the note is a first-class parsed field rather than free text — https://raw.githubusercontent.com/AnswerDotAI/llms-txt/main/llms_txt/core.py (verified 2026-08-21)
-- The `llms_txt2ctx` CLI built on that parser expands the listed links into a single LLM context document, which is the concrete consumption path the audit's rationale assumes — https://pypi.org/project/llms-txt/ (verified 2026-08-21)
-- Chrome's agentic-browsing Lighthouse audit fails an llms.txt that contains no markdown links at all. The test is `/\[.+\]\(.+\)/`, and the message is "File does not appear to contain any links". That corroborates that the described link list, not the prose, is the payload — https://github.com/GoogleChrome/lighthouse/blob/main/core/audits/agentic/llms-txt.js (verified 2026-08-21)
+- (Historical: removed in v2, per https://llmstxt.org/changes.html.) The `llms_txt2ctx` CLI built on that parser expands the listed links into a single LLM context document, which is the concrete consumption path the audit's rationale assumes — https://pypi.org/project/llms-txt/ (verified 2026-08-21)
+- Chrome's agentic-browsing Lighthouse audit fails an llms.txt that contains no markdown links at all. The test was `/\[.+\]\(.+\)/` and is `/\[[^[\]\r\n]+\]\([^)\r\n]+\)/` on 2026-12-24, and the message is "File does not appear to contain any links". That corroborates that the described link list, not the prose, is the payload — https://github.com/GoogleChrome/lighthouse/blob/main/core/audits/agentic/llms-txt.js (verified 2026-08-21)
 
-**Counter-evidence:** The same Lighthouse audit stops at "contains at least one link" and checks nothing about descriptions, so even the one vendor-shipped llms.txt checker does not treat the note as required (https://github.com/GoogleChrome/lighthouse/blob/main/core/audits/agentic/llms-txt.js, verified 2026-08-21). The spec marks the note "optional" (https://llmstxt.org/, verified 2026-08-21), so the audit's 50%-described FAIL threshold has no basis in any published source. Google states Search ignores llms.txt and that no AI text file is needed for its generative features (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-08-21). Measured traffic shows named AI assistants accounted for only 37 of ~770 llms.txt fetches over two months, while ~15% of agent page reads came through `Accept:`-negotiated Markdown instead — i.e. the observed agent path bypasses llms.txt (https://evilmartians.com/chronicles/which-ai-actually-reads-your-site-two-months-of-llm-traffic-measured, verified 2026-08-21). OpenAI (https://developers.openai.com/api/docs/bots) and Perplexity (https://docs.perplexity.ai/docs/resources/perplexity-crawlers) mention llms.txt on their crawler pages only as the index of their own documentation. Neither says its crawlers read another site's llms.txt (both verified 2026-10-18).
+**Counter-evidence:** The same Lighthouse audit stops at "contains at least one link" and checks nothing about descriptions, so even the one vendor-shipped llms.txt checker does not treat the note as required (https://github.com/GoogleChrome/lighthouse/blob/main/core/audits/agentic/llms-txt.js, verified 2026-08-21). The spec marks the note "optional" (https://llmstxt.org/, verified 2026-08-21), so the audit's 50%-described FAIL threshold has no basis in any published source. Google states Search ignores llms.txt and that no AI text file is needed for its generative features (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-08-21). Measured traffic shows about 770 llms.txt fetches over two months (the post's count of 37 from named AI assistants is gone since its October 2026 update), while ~15% of agent page reads came through `Accept:`-negotiated Markdown instead — i.e. the observed agent path bypasses llms.txt (https://evilmartians.com/chronicles/which-ai-actually-reads-your-site-two-months-of-llm-traffic-measured, verified 2026-08-21). OpenAI (https://developers.openai.com/api/docs/bots) and Perplexity (https://docs.perplexity.ai/docs/resources/perplexity-crawlers) mention llms.txt on their crawler pages only as the index of their own documentation. Neither says its crawlers read another site's llms.txt (both verified 2026-10-18).
 
 ## Implementation deviations
 
 - **Report only, from 2026-10-18.** The 2026-10-18 consumer review (policy.md, "Informative or obsolete") keeps this audit informative with an `unconsumed` notice and removes every warn and fail. Fewer than half described used to fail, and partial coverage or no links used to warn. All three now pass with the counts in the message.
+- **Only absolute `http(s)` links are counted.** The shared
+  `extractMarkdownLinks` parser drops relative links such as `[Home](/)` and
+  counts a repeated URL once. It also counts the bare-URL bullet form
+  `- **Label**: https://… — note`. A file whose links are all relative is
+  reported as having no markdown links, and the message then says Chrome
+  Lighthouse flags it; Lighthouse matches relative links and would not. Open
+  as a patch-level message defect; the audit is weight 0.

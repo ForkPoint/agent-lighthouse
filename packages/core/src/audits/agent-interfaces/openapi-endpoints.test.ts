@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { OpenApiEndpointsAudit } from "./openapi-endpoints";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
 
 describe("OpenApiEndpointsAudit", () => {
   const audit = new OpenApiEndpointsAudit();
@@ -157,5 +157,95 @@ describe("OpenApiEndpointsAudit", () => {
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.found).toBe("0 operations");
+  });
+  function withSpec(body: unknown) {
+    return mockCheckContext([], {
+      "/openapi.json": mockFetchResult(JSON.stringify(body), 200),
+    });
+  }
+
+  it("counts every method on a path item, and only the eight method keys", () => {
+    const result = audit.audit(
+      withSpec({
+        paths: {
+          "/a": {
+            summary: "Shared summary",
+            parameters: [{ name: "id", in: "path" }],
+            get: {},
+            put: {},
+            delete: {},
+            trace: {},
+          },
+        },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("4 operation(s)");
+  });
+
+  it("skips x- extension keys at the paths level", () => {
+    const result = audit.audit(
+      withSpec({ paths: { "x-internal": "anything", "x-n": 3 } }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("0 operations");
+  });
+
+  it("fails as malformed when paths is null", () => {
+    const result = audit.audit(withSpec({ paths: null }));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("paths is null, not an object");
+    expect(result.priority).toBe(CheckPriority.High);
+  });
+
+  it("names the first defect and counts the rest", () => {
+    const result = audit.audit(
+      withSpec({ paths: { "/a": null, "/b": 1, "/c": true } }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(
+      'paths entry "/a" is null, not a path item object (+2 more)',
+    );
+  });
+
+  it("names several skipped entries beside readable operations", () => {
+    const result = audit.audit(
+      withSpec({ paths: { "/a": { get: {} }, "/b": null, "/c": { post: 1 } } }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("Skipped 2 unreadable entries");
+    expect(result.found).toBe("1 operation(s); 2 unreadable");
+  });
+
+  it("fails a $ref-only path item as zero operations (recorded deferral)", () => {
+    const result = audit.audit(
+      withSpec({ paths: { "/a": { $ref: "#/components/pathItems/a" } } }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("0 operations");
+  });
+
+  it("declines a non-200 status, an HTML stand-in and a non-object body", () => {
+    const valid = JSON.stringify({ paths: { "/a": { get: {} } } });
+    for (const file of [
+      mockFetchResult(valid, 404),
+      mockFetchResult(valid, 503),
+      mockFetchResult("<html><body>soft 404</body></html>", 200),
+      mockFetchResult("[]", 200),
+      mockFetchResult("", 200),
+    ]) {
+      const result = audit.audit(
+        mockCheckContext([], { "/openapi.json": file }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    }
+  });
+
+  it("handles a large document without throwing", () => {
+    const paths: Record<string, unknown> = {};
+    for (let i = 0; i < 5000; i++) paths[`/r${i}`] = { get: {}, post: {} };
+    const result = audit.audit(withSpec({ paths }));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("10000 operation(s)");
   });
 });

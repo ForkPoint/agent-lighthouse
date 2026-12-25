@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/ai-file-delivery.ts
 slug: ai-file-delivery
 evidence_grade: B
 disposition: "merged 2026-08-22 (Plan 4, Task 4) — absorbs cache-headers (8.11); informative, weight 0"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 recommended_tier: informative
 consumers:
   - browser-based agents (download vs parse behaviour)
@@ -43,7 +43,7 @@ How the AI files the scan already fetched are _delivered_ — two headers per fi
 | `/openapi.json`                | `application/json` (YAML types tolerated) |
 | `/sitemap.xml`                 | `application/xml` or `text/xml`           |
 
-A file counts as cacheable when it carries a `Cache-Control` with a non-zero `max-age` and no `no-store`/`no-cache`, **or** an `ETag` / `Last-Modified` validator.
+A file counts as cacheable when it carries a `Cache-Control` with a non-zero `max-age` (or `s-maxage`), **or** an `ETag` / `Last-Modified` validator. A `Cache-Control` containing `no-store` or `no-cache` makes the file uncached whatever else it carries, validators included.
 
 | State                                                            | Result                    |
 | :--------------------------------------------------------------- | :------------------------ |
@@ -78,6 +78,12 @@ At `tier: informative` / `weight 0` none of these outcomes moves a score.
   2026-08-24 and now measures security.txt alone.
 
 ## Deferred
+
+- **`no-cache` beside a validator counts as uncached.** HTTP caching
+  (RFC 9111) lets a client store a `no-cache` response and requires it to
+  revalidate before reuse, which is the conditional request a validator
+  enables. Google's caching post (verified 2026-12-24) does not discuss
+  `no-cache` or `no-store`. Only `no-store` forbids keeping the copy.
 
 - Extend the path list to `/llms-full.txt`, `/agents.md`,
   `/sitemap-index.xml` and the feeds.

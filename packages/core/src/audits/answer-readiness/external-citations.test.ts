@@ -132,4 +132,53 @@ describe("ExternalCitationsAudit share actions", () => {
       CheckStatus.NotApplicable,
     );
   });
+  const main = (links: string, url = "https://example.com/deep/content/page") =>
+    mockPageContext(
+      url,
+      `<html><body><main><p>${links}</p></main></body></html>`,
+      1,
+    );
+
+  it("treats the www host and subdomains as internal", () => {
+    const page = main(
+      '<a href="https://www.example.com/a">a</a><a href="https://docs.example.com/b">b</a>',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("counts a link once when only its fragment differs", () => {
+    const page = main(
+      '<a href="https://research.example/s#a">a</a><a href="https://research.example/s#b">b</a>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("Observed 1 distinct");
+  });
+
+  it("counts distinct links across pages and lists at most five", () => {
+    const links = (n: number) =>
+      Array.from(
+        { length: n },
+        (_, i) => `<a href="https://src${i}.example/x">s</a>`,
+      ).join("");
+    const result = audit.audit(
+      mockCheckContext([
+        main(links(4)),
+        main(links(7), "https://example.com/other"),
+      ]),
+    );
+    expect(result.message).toContain(
+      "7 distinct external content link(s) on 2 page(s)",
+    );
+    expect(result.found).not.toContain("src6.example");
+  });
+
+  it("ignores a malformed href without throwing", () => {
+    const page = main('<a href="http://[broken">x</a><a href="   ">y</a>');
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
 });

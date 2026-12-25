@@ -239,4 +239,63 @@ describe("McpToolAnnotationCoverageAudit", () => {
     expect(r.status).toBe(CheckStatus.Fail);
     expect(strings(r, "unannotatedTools")).toEqual(["tool #1"]);
   });
+  it.each([401, 403])(
+    "is notApplicable behind a sign-in wall (HTTP %i)",
+    async (status) => {
+      const r = await run({ status }).result;
+      expect(r.status).toBe(CheckStatus.NotApplicable);
+      expect(r.message).toContain("requires sign-in");
+      expect(r.found).toContain(`tools/list -> HTTP ${status}`);
+    },
+  );
+
+  it("is notApplicable with no tools when tools/list answers a server error", async () => {
+    const r = await run({ status: 500 }).result;
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(r.found).toContain("0 tools listed");
+  });
+
+  it("fails rather than warns when unannotated and incomplete tools are mixed", async () => {
+    const partial = {
+      name: "add_to_cart",
+      annotations: { destructiveHint: false },
+    };
+    const bare = { name: "cancel_order" };
+    const r = await run({ tools: [partial, bare] }).result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(strings(r, "incompleteTools")).toEqual(["add_to_cart"]);
+    expect(strings(r, "unannotatedTools")).toEqual(["cancel_order"]);
+    parse(r);
+  });
+
+  it("treats a non-object annotations value as no hints", async () => {
+    const r = await run({
+      tools: [{ name: "x", annotations: ["readOnlyHint"] }],
+    }).result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(strings(r, "unannotatedTools")).toEqual(["x"]);
+  });
+
+  it("lists five names in the message and caps details at ten", async () => {
+    const bare = Array.from({ length: 12 }, (_, i) => ({ name: `t${i}` }));
+    const r = await run({ tools: bare }).result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("t0, t1, t2, t3, t4 (7 more)");
+    expect(strings(r, "unannotatedTools")).toHaveLength(10);
+    expect(r.displayValue).toBe("0/12 tools fully annotated");
+    parse(r);
+  });
+
+  it("names exactly five tools without a remainder", async () => {
+    const bare = Array.from({ length: 5 }, (_, i) => ({ name: `t${i}` }));
+    const r = await run({ tools: bare }).result;
+    expect(r.message).toContain("t0, t1, t2, t3, t4.");
+    expect(r.message).not.toContain("more)");
+  });
+
+  it("skips non-object entries in the tools array", async () => {
+    const r = await run({ tools: [null, "x", 3, FULL("a")] }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(num(r, "tools")).toBe(1);
+  });
 });

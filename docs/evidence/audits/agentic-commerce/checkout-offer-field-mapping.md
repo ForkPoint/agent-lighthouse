@@ -6,7 +6,7 @@ slug: checkout-offer-field-mapping
 evidence_grade: A
 tier: informative
 disposition: "informative"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - openai-feed-spec-confirm
@@ -28,7 +28,7 @@ Merchants can use Product markup to populate some fields in a submitted product 
 
 ## Evidence
 
-OpenAI defines feed fields and validation rules in its [Product Feed Specification](https://developers.openai.com/commerce/specs/feed/) (verified 2026-12-15). Grade A reflects the documented submitted-feed format. Its guidance gives title and description length targets, a feed price combining the amount and currency, such as `79.99 USD`, an availability enumeration, and rules for a supplied GTIN.
+OpenAI defines feed fields and validation rules in its [Product Feed Specification](https://developers.openai.com/commerce/specs/file-upload/products) (verified 2026-12-15). Grade A reflects the documented submitted-feed format. Its guidance gives title and description length targets, a feed price combining the amount and currency, such as `79.99 USD`, an availability enumeration, and rules for a supplied GTIN.
 
 ## Limits
 

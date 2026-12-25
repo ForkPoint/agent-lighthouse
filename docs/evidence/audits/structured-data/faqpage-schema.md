@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/faqpage-schema.ts
 slug: faqpage-schema
 evidence_grade: D
 disposition: "obsolete tier (2026-10-18)"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 consumers:
   - none (Google stopped showing FAQ rich results on 2026-05-07)
 sources:
@@ -44,7 +44,8 @@ Question headings without markup are no longer a finding. The visible questions 
 ## Evidence
 
 - Google restricted FAQ rich results to well-known government and health sites in 2023 — [Changes to HowTo and FAQ rich results](https://developers.google.com/search/blog/2023/08/howto-faq-changes) (verified 2026-10-18)
-- Google's changelog, 2026-05-08: "Deprecating the FAQ rich result feature … This feature will no longer appear in Google Search starting May 7, 2026." — [Search Central updates](https://developers.google.com/search/updates) (verified 2026-10-18)
+- Google's changelog, 2026-05-08: "Deprecating the FAQ rich result feature … This feature will no longer appear in Google Search starting May 7, 2026." — [Search Central updates](https://developers.google.com/search/updates) (verified 2026-12-24)
+- The changelog, 2026-06-15: Google removed the FAQ rich result documentation because "The FAQ rich result feature is no longer shown in Google Search results." The former FAQPage documentation URL now redirects to that changelog entry (verified 2026-12-24).
 - No AI vendor documents reading `FAQPage` markup. A controlled test found that chat assistants fetching a page did not read JSON-LD at all.
 
 **Counter-evidence:** A Microsoft Advertising blog post recommends FAQ schema for AI search but names no system that reads it. Google says unused markup causes no problems. The message therefore says removal is optional and keeps the visible Q&A as the thing that counts.

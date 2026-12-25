@@ -8,6 +8,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { CheckContext } from "#core/check-context";
 import type { FetchOptions } from "#core/fetcher";
+import { AuditResultSchema } from "#core/schemas";
 import {
   AuditTier,
   CheckPriority,
@@ -192,5 +193,120 @@ describe("ReflectedParameterInjectionCanaryAudit", () => {
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.defaultPriority).toBe(CheckPriority.Critical);
     expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Ternary);
+  });
+});
+
+describe("ReflectedParameterInjectionCanaryAudit — evidence pass 2026-12-24", () => {
+  const audit = new ReflectedParameterInjectionCanaryAudit();
+
+  /** A site whose every probe answer is built by `respond`. */
+  function site(
+    respond: (
+      echo: string,
+      url: string,
+    ) => { body: string; status?: number; headers?: Record<string, string> },
+  ): CheckContext {
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        "<html><head></head><body><p>Mugs.</p></body></html>",
+      ),
+    ]);
+    ctx.fetch = async (options: FetchOptions) => {
+      const r = respond(sentValue(options.url), options.url);
+      const result = mockFetchResult(r.body, r.status ?? 200, "text/html");
+      return {
+        ...result,
+        headers: { ...result.headers, ...r.headers },
+      };
+    };
+    return ctx;
+  }
+
+  it("warns on a body reflection marked noindex by X-Robots-Tag", async () => {
+    const result = await audit.audit(
+      site((echo) => ({
+        body: `<html><body><p>No results for ${echo}</p></body></html>`,
+        headers: { "x-robots-tag": "noindex, nofollow" },
+      })),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("noindex");
+  });
+
+  it("warns on a body reflection marked noindex by meta googlebot", async () => {
+    const result = await audit.audit(
+      site((echo) => ({
+        body: `<html><head><meta name="googlebot" content="noindex"></head><body><p>${echo}</p></body></html>`,
+      })),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("fails a title reflection even when it is HTML-escaped", async () => {
+    const result = await audit.audit(
+      site((echo) => ({
+        body: `<html><head><title>Results for ${echo.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</title></head><body><p>x</p></body></html>`,
+      })),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("came back HTML-escaped");
+  });
+
+  it("finds a reflection that only the path probe triggers", async () => {
+    const result = await audit.audit(
+      site((echo, url) => ({
+        body: url.includes("?")
+          ? "<html><body><p>Home</p></body></html>"
+          : `<html><head><meta name="description" content="Page ${echo}"></head><body><p>x</p></body></html>`,
+      })),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("meta description");
+    expect(String(result.details?.["example"])).not.toContain("?");
+  });
+
+  it("ignores a canary that lands only inside script or style", async () => {
+    const result = await audit.audit(
+      site((echo) => ({
+        body: `<html><body><p>x</p><script>var q = "${echo}";</script><style>/* ${echo} */</style></body></html>`,
+      })),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain(
+      "no angle bracket from the canary reached the response",
+    );
+  });
+
+  it("is notApplicable when the primary page renders no text", async () => {
+    const ctx = mockCheckContext([
+      mockPageContext("https://example.com/", "<html><body>  </body></html>"),
+    ]);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("0 rendered characters");
+  });
+
+  it("parses through AuditResultSchema on pass, warn and fail", async () => {
+    for (const ctx of [
+      reflectingSite(ReflectionSlot.None).ctx,
+      reflectingSite(ReflectionSlot.Text, { noindex: true }).ctx,
+      reflectingSite(ReflectionSlot.Title).ctx,
+    ]) {
+      const result = await audit.audit(ctx);
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
+  });
+
+  it("does not throw on malformed probe responses", async () => {
+    for (const body of [
+      "",
+      '<html><head><script type="application/ld+json">{not json</script>',
+      "\u0000\uFFFE<<<>>>",
+      `<html><body>${"<p>x</p>".repeat(5000)}</body></html>`,
+    ]) {
+      const result = await audit.audit(site(() => ({ body })));
+      expect(result.status).toBeDefined();
+    }
   });
 });

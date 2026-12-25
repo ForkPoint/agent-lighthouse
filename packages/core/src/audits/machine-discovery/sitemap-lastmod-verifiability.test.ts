@@ -402,3 +402,151 @@ it("does not sample a sibling project's pages for a subpath site", async () => {
   expect(seen).not.toContain("https://example.com/other-project/post/");
   expect(result.status).toBe(CheckStatus.NotApplicable);
 });
+
+describe("SitemapLastmodVerifiabilityAudit boundaries", () => {
+  it("corroborates a lastmod 6 days from the page date", async () => {
+    const urls = Array.from({ length: 5 }, (_v, i) => ({
+      loc: `https://example.com/b6-${i}`,
+      lastmod: iso(20 + i * 30),
+      dateModified: iso(26 + i * 30),
+    }));
+    const result = await run(urls);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("5 corroborated, 0 divergent");
+  });
+
+  it("counts a lastmod 8 days from the page date as divergent", async () => {
+    const urls = Array.from({ length: 5 }, (_v, i) => ({
+      loc: `https://example.com/b8-${i}`,
+      lastmod: iso(20 + i * 30),
+      dateModified: iso(28 + i * 30),
+    }));
+    const result = await run(urls);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("0 corroborated, 5 divergent");
+  });
+
+  it("does not fail when exactly 20% of comparable URLs diverge", async () => {
+    const urls = consistent(5);
+    urls[0] = { ...urls[0]!, dateModified: iso(400) };
+    const result = await run(urls);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("4 corroborated, 1 divergent");
+  });
+
+  it("fails when 2 of 5 comparable URLs diverge", async () => {
+    const urls = consistent(5);
+    urls[0] = { ...urls[0]!, dateModified: iso(400) };
+    urls[1] = { ...urls[1]!, dateModified: iso(500) };
+    const result = await run(urls);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("2 of 5 comparable URLs (40%)");
+  });
+
+  it("tolerates a lastmod 30 minutes in the future", async () => {
+    const soon = new Date(Date.now() + 30 * 60_000).toISOString();
+    const result = await run([
+      { loc: "https://example.com/f1", lastmod: soon, dateModified: soon },
+    ]);
+    expect(result.found).toContain("0 future-dated");
+  });
+
+  it("fails a lastmod two hours in the future", async () => {
+    const later = new Date(Date.now() + 2 * 3_600_000).toISOString();
+    const result = await run([
+      { loc: "https://example.com/f2", lastmod: later, dateModified: later },
+    ]);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("dated in the future");
+  });
+
+  it("does not warn when exactly half the read pages publish no date", async () => {
+    const urls = [
+      ...consistent(2),
+      { loc: "https://example.com/nd-0", lastmod: iso(40) },
+      { loc: "https://example.com/nd-1", lastmod: iso(80) },
+    ];
+    const result = await run(urls);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("2 unverifiable");
+  });
+
+  it("warns when more than half the read pages publish no date", async () => {
+    const urls = [
+      ...consistent(1),
+      { loc: "https://example.com/nd-0", lastmod: iso(40) },
+      { loc: "https://example.com/nd-1", lastmod: iso(80) },
+      { loc: "https://example.com/nd-2", lastmod: iso(120) },
+    ];
+    const result = await run(urls);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("3 of 4 read sample URLs (75%)");
+  });
+
+  it("is not applicable when one sampled page is unread and the rest agree", async () => {
+    const audit = new SitemapLastmodVerifiabilityAudit();
+    const ctx = mockCheckContext([]);
+    const good = consistent(3);
+    const gone = "https://example.com/gone-page";
+    ctx.fetch = async (o: FetchOptions): Promise<FetchResult> => {
+      if (new URL(o.url).pathname === "/sitemap.xml")
+        return mockFetchResult(
+          `<urlset>${[...good.map((u) => `<url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod></url>`), `<url><loc>${gone}</loc><lastmod>${iso(3)}</lastmod></url>`].join("")}</urlset>`,
+          200,
+          "application/xml",
+        );
+      const spec = good.find((u) => u.loc === o.url);
+      return spec
+        ? mockFetchResult(html(spec), 200, "text/html")
+        : mockFetchResult("", 404);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("1 of 4 sampled pages could not be read");
+    expect(result.message).toContain("3 of the 3 read agree");
+  });
+
+  it("names unread pages and counts the overflow", async () => {
+    const audit = new SitemapLastmodVerifiabilityAudit();
+    const ctx = mockCheckContext([]);
+    const locs = Array.from(
+      { length: 6 },
+      (_v, i) => `https://example.com/u-${i}`,
+    );
+    ctx.fetch = async (o: FetchOptions): Promise<FetchResult> => {
+      if (new URL(o.url).pathname === "/sitemap.xml")
+        return mockFetchResult(
+          `<urlset>${locs.map((l) => `<url><loc>${l}</loc><lastmod>${iso(9)}</lastmod></url>`).join("")}</urlset>`,
+          200,
+          "application/xml",
+        );
+      return mockFetchResult("", 503);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("6 of 6 sampled pages could not be read");
+    expect(result.message).toContain("answered HTTP 503");
+    expect(result.message).toContain("(3 more)");
+  });
+
+  it("warns, not fails, when every lastmod is malformed", async () => {
+    const result = await run([
+      { loc: "https://example.com/m1", lastmod: "yesterday" },
+      { loc: "https://example.com/m2", lastmod: "2026/01/01" },
+    ]);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("0 sampled URL(s) of 2 with lastmod");
+    expect(result.found).toContain("2 malformed");
+  });
+
+  it("does not throw on a page with broken JSON-LD", async () => {
+    const result = await run([
+      {
+        loc: "https://example.com/j1",
+        lastmod: iso(10),
+        jsonLd: { "@type": ["Article", 7], dateModified: { nested: true } },
+      },
+    ]);
+    expect(result).toBeDefined();
+  });
+});

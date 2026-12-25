@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/frame-title.ts
 slug: frame-title
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - mdn-iframe
   - axe-frame-title
@@ -17,7 +17,7 @@ sources:
 
 # Frames are titled (`7.19`)
 
-> operability-safety · source `_a11y.ts` · review verdict **fix** · evidence grade **C** · disposition: **keep — fix required**
+> operability-safety · source `frame-title.ts` · review verdict **fix** · evidence grade **C** · disposition: **keep — fix required**
 
 ## What it checks
 
@@ -36,8 +36,12 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 **Evidence:**
 
 - MDN states: "People navigating with assistive technology such as a screen reader can use the `title` attribute on an `<iframe>` to label its content… Without this title, they have to navigate into the `<iframe>` to determine what its embedded content is" — https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe (verified 2026-08-21)
-- axe rule maps this to WCAG 4.1.2 Name, Role, Value (Level A) with impact "serious"; the stated consumer is screen reader users, who "can access a list of all frame titles on a page" — https://dequeuniversity.com/rules/axe/4.10/frame-title (verified 2026-08-21)
+- axe rule maps this to WCAG 4.1.2 Name, Role, Value (Level A) with impact "serious"; the stated consumer is screen reader users, who "have the option to pull up a list of titles for all frames on a page" — https://dequeuniversity.com/rules/axe/4.10/frame-title (verified 2026-12-24)
 - HTML Accessibility API Mappings, which specifies the `title`-to-accessible-name mapping for frame elements, is still a W3C Working Draft (05 August 2026) — https://www.w3.org/TR/html-aam-1.0/ (verified 2026-08-21)
 - Accessible Name and Description Computation 1.1 (W3C Recommendation) defines the `title`-attribute fallback step in the name computation — https://www.w3.org/TR/accname-1.1/ (verified 2026-08-21)
 
 **Counter-evidence:** Playwright's ARIA snapshot documentation covers roles, names, values and text content, but never mentions frames — https://playwright.dev/docs/aria-snapshots (verified 2026-08-21). The Chrome DevTools MCP tool reference contains no iframe handling in its snapshot description, only per-element uids — https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md (verified 2026-08-21). The listed consumer is a human using a screen-reader frame list, a navigation affordance an agent does not need: it receives the frame's contents (or a per-frame reference) directly. Cross-origin third-party embeds — the dominant real-world failure — are unremediable by the site owner and undriveable by the agent regardless of their title, so the signal cannot change the agent outcome there.
+
+## Implementation deviations
+
+- The audit wraps two engine rules, `frame-title` and `frame-title-unique`. Only a missing or empty title can fail. `frame-title-unique` reports duplicate titles for review, so a duplicate becomes a warning at most, and a pass from any rule on any sampled page turns it into a pass.

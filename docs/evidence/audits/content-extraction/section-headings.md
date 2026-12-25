@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/content-extraction/section-headings.ts
 slug: section-headings
 evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - LangChain HTMLHeaderTextSplitter / HTMLSectionSplitter
@@ -39,7 +39,9 @@ public_extra:
 
 ## What it checks
 
-AI agents use section headings to build a topic map of your page for retrieval-augmented generation (RAG). Unlabeled sections are opaque to AI systems that chunk content by semantic boundaries, reducing the quality of retrieved context for answer generation.
+Every non-empty `<section>` on the sampled pages is checked for a label: an `h1`–`h6` inside it, an `aria-label` or an `aria-labelledby`. All labeled passes, a strict majority warns, and half or fewer fails.
+
+Heading-aware RAG splitters such as LangChain's `HTMLHeaderTextSplitter` segment on real heading elements and attach them to each chunk as metadata [langchain-html-splitters]. Accessibility snapshots list headings with their level [playwright-mcp-snapshots], and HTML-AAM exposes a named `<section>` as a `region` [w3c-html-aam]. The splitter evidence names heading elements, not the `<section>` that contains them. No cited consumer reads whether a heading sits inside a `<section>`.
 
 ## Evidence
 
@@ -51,7 +53,7 @@ AI agents use section headings to build a topic map of your page for retrieval-a
 
 **Evidence:** Consumer behaviour on the RAG side is documented. LangChain's splitter docs state that it operates on <h1>, <h2> and <h3>, and 'adds metadata for each header "relevant" to any given chunk'. The stated goal is 'keeping related text grouped (more or less) semantically and preserving context-rich information encoded in document structures' [langchain-html-splitters]. On the agent side, HTML-AAM maps h1–h6 to the heading role with aria-level [w3c-html-aam], and Playwright MCP snapshots explicitly include 'headings with levels' [playwright-mcp-snapshots]; Anthropic's read_page returns the same tree [anthropic-browser-use-tool]. On the extraction side, Readability scores section, h2 to h6, p, td and pre when it looks for the article body, and prefers the single h1 as the title when <title> is ambiguous [mozilla-readability-source]. Cloudflare's markdown conversion maps headings to '##', costing ~3 tokens vs 12-15 for the HTML form [cloudflare-markdown-for-agents]. Baseline: 59% of mobile sites pass the ordered-headings audit [web-almanac-2025-accessibility].
 
-**Counter-evidence:** The falsifiable claim that survives is 'headings must exist and be real elements'. The stricter claim audited by sequential-headings is that levels must never skip, as in h2 to h4. That claim has no documented consumer. Every splitter and snapshot cited tolerates skipped levels, and simply records whatever level it finds. No vendor doc or study shows a measured penalty for skipped levels in LLM parsing. Google states outright that 'there are no additional requirements to appear in AI Overviews or AI Mode, nor other special optimizations necessary' [google-ai-features-docs], so no AI-search vendor endorses heading structure as an extraction or ranking requirement. LangChain is a library used by site owners' own pipelines, not a public crawler of third-party sites — treat it as mechanism evidence, not proof that ChatGPT chunks your page this way.
+**Counter-evidence:** The falsifiable claim that survives is 'headings must exist and be real elements'. The stricter claim audited by sequential-headings is that levels must never skip, as in h2 to h4. That claim has no documented consumer. Every splitter and snapshot cited tolerates skipped levels, and simply records whatever level it finds. No vendor doc or study shows a measured penalty for skipped levels in LLM parsing. Google's guide for its generative AI features says perfectly semantic HTML is not required, though it calls semantic markup generally a good idea [google-ai-features-docs] (verified 2026-12-24). No AI-search vendor makes heading structure an extraction or ranking requirement. LangChain is a library used by site owners' own pipelines, not a public crawler of third-party sites — treat it as mechanism evidence, not proof that ChatGPT chunks your page this way.
 
 ## Implementation deviations
 
@@ -64,6 +66,9 @@ AI agents use section headings to build a topic map of your page for retrieval-a
 
 - First-child heading test. A heading at any depth is accepted.
 - Label validation. A whitespace-only `aria-label` and an `aria-labelledby` pointing at a missing id are accepted.
+- A heading inside a nested `<section>` also labels every ancestor `<section>`. The test does not stop at a nested section boundary.
+- Hidden sections and sections inside site chrome, such as a body-level `<footer>`, are counted like any other.
+- `role="heading"` with `aria-level` is not read as a heading.
 
 ## Browser view
 

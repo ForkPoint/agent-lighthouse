@@ -11,7 +11,7 @@ import { runAudits } from "#core/audit-runner";
 import { buildScanEvidence } from "#core/scan-evidence";
 import type { PageContext } from "#core/check-context";
 import type { ScanConfig } from "#core/audit-config";
-import { CheckResultSchema } from "#core/schemas";
+import { AuditResultSchema, CheckResultSchema } from "#core/schemas";
 
 /** A readable sampled page; runner fixtures set purpose explicitly. */
 function contentPage(body: string, slug = "post") {
@@ -477,5 +477,111 @@ describe("AsideElementAudit announcement strips", () => {
     expect(status('<div class="promo">Related offers</div>')).toBe(
       CheckStatus.Fail,
     );
+  });
+});
+
+describe("AsideElementAudit counts and evidence", () => {
+  const audit = new AsideElementAudit();
+  const judge = (...bodies: string[]) =>
+    audit.audit(
+      mockCheckContext(bodies.map((body, i) => contentPage(body, `p${i}`))),
+    );
+
+  it("lists at most five unmarked candidates from one page", () => {
+    const blocks = Array.from(
+      { length: 7 },
+      (_, i) => `<div class="related r${i}">Links ${i}</div>`,
+    ).join("");
+    const result = judge(`<main><p>Body.</p></main>${blocks}`);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toMatch(/^0 marked, 5 unmarked/);
+  });
+
+  it("names a repeated candidate once while counting each page", () => {
+    const body = '<main><p>Body.</p></main><div class="sidebar">Links</div>';
+    const result = judge(body, body);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("0 marked, 2 unmarked — <div sidebar>");
+  });
+
+  it("counts a nested sidebar and related stack once", () => {
+    const result = judge(
+      '<main><p>Body.</p></main><div class="sidebar"><div class="related">Links</div><section class="promo">Offer</section></div>',
+    );
+    expect(result.found).toBe("0 marked, 1 unmarked — <div sidebar>");
+  });
+
+  it("counts a nested aside once", () => {
+    const result = judge(
+      "<main><p>Body.</p></main><aside><aside>Related</aside></aside>",
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("1 marked supplementary block(s), 0 unmarked");
+  });
+
+  it("does not count an aside inside the site footer", () => {
+    expect(
+      judge("<main><p>Body.</p></main><footer><aside>Links</aside></footer>")
+        .status,
+    ).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("matches hints case-insensitively, by id and on lists", () => {
+    const byCase = judge(
+      '<main><p>Body.</p></main><div class="Sidebar">Links</div>',
+    );
+    const byId = judge(
+      '<main><p>Body.</p></main><div id="related-posts">Links</div>',
+    );
+    const list = judge(
+      '<main><p>Body.</p></main><ul class="related-links"><li>A</li></ul>',
+    );
+    expect(byCase.status).toBe(CheckStatus.Fail);
+    expect(byId.status).toBe(CheckStatus.Fail);
+    expect(byId.found).toContain("related-posts");
+    expect(list.status).toBe(CheckStatus.Fail);
+    expect(list.found).toContain("<ul related-links>");
+  });
+
+  it("does not read a hint word inside a longer word", () => {
+    expect(
+      judge(
+        '<main><p>Body.</p></main><div class="unrelatedness promotional">Text</div>',
+      ).status,
+    ).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("points a warn at the first page with an unmarked block", () => {
+    const marked = contentPage(
+      '<main><p>Body.</p></main><aside class="sidebar">Links</aside>',
+      "a",
+    );
+    const unmarked = contentPage(
+      '<main><p>Body.</p></main><div class="related">Links</div>',
+      "b",
+    );
+    const result = audit.audit(mockCheckContext([marked, unmarked]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("1 marked, 1 unmarked — <div related>");
+    expect(result.pageUrl).toBe(unmarked.url);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("returns a fail that parses through the result schema", () => {
+    const result = judge(
+      '<main><p>Body.</p></main><div class="newsletter">Join</div>',
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.pageUrl).toBe("https://example.com/blog/p0");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("declines empty and malformed pages without throwing", () => {
+    const pages = [
+      mockPageContext("https://example.com/a", "", 1),
+      mockPageContext("https://example.com/b", '<div class="sidebar', 1),
+      mockPageContext("https://example.com/c", "<aside", 1),
+    ];
+    expect(() => audit.audit(mockCheckContext(pages))).not.toThrow();
   });
 });

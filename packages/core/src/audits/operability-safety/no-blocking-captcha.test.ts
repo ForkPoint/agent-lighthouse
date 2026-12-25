@@ -11,6 +11,7 @@ import {
   walledSiteContext,
 } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("NoBlockingCaptchaAudit", () => {
   const audit = new NoBlockingCaptchaAudit();
@@ -181,5 +182,120 @@ describe("NoBlockingCaptchaAudit — the wall the scanner met", () => {
     const result = new NoBlockingCaptchaAudit().audit(shellSiteContext(html));
     expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("recaptcha");
+  });
+});
+
+describe("NoBlockingCaptchaAudit — evidence pass 2026-12-24", () => {
+  const audit = new NoBlockingCaptchaAudit();
+  const at = (url: string, body: string) =>
+    mockPageContext(url, `<html><body><p>Contact us.</p>${body}</body></html>`);
+
+  it.each([
+    ['<script src="https://js.hcaptcha.com/1/api.js"></script>', "hcaptcha"],
+    ['<div class="h-captcha" data-sitekey="k"></div>', "hcaptcha"],
+    ['<div class="g-recaptcha" data-sitekey="k"></div>', "recaptcha"],
+    ['<div class="cf-turnstile" data-sitekey="k"></div>', "turnstile"],
+  ])("warns on %s", (html, type) => {
+    const result = audit.audit(
+      mockCheckContext([at("https://example.test/", html)]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain(`CAPTCHA: ${type}`);
+  });
+
+  // Deferred in the dossier: the markup does not say which mode runs, so a
+  // score-only reCAPTCHA v3 loader warns like a v2 checkbox.
+  it("warns on a reCAPTCHA v3 loader too", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "https://example.test/",
+          '<script src="https://www.google.com/recaptcha/api.js?render=KEY"></script>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("names each type once and every page it is on", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "https://example.test/a",
+          '<div class="g-recaptcha"></div><div class="h-captcha"></div>',
+        ),
+        at("https://example.test/b", '<div class="g-recaptcha"></div>'),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("recaptcha, hcaptcha");
+    expect(result.found).toContain(
+      "https://example.test/a, https://example.test/b",
+    );
+    expect(result.pageUrl).toBe("https://example.test/a");
+  });
+
+  it("does not match a vendor name in prose or a link", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "https://example.test/",
+          '<p>We do not use reCAPTCHA or hCaptcha.</p><a href="https://www.hcaptcha.com/">hCaptcha</a>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("fails on a wall even when pages were fetched", () => {
+    const ctx = {
+      ...mockCheckContext([at("https://example.test/", "")]),
+      wafProtection: {
+        isBlocked: true,
+        provider: "cloudflare" as const,
+        name: "Cloudflare",
+        reason: "HTTP 403 with cf-ray",
+        statusCode: 403,
+      },
+    };
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Cloudflare: HTTP 403 with cf-ray");
+  });
+
+  it("ignores a detected WAF that did not block", () => {
+    const ctx = {
+      ...mockCheckContext([at("https://example.test/", "")]),
+      wafProtection: {
+        isBlocked: false,
+        provider: "cloudflare" as const,
+        name: "Cloudflare",
+        reason: "cf-ray header",
+        statusCode: 200,
+      },
+    };
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Pass);
+  });
+
+  it("parses through AuditResultSchema on every verdict", () => {
+    for (const ctx of [
+      mockCheckContext([
+        at("https://example.test/", '<div class="g-recaptcha"></div>'),
+      ]),
+      mockCheckContext([at("https://example.test/", "")]),
+      mockCheckContext([]),
+    ]) {
+      expect(() => AuditResultSchema.parse(audit.audit(ctx))).not.toThrow();
+    }
+  });
+
+  it("does not throw on malformed markup", () => {
+    for (const body of ["<div class=", '<script src="', "\u0000<<>>"]) {
+      expect(() =>
+        audit.audit(
+          mockCheckContext([mockPageContext("https://example.test/", body)]),
+        ),
+      ).not.toThrow();
+    }
   });
 });

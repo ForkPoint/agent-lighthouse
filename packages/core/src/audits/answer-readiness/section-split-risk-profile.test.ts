@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { SectionSplitRiskProfileAudit } from "./section-split-risk-profile";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import { countTokens } from "#core/gatherers/tokens";
 import type { CheckContext } from "#core/check-context";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
@@ -124,5 +125,64 @@ describe("SectionSplitRiskProfileAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
+  });
+  /** Body text of exactly `n` tokens, found by growing a word run. */
+  const exactTokens = (n: number) => {
+    let words = n;
+    let text = "kettle ".repeat(words).trim();
+    while (countTokens(text) > n) text = "kettle ".repeat(--words).trim();
+    while (countTokens(text) < n) text = `${text} a`;
+    return text;
+  };
+  const bare = (text: string): CheckContext =>
+    mockCheckContext([
+      mockPageContext(
+        "https://example.com/kettles",
+        `<html><body><main><p>${text}</p></main></body></html>`,
+        1,
+      ),
+    ]);
+
+  it("is notApplicable at 511 body tokens and judges the page at 512", () => {
+    const below = exactTokens(511);
+    expect(countTokens(below)).toBe(511);
+    expect(audit.audit(bare(below)).status).toBe(CheckStatus.NotApplicable);
+    const at = exactTokens(512);
+    expect(countTokens(at)).toBe(512);
+    const result = audit.audit(bare(at));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["blob"]).toBe(true);
+  });
+
+  it("warns when the in-window share sits between 0.7 and 0.9", () => {
+    const body = [
+      section("One", 300),
+      section("Two", 300),
+      section("Three", 300),
+      section("Four", 300),
+      section("Five", 300),
+      section("Six", 300),
+      section("Long", 500),
+    ].join("");
+    const result = audit.audit(page(body));
+    const score = Number(result.details?.["score"]);
+    expect(score).toBeGreaterThanOrEqual(0.7);
+    expect(score).toBeLessThan(0.9);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("section-level finding(s)");
+  });
+
+  it("fails when less than 70% of the text sits inside the window", () => {
+    const body = [section("One", 300), section("Long", 1400)].join("");
+    const result = audit.audit(page(body));
+    expect(Number(result.details?.["score"])).toBeLessThan(0.7);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("will arrive as chunks with no heading");
+    expect(() => AuditResultSchema.parse(result)).not.toThrow();
+  });
+
+  it("does not throw on unclosed markup", () => {
+    const result = audit.audit(page(`<h2>One<p>${prose(800)}<h2>Two<p>text`));
+    expect(Object.values(CheckStatus)).toContain(result.status);
   });
 });

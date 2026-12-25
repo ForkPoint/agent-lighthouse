@@ -8,7 +8,8 @@ import {
   mockPageContext,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("SingleH1Audit", () => {
   const audit = new SingleH1Audit();
@@ -76,6 +77,95 @@ describe("SingleH1Audit", () => {
     });
     expect(results[1]).toEqual(results[0]);
     expect(results[2]).toEqual(results[0]);
+  });
+
+  it("names the page on a single-page pass and not on a multi-page pass", () => {
+    const one = mockPageContext("https://example.com/a", "<h1>A</h1>");
+    const two = mockPageContext("https://example.com/b", "<h1>B</h1>");
+    const single = audit.audit(mockCheckContext([one]));
+    const several = audit.audit(mockCheckContext([one, two]));
+    expect(single.status).toBe(CheckStatus.Pass);
+    expect(single.pageUrl).toBe(one.url);
+    expect(several.status).toBe(CheckStatus.Pass);
+    expect(several.pageUrl).toBeUndefined();
+    expect(several.found).toBe("2/2 pages with exactly one <h1>");
+  });
+
+  it("fails with high priority and a schema-valid result across pages", () => {
+    const good = mockPageContext("https://example.com/a", "<h1>A</h1>");
+    const bad = mockPageContext(
+      "https://example.com/b",
+      "<h1>B</h1><h1>C</h1><h1>D</h1>",
+    );
+    const result = audit.audit(mockCheckContext([good, bad]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toBe(
+      "1/2 scanned pages do not have exactly one <h1> element.",
+    );
+    expect(result.found).toContain(`${bad.url}: 3 <h1> element(s)`);
+    expect(result.priority).toBe(CheckPriority.High);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  // Recorded under Deferred: every <h1> counts, wherever it sits.
+  it("counts an h1 in the site header and a hidden h1", () => {
+    const logo = mockPageContext(
+      "https://example.com/logo",
+      "<header><h1>Brand</h1></header><main><h1>Topic</h1></main>",
+    );
+    const hidden = mockPageContext(
+      "https://example.com/hidden",
+      '<h1 hidden>Old</h1><h1 style="display:none">Old</h1><h1>Topic</h1>',
+    );
+    expect(audit.audit(mockCheckContext([logo])).message).toContain(
+      "2 <h1> element(s)",
+    );
+    expect(audit.audit(mockCheckContext([hidden])).message).toContain(
+      "3 <h1> element(s)",
+    );
+  });
+
+  it("counts an h1 inside a <template>", () => {
+    const page = mockPageContext(
+      "https://example.com/template",
+      "<template><h1>Later</h1></template><h1>Topic</h1>",
+    );
+    expect(audit.audit(mockCheckContext([page])).message).toContain(
+      "2 <h1> element(s)",
+    );
+  });
+
+  it("does not read role=heading level 1 as an h1", () => {
+    const page = mockPageContext(
+      "https://example.com/role",
+      '<div role="heading" aria-level="1">Title</div>',
+    );
+    expect(audit.audit(mockCheckContext([page])).message).toContain(
+      "0 <h1> element(s)",
+    );
+  });
+
+  it("caps a long list of affected pages so the result stays valid", () => {
+    const pages = Array.from({ length: 150 }, (_, i) =>
+      mockPageContext(
+        `https://example.com/${"segment-".repeat(6)}${i}`,
+        "<p>x</p>",
+      ),
+    );
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found?.length).toBeLessThanOrEqual(5000);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("fails empty and malformed pages without throwing", () => {
+    const pages = [
+      mockPageContext("https://example.com/a", ""),
+      mockPageContext("https://example.com/b", "<h1"),
+    ];
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("0/2 pages with exactly one <h1>");
   });
 
   // The scan may hold a readable page that is not this site's — a broker's

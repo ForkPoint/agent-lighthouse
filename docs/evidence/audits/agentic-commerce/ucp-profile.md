@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agentic-commerce/ucp-profile.ts
 slug: ucp-profile
 evidence_grade: B
 disposition: "new 2026-10-18 — split out of agent-interfaces/mcp-discovery"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 public_extra:
   - Limits
 recommended_tier: scored
@@ -90,3 +90,12 @@ The profile declares no services, so it names nowhere to send a request.
 - 2026-10-19 review: a service whose value is `null`, a scalar, an empty array or only non-object items no longer counts as a service. A probe with `{"dev.ucp.shopping": null}`, `[]` or `[42]` passed before. Such a profile now fails when no service has a readable binding. A malformed entry beside readable ones warns and names the entry, and `details.services` counts only services with a readable binding.
 - 2026-10-18 second review: a profile whose bindings declare no endpoint at all still passes. The UCP specification marks `endpoint` Optional for every transport (rest, mcp, a2a, embedded), so warning would claim a requirement the spec does not make. `details.endpoints` reports how many bindings declare one. The binding reader (`ucpBindings` in `_ucp.ts`) is shared with MCP discovery, which now reads both profile shapes and resolves a relative endpoint against the profile URL. A non-object `ucp` key gets its own failure message.
 - 2026-10-18 review: grade A to B, because Google's page says "will enable" and the integration is a pilot. A JSON body with no `ucp` key now reads as absent: a real-site scan found a server that answers every `/.well-known/*` path with one unrelated JSON document, and the audit failed it. An endpoint-less binding and missing capabilities are no longer warned, following the UCP specification. The 2026-01-11 shape and the `keys` array are read.
+- 2026-12-24 review: the current UCP specification says "ucp.version,
+  ucp.services, and ucp.payment_handlers are required" and "The services and
+  payment_handlers registries MUST be present even when empty"
+  (https://ucp.dev/specification/overview/, checked 2026-12-24). An empty
+  `services` object is therefore valid under the specification, and this
+  audit still fails it, on the mechanism that a profile with no service names
+  nowhere for Google to send requests. A missing `ucp.version` warns, though
+  the specification requires it. `ucp.payment_handlers` is not read here; the
+  conformance audit reads payment handlers.

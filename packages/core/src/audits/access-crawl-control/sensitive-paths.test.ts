@@ -5,6 +5,7 @@ import {
   mockFetchResult,
   mockPageContext,
 } from "#core/__tests__/test-utils";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckPriority, CheckStatus } from "#core/types";
 
 /** Homepage carrying the given anchors, so the crawl "observes" those paths. */
@@ -196,5 +197,83 @@ describe("SensitivePathsAudit", () => {
       "not a substitute for valid content security measures",
     );
     expect(meta.guidance?.impact).toMatch(/ChatGPT-User|Perplexity-User/);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("SensitivePathsAudit edge cases", () => {
+  const audit = new SensitivePathsAudit();
+  const withRobots = (robots: string | undefined, ...hrefs: string[]) =>
+    mockCheckContext(
+      [pageLinking(...hrefs)],
+      robots === undefined
+        ? {}
+        : { "/robots.txt": mockFetchResult(robots, 200) },
+    );
+
+  it("matches a family segment case-insensitively", async () => {
+    const result = await audit.audit(
+      withRobots("User-agent: *\nAllow: /", "/CART"),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("cart/checkout");
+  });
+
+  it("does not read a family name deeper than the locale slot", async () => {
+    const result = await audit.audit(
+      withRobots("User-agent: *\nAllow: /", "/blog/search"),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("ignores mailto, javascript and malformed hrefs", async () => {
+    const result = await audit.audit(
+      withRobots(
+        undefined,
+        "mailto:cart@example.com",
+        "javascript:void(0)",
+        "http://[bad",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("treats an HTML robots.txt as no robots.txt", async () => {
+    const result = await audit.audit(
+      withRobots("<html>Not found</html>", "/login"),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("(no robots.txt is served)");
+  });
+
+  it("names a +N more suffix past eight families", async () => {
+    const hrefs = [
+      "cart",
+      "search",
+      "login",
+      "account",
+      "admin",
+      "signup",
+      "logout",
+      "dashboard",
+      "basket",
+      "register",
+    ].map((s) => `/${s}`);
+    const result = await audit.audit(
+      withRobots("User-agent: *\nAllow: /", ...hrefs),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("+2 more");
+  });
+
+  it("returns results that satisfy the result schema", async () => {
+    for (const ctx of [
+      withRobots("User-agent: *\nAllow: /", "/cart"),
+      withRobots("User-agent: *\nDisallow: /cart", "/cart", "/login"),
+      withRobots("User-agent: *\nDisallow: /cart", "/cart"),
+    ]) {
+      const result = await audit.audit(ctx);
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
   });
 });

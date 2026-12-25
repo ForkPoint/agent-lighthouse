@@ -239,4 +239,74 @@ describe("AuthorPageAudit", () => {
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.message).toContain("No author page links found");
   });
+  it("ignores a relative JSON-LD author url and an unparseable href", async () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body>
+        <script type="application/ld+json">
+        {"@type":"Article","author":{"@type":"Person","name":"Jane","url":"/authors/jane"}}
+        </script>
+        <a rel="author" href="http://[::1">Jane</a>
+      </body></html>`,
+    );
+    const result = await audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("No author URLs found");
+  });
+
+  it("resolves a relative rel=author href against the page URL", async () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body><a rel="author" href="../people/jane">Jane</a></body></html>`,
+    );
+    const ctx = mockCheckContext([page]);
+    const seen: string[] = [];
+    ctx.fetch = async ({ url }: { url: string }) => {
+      seen.push(url);
+      return mockFetchResult("bio", 200, "text/html");
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(seen).toEqual(["https://example.com/people/jane"]);
+  });
+
+  it("probes the JSON-LD author url before an HTML byline link", async () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body>
+        <script type="application/ld+json">
+        {"@type":"Article","author":{"@type":"Person","name":"Jane","url":"https://example.com/a/jane"}}
+        </script>
+        <a rel="author" href="/b/jane">Jane</a>
+      </body></html>`,
+    );
+    const ctx = mockCheckContext([page]);
+    ctx.fetch = async ({ url }: { url: string }) =>
+      mockFetchResult("", url.endsWith("/a/jane") ? 500 : 200, "text/html");
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("returned HTTP 500");
+    expect(result.found).toContain("https://example.com/a/jane");
+  });
+
+  it("is notApplicable when the probe returns no result at all", async () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body><a rel="author" href="/authors/jane">Jane</a></body></html>`,
+    );
+    const ctx = mockCheckContext([page]);
+    ctx.fetch = async () => undefined as never;
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("URL safety gate");
+  });
+
+  it("does not throw on malformed JSON-LD", async () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body><script type="application/ld+json">{"@type":"Article",</script></body></html>`,
+    );
+    const result = await audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
 });

@@ -197,3 +197,91 @@ second"}</script>`;
     );
   });
 });
+
+describe("SchemaValidationAudit — branch coverage", () => {
+  const audit = new SchemaValidationAudit();
+  const one = (obj: unknown, url = "https://example.test/") =>
+    mockCheckContext([page(ld(obj), url)]);
+
+  it("fails a typed top-level block with no @context", () => {
+    const result = audit.audit(one({ "@type": "WebPage", name: "No context" }));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("WebPage on /");
+    expect(result.found).toBe("0/1 valid");
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Fail);
+  });
+
+  it("is not applicable when the only blocks are pure @id references", () => {
+    const result = audit.audit(
+      one([
+        { "@id": "https://example.test/#org" },
+        { "@context": "https://schema.org", "@id": "#x" },
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("labels an array @type by its first string and a URL @type by its last segment", () => {
+    const ctx = mockCheckContext([
+      page(
+        ld({ "@type": ["", "NewsArticle"], name: "a" }),
+        "https://example.test/a",
+      ),
+      page(
+        ld({ "@type": "https://schema.org/Recipe", name: "b" }),
+        "https://example.test/b",
+      ),
+    ]);
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("NewsArticle on /a");
+    expect(result.message).toContain("Recipe on /b");
+  });
+
+  it("caps the named offenders at four and counts the rest", () => {
+    const pages = Array.from({ length: 6 }, (_, i) =>
+      page(
+        ld({ "@type": "Thing", name: `n${i}` }),
+        `https://example.test/p${i}`,
+        i,
+      ),
+    );
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.message).toContain("6 of 6 schema block(s)");
+    expect(result.message).toContain("+2 more");
+    expect(result.message).not.toContain("/p4");
+  });
+
+  it("deduplicates identical offenders on one page", () => {
+    const html = ld({ "@type": "Thing" }) + ld({ "@type": "Thing" });
+    const result = audit.audit(
+      mockCheckContext([page(html, "https://example.test/x")]),
+    );
+    expect(result.message).toContain("2 of 2 schema block(s)");
+    expect(result.message?.match(/Thing on \/x/g)).toHaveLength(1);
+  });
+
+  it("reports a malformed script with no readable entities", () => {
+    const html =
+      '<html><head><script type="application/ld+json">{"a":</script></head></html>';
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.test/", html)]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("No readable entities to validate");
+  });
+
+  it("does not throw on a huge or deeply nested block", () => {
+    let deep: Record<string, unknown> = { "@type": "Thing", name: "leaf" };
+    for (let i = 0; i < 200; i += 1) deep = { "@type": "Thing", hasPart: deep };
+    const result = audit.audit(
+      one({
+        "@context": "https://schema.org",
+        ...deep,
+        description: "x".repeat(200_000),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("All 201 schema block(s)");
+  });
+});

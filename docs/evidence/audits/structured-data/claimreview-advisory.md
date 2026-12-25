@@ -6,7 +6,7 @@ slug: claimreview-advisory
 evidence_grade: A
 tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - google-factcheck-doc
@@ -26,7 +26,7 @@ Google's fact check documentation states plainly: 'We're phasing out support for
 
 ## Evidence
 
-- **[Fact Check (ClaimReview) structured data](https://developers.google.com/search/docs/appearance/structured-data/factcheck)** — Google Search Central (vendor-doc, verified 2026-10-17)
+- **[Fact Check (ClaimReview) structured data](https://developers.google.com/search/docs/appearance/structured-data/factcheck)** — Google Search Central (vendor-doc, verified 2026-12-24)
   - States: "We're phasing out support for `ClaimReview` markup in Google Search." No phase-out date is given.
   - States that the markup "remains supported by the Factcheck Explorer Tool". That is the advisory's second half.
   - "A page must only have one `ClaimReview` element" to be eligible for the fact check rich result. That is the one-per-page check.

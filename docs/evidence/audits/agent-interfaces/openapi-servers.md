@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/openapi-servers.ts
 slug: openapi-servers
 evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - openai-gpt-actions-openapi
   - ms-copilot-api-plugins
@@ -61,6 +61,8 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - No OpenAPI document, or a 200 whose body does not parse, is `notApplicable`. `openapi-exists` reports an unreadable spec.
 - An absent or empty `servers` array passes without a probe, since OpenAPI defaults it to `/` (2026-10-17; it used to fail). A non-array `servers` value fails.
 - Only the first server with a `url` is probed, with a GET on the base URL. 2xx and 3xx pass; any other status or no answer warns.
+- A relative `url` such as `/api` is not resolved against the document. It fails the `isSafeUrl()` gate, no request is sent, and the result is the unreachable warning. A templated `url` is passed to the gate literally.
+- `servers: null` is treated as not an array and fails.
 
 ## Deferred
 

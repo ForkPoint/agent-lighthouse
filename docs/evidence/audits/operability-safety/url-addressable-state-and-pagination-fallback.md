@@ -6,7 +6,7 @@ slug: url-addressable-state-and-pagination-fallback
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - S1
@@ -25,7 +25,7 @@ Checks that every distinct content state a task might need to reach is reachable
 
 ## Claimed mechanism (falsifiable)
 
-Falsifiable claim: an agent's dominant recovery primitive is re-navigation. A step may fail, context may be truncated, or a fresh session may resume a task. The agent then re-enters the state by going to a URL. If the state lives only in JS memory, recovery requires replaying the entire interaction sequence from the homepage, which consumes the step budget. WebVoyager attributes 44.4% of all failures to navigation-stuck, explicitly citing exhausted step budgets and difficulty locating the correct scrollable area. Test: expose ?page=N and filter params on the same listing; the number of actions to reach item #180 drops from ~30 scroll-and-wait cycles to one navigation.
+Falsifiable claim: an agent's dominant recovery primitive is re-navigation. A step may fail, context may be truncated, or a fresh session may resume a task. The agent then re-enters the state by going to a URL. If the state lives only in JS memory, recovery requires replaying the entire interaction sequence from the homepage, which consumes the step budget. The WebVoyager figure once quoted here (44.4% of failures from getting stuck in navigation) has no source in this dossier's `sources:` list and is unverified (checked 2026-12-24). Test: expose ?page=N and filter params on the same listing; the number of actions to reach item #180 drops from ~30 scroll-and-wait cycles to one navigation.
 
 ## Evidence
 
@@ -36,7 +36,7 @@ Falsifiable claim: an agent's dominant recovery primitive is re-navigation. A st
 - **[Why Do LLM-based Web Agents Fail? A Hierarchical Planning Perspective](https://arxiv.org/abs/2603.14248)** — arXiv (study, URL verified 2026-08-20)
   - Decomposes failures across planning, execution and replanning layers and concludes 'low-level execution remains the dominant bottleneck', arguing that 'improving perceptual grounding and adaptive control, not only high-level reasoning, is critical'. Supports prioritising DOM-level operability checks over content/semantics checks when predicting agent task failure.
 - **[Playwright: Auto-waiting / Actionability checks](https://playwright.dev/docs/actionability)** — Microsoft (vendor-doc, URL verified 2026-08-20)
-  - Before click/check/fill/selectOption, Playwright enforces five checks: Visible (non-empty bounding box, not visibility:hidden), Stable (same bounding box over 2 animation frames), Receives Events (element is the hit target at the action point — overlays cause failure), Enabled (not [disabled]/aria-disabled), Editable (not readonly/aria-readonly). Fill requires visible+enabled+editable. This is the exact gate every Playwright-based agent (Playwright-MCP, browser-use, most CUA harnesses) passes through, so each check is a directly testable site-side failure cause.
+  - Before click/check/fill/selectOption, Playwright enforces six checks (the page added Not Inert; checked 2026-12-24). The five described here are: Visible (non-empty bounding box, not visibility:hidden), Stable (same bounding box over 2 animation frames), Receives Events (element is the hit target at the action point — overlays cause failure), Enabled (not [disabled]/aria-disabled), Editable (not readonly/aria-readonly). Fill requires visible+enabled+editable. This is the exact gate every Playwright-based agent (Playwright-MCP, browser-use, most CUA harnesses) passes through, so each check is a directly testable site-side failure cause.
 
 ## Example failure
 
@@ -52,6 +52,9 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Pagination is graded in three steps. An `href` or `rel="next"` passes. A "Load more" button warns. Scroll machinery alone fails.
 - The declared-total check fires only when the total exceeds the rendered items by more than half.
 - Facet probing is capped at two same-origin GETs per listing, through the shared sampled-page cache. A facet is client-only when the response is byte-identical to the unfiltered page, or holds the same number of items.
+- The two MCP sources (`S1`, `S13`) and the Playwright actionability page (`S2`) say nothing about pagination, infinite scroll or facets. `S18` is a general study of web-agent failures. None measures the cost of scroll-only listings (checked 2026-12-24).
+- A facet whose filtered page holds the same number of items as the unfiltered page counts as client-only. A filter on a large catalogue that still fills a full page of results is reported as ignored by the server. Found 2026-12-24 and reported.
+- The declared-total regex runs over `body` text with no spaces added between elements. Adjacent text can join digits, so "Mug 19" followed by "400 products" reads as 19,400.
 
 ## Deferred
 

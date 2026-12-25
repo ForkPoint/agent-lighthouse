@@ -8,6 +8,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import { AuditTier, CheckStatus, HttpMethod } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
@@ -705,5 +706,48 @@ describe("AgentCommerceFeedParityAudit", () => {
     expect(heads).toHaveLength(0);
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toContain("3 product page(s) sampled");
+  });
+});
+
+describe("AgentCommerceFeedParityAudit cap boundaries", () => {
+  it("passes values exactly at the item_id, brand and description caps", async () => {
+    const node = product();
+    node["sku"] = "S".repeat(100);
+    node["brand"] = { "@type": "Brand", name: "B".repeat(70) };
+    node["description"] = "d".repeat(5000);
+    expect((await run(pageHtml(node))).status).toBe(CheckStatus.Pass);
+  });
+
+  it("strips spaces and hyphens from a GTIN before checking it", async () => {
+    const node = product();
+    node["gtin13"] = "400-6381 333931";
+    expect((await run(pageHtml(node))).status).toBe(CheckStatus.Pass);
+  });
+
+  it("accepts an http: schema.org condition URL", async () => {
+    const node = product();
+    node["itemCondition"] = "http://schema.org/UsedCondition";
+    expect((await run(pageHtml(node))).status).toBe(CheckStatus.Pass);
+  });
+
+  it("warns on a zero price and keeps details schema-valid", async () => {
+    const node = product();
+    (node["offers"] as Record<string, unknown>)["price"] = 0;
+    const result = await run(pageHtml(node));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("is not a positive decimal");
+    expect(result.details?.["invalidPageFields"]).toEqual(["price"]);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("does not throw on hostile product values", async () => {
+    const node = product();
+    node["sku"] = { nested: [null, { name: 7 }] };
+    node["brand"] = [null, "", { name: "  " }];
+    node["image"] = [{ url: 5 }, "javascript:alert(1)"];
+    node["offers"] = [null, "free", { price: "NaN", priceCurrency: 5 }];
+    const result = await run(pageHtml(node));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
   });
 });

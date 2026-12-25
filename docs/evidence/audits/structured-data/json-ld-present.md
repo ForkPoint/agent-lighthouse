@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/json-ld-present.ts
 slug: json-ld-present
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - Googlebot / Google Search

@@ -8,6 +8,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
@@ -262,5 +263,64 @@ describe("ThreeWayFreshnessLagAudit", () => {
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
     expect(meta.id.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe("ThreeWayFreshnessLagAudit boundaries", () => {
+  it("passes a sitemap exactly seven days behind the page", async () => {
+    const r = await run({ pageDate: iso(0), lastmods: [iso(7)] }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["sitemapLagDays"]).toBe(7);
+  });
+
+  it("fails a sitemap eight days behind the page", async () => {
+    const r = await run({ pageDate: iso(0), lastmods: [iso(8)] }).result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("8 days behind the newest page date");
+  });
+
+  it("rounds a lag of seven and a half days down to seven", async () => {
+    const r = await run({ pageDate: iso(0), lastmods: [iso(7.5)] }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
+  });
+
+  it("passes a sitemap newer than the page", async () => {
+    const r = await run({ pageDate: iso(30), lastmods: [iso(1)] }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
+  });
+
+  it("compares nothing but passes when only the sitemap and feed are dated", async () => {
+    const r = await run({ lastmods: [iso(40)], itemDates: [rfc(1)] }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["newestOnPage"]).toBe("");
+  });
+
+  it("ignores a lastmod that is not W3C Datetime", async () => {
+    const r = await run({ pageDate: iso(0), lastmods: ["20 Aug 2026"] }).result;
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("parses through the result schema on fail and warn", async () => {
+    const fail = await run({ pageDate: iso(0), lastmods: [iso(30)] }).result;
+    const warn = await run({
+      pageDate: iso(0),
+      lastmods: [iso(0)],
+      urlStatus: { "https://example.com/post-0": 410 },
+    }).result;
+    expect(warn.status).toBe(CheckStatus.Warn);
+    expect(strings(warn, "deadSitemapUrls")[0]).toContain("(HTTP 410)");
+    for (const r of [fail, warn]) {
+      expect(() => AuditResultSchema.parse(r)).not.toThrow();
+    }
+  });
+
+  it("does not throw on a feed with unparseable dates", async () => {
+    const r = await run({
+      pageDate: iso(0),
+      lastmods: [iso(0)],
+      itemDates: ["not a date", "also not"],
+      lastBuild: "garbage",
+    }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
   });
 });

@@ -12,6 +12,8 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
+import { withScanEnvironment } from "#core/scan-environment";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
@@ -273,5 +275,118 @@ describe("C2paSignerTrustStatusAudit", () => {
     const started = Date.now();
     expect(certificatesIn(store)).toEqual([]);
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe("C2paSignerTrustStatusAudit clock boundaries and mixed results", () => {
+  const at = (iso: string) => ({ now: () => Date.parse(iso) });
+  const hero = (payload: string) => ({
+    "https://example.com/hero.jpg": signedJpeg(payload),
+  });
+
+  it("fails a CA-issued certificate that is not yet valid at scan time", async () => {
+    const r = await withScanEnvironment(
+      at("2026-01-01T00:00:00Z"),
+      () => run(hero(store(CA_ISSUED))).result,
+    );
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("not valid until");
+    expect(r.displayValue).toBe("0/1 signers usable");
+    expect(AuditResultSchema.safeParse(r).success).toBe(true);
+  });
+
+  it("passes one second before notAfter and warns one second after it when time-stamped", async () => {
+    const before = await withScanEnvironment(
+      at("2046-08-18T18:37:15Z"),
+      () => run(hero(store(CA_ISSUED))).result,
+    );
+    expect(before.status).toBe(CheckStatus.Pass);
+    const after = await withScanEnvironment(
+      at("2046-08-18T18:37:17Z"),
+      () => run(hero(store(CA_ISSUED))).result,
+    );
+    expect(after.status).toBe(CheckStatus.Warn);
+    expect(after.message).toContain("expired on");
+  });
+
+  it("fails one second after notAfter when no time-stamp is carried", async () => {
+    const r = await withScanEnvironment(
+      at("2046-08-18T18:37:17Z"),
+      () => run(hero(store(CA_ISSUED, false))).result,
+    );
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("no time-stamp");
+  });
+
+  it("fails a self-signed certificate even with a time-stamp, before expiry checks", async () => {
+    const r = await withScanEnvironment(
+      at("2050-01-01T00:00:00Z"),
+      () => run(hero(store(SELF_SIGNED))).result,
+    );
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("self-signed");
+  });
+
+  it("lets a failure outrank warnings and unreadable manifests on other images", async () => {
+    const { result } = run(
+      {
+        "https://example.com/a.jpg": signedJpeg("no cert"),
+        "https://example.com/b.jpg": signedJpeg(store(CA_ISSUED, false)),
+        "https://example.com/c.jpg": signedJpeg(store(SELF_SIGNED)),
+      },
+      '<html><body><img src="/a.jpg"><img src="/b.jpg"><img src="/c.jpg"></body></html>',
+    );
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("self-signed");
+    expect(r.details?.["manifestsRead"]).toBe(3);
+    expect(r.displayValue).toBe("2/3 signers usable");
+    expect(r.found).toBe(
+      "3 manifest(s) read, 1 carrying a timestamp; 1 unusable signer(s), 1 unreadable.",
+    );
+    expect(AuditResultSchema.safeParse(r).success).toBe(true);
+  });
+
+  it("leads the warning with the unreadable manifest over a timestamp warning", async () => {
+    const { result } = run(
+      {
+        "https://example.com/a.jpg": signedJpeg(store(CA_ISSUED, false)),
+        "https://example.com/b.jpg": signedJpeg("no cert"),
+      },
+      '<html><body><img src="/a.jpg"><img src="/b.jpg"></body></html>',
+    );
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(r.message).toContain("no signing certificate could be read");
+  });
+
+  it("is notApplicable when the image does not answer or the page has none", async () => {
+    expect((await run({}).result).status).toBe(CheckStatus.NotApplicable);
+    const none = await run({}, "<html><body><p>text</p></body></html>").result;
+    expect(none.status).toBe(CheckStatus.NotApplicable);
+    expect(none.found).toContain("0 image candidate(s)");
+  });
+
+  it("reads at most three images per page", async () => {
+    const images: Record<string, Uint8Array> = {};
+    const tags: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      images[`https://example.com/p${i}.jpg`] = signedJpeg(store(CA_ISSUED));
+      tags.push(`<img src="/p${i}.jpg">`);
+    }
+    const { result, requests } = run(
+      images,
+      `<html><body>${tags.join("")}</body></html>`,
+    );
+    expect((await result).details?.["manifestsRead"]).toBe(3);
+    expect(requests.map((o) => o.url)).not.toContain(
+      "https://example.com/p3.jpg",
+    );
+  });
+
+  it("does not throw on a truncated DER certificate inside the store", async () => {
+    const der = Buffer.from(CA_ISSUED, "base64").toString("latin1");
+    const { result } = run(hero(`sigTst${der.slice(0, der.length / 2)}`));
+    expect((await result).status).toBe(CheckStatus.Warn);
   });
 });

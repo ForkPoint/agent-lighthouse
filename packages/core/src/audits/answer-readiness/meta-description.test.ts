@@ -182,4 +182,54 @@ describe("MetaDescriptionAudit — brand-only page subject", () => {
     expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("shares no term");
   });
+  const ofLength = (n: number) => {
+    const base = "Kettle care guide covering descaling and storage. ";
+    return base.repeat(Math.ceil(n / base.length)).slice(0, n);
+  };
+
+  it("warns at 49 characters and passes at 50", () => {
+    const below = audit.audit(withDesc(ofLength(49)));
+    expect(below.status).toBe(CheckStatus.Warn);
+    expect(below.message).toBe(
+      "Meta description length is 49 chars; should be 50-300.",
+    );
+    expect(audit.audit(withDesc(ofLength(50))).status).toBe(CheckStatus.Pass);
+  });
+
+  it("passes at 300 characters and warns at 301", () => {
+    expect(audit.audit(withDesc(ofLength(300))).status).toBe(CheckStatus.Pass);
+    const above = audit.audit(withDesc(ofLength(301)));
+    expect(above.status).toBe(CheckStatus.Warn);
+    expect(above.message).toContain("length is 301 chars");
+  });
+
+  it("needs five short segments to call a description a keyword string", () => {
+    const four = audit.audit(
+      withDesc(
+        "copper kettles, steel kettles, kettle descaling tips, kettle storage ideas",
+      ),
+    );
+    expect(four.message).not.toContain("keyword string");
+    const five = audit.audit(
+      withDesc(
+        "copper kettles, steel kettles, kettle descaling, kettle storage, best kettles",
+      ),
+    );
+    expect(five.status).toBe(CheckStatus.Warn);
+    expect(five.message).toContain("keyword string");
+  });
+
+  it("does not call a description with a sentence break a keyword string", () => {
+    const result = audit.audit(
+      withDesc(
+        "Kettles. copper, steel, glass, enamel, cast iron, electric, stovetop",
+      ),
+    );
+    expect(result.message).not.toContain("keyword string");
+  });
+
+  it("does not throw on a description of control characters", () => {
+    const result = audit.audit(withDesc("\u0000".repeat(60)));
+    expect(Object.values(CheckStatus)).toContain(result.status);
+  });
 });

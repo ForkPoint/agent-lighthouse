@@ -204,3 +204,43 @@ describe("CorsAiFilesAudit", () => {
     });
   });
 });
+
+describe("CorsAiFilesAudit header values and notice", () => {
+  const audit = new CorsAiFilesAudit();
+  const PRESENT = {
+    "/llms.txt": mockFetchResult("# Site", 200, "text/plain"),
+  };
+
+  it("does not count a blank Access-Control-Allow-Origin", async () => {
+    const ctx = mockCheckContext([], PRESENT);
+    ctx.fetch = async () => {
+      const r = mockFetchResult("", 200);
+      r.headers["access-control-allow-origin"] = "   ";
+      return r;
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("No CORS headers on: /llms.txt");
+  });
+
+  it("names the server-side reason in the message when CORS is missing", async () => {
+    const ctx = mockCheckContext([], PRESENT);
+    ctx.fetch = async () => mockFetchResult("", 403);
+    const result = await audit.audit(ctx);
+    expect(result.message).toContain(
+      "crawlers and server-side agents fetch these files from servers",
+    );
+  });
+
+  it("is not applicable when llms.txt answers 500", async () => {
+    const ctx = mockCheckContext([], {
+      "/llms.txt": mockFetchResult("", 500),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("is informative with weight 0", () => {
+    expect(CorsAiFilesAudit.meta.weight).toBe(0);
+  });
+});

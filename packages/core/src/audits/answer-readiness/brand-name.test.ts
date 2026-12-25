@@ -11,15 +11,15 @@ describe("BrandNameAudit", () => {
       "https://example.com/",
       `<html><body>
         <script type="application/ld+json">
-        {"@context":"https://schema.org","@type":"Organization","name":"Knix Inc."}
+        {"@context":"https://schema.org","@type":"Organization","name":"Lumora Inc."}
         </script>
         <main><p>Welcome to our site.</p></main>
-        <footer>© 2026 Knix. All rights reserved.</footer>
+        <footer>© 2026 Lumora. All rights reserved.</footer>
       </body></html>`,
     );
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("Knix");
+    expect(result.message).toContain("Lumora");
     expect(result.message).toContain("appears in body text");
   });
 
@@ -39,7 +39,7 @@ describe("BrandNameAudit", () => {
       "https://example.com/",
       `<html><body>
         <script type="application/ld+json">
-        {"@context":"https://schema.org","@type":"Organization","name":"Knix"}
+        {"@context":"https://schema.org","@type":"Organization","name":"Lumora"}
         </script>
         <p>This page never mentions the company name.</p>
       </body></html>`,
@@ -138,5 +138,78 @@ describe("BrandNameAudit", () => {
     const result = audit.audit(mockCheckContext([page]));
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("WidgetCo");
+  });
+  const orgPage = (name: string, body: string, url = "https://example.com/") =>
+    mockPageContext(
+      url,
+      `<html><head><script type="application/ld+json">${JSON.stringify({
+        "@type": "Organization",
+        name,
+      })}</script></head><body>${body}</body></html>`,
+    );
+
+  it("strips a comma-separated legal suffix before matching", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        orgPage("Widgetry, LLC", "<p>Welcome to widgetry.</p>"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("Widgetry");
+  });
+
+  it("requires a word boundary around the brand", () => {
+    const result = audit.audit(
+      mockCheckContext([orgPage("Acme", "<p>Acmeville hardware.</p>")]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe('"Acme" not in body text');
+  });
+
+  it("does not count a brand that appears only inside script or noscript", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        orgPage(
+          "Acme",
+          "<script>var brand='Acme';</script><noscript>Acme</noscript><p>Hello</p>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("matches the brand on a later scanned page", () => {
+    const first = orgPage("Acme", "<p>Hello</p>");
+    const second = mockPageContext(
+      "https://example.com/about",
+      "<p>About Acme</p>",
+      1,
+    );
+    const result = audit.audit(mockCheckContext([first, second]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("Acme");
+  });
+
+  it("escapes regex metacharacters in the brand name", () => {
+    const result = audit.audit(
+      mockCheckContext([orgPage("Ac(me)*", "<p>Nothing here</p>")]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("ignores a non-string or blank organization name", () => {
+    const page = mockPageContext(
+      "https://example.com/",
+      '<script type="application/ld+json">{"@type":"Organization","name":["Acme"]}</script><p>Acme</p>',
+    );
+    const blank = orgPage("   ", "<p>Acme</p>");
+    const result = audit.audit(mockCheckContext([page, blank]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("No org name in schema");
+  });
+
+  it("does not throw on an empty document", () => {
+    const page = mockPageContext("https://example.com/", "");
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Warn);
   });
 });

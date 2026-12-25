@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/discovery-index-coverage
 slug: discovery-index-coverage
 evidence_grade: B
 disposition: "merged 2026-08-22 (Plan 4, Task 4) — absorbs no-orphan-pages (1.22)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - "Googlebot / Google AI Overviews & AI Mode"
@@ -76,6 +76,10 @@ Sitemap inclusion is a discovery signal. It does not establish that the URL has 
   entries and 10 child sitemaps. When it stops early, or a child is unread,
   failed, malformed or a nested index, a missing page returns `na`. A page found
   in the partial read still passes.
+- **The 50% fail line is this audit's choice.** No cited source sets a
+  coverage share. Google asks for "all content you want Google to crawl" in
+  the sitemap, and sitemaps.org makes the file optional. More than half of
+  the scanned pages missing fails; half or fewer warns.
 
 ## Deferred
 

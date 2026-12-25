@@ -6,7 +6,7 @@ slug: hydration-payload-share
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - nextjs-large-page-data
@@ -22,7 +22,15 @@ sources:
 
 ## What it checks
 
-Detect and size serialized framework state inlined in the HTML document: <script id="__NEXT_DATA__">, self.__next_f.push( flight chunks, window.**NUXT**, __remixContext, window.**APOLLO_STATE**, window.**INITIAL_STATE**, <script type="application/json"> islands, and Astro/Svelte island props. Three independent failure conditions: (1) any single state payload > 128 kB, (2) total state payload > 30% of document tokens, (3) state payload duplicates > 50% of the main-content text (content shipped twice in one response).
+Detect and size serialized framework state inlined in the HTML document: <script id="__NEXT_DATA__">, self.__next_f.push( flight chunks, window.**NUXT**, __remixContext, window.**APOLLO_STATE**, window.**INITIAL_STATE**, <script type="application/json"> islands, and Astro/Svelte island props. Three independent failure conditions: (1) any single state payload over 128,000 characters, (2) total state payload over 30% of the document's characters, (3) state payload repeating more than 50% of the main-content five-word windows (content shipped twice in one response). A total share over 15% that trips none of the three warns. A page with no detected state is `notApplicable`.
+
+## Limits
+
+- The 128 kB ceiling is the Next.js warning for `__NEXT_DATA__`. Applying it to RSC flight frames, Nuxt, Remix, Apollo, SvelteKit and Astro state extends it past what the vendor states.
+- The 15%, 30% and 50% thresholds come from no cited source.
+- No cited source documents that a named agent places inline script JSON in its model context. The Vercel study shows the crawlers do not execute JavaScript; it does not say what they do with inline script text.
+- The irrelevant-context study measures distractor sentences in math word problems, not markup or state blobs.
+- Duplication compares ASCII words only. Text in a non-Latin script never counts as duplicated, and accented letters split words.
 
 ## Claimed mechanism (falsifiable)
 
@@ -33,7 +41,7 @@ These blobs are inlined into every HTML response by design, and the framework ve
 - **[Large Page Data (Next.js error reference)](https://nextjs.org/docs/messages/large-page-data)** — Vercel / Next.js (vendor-doc, URL verified 2026-08-20)
   - Warns when a page ships > 128 kB of serialized **NEXT_DATA** JSON; states "The serialized data is inlined in every HTML response, increasing the document size"; threshold configurable via experimental.largePageDataBytes. Gives a vendor-sanctioned hard numeric threshold for inlined hydration state in the HTML document.
 - **[The rise of the AI crawler](https://vercel.com/blog/the-rise-of-the-ai-crawler)** — Vercel (study, URL verified 2026-08-20)
-  - "none of the major AI crawlers currently render JavaScript" — explicitly GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot — though they do fetch JS files as text (ChatGPT 11.50%, Claude 23.84% of requests). ChatGPT spends 34.82% and Claude 34.16% of fetches on 404s vs Googlebot's 8.22%. Establishes that (a) what an AI crawler ingests is the raw HTML byte stream with no CSS/JS applied, and (b) per-fetch yield is already terrible, so wasted tokens per fetch compound.
+  - None of the major AI crawlers measured (OpenAI, Anthropic, Meta, ByteDance, Perplexity) render JavaScript, though they do fetch JS files as text (ChatGPT 11.50%, Claude 23.84% of requests). ChatGPT spends 34.82% and Claude 34.16% of fetches on 404s vs Googlebot's 8.22%. Establishes that (a) what these crawlers ingest is the HTML as served, with no JavaScript executed, and (b) per-fetch yield is already poor, so wasted tokens per fetch compound.
 - **[openai/tiktoken](https://github.com/openai/tiktoken)** — OpenAI (repo, URL verified 2026-08-20)
   - Fast BPE tokenizer with cl100k_base and o200k_base encodings and encoding_for_model(); counts tokens fully offline, 3-6x faster than comparable tokenizers. Makes every token metric in this domain deterministic, reproducible and CI-friendly with no network or model call.
 - **[Large Language Models Can Be Easily Distracted by Irrelevant Context](https://arxiv.org/abs/2302.00093)** — Shi et al., ICML 2023 (arXiv 2302.00093) (study, URL verified 2026-08-20)
@@ -59,6 +67,9 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - Duplication reads JSON string literals only, unescaped and stripped of markup, and compares 5-gram shingles against `getMainContentText`. Keys and type metadata are excluded.
 - `getMainContentText` reads the `<main>` holding the most text, and falls back to the whole `<body>` when none holds text.
 - Svelte props are matched through the `__sveltekit_*` assignment. The `<astro-island props>` attribute is sized directly.
+- Sizes are JavaScript string lengths, not UTF-8 bytes. A payload of non-ASCII text is undercounted against the 128 kB byte ceiling.
+- Any `<script type="application/json">` counts as state, whatever it holds. `application/ld+json` is not counted.
+- A global is matched on its assignment (`__NUXT__ =`), so a script that only reads it is not counted.
 
 ## Deferred
 

@@ -48,4 +48,29 @@ describe("OgImageAltAudit", () => {
     const result = audit.audit(mockCheckContext([]));
     expect(result.status).toBe(CheckStatus.Warn);
   });
+  it("treats a whitespace-only og:image:alt as missing", () => {
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        doc(
+          '<meta property="og:image" content="https://example.com/i.png"><meta property="og:image:alt" content="   ">',
+        ),
+      ),
+    ]);
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Not found");
+  });
+
+  it("trims the reported alt text", () => {
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        doc(
+          '<meta property="og:image" content="https://example.com/i.png"><meta property="og:image:alt" content="  A kettle  ">',
+        ),
+      ),
+    ]);
+    expect(audit.audit(ctx).found).toBe("A kettle");
+  });
 });

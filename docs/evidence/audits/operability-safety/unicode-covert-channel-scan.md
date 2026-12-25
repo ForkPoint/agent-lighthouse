@@ -6,7 +6,7 @@ slug: unicode-covert-channel-scan
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - unicode-tags
@@ -20,7 +20,7 @@ sources:
 
 ## What it checks
 
-Scan all rendered text and attribute values for codepoints that carry information invisibly: the Unicode Tags block (U+E0000–U+E007F), bidirectional overrides/isolates (U+202A–U+202E, U+2066–U+2069), zero-width and filler characters (U+200B–U+200D, U+2060, U+FEFF, U+00AD, U+115F, U+1160, U+3164, U+FFA0). Decode any tag-block run back to ASCII and show the owner the invisible sentence sitting on their page.
+Scan rendered body text (script, style and noscript removed), nine reader-facing attributes, decoded `href` and `src` values, every JSON-LD string, and `/robots.txt`, `/llms.txt` and `/sitemap.xml` for codepoints that carry information invisibly: the Unicode Tags block (U+E0000–U+E007F), bidirectional overrides/isolates (U+202A–U+202E, U+2066–U+2069), zero-width and filler characters (U+200B–U+200D, U+2060, U+FEFF, U+00AD, U+115F, U+1160, U+3164, U+FFA0). Decode any tag-block run back to ASCII and show the owner the invisible sentence sitting on their page.
 
 ## Claimed mechanism (falsifiable)
 
@@ -50,6 +50,9 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Zero-width characters count only between two letters or digits. One next to an emoji, or to Arabic or Indic script, is skipped.
 - Bidi controls are a finding when pushes and pops do not balance. A balanced pair around text with no right-to-left script is also a finding.
 - The no-hits branch returns `notApplicable` when no page text was read. It sits after the hit branches, so a Tags-block run in a root file beside a JS shell still fails. A test pins that case.
+- Any Tags-block run fails, including an emoji tag sequence. The subdivision flags for England, Scotland and Wales are written as U+1F3F4 followed by Tags-block characters (UTS #51), so a page showing the Scotland flag fails with the decoded text "gbsct". Found 2026-12-24 and reported.
+- Over 20 mid-word zero-width characters fail; 1 to 20, or any number of fillers, warn.
+- At most 120 characters of a decoded Tags-block run are printed, and the first five hits are listed in `found`.
 
 ## Deferred
 

@@ -6,7 +6,7 @@ slug: organization-identifier-registry-resolution
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - S4
@@ -50,9 +50,12 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 - The id is shortened. The proposal's name would make a 78-character id.
 - Every Organization node on every crawled page is read, not only the homepage and one about page. The same LEI seen twice costs one lookup.
-- A LAPSED, RETIRED or ANNULLED registration warns. Any other status besides `ISSUED` fails, because the audit cannot vouch for it. An entity status other than `ACTIVE` warns.
+- A LAPSED, RETIRED, ANNULLED, PENDING_TRANSFER or PENDING_ARCHIVAL registration warns. Any other status besides `ISSUED` fails, because the audit cannot vouch for it. An entity status other than `ACTIVE` warns.
 - A missing GLEIF record fails. A registry error such as a 503 warns, because it says nothing about the site.
 - The lookup goes through `ctx.fetch` (via `probeSecurityUrl` in `gatherers/security.ts`), so the SSRF gate, timeout and budget apply.
+- A GLEIF answer of HTTP 200 whose body is not JSON, or has no `data` array, reads as "no record" and fails, unlike a non-200 answer, which warns.
+- When both `iso6523Code "0199:…"` and `leiCode` are present, only the `iso6523Code` LEI is resolved; a different `leiCode` beside it is not checked.
+- A `duns` with no LEI produces only the encoding advisory, so the result is a warning with nothing resolved.
 
 ## Deferred
 

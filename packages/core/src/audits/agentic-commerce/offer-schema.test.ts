@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { OfferSchemaAudit } from "./offer-schema";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 
 const ld = (obj: unknown) =>
   `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
@@ -265,4 +266,84 @@ describe("OfferSchemaAudit", () => {
       expect(audit.audit(ctx).status).toBe(CheckStatus.Pass);
     },
   );
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    const product = (offers: unknown) => ({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "Widget",
+      offers,
+    });
+    const judge = (...heads: string[]) =>
+      new OfferSchemaAudit().audit(
+        mockCheckContext(
+          heads.map((head, i) =>
+            productPage(head, `https://example.com/products/p${i}`),
+          ),
+        ),
+      );
+
+    it("is notApplicable on an empty site", async () => {
+      await expectNotApplicableOnEmpty(new OfferSchemaAudit());
+    });
+
+    it("fails an Offer with a price but no priceCurrency", () => {
+      const result = judge(ld(product({ "@type": "Offer", price: "9.00" })));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toBe("0/1 product pages with Offer schema");
+    });
+
+    it("fails an Offer whose price is an empty string", () => {
+      const result = judge(
+        ld(product({ "@type": "Offer", price: "", priceCurrency: "USD" })),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+
+    it("passes a price of zero", () => {
+      const result = judge(
+        ld(product({ "@type": "Offer", price: 0, priceCurrency: "USD" })),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("fails an AggregateOffer with highPrice but no lowPrice", () => {
+      const result = judge(
+        ld(
+          product({
+            "@type": "AggregateOffer",
+            highPrice: "20.00",
+            priceCurrency: "USD",
+          }),
+        ),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+
+    it("reads the singular offer key", () => {
+      const result = judge(
+        ld({
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: "Widget",
+          offer: { "@type": "Offer", price: "9.00", priceCurrency: "USD" },
+        }),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("fails a page whose only markup is an unpriced standalone Offer", () => {
+      const result = judge(
+        ld({ "@context": "https://schema.org", "@type": "Offer", name: "Pro" }),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+
+    it("is notApplicable when the only JSON-LD is malformed", () => {
+      const result = judge(
+        '<script type="application/ld+json">{"@type":"Product",</script>',
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    });
+  });
 });

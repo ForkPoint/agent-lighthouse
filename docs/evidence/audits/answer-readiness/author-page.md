@@ -35,7 +35,7 @@ sources:
 
 The v7 runner selects article-purpose pages for this check. A `general` declaration does not establish article purpose. Detection can use Open Graph article metadata or primary article prose without author, date, or Article schema fields. Schema-only evidence remains a hint. Detected matches remain informative; a precise `article` declaration uses the existing audit tier.
 
-AI engines follow author page links to verify credentials and build author expertise profiles. A dedicated author page strengthens E-E-A-T signals.
+The audit collects author URLs from the JSON-LD `author.url` of article nodes, then from `a[rel=author]` links and links inside elements whose class contains `author`. It probes the first URL found. HTTP 200 passes. Any other status fails, and so does an article page with no author link. Google's Article documentation describes `author.url` as a page that identifies the author. No AI vendor documents following author links.
 
 ## Evidence
 
@@ -55,3 +55,8 @@ AI engines follow author page links to verify credentials and build author exper
 ## Limits
 
 The audit probes the first author link it finds. A probe that got no HTTP response, because the scan paused the site and did not send it, it timed out, it failed in transport or the URL safety gate refused it, is not read. The audit then returns not applicable, names the link and the cause, and does not report the author page as broken. Any HTTP status, a 404 included, is still judged.
+
+## Implementation deviations
+
+- Only the first author URL is probed, and redirects are not followed. An author URL that answers 301 to a working bio page fails with "returned HTTP 301".
+- A JSON-LD `author.url` must be absolute (`http` prefix). A relative one is ignored.

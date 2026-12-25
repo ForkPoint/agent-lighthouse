@@ -8,7 +8,7 @@ import {
   mockFetchResult,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { CheckStatus, NoticeKind } from "#core/types";
 
 describe("LlmsFullTxtAudit", () => {
   const audit = new LlmsFullTxtAudit();
@@ -73,5 +73,59 @@ describe("LlmsFullTxtAudit", () => {
     expect(
       plan.skipped.find((stub) => stub.id === LlmsFullTxtAudit.meta.id)?.status,
     ).toBe(CheckStatus.NotApplicable);
+  });
+  it("is not applicable on a server error", () => {
+    const ctx = mockCheckContext([], {
+      "/llms-full.txt": mockFetchResult("oops", 500),
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("HTTP 500");
+  });
+
+  it("names the network error when the fetch never completed", () => {
+    const ctx = mockCheckContext([], {
+      "/llms-full.txt": {
+        ...mockFetchResult("", 0),
+        error: "ECONNRESET",
+      },
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("ECONNRESET");
+  });
+
+  it("names the redirect when the file path lands on an HTML page", () => {
+    const ctx = mockCheckContext([], {
+      "/llms-full.txt": {
+        ...mockFetchResult("<!doctype html><html></html>", 200, "text/html"),
+        url: "https://example.test/llms-full.txt",
+        finalUrl: "https://example.test/",
+      },
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("redirected to https://example.test/");
+  });
+
+  it("passes on an empty 200 body: presence is all it checks", () => {
+    const ctx = mockCheckContext([], {
+      "/llms-full.txt": mockFetchResult("", 200),
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("HTTP 200");
+  });
+
+  it("does not throw on a very large body", () => {
+    const ctx = mockCheckContext([], {
+      "/llms-full.txt": mockFetchResult("# Big\n" + "x".repeat(5_000_000), 200),
+    });
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Pass);
+  });
+
+  it("carries the unconsumed notice and weight 0", () => {
+    expect(LlmsFullTxtAudit.meta.weight).toBe(0);
+    expect(LlmsFullTxtAudit.meta.deprecated?.kind).toBe(NoticeKind.Unconsumed);
   });
 });

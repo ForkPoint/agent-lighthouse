@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/content-extraction/sequential-headings.ts
 slug: sequential-headings
 evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - LangChain HTMLHeaderTextSplitter / HTMLSectionSplitter
@@ -37,7 +37,9 @@ sources:
 
 ## What it checks
 
-AI systems build content outlines from headings to understand document structure. Skipped levels (e.g., h1 to h3 without h2) break the hierarchy, causing agents to misinterpret section nesting and produce inaccurate content summaries. Fix heading levels to follow a sequential order.
+On each sampled page, of any type, the `h1`–`h6` elements are read in document order. A heading more than one level deeper than the heading before it, such as `h2` then `h4`, is a skip. No page with a skip passes. Half the pages or fewer with a skip warns; more than half fails.
+
+Accessibility snapshots and heading-aware splitters record each heading's level [playwright-mcp-snapshots] [langchain-html-splitters]. No cited source documents a consumer that misreads a page's structure because a level was skipped; see the counter-evidence below.
 
 ## Evidence
 
@@ -49,4 +51,16 @@ AI systems build content outlines from headings to understand document structure
 
 **Evidence:** Consumer behaviour on the RAG side is documented. LangChain's splitter docs state that it operates on <h1>, <h2> and <h3>, and 'adds metadata for each header "relevant" to any given chunk'. The stated goal is 'keeping related text grouped (more or less) semantically and preserving context-rich information encoded in document structures' [langchain-html-splitters]. On the agent side, HTML-AAM maps h1–h6 to the heading role with aria-level [w3c-html-aam], and Playwright MCP snapshots explicitly include 'headings with levels' [playwright-mcp-snapshots]; Anthropic's read_page returns the same tree [anthropic-browser-use-tool]. On the extraction side, Readability scores section, h2 to h6, p, td and pre when it looks for the article body, and prefers the single h1 as the title when <title> is ambiguous [mozilla-readability-source]. Cloudflare's markdown conversion maps headings to '##', costing ~3 tokens vs 12-15 for the HTML form [cloudflare-markdown-for-agents]. Baseline: 59% of mobile sites pass the ordered-headings audit [web-almanac-2025-accessibility].
 
-**Counter-evidence:** The falsifiable claim that survives is 'headings must exist and be real elements'. The stricter claim audited here is that levels must never skip, as in h2 to h4. That claim has no documented consumer. Every splitter and snapshot cited tolerates skipped levels, and simply records whatever level it finds. No vendor doc or study shows a measured penalty for skipped levels in LLM parsing. Google states outright that 'there are no additional requirements to appear in AI Overviews or AI Mode, nor other special optimizations necessary' [google-ai-features-docs], so no AI-search vendor endorses heading structure as an extraction or ranking requirement. LangChain is a library used by site owners' own pipelines, not a public crawler of third-party sites — treat it as mechanism evidence, not proof that ChatGPT chunks your page this way.
+**Counter-evidence:** The falsifiable claim that survives is 'headings must exist and be real elements'. The stricter claim audited here is that levels must never skip, as in h2 to h4. That claim has no documented consumer. Every splitter and snapshot cited tolerates skipped levels, and simply records whatever level it finds. No vendor doc or study shows a measured penalty for skipped levels in LLM parsing. Google's guide for its generative AI features says perfectly semantic HTML is not required, though it calls semantic markup generally a good idea [google-ai-features-docs] (verified 2026-12-24). No AI-search vendor makes heading structure an extraction or ranking requirement. LangChain is a library used by site owners' own pipelines, not a public crawler of third-party sites — treat it as mechanism evidence, not proof that ChatGPT chunks your page this way.
+
+## Implementation deviations
+
+- When no sampled page has two or more headings, the audit returns `warn` ("cannot evaluate"), not `notApplicable`. This is a scored warn for the absence of the thing the audit judges.
+- Pages with fewer than two headings still count in the denominator as pages without a skip, so they move a site from fail towards warn.
+- Only the first skip on each page is recorded, and `found` lists at most three.
+- The first heading on a page may be any level. Going back up, such as `h4` then `h2`, is never a skip.
+
+## Deferred
+
+- Hidden, `<template>` and site-chrome headings are read like any other, so a footer `h4` after a body `h2` is a skip.
+- `role="heading"` with `aria-level` is not read.

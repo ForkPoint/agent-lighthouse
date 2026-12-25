@@ -81,4 +81,69 @@ describe("McpDiscoveryAudit", () => {
     expect(meta.deprecated?.replacement).toContain("ai-catalog.json");
     expect(AuditMetaSchema.safeParse(meta).success).toBe(true);
   });
+
+  // ── evidence and test pass 2026-12-24 ──
+
+  it.each([
+    [
+      "invalid JSON",
+      "{not json",
+      "Published, but the body does not parse as a JSON object",
+    ],
+    [
+      "a JSON array",
+      '[{"url":"https://example.com/mcp"}]',
+      "Published, but the body does not parse as a JSON object",
+    ],
+    [
+      "servers as an object",
+      '{"servers":{"a":1}}',
+      "JSON object with no servers array",
+    ],
+    [
+      "an empty servers array",
+      '{"servers":[]}',
+      "servers.json listing 0 server(s)",
+    ],
+  ])("describes %s in found", (_label, body, found) => {
+    const result = runWith({ [PATH]: mockFetchResult(body, 200) });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe(found);
+  });
+
+  it.each([500, 403, 301])(
+    "is not applicable on HTTP %i, naming the status",
+    (status) => {
+      const result = runWith({
+        [PATH]: mockFetchResult('{"servers":[]}', status),
+      });
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toBe(
+        `${PATH} answered HTTP ${status} without a file`,
+      );
+    },
+  );
+
+  it("treats a whitespace-only body as absent", () => {
+    const result = runWith({ [PATH]: mockFetchResult("  \n\t", 200) });
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("says nothing was published when the path was not fetched", () => {
+    expect(runWith({}).found).toBe("No servers.json published");
+  });
+
+  it("does not throw on a BOM and counts a list of ten thousand servers", () => {
+    const servers = Array.from({ length: 10_000 }, (_, i) => ({
+      url: `https://example.com/mcp/${i}`,
+    }));
+    const result = runWith({
+      [PATH]: mockFetchResult("\uFEFF" + JSON.stringify({ servers }), 200),
+    });
+    expect(result.status).toBe(CheckStatus.Warn);
+    const big = runWith({
+      [PATH]: mockFetchResult(JSON.stringify({ servers }), 200),
+    });
+    expect(big.found).toBe("servers.json listing 10000 server(s)");
+  });
 });

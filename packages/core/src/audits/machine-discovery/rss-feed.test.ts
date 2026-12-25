@@ -9,7 +9,7 @@ import {
   mockPageContext,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
 
 describe("RssFeedAudit", () => {
   const audit = new RssFeedAudit();
@@ -375,5 +375,82 @@ describe("RssFeedAudit", () => {
     expect(
       plan.skipped.find((stub) => stub.id === RssFeedAudit.meta.id)?.status,
     ).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+describe("RssFeedAudit unanswered and malformed candidates", () => {
+  const advertised =
+    '<html><head><link rel="alternate" type="application/rss+xml" href="/feed.xml" /></head><body></body></html>';
+
+  it("is not applicable when the advertised feed got no HTTP response", async () => {
+    const ctx = mockCheckContext([
+      mockPageContext("https://example.com/", advertised),
+    ]);
+    ctx.fetch = async ({ url }) => ({
+      ...mockFetchResult("", 0),
+      url,
+      finalUrl: url,
+      error: "timeout",
+    });
+    const result = await new RssFeedAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("got no HTTP response");
+    expect(result.found).toContain("No feed read");
+  });
+
+  it("names unanswered conventional paths when nothing is advertised", async () => {
+    const ctx = mockCheckContext([]);
+    ctx.fetch = async ({ url }) => ({
+      ...mockFetchResult("", 0),
+      url,
+      finalUrl: url,
+      error: "ECONNRESET",
+    });
+    const result = await new RssFeedAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("Not assessed:");
+  });
+
+  it("fails when the advertised feed answers with an HTML page", async () => {
+    const ctx = mockCheckContext([
+      mockPageContext("https://example.com/", advertised),
+    ]);
+    ctx.fetch = async ({ url }) => ({
+      ...mockFetchResult(
+        "<!doctype html><html><body>Home</body></html>",
+        200,
+        "text/html",
+      ),
+      url,
+      finalUrl: url,
+    });
+    const result = await new RssFeedAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.priority).toBe(CheckPriority.Medium);
+  });
+
+  it("does not throw on a truncated feed body", async () => {
+    const ctx = mockCheckContext([], {
+      "/rss.xml": mockFetchResult(
+        "<rss><channel><item><title>x",
+        200,
+        "application/rss+xml",
+      ),
+    });
+    await expect(new RssFeedAudit().audit(ctx)).resolves.toBeDefined();
+  });
+
+  it("is not applicable when a common path answers 500 and nothing is advertised", async () => {
+    const ctx = mockCheckContext([], {
+      "/feed.xml": mockFetchResult("boom", 500),
+    });
+    ctx.fetch = async ({ url }) => ({
+      ...mockFetchResult("boom", 500),
+      url,
+      finalUrl: url,
+    });
+    const result = await new RssFeedAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("A feed is optional");
   });
 });

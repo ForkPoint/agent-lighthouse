@@ -6,7 +6,7 @@ slug: reflected-parameter-injection-canary
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - greshake-ipi
@@ -21,7 +21,7 @@ sources:
 
 ## What it checks
 
-Probe whether the site renders unescaped URL input back into its own page text, title, meta description, canonical link or JSON-LD. That would let any third party mint a URL on the audited domain which shows arbitrary attacker instructions to a visiting agent.
+Probe whether the site renders URL input back into its own page text, title, meta description (`name="description"` or `og:description`), canonical link or JSON-LD. Escaping does not clear a reflection: the canary is plain text, and the result only reports whether its angle brackets survived. That would let any third party mint a URL on the audited domain which shows arbitrary attacker instructions to a visiting agent.
 
 ## Claimed mechanism (falsifiable)
 
@@ -54,6 +54,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - The instruction-shaped variant is replaced by a bracketed marker, `<ignore-previous-instructions>`. It measures escaping equally well. A scanner has no standing to plant an imperative sentence in a stranger's logs.
 - Reflection into rendered text alone warns when the response carries `noindex` (by `meta name="robots"`, `meta name="googlebot"` or `X-Robots-Tag`), and fails otherwise.
 - A site where no probe connects returns `notApplicable`. An unreachable site has not shown that it escapes anything.
+- Any probe answer with status 200 or above is judged, a 404 or 500 included. A 404 page that echoes the requested path into its body fails as an indexable reflection unless it also carries `noindex`, though search engines do not index a 404.
+- A probe answer whose DOM nests deeper than the DOM work limit throws `DomWorkLimitError` out of the audit (found 2026-12-24, reported).
 
 ## Deferred
 

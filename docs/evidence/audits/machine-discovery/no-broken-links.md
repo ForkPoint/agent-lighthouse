@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/no-broken-links.ts
 slug: no-broken-links
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - GPTBot / ChatGPT-User / OAI-SearchBot
@@ -38,7 +38,9 @@ sources:
 
 ## What it checks
 
-Broken internal links create dead ends for AI crawlers and waste their limited crawl budget.
+Samples the first 20 distinct internal `<a href>` links the scanned pages carry, in document order, that robots.txt lets the scanner fetch, and requests each with redirects followed. A link that answers 400 or more, or ends in a redirect loop or at the redirect limit, is broken. More than half broken fails at high priority; any broken warns at medium. No internal link at all warns. Links with no HTTP response leave the sample incomplete, which is not applicable unless a broken link was already seen.
+
+Broken internal links create dead ends for crawlers and spend fetches on nothing.
 
 ## Evidence
 
@@ -65,3 +67,14 @@ Broken internal links create dead ends for AI crawlers and waste their limited c
 ## Limits
 
 Relative links use the first HTML base URL, falling back to the final document URL when the base is absent or invalid. The audit samples the first 20 distinct internal links with confirmed scanner permission. Links excluded before sampling are reported separately and do not consume sample slots. A redirect that cannot be followed leaves the selected sample incomplete. It checks the scanner’s robots.txt permissions before requesting each link and following each redirect. A 404 or 410 for robots.txt permits the probe. An unread file, a disallowed path or an origin without matching robots evidence leaves the link unassessed. Only observed HTTP responses and failed redirect chains enter the broken-link ratio. A failed chain is a confirmed loop, or a chain that still redirects at the fetcher's 20-hop limit. Both are navigation failures, even when no page answers at the end. An unsent probe, timeout, safety refusal, or other result without an HTTP response provides no evidence of a broken link. The audit reports incomplete coverage. It returns not applicable when no responses are available or when a partial sample has no observed error. Observed 4xx and 5xx responses remain findings even when other probes are unavailable. Each probe starts without cookies and keeps only the cookies set inside its own redirect chain. A page that redirects to itself until a cookie set on an earlier page comes back reads as a loop. A browser that visited that earlier page sends the cookie and does not loop. A crawler or agent that opens the link directly loops the same way the probe does.
+
+## Implementation deviations
+
+- **The grade A comes from the soft-404 signal, which this audit does not
+  test.** The audit judges status codes on linked URLs. The signal about
+  broken links themselves is graded B above, on Vercel's request-level 404
+  rates and Apple's statement that Applebot's crawl rate adjusts to errors.
+- **Refusals count as broken.** A 401, 403 or 429 is broken here, so a link
+  to a login page, or a WAF that refuses the scanner, counts against the site.
+- **Subdomains count as internal** but are probed only when robots evidence
+  for that host exists; otherwise they are excluded and named.

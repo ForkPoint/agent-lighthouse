@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { BravebotAudit } from "./bravebot";
 import { weightForGrade } from "#core/scorer";
-import { AuditMetaSchema } from "#core/schemas";
+import { AuditMetaSchema, AuditResultSchema } from "#core/schemas";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import {
@@ -76,5 +76,43 @@ describe("BravebotAudit", () => {
       "https://search.brave.com/help/brave-search-crawler",
     );
     expect(AuditMetaSchema.safeParse(meta).success).toBe(true);
+  });
+
+  it("warns for the BraveBot spelling the dossier names", () => {
+    const result = audit.audit(robots("User-agent: BraveBot\nDisallow: /"));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("User-agent: Bravebot group present");
+  });
+
+  it("reports a missing file, not a missing group, on HTTP 503", () => {
+    const result = audit.audit(
+      robots("User-agent: Bravebot\nDisallow: /", 503),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("No robots.txt found");
+  });
+
+  it("is not applicable on an empty 200 robots.txt", () => {
+    const result = audit.audit(robots(""));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("No User-agent: Bravebot group");
+  });
+
+  it("does not throw on a huge or binary robots.txt", () => {
+    expect(() =>
+      audit.audit(robots("Disallow: /x\n".repeat(60_000))),
+    ).not.toThrow();
+    expect(() => audit.audit(robots("\u0000\uFFFD:::\n"))).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const body of [
+      "User-agent: Bravebot\nAllow: /",
+      "User-agent: *\nAllow: /",
+    ]) {
+      expect(() =>
+        AuditResultSchema.parse(audit.audit(robots(body))),
+      ).not.toThrow();
+    }
   });
 });

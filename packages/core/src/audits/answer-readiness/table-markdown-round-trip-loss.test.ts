@@ -4,6 +4,7 @@ import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { CheckContext } from "#core/check-context";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 /** A page whose main content is `markup`. */
 function page(markup: string): CheckContext {
@@ -143,5 +144,62 @@ describe("TableMarkdownRoundTripLossAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
+  });
+  const SPANNED = `<table>
+    <tr><th colspan="2">Revenue</th><th>Region</th></tr>
+    <tr><td>North</td><td>South</td><td>EMEA</td></tr>
+  </table>`;
+
+  it("warns at exactly half the tables surviving", () => {
+    const result = audit.audit(page(CLEAN + SPANNED));
+    expect(result.details?.["score"]).toBe(0.5);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toBe(
+      "1 of 2 table(s) lose cells on the way to markdown.",
+    );
+  });
+
+  it("fails when fewer than half the tables survive", () => {
+    const result = audit.audit(page(CLEAN + SPANNED + SPANNED));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toBe(
+      "Only 1 of 3 table(s) survive conversion to markdown.",
+    );
+    expect(result.displayValue).toBe("1/3 tables survive");
+    expect(() => AuditResultSchema.parse(result)).not.toThrow();
+  });
+
+  it("does not take a single-row table as a data grid", () => {
+    const result = audit.audit(
+      page("<table><tr><th>Plan</th><th>Price</th></tr></table>"),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("none of them a data grid");
+  });
+
+  it("reports a nested table", () => {
+    const result = audit.audit(
+      page(`<table>
+        <tr><th>Plan</th><th>Detail</th></tr>
+        <tr><td>Starter</td><td><table><tr><td>a</td><td>b</td></tr></table></td></tr>
+        <tr><td>Team</td><td>plain</td></tr>
+      </table>`),
+    );
+    const findings = ((result.details?.["findings"] ?? []) as string[]).join(
+      " ",
+    );
+    expect(findings).toContain("nested table");
+    expect(result.status).not.toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on a huge colspan", () => {
+    const result = audit.audit(
+      page(`<table>
+        <tr><th colspan="100000">Wide</th></tr>
+        <tr><td>1</td><td>2</td></tr>
+        <tr><td>3</td><td>4</td></tr>
+      </table>`),
+    );
+    expect(Object.values(CheckStatus)).toContain(result.status);
   });
 });

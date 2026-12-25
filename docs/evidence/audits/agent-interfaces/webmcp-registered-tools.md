@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/webmcp-registered-tools.t
 slug: webmcp-registered-tools
 evidence_grade: B
 disposition: "kept — manifest check replaced by runtime registered-tools detection 2026-08-22 (Plan 4, Task 16)"
-reviewed: 2026-12-13
+reviewed: 2026-12-24
 recommended_tier: scored
 tier_rationale: "Recommended scored before the Plan 4 rewrite. Ships experimental: WebMCP is an origin-trial feature, and the rewrite left one signal whose consumer is still behind that trial (contradiction sweep Task 10, 2026-08-24)."
 consumers:
@@ -46,7 +46,7 @@ The audit does not read a `/.well-known/webmcp` manifest. The WebMCP specificati
 
 ## Evidence
 
-The [WebMCP draft specification](https://webmachinelearning.github.io/webmcp/) (verified 2026-12-13) defines `ModelContext` on `Document`. Its `registerTool` method takes a tool descriptor. The [February 2026 draft](https://github.com/webmachinelearning/webmcp/blob/41dd8292ac19db6a43ea58aefc8fcb4662742411/index.bs) (verified 2026-12-13) shows the older `Navigator` surface, including `registerTool` and `provideContext`.
+The [WebMCP draft specification](https://webmachinelearning.github.io/webmcp/) (verified 2026-12-13) defines `ModelContext` on `Document`. Its `registerTool` method takes a tool descriptor. The [February 2026 draft](https://github.com/webmachinelearning/webmcp/blob/41dd8292ac19db6a43ea58aefc8fcb4662742411/index.bs) (verified 2026-12-13) shows the older `Navigator` surface, including `registerTool` and `provideContext`. Re-checked 2026-12-24, the live draft no longer defines `ModelContext` on `Document`. It defines a `ToolManager` exposed as `window.toolManager`, whose `registerTool` takes a `ToolManagerTool`, and adds cross-document discovery through `ToolSource`. The audit does not yet recognise that surface.
 
 ### Signal: webmcp-well-known-manifest — grade D (agent-action-surfaces)
 
@@ -75,6 +75,8 @@ The [WebMCP draft specification](https://webmachinelearning.github.io/webmcp/) (
 - External scripts are not fetched. A tool registered from a bundle is invisible, so silence is `na`, not absence.
 - A site whose only WebMCP markup is `<form toolname>` is `na`. `webmcp-declarative-forms` owns that path.
 - The audit never fails.
+- `provideContext` is read only on the legacy `navigator` surface. A `document.modelContext.provideContext` call counts as a reference and warns.
+- A script that does not mention `modelContext` does not spend the per-page budget.
 
 ## Limits
 
@@ -83,3 +85,4 @@ The audit observes source syntax. It cannot confirm which branch runs, whether a
 ## Deferred
 
 - With a headless-browser gatherer, read the browser's supported `modelContext.getTools()` after load, collapse the `warn` and `na` branches, and re-examine the tier.
+- Recognise the current draft's `window.toolManager.registerTool()` surface (re-checked 2026-12-24). Until then a site that follows the live draft reads as `na`.

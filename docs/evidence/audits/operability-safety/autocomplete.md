@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/autocomplete.ts
 slug: autocomplete
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - Anthropic browser use form_input / find
@@ -33,7 +33,7 @@ sources:
 
 # Form fields use valid autocomplete tokens (`7.15`)
 
-> operability-safety · source `_a11y.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
+> operability-safety · source `autocomplete.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
 
 ## What it checks
 

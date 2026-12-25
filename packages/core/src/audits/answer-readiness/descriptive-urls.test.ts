@@ -87,4 +87,44 @@ describe("DescriptiveUrlsAudit", () => {
     const result = new DescriptiveUrlsAudit().audit(shellSiteContext());
     expect(result.status).not.toBe(CheckStatus.NotApplicable);
   });
+  const at = (url: string) => mockPageContext(url, "<p>Content</p>");
+
+  it.each([
+    "https://example.com/items/3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+    "https://example.com/post-42/",
+    "https://example.com/page-7",
+    "https://example.com/p/123",
+    "https://example.com/123456",
+    "https://example.com/?page_id=12",
+    "https://example.com/view?id=9",
+    "https://example.com/article/789",
+  ])("flags %s as non-descriptive", (url) => {
+    const result = audit.audit(mockCheckContext([at(url)]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(url);
+  });
+
+  it("passes a slug that carries numbers inside words", () => {
+    const result = audit.audit(
+      mockCheckContext([at("https://example.com/top-10-tips-for-2025")]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("passes a URL with a single percent-encoded character", () => {
+    const result = audit.audit(
+      mockCheckContext([at("https://example.com/caf%C3-guide")]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("lists at most three offending URLs in found", () => {
+    const pages = [1, 2, 3, 4].map((n) => at(`https://example.com/p/${n}`));
+    const result = audit.audit(
+      mockCheckContext([...pages, at("https://example.com/about-us")]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("4 of 5");
+    expect(result.found).not.toContain("/p/4");
+  });
 });

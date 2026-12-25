@@ -6,7 +6,7 @@ slug: mcp-tool-annotation-coverage
 evidence_grade: A
 tier: informative
 disposition: "new in 9.0.0 — coverage half graduated from the behavior-annotation-coverage-and-claim-consistency proposal 2026-10-19"
-reviewed: 2026-10-19
+reviewed: 2026-12-24
 graduated: 2026-10-19
 consumers:
   - Claude (Anthropic) — read-only tools run without per-call confirmation; destructive tools always prompt

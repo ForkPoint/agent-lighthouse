@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/advanced-product-details.t
 slug: advanced-product-details
 evidence_grade: A
 disposition: "keep — fix required; absorbs the Product half of service-product-schema (3.8) as of 2026-08-22"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 sources:
   - google-merchant-listing
   - google-auto-item-updates
@@ -22,7 +22,7 @@ sources:
 
 ## What it checks
 
-AI agents use a product's name, brand, category, and availability status to filter search results and answer availability queries. A Product without a `name` cannot be matched to a catalog entry at all; missing brand, category or availability makes it less likely to surface in filtered AI recommendations.
+Checks the first Product on the sampled product pages for `name`, `brand` (or `manufacturer`), `category` and `availability` (on the Product or its Offer). A missing `name` fails, because Google's merchant-listing documentation marks it required. One or two of the other three missing warns; all three missing fails. Google's shopping pipeline reads these fields from product markup; `availability` feeds Merchant Center's automatic item updates. No source documents an AI-agent filter that reads them.
 
 ## Limits
 
@@ -41,12 +41,12 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 **Evidence:**
 
 - Merchant listing structured data lists `brand.name`, `category` ("Specifies the product's categories", `Text` or `CategoryCode`) and `offers.availability` among the properties Google reads; required are only Product `name`, `image`, `offers` and the Offer's price/priceCurrency pair — https://developers.google.com/search/docs/appearance/structured-data/merchant-listing (verified 2026-08-21)
-- Automatic item updates: "We automatically read the structured data markup on your website using our advanced data extractors and directly pull product data from your HTML into Merchant Center". The covered attributes are price, sale price, `availability` (schema.org `ItemAvailability`) and `itemCondition` — https://support.google.com/merchants/answer/3246284 (verified 2026-08-21)
+- Automatic item updates: "We automatically read the structured data markup on your website using our advanced data extractors and directly pull product data from your HTML into Merchant Center". The covered attributes are price, sale price, `availability` (schema.org `ItemAvailability`) and `itemCondition`. The page calls the markup recommended, not required: without it, Google falls back on other extractors — https://support.google.com/merchants/answer/3246284 (verified 2026-12-24)
 - "Structured data lets Google and other web platforms automatically read your site and directly pull product data from your HTML"; "Structured data must match the values that are shown to the customer" — https://support.google.com/merchants/answer/6069143 (verified 2026-08-21)
 - Agent-side shopping indexes model the same fields: OpenAI's product feed spec makes `availability` (`in_stock`/`out_of_stock`/`pre_order`/`backorder`/`unknown`) and `brand` required fields — https://developers.openai.com/commerce/specs/feed (verified 2026-08-21)
 - Product snippets list `brand` among recommended properties — https://developers.google.com/search/docs/appearance/structured-data/product-snippet (verified 2026-08-21)
 
-**Counter-evidence:** The three measured properties are not equally proven. `availability` has an explicit documented extraction-and-use path. `brand` and `category` are only listed as recommended, and no vendor documents a feature that `category` powers — Google's own Product Category codes are a Merchant Center feed attribute. Making `category` pass-blocking therefore exceeds the evidence. (This corrects the code-review note above, which said `category` is absent from Google's Product documentation. It is present, as a recommended property.) schema.org places `availability` on `Offer` rather than on `Product`, so crediting `Product.availability` rewards invalid markup (https://developers.google.com/search/docs/appearance/structured-data/merchant-listing). And Google states of its AI features: "There's also no special schema.org structured data that you need to add" (https://developers.google.com/search/docs/appearance/ai-features, verified 2026-08-21), so the "filtered AI recommendations" framing has no documented consumer; the proven consumer is Google's shopping pipeline.
+**Counter-evidence:** The three measured properties are not equally proven. `availability` has an explicit documented extraction-and-use path. `brand` and `category` are only listed as recommended, and no vendor documents a feature that `category` powers — Google's own Product Category codes are a Merchant Center feed attribute. Making `category` pass-blocking therefore exceeds the evidence. (This corrects the code-review note above, which said `category` is absent from Google's Product documentation. It is present, as a recommended property.) schema.org places `availability` on `Offer` rather than on `Product`, so crediting `Product.availability` rewards invalid markup (https://developers.google.com/search/docs/appearance/structured-data/merchant-listing). And Google states of its AI features: "Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add" (https://developers.google.com/search/docs/appearance/ai-features, verified 2026-12-24), so the "filtered AI recommendations" framing has no documented consumer; the proven consumer is Google's shopping pipeline.
 
 ## Implementation deviations
 

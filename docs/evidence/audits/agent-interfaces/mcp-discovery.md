@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/mcp-discovery.ts
 slug: mcp-discovery
 evidence_grade: D
 disposition: "obsolete tier (2026-10-18)"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 recommended_tier: obsolete
 consumers:
   - none-known (no MCP specification or client names /.well-known/mcp/servers.json)

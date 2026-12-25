@@ -9,6 +9,7 @@ import {
 import type { CheckContext, PageContext } from "#core/check-context";
 import type { FetchResult } from "#core/fetcher";
 import { withScanEnvironment } from "#core/scan-environment";
+import { AuditResultSchema } from "#core/schemas";
 import {
   AuditTier,
   CheckPriority,
@@ -243,6 +244,87 @@ describe("SecurityHeaderHygieneAudit — the removed header signals", () => {
       "X-Content-Type-Options",
     ]) {
       expect(text).not.toContain(header);
+    }
+  });
+});
+
+describe("SecurityHeaderHygieneAudit — evidence pass 2026-12-24", () => {
+  const withFile = (body: string, status = 200) =>
+    audit.audit(
+      ctxWith({ "/.well-known/security.txt": mockFetchResult(body, status) }),
+    );
+
+  it("warns when Expires equals the scan clock exactly, and passes one millisecond before", () => {
+    const body =
+      "Contact: mailto:s@example.com\nExpires: 2026-06-01T00:00:00.000Z\n";
+    const at = (ms: number) =>
+      withScanEnvironment({ now: () => ms }, () => withFile(body));
+    const expiry = Date.parse("2026-06-01T00:00:00.000Z");
+    expect(at(expiry).status).toBe(CheckStatus.Warn);
+    expect(at(expiry - 1).status).toBe(CheckStatus.Pass);
+  });
+
+  it("reads field names case-insensitively and skips comment lines", () => {
+    const result = withFile(
+      "# Contact: commented-out\nCONTACT: mailto:s@example.com\nexpires: 2099-01-01T00:00:00.000Z\r\n",
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("treats an empty Contact value as no Contact", () => {
+    const result = withFile("Contact:\nExpires: 2099-01-01T00:00:00.000Z\n");
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("no Contact field");
+  });
+
+  it("uses the well-known file over a valid legacy one, even when the well-known file is HTML", () => {
+    const result = audit.audit(
+      ctxWith({
+        "/.well-known/security.txt": mockFetchResult(
+          "<!doctype html><html></html>",
+          200,
+        ),
+        "/security.txt": mockFetchResult(VALID_SECURITY_TXT, 200),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("soft-404");
+  });
+
+  it("is notApplicable for a redirect or server error at both locations", () => {
+    const result = audit.audit(
+      ctxWith({
+        "/.well-known/security.txt": mockFetchResult("", 500),
+        "/security.txt": mockFetchResult("", 301),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("returned 500");
+  });
+
+  it("parses through AuditResultSchema on every verdict", () => {
+    for (const ctx of [
+      ctxWith({
+        "/.well-known/security.txt": mockFetchResult(VALID_SECURITY_TXT, 200),
+      }),
+      ctxWith({
+        "/.well-known/security.txt": mockFetchResult("Contact: x\n", 200),
+      }),
+      ctxWith({ "/.well-known/security.txt": mockFetchResult("", 404) }),
+      ctxWith({}),
+    ]) {
+      expect(() => AuditResultSchema.parse(audit.audit(ctx))).not.toThrow();
+    }
+  });
+
+  it("does not throw on binary, huge or colon-free bodies", () => {
+    for (const body of [
+      "\u0000\uFFFE\u0001",
+      `${"Policy: https://example.com/p\n".repeat(20000)}Contact: x\nExpires: 2099-01-01T00:00:00Z`,
+      "no colon anywhere",
+      ":::\n:\n",
+    ]) {
+      expect(() => withFile(body)).not.toThrow();
     }
   });
 });

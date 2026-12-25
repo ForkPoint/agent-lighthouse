@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/breadcrumb-schema.ts
 slug: breadcrumb-schema
 evidence_grade: A
 disposition: "kept — feature scope corrected 2026-10-21"
-reviewed: 2026-10-21
+reviewed: 2026-12-24
 sources:
   - google-breadcrumb-structured-data
   - google-search-gallery
@@ -45,7 +45,7 @@ Grade A and weight 1 remain tied to Google Search, not to an undocumented AI nav
 
 ## Limits
 
-This remains a markup-presence check, not full validation of ListItem fields, positions, URL resolution or agreement with the visible trail. JSON-LD graphs, arrays, array types and gathered microdata/RDFa remain supported. A localized or custom trail without a breadcrumb token may remain undetected; arbitrary URL depth does not fill that gap.
+This remains a markup-presence check, not full validation of ListItem fields, positions, URL resolution or agreement with the visible trail. Google asks for at least two `ListItem` entries; a `BreadcrumbList` with fewer still passes here. JSON-LD graphs, arrays, array types and gathered microdata/RDFa remain supported. A localized or custom trail without a breadcrumb token may remain undetected; arbitrary URL depth does not fill that gap.
 
 ## Implementation deviations
 

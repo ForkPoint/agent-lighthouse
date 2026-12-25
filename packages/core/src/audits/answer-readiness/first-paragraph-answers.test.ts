@@ -99,4 +99,41 @@ describe("FirstParagraphAnswersAudit", () => {
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.found).toContain("...");
   });
+  const post = (p: string) =>
+    mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body><main><p>${p}</p></main></body></html>`,
+    );
+  const sentence = (n: number) =>
+    `${Array.from({ length: n - 1 }, (_, i) => `word${i}`).join(" ")} end.`;
+
+  it("skips a 14-word paragraph and takes a 15-word one", () => {
+    const short = audit.audit(mockCheckContext([post(sentence(14))]));
+    expect(short.status).toBe(CheckStatus.Fail);
+    expect(short.found).toBe("No substantive <p> found");
+    const enough = audit.audit(mockCheckContext([post(sentence(15))]));
+    expect(enough.status).toBe(CheckStatus.Pass);
+  });
+
+  it.each([
+    "Welcome to our deep dive into the many ways a kettle can be descaled at home today.",
+    "How do you descale a copper kettle at home without damaging the riveted handle or lid?",
+    "Have you ever wondered why a copper kettle boils faster than a steel one on gas hobs.",
+    "Did you know that a copper kettle boils faster than a steel one on most gas hobs.",
+    "In this guide we look at the many ways a copper kettle can be descaled at home.",
+  ])("treats %s as a weak opener", (text) => {
+    const result = audit.audit(mockCheckContext([post(text)]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("weak opener");
+  });
+
+  it("skips a long paragraph with no sentence terminator", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        post(Array.from({ length: 30 }, () => "menu").join(" ")),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("No substantive opening paragraph");
+  });
 });

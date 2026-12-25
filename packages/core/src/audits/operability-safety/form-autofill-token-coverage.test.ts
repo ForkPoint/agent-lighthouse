@@ -3,6 +3,7 @@ import { FormAutofillTokenCoverageAudit } from "./form-autofill-token-coverage";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 const page = (body: string) => `<html><body>${body}</body></html>`;
 
@@ -204,5 +205,85 @@ describe("FormAutofillTokenCoverageAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBe(0.6);
+  });
+});
+
+describe("FormAutofillTokenCoverageAudit gaps, side findings and edge input", () => {
+  it("fails a wrong token and names the gap", () => {
+    const result = run(
+      `<form><label for="p">Password</label><input id="p" name="p" type="password" autocomplete="new-password"></form>`,
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("declares a different token");
+    expect(result.found).toBe("0 of 1 credential field(s) covered");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("fails a correct token on a field with neither name nor id", () => {
+    const result = run(
+      `<form><label>Password <input type="password" autocomplete="current-password"></label></form>`,
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("neither a name nor an id");
+  });
+
+  it("reads the purpose token after section and qualifier tokens", () => {
+    const result = run(
+      `<form><label for="p">Password</label><input id="p" name="p" type="password" autocomplete="section-login current-password"></form>`,
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("warns on an error element the field does not reference, and passes once wired", () => {
+    const unwired = run(
+      `<form><div><label for="p">Password</label><input id="p" name="p" type="password" autocomplete="current-password"><span class="field-error">Wrong password</span></div></form>`,
+    );
+    expect(unwired.status).toBe(CheckStatus.Warn);
+    expect(unwired.found).toContain("1 error message not wired to its field");
+    const wired = run(
+      `<form><div><label for="p">Password</label><input id="p" name="p" type="password" autocomplete="current-password" aria-describedby="pe"><span id="pe" class="field-error">Wrong password</span></div></form>`,
+    );
+    expect(wired.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not count an asterisk when the field is really required", () => {
+    const result = run(
+      `<form><label for="p">Password *</label><input id="p" name="p" type="password" autocomplete="current-password" required></form>`,
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("skips a search form and says so", () => {
+    const result = run(
+      `<form role="search"><label for="q">Search</label><input id="q" name="q" type="text"></form>`,
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("1 search or store-locator form(s) skipped");
+  });
+
+  it("warns with the first uncovered page across pages", () => {
+    const ctx = mockCheckContext([
+      mockPageContext("https://example.test/login", page(COVERED_LOGIN)),
+      mockPageContext(
+        "https://example.test/verify",
+        page(
+          `<form><label for="o">Verification code</label><input id="o" name="o"></form>`,
+        ),
+        1,
+      ),
+    ]);
+    const result = new FormAutofillTokenCoverageAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("2 of 3 credential field(s) covered");
+    expect(result.pageUrl).toBe("https://example.test/verify");
+  });
+
+  it("does not throw on an empty body or malformed form markup", () => {
+    expect(run("").status).toBe(CheckStatus.NotApplicable);
+    expect(() =>
+      run(
+        `<form><input type="password" autocomplete="   "><label for='a"b'>x</label><input id='a"b'>`,
+      ),
+    ).not.toThrow();
   });
 });

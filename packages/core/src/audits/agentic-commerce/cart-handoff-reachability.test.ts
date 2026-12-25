@@ -14,6 +14,7 @@ import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
@@ -349,5 +350,94 @@ describe("CartHandoffReachabilityAudit", () => {
       ),
     ).toBe(false);
     expect(jsOnlyDocument(CART_BODY)).toBe(false);
+  });
+});
+
+describe("CartHandoffReachabilityAudit: verdict branches", () => {
+  // Branch coverage added by the evidence and test pass.
+  const WOO =
+    '<link rel="stylesheet" href="/wp-content/plugins/woocommerce/assets/css/woocommerce.css">';
+
+  it("parses a passing result through AuditResultSchema", async () => {
+    const r = await run({ markup: SHOPIFY, paths: { "/cart": {} } }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(AuditResultSchema.safeParse(r).success).toBe(true);
+    expect(r.displayValue).toBe("1/1 cart path(s) reachable");
+  });
+
+  it("parses a failing result through AuditResultSchema", async () => {
+    const r = await run({
+      markup: SHOPIFY,
+      paths: { "/cart": { status: 403 } },
+    }).result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(AuditResultSchema.safeParse(r).success).toBe(true);
+  });
+
+  it("fails when only the ChatGPT-User request is redirected to a login path", async () => {
+    const r = await run({
+      markup: SHOPIFY,
+      paths: { "/cart": {} },
+      agentPaths: {
+        "/cart": { finalUrl: "https://example.com/customer/account/login" },
+      },
+    }).result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(strings(r, "failures")[0]).toContain(
+      "ends at /customer/account/login for a request naming ChatGPT-User",
+    );
+  });
+
+  it("probes /cart and /checkout on a WooCommerce store", async () => {
+    const { result, requests } = run({
+      markup: WOO,
+      paths: { "/cart": {}, "/checkout": {} },
+    });
+    const r = await result;
+    const paths = new Set(requests.map((o) => new URL(o.url).pathname));
+    expect(paths.has("/cart")).toBe(true);
+    expect(paths.has("/checkout")).toBe(true);
+    if (r.details?.["platform"] === "woocommerce") {
+      expect(r.displayValue).toBe("2/2 cart path(s) reachable");
+    }
+  });
+
+  it("treats a document with 199 characters of text and no noscript as JS-only", () => {
+    expect(jsOnlyDocument(`<html><body>${"a".repeat(199)}</body></html>`)).toBe(
+      true,
+    );
+  });
+
+  it("does not treat a document with 200 characters of text as JS-only", () => {
+    expect(jsOnlyDocument(`<html><body>${"a".repeat(200)}</body></html>`)).toBe(
+      false,
+    );
+  });
+
+  it("treats an empty noscript as no fallback", () => {
+    expect(
+      jsOnlyDocument(
+        '<html><body><div id="app"></div><noscript> </noscript></body></html>',
+      ),
+    ).toBe(true);
+  });
+
+  it("does not throw on an unparseable finalUrl", async () => {
+    const r = await run({
+      markup: SHOPIFY,
+      paths: { "/cart": { finalUrl: "http://[" } },
+    }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
+  });
+
+  it("is notApplicable when every generic path is disallowed for ChatGPT-User", async () => {
+    const { result, requests } = run({
+      robots:
+        "User-agent: ChatGPT-User\nDisallow: /cart\nDisallow: /checkout\n",
+      paths: { "/cart": {}, "/checkout": {} },
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(requests).toHaveLength(0);
   });
 });

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agentic-commerce/product-transaction-certa
 slug: product-transaction-certainty
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - google-merchant-listing
   - google-auto-item-updates
@@ -43,13 +43,13 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 **Evidence:**
 
 - Merchant listing structured data requires Product `name`, `image` and `offers`, and on the Offer, `price` (or `priceSpecification.price`) and `priceCurrency`. It recommends and parses three more: `availability`, `priceValidUntil` ("The date and time after which the price will no longer be available") and `hasMerchantReturnPolicy` ("Nested information about the return policies associated with an `Offer`") — https://developers.google.com/search/docs/appearance/structured-data/merchant-listing (verified 2026-08-21)
-- Automatic item updates read the markup off the page: "We automatically read the structured data markup on your website using our advanced data extractors and directly pull product data from your HTML into Merchant Center." The fields covered are price, sale price, `availability` and `itemCondition` — https://support.google.com/merchants/answer/3246284 (verified 2026-08-21)
+- Automatic item updates read the markup off the page: "We automatically read the structured data markup and other product data sources on your online store using our advanced data extractors and directly pull product data from your HTML into Merchant Center." The fields covered are price, sale price, `availability` and `itemCondition` — https://support.google.com/merchants/answer/12157888 (verified 2026-08-21)
 - Google acts on `priceValidUntil`: "Your product snippet may not display if the `priceValidUntil` property indicates a past date" — https://developers.google.com/search/docs/appearance/structured-data/product-snippet (verified 2026-08-21)
-- The same transactional fields are what an agent checkout surface stores: OpenAI's product feed spec makes `price` (number + ISO 4217 currency) and `availability` required, and requires `return_policy` (return policy URL) when `is_eligible_checkout` is true — https://developers.openai.com/commerce/specs/feed (verified 2026-08-21)
+- The same transactional fields are what an agent checkout surface stores: OpenAI's product feed spec makes `price` (amount and currency, such as `79.99 USD`) and `availability` required. `return_policy` is optional; `seller_privacy_policy` and `seller_tos` are "Conditionally required for checkout" — https://developers.openai.com/commerce/specs/file-upload/products (verified 2026-12-24)
 - Agentic Commerce Protocol, "developed by Stripe and OpenAI" as an open standard for agent-initiated checkout, is the emerging transaction path these fields feed — https://www.agenticcommerce.dev/ (verified 2026-08-21)
 - Merchant Center price guidance requires the page's structured data to agree with the displayed and checkout price — https://support.google.com/merchants/answer/7052112 (verified 2026-08-21)
 
-**Counter-evidence:** The documented behavior around `priceValidUntil` argues against requiring it. Google treats it as optional, and _suppresses_ the snippet once the date passes, so an unmaintained date is worse than none. The audit's 4/4 pass gate therefore pushes merchants toward a field that can cost them the very listing it is supposed to secure (https://developers.google.com/search/docs/appearance/structured-data/product-snippet). `hasMerchantReturnPolicy` is a merchant-listing property, not a universal Product property, and Google prefers organization-level return policies over per-offer ones (https://developers.google.com/search/docs/appearance/structured-data/merchant-listing). No AI-assistant vendor documents reading this bundle from page markup. OpenAI ingests price, availability and return policy through a merchant feed or API: "Provide a structured product feed so ChatGPT accurately indexes and displays your products with up-to-date price and availability" (https://developers.openai.com/commerce/). Google states of its AI features that "There's also no special schema.org structured data that you need to add" (https://developers.google.com/search/docs/appearance/ai-features, verified 2026-08-21). The four-signal "transactional certainty" composite is this project's construct; the evidence supports the individual properties, not the bundle as a threshold.
+**Counter-evidence:** The documented behavior around `priceValidUntil` argues against requiring it. Google treats it as optional, and _suppresses_ the snippet once the date passes, so an unmaintained date is worse than none. The audit's 4/4 pass gate therefore pushes merchants toward a field that can cost them the very listing it is supposed to secure (https://developers.google.com/search/docs/appearance/structured-data/product-snippet). `hasMerchantReturnPolicy` is a merchant-listing property, not a universal Product property, and Google prefers organization-level return policies over per-offer ones (https://developers.google.com/search/docs/appearance/structured-data/merchant-listing). No AI-assistant vendor documents reading this bundle from page markup. OpenAI ingests price, availability and return policy through a submitted feed: "If you sell retail products, submit a merchant feed so ChatGPT can use your catalog for product discovery" (https://developers.openai.com/commerce, verified 2026-12-24). Google states: "Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-12-24). The four-signal "transactional certainty" composite is this project's construct; the evidence supports the individual properties, not the bundle as a threshold.
 
 ## Implementation deviations
 
@@ -57,3 +57,9 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
   `packages/core/src/product-schema.ts`. Each `ProductGroup` variant is read
   with the group's shared properties beneath its own. A `ProductGroup` with no
   variants is read as the product.
+- Offers are read from `offers` only. A Product that uses the singular
+  `offer` key has no attached Offer and returns not applicable.
+- `hasMerchantReturnPolicy` counts only on the Product or its Offer. A policy
+  on the Organization or OnlineStore, which Google prefers, does not count.
+- The product with the most signals decides the verdict. Four signals pass,
+  two or three warn, one or none fail.

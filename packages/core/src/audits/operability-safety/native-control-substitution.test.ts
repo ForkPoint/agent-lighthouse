@@ -3,6 +3,7 @@ import { NativeControlSubstitutionAudit } from "./native-control-substitution";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 const page = (body: string) => `<html><body>${body}</body></html>`;
 
@@ -176,5 +177,87 @@ describe("NativeControlSubstitutionAudit", () => {
   it("resolves an aria-controls id the CSS grammar rejects", () => {
     const result = run(COMPLETE_COMBOBOX.replace(/"opts"/g, '":r0:-tab-0"'));
     expect(result.status).toBe(CheckStatus.Warn);
+  });
+});
+
+describe("NativeControlSubstitutionAudit — evidence pass 2026-12-24", () => {
+  it("fails a combobox with no aria-controls and says so", () => {
+    const result = run(
+      '<form><div role="combobox" aria-expanded="false">Country</div></form>',
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("declares no aria-controls");
+  });
+
+  it("fails a styled picker that declares no role at all", () => {
+    const result = run(
+      '<form><div class="datepicker">12 May</div><input type="hidden" name="d"></form>',
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain(
+      "declares no combobox, listbox or menu role",
+    );
+  });
+
+  it("accepts aria-owns in place of aria-controls", () => {
+    const result = run(`
+      <form>
+        <div role="combobox" aria-expanded="false" aria-owns="o">Size</div>
+        <ul id="o" role="listbox"><li role="option">S</li></ul>
+      </form>`);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("full APG contract");
+  });
+
+  it("accepts a tree popup holding treeitems", () => {
+    const result = run(`
+      <div role="combobox" aria-expanded="false" aria-controls="t">Category</div>
+      <ul id="t" role="tree"><li role="treeitem">Mugs</li></ul>`);
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("passes and counts every native control type", () => {
+    const result = run(`
+      <select name="a"><option>1</option></select>
+      <input type="month"><input type="week"><input type="time">
+      <input type="datetime-local"><input type="color"><input type="range">`);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain(
+      "0 substituted control(s), weighted index 0; 7 native",
+    );
+  });
+
+  it("does not count a native <select> or <input> that carries a widget role", () => {
+    const result = run(
+      '<select role="listbox" name="s"><option>1</option></select><input role="combobox" list="l">',
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not count a styled picker with no hidden or readonly value carrier", () => {
+    const result = run('<div class="dropdown">Menu</div>');
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("parses through AuditResultSchema on every verdict", () => {
+    for (const html of [
+      COMPLETE_COMBOBOX,
+      '<form><div role="combobox">x</div></form>',
+      '<select name="s"><option>1</option></select>',
+      "<p>none</p>",
+    ]) {
+      expect(() => AuditResultSchema.parse(run(html))).not.toThrow();
+    }
+  });
+
+  it("does not throw on malformed ids and markup", () => {
+    for (const html of [
+      '<div role="combobox" aria-expanded aria-controls="  ">x</div>',
+      '<div role="listbox" aria-controls="a b c" aria-activedescendant="#!@">x</div>',
+      "<form><div class=",
+      `<form>${'<div class="select"></div><input type="hidden">'.repeat(500)}</form>`,
+    ]) {
+      expect(() => run(html)).not.toThrow();
+    }
   });
 });

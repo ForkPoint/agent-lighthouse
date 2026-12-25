@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { AgentsJsonAudit } from "./agents-json";
 import { weightForGrade } from "#core/scorer";
-import { AuditMetaSchema } from "#core/schemas";
+import { AuditMetaSchema, AuditResultSchema } from "#core/schemas";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import {
@@ -112,6 +112,70 @@ describe("AgentsJsonAudit", () => {
       expect(meta.guidance?.fix).not.toMatch(
         /\b(add|create|publish) (an? )?agents\.json/i,
       );
+    });
+  });
+
+  describe("evidence and test pass 2026-12-24", () => {
+    it("counts both sources and flows into schema-valid details", () => {
+      const body = JSON.stringify({
+        info: { title: "Site" },
+        sources: [{ id: "a" }, { id: "b" }],
+        flows: [{ id: "f" }],
+      });
+      const result = runWith(body);
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toBe("agents.json document: 2 source(s), 1 flow(s)");
+      expect(result.details).toMatchObject({ sources: 2, flows: 1 });
+      expect(AuditResultSchema.safeParse(result).success).toBe(true);
+    });
+
+    it.each([
+      ["info is a string", { info: "Site", sources: [] }],
+      ["info is missing", { sources: [{ id: "a" }] }],
+      ["sources is an object", { info: {}, sources: { id: "a" } }],
+      ["flows is a string", { info: {}, flows: "search" }],
+    ])("is not applicable when %s", (_label, doc) => {
+      expect(runWith(JSON.stringify(doc)).status).toBe(
+        CheckStatus.NotApplicable,
+      );
+    });
+
+    it.each([500, 403, 301])(
+      "is not applicable on HTTP %i even with a valid body, naming the status",
+      (status) => {
+        const result = runWith(VALID_DOCUMENT, status);
+        expect(result.status).toBe(CheckStatus.NotApplicable);
+        expect(result.found).toBe(
+          `${PATH} answered HTTP ${status} without an agents.json document`,
+        );
+      },
+    );
+
+    it("says nothing was published when the path is absent", () => {
+      const result = audit.audit(mockCheckContext([], {}));
+      expect(result.found).toBe("No agents.json published");
+    });
+
+    it("judges the body, not the media type: a valid document served as text/html still warns", () => {
+      const result = runWith(VALID_DOCUMENT, 200, "text/html");
+      expect(result.status).toBe(CheckStatus.Warn);
+    });
+
+    it("does not throw on a byte-order mark, invalid UTF-8 replacement chars or deep nesting", () => {
+      const deep = "[".repeat(5000) + "]".repeat(5000);
+      for (const body of ["\uFEFF" + VALID_DOCUMENT, "\uFFFD\uFFFD{", deep]) {
+        expect(() => runWith(body)).not.toThrow();
+      }
+    });
+
+    it("counts a document with five thousand sources", () => {
+      const body = JSON.stringify({
+        info: {},
+        sources: Array.from({ length: 5000 }, (_, i) => ({ id: `s${i}` })),
+      });
+      const result = runWith(body);
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toContain("5000 source(s), 0 flow(s)");
     });
   });
 });

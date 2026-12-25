@@ -82,4 +82,51 @@ describe("QuestionHeadingsAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("4 question-formatted");
   });
+  const at = (url: string, body: string, i = 0) =>
+    mockPageContext(url, `<html><body>${body}</body></html>`, i);
+
+  it("counts question headings across pages and with trailing whitespace", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at("https://example.com/", "<h2>What is a kettle?   </h2>"),
+        at("https://example.com/faq", "<h3>How long does it boil?</h3>", 1),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("Found 2");
+  });
+
+  it("reports the H2/H3 total when warning on one question", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "https://example.com/",
+          "<h2>Boiling</h2><h2>Storage</h2><h3>Why copper?</h3>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("out of 3 H2/H3 headings");
+    expect(result.found).toBe("Why copper?");
+  });
+
+  it("does not count a question mark in the middle of a heading", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "https://example.com/",
+          "<h2>Why? Because copper</h2><h2>Who? Us</h2>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("across 1 page(s)");
+  });
+
+  it("does not throw on an empty document", () => {
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com/", "")]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
 });

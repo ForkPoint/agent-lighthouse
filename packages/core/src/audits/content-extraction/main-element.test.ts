@@ -8,7 +8,8 @@ import {
   mockPageContext,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("MainElementAudit", () => {
   const audit = new MainElementAudit();
@@ -84,6 +85,62 @@ describe("MainElementAudit", () => {
     }
     expect(results[1]).toEqual(results[0]);
     expect(results[2]).toEqual(results[0]);
+  });
+
+  it("fails with high priority and a schema-valid result when no page has <main>", () => {
+    const pages = [
+      mockPageContext("https://example.com/b", "<div>No main</div>"),
+      mockPageContext("https://example.com/a", "<div>No main</div>"),
+    ];
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toBe("0/2 scanned page(s) have a <main> element.");
+    expect(result.found).toBe(
+      "0/2 pages with <main>. Missing <main>: https://example.com/a, https://example.com/b",
+    );
+    expect(result.pageUrl).toBe("https://example.com/a");
+    expect(result.priority).toBe(CheckPriority.High);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  // Recorded under Deferred: the predicate is the literal element.
+  it('does not read role="main" as a <main> element', () => {
+    const page = mockPageContext(
+      "https://example.com/role",
+      '<div role="main"><p>Content</p></div>',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
+
+  it("passes a page with several <main> elements", () => {
+    const page = mockPageContext(
+      "https://example.com/two",
+      "<main>One</main><main>Two</main>",
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
+  });
+
+  it("caps a long list of missing pages so the result stays valid", () => {
+    const pages = Array.from({ length: 150 }, (_, i) =>
+      mockPageContext(
+        `https://example.com/${"segment-".repeat(6)}${i}`,
+        "<p>No main</p>",
+      ),
+    );
+    pages.push(mockPageContext("https://example.com/ok", "<main>x</main>"));
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found?.length).toBeLessThanOrEqual(5000);
+    expect(result.found).toContain("(truncated)");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("fails empty and malformed pages without throwing", () => {
+    const pages = [
+      mockPageContext("https://example.com/a", ""),
+      mockPageContext("https://example.com/b", "<main"),
+    ];
+    expect(audit.audit(mockCheckContext(pages)).status).toBe(CheckStatus.Fail);
   });
 
   // The scan may hold a readable page that is not this site's — a broker's

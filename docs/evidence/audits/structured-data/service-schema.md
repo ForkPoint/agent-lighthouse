@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/service-schema.ts
 slug: service-schema
 evidence_grade: C
 disposition: "2026-10-21: informative; Product/Offer evidence does not establish a Service consumer"
-reviewed: 2026-10-21
+reviewed: 2026-12-24
 recommended_tier: informative
 consumers:
   - none-documented-for-service-name-provider
@@ -46,19 +46,19 @@ The finding is descriptive and does not affect the score.
 **Grade: C** — a live vocabulary with adoption, but no documented consumer
 requirement for this audit's `name`/`provider` pair.
 
-- [Schema.org Service](https://schema.org/Service) (verified 2026-10-21;
+- [Schema.org Service](https://schema.org/Service) (verified 2026-12-24;
   `schema-service`) defines the vocabulary and reports adoption across
   1M–10M domains. This is adoption evidence, not proof of agent consumption.
 - [Google's service-site guidance](https://developers.google.com/search/help/office-hours/2023/january)
-  (verified 2026-10-21; `google-service-site-office-hours`) recommends
+  (verified 2026-12-24; `google-service-site-office-hours`) recommends
   LocalBusiness for the service business in its example.
 - [Google's supported features](https://developers.google.com/search/docs/appearance/structured-data/search-gallery)
   and [Product guidance](https://developers.google.com/search/docs/appearance/structured-data/product)
-  (verified 2026-10-21; `google-search-gallery`, `google-product-structured-data`)
+  (verified 2026-12-24; `google-search-gallery`, `google-product-structured-data`)
   do not establish a generic Service requirement. Product/Offer evidence
   cannot justify this separate check's grade.
 - [ProfessionalService](https://schema.org/ProfessionalService)
-  (verified 2026-10-21; `schema-professional-service`) is a deprecated
+  (verified 2026-12-24; `schema-professional-service`) is a deprecated
   LocalBusiness type. It is not another name for Service.
 
 ## Limits
@@ -95,6 +95,9 @@ no finding, even when its URL is `/services`.
   selects the population. Preserve the best-covered-node aggregation.
 - Keep ProfessionalService recognition for compatibility, without recommending
   the deprecated type or treating it as a Service subtype.
+- The JSON-LD type match is exact. A full vocabulary URL such as
+  `"@type": "https://schema.org/Service"` is not matched, and neither is a
+  schema.org Service subtype such as `FinancialProduct`. Verified 2026-12-24.
 
 ## Deferred
 

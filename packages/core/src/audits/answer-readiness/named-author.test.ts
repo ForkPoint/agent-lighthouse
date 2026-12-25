@@ -213,4 +213,51 @@ describe("NamedAuthorAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("Valid Author");
   });
+  const art = (head: string, body = "") =>
+    mockPageContext(
+      "https://example.com/blog/post",
+      `<html><head>${head}</head><body>${body}</body></html>`,
+    );
+
+  it("treats generic names case-insensitively in every source", () => {
+    const page = art(
+      '<meta name="author" content="ADMIN"><script type="application/ld+json">{"@type":"Article","author":" Webmaster "}</script>',
+      '<span class="byline">  Editor </span>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Not found");
+  });
+
+  it("falls back to the meta tag when JSON-LD names only a generic author", () => {
+    const page = art(
+      '<meta name="author" content="Jane Smith"><script type="application/ld+json">{"@type":"Article","author":{"@type":"Person","name":"Staff"}}</script>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("meta tag");
+  });
+
+  it("passes on the second name in a JSON-LD author array of strings", () => {
+    const page = art(
+      '<script type="application/ld+json">{"@type":"Article","author":["Team","Ana Lima"]}</script>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("Ana Lima");
+  });
+
+  it("prefers a byline class over rel=author", () => {
+    const page = art(
+      "",
+      '<p class="post-byline">Ana Lima</p><a rel="author" href="/x">Other Name</a>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.found).toBe("Ana Lima");
+  });
+
+  it("does not throw on malformed JSON-LD", () => {
+    const page = art('<script type="application/ld+json">{"author":</script>');
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Fail);
+  });
 });

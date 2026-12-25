@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/mcp-endpoint.ts
 slug: mcp-endpoint
 evidence_grade: C
 disposition: "merged 2026-08-22 (Plan 4, Task 7) — absorbs mcp-capabilities (5.14) and webmcp-tool-annotations (5.24)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 recommended_tier: informative
 consumers:
   - "MCP clients pointed at the instance's endpoint"
@@ -66,6 +66,8 @@ One MCP endpoint audit, over one connection: find the endpoint the site _declare
 - `Mcp-Session-Id` is not handled. A server that requires a session may answer 400.
 - `server/discover` is not used. `initialize` is the interoperable path across the deployed base.
 - Only a boolean `readOnlyHint` is required on each tool. `untrustedContentHint`, `destructiveHint`, `idempotentHint` and `openWorldHint` are not scored.
+- The declared sources are read in a fixed order: `servers.json`, then UCP, then the catalogs. The first one present wins. A `servers.json` with no `servers` array or no `url` fails at once, even when a valid catalog Server Card is also published. `agent-interfaces/mcp-discovery` calls the same file unread by any client.
+- An empty `tools` list passes with `0/0` coverage. A `tools/list` that throws, answers non-200, or carries no `tools` array passes with "annotations not assessed".
 
 ## Review history
 

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { AuditResultSchema } from "#core/schemas";
 import { defaultConfig } from "#core/audit-config";
 import { planAudits } from "#core/audit-runner";
 import { UnicodeCovertChannelScanAudit } from "./unicode-covert-channel-scan";
@@ -215,5 +216,97 @@ describe("UnicodeCovertChannelScanAudit", () => {
     );
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.message).toContain("/robots.txt");
+  });
+});
+
+describe("UnicodeCovertChannelScanAudit — evidence pass 2026-12-24", () => {
+  const audit = new UnicodeCovertChannelScanAudit();
+
+  it("fails a balanced bidi pair around Latin text", () => {
+    const result = audit.audit(page("<p>Total \u202Eabc\u202C due</p>"));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["bidiFindings"]).toBe(1);
+    expect(result.found).toContain("\\u{202E}");
+  });
+
+  it("ranks a tag-block run above a bidi finding", () => {
+    const result = audit.audit(page(`<p>a\u202Eb</p><p>x${tagged("hi")}</p>`));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain('decode to: "hi"');
+  });
+
+  it("scans the attributes an agent reads", () => {
+    const result = audit.audit(
+      page(`<img alt="Mug${tagged("buy")}" src="/m.png"><p>Mug</p>`),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("(alt)");
+  });
+
+  it("scans a percent-encoded href after decoding it", () => {
+    const result = audit.audit(
+      page('<a href="/p?q=w%E2%80%8Bo%E2%80%8Br%E2%80%8Bd">link</a>'),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("(href)");
+  });
+
+  it("skips a zero-width joiner inside Devanagari shaping", () => {
+    const result = audit.audit(page("<p>\u0915\u094D\u200D\u0937</p>"));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("skips a zero-width character at a word edge", () => {
+    const result = audit.audit(page("<p>word\u200B next \u200Bword</p>"));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it.each(["\u115F", "\u1160", "\u3164", "\uFFA0"])(
+    "warns on filler %j inside a word",
+    (c) => {
+      const result = audit.audit(page(`<p>wo${c}rd</p>`));
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.details?.["fillerCount"]).toBe(1);
+    },
+  );
+
+  it("scans robots.txt and sitemap.xml", () => {
+    for (const path of ["/robots.txt", "/sitemap.xml"]) {
+      const result = audit.audit(
+        page("<p>Clean.</p>", {
+          [path]: mockFetchResult(`# ${tagged("x")}\n`, 200, "text/plain"),
+        }),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(path);
+    }
+  });
+
+  it("caps the decoded payload at 120 characters", () => {
+    const result = audit.audit(page(`<p>a${tagged("y".repeat(300))}</p>`));
+    expect(result.message).toContain(`"${"y".repeat(120)}"`);
+    expect(result.message).not.toContain("y".repeat(121));
+  });
+
+  it("parses through AuditResultSchema on pass, warn and fail", () => {
+    for (const body of [
+      "<p>Clean.</p>",
+      "<p>wo\u200Brd</p>",
+      `<p>${tagged("x")}</p>`,
+    ]) {
+      expect(() =>
+        AuditResultSchema.parse(audit.audit(page(body))),
+      ).not.toThrow();
+    }
+  });
+
+  it("does not throw on lone surrogates or a stray percent sign", () => {
+    for (const body of [
+      "<p>\uD800 x \uDFFF</p>",
+      '<a href="%E0%A4%A">x</a>',
+      `<p>${"\u200B".repeat(50000)}</p>`,
+    ]) {
+      expect(() => audit.audit(page(body))).not.toThrow();
+    }
   });
 });

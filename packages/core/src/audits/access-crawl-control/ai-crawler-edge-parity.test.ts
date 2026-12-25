@@ -8,6 +8,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { BASELINE_UA } from "#core/gatherers/ua-parity";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
+import { AuditResultSchema } from "#core/schemas";
 import { CheckStatus } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
@@ -360,5 +361,67 @@ describe("AiCrawlerEdgeParityAudit", () => {
     expect(seen.some((url) => new URL(url).pathname === "/llms.txt")).toBe(
       false,
     );
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("AiCrawlerEdgeParityAudit edge cases", () => {
+  it("treats a missing robots.txt as admitting every crawler", async () => {
+    const result = await run({
+      probe: () => mockFetchResult("Forbidden", 403, "text/html"),
+    });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("opaque-403");
+  });
+
+  it("warns on a 429 rate limit rather than failing", async () => {
+    const result = await run({
+      robots: ALLOW_ALL,
+      probe: () => mockFetchResult("Slow down", 429, "text/html"),
+    });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("rate-limited (HTTP 429)");
+  });
+
+  it("counts a redirect answered only to crawlers as a difference", async () => {
+    const result = await run({
+      robots: ALLOW_ALL,
+      probe: () => mockFetchResult("", 301, "text/html"),
+    });
+    expect(result.status).not.toBe(CheckStatus.Pass);
+  });
+
+  it("scores only the crawlers robots.txt admits", async () => {
+    // GPTBot is turned away by its own group; every other crawler is admitted
+    // and answered normally, so the GPTBot refusal is consistent.
+    const result = await run({
+      robots: "User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nAllow: /\n",
+      probe: () => mockFetchResult(FULL, 200, "text/html"),
+    });
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on an empty 200 body served to crawlers", async () => {
+    const result = await run({
+      robots: ALLOW_ALL,
+      probe: () => mockFetchResult("", 200, "text/html"),
+    });
+    expect([CheckStatus.Fail, CheckStatus.Warn, CheckStatus.Pass]).toContain(
+      result.status,
+    );
+  });
+
+  it("returns results that satisfy the result schema", async () => {
+    for (const probe of [
+      undefined,
+      () => mockFetchResult("Forbidden", 403, "text/html"),
+      () => mockFetchResult(THIN, 200, "text/html"),
+    ]) {
+      const result = await run({
+        robots: ALLOW_ALL,
+        ...(probe ? { probe } : {}),
+      });
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
   });
 });

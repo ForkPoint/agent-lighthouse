@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/openapi-operation-ids.ts
 slug: openapi-operation-ids
 evidence_grade: B
 disposition: "keep — fix required; absorbs the naming rule of webmcp-tool-naming (5.23) as of 2026-08-22"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 sources:
   - ms-copilot-openapi-guidance
   - openai-chat-completions-create

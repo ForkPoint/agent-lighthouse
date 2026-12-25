@@ -8,6 +8,7 @@ import {
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
@@ -333,5 +334,142 @@ describe("FeedEntryIdentityAndCanonicalIntegrityAudit", () => {
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
     expect(meta.id.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe("FeedEntryIdentityAndCanonicalIntegrityAudit branches", () => {
+  const entry = (id: string, extra = "", updated = 1) =>
+    `<entry><id>${id}</id><title>T</title>${"<updated>2026-08-20T10:00:00Z</updated>".repeat(updated)}<link href="${id}"/>${extra}</entry>`;
+
+  it("fails an item page that answers 404", async () => {
+    const { result } = run({
+      feed: atom(entry("https://example.com/gone", "<summary>S.</summary>")),
+      feedType: "application/atom+xml",
+      items: {},
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(strings(r, "failures").join(" ")).toContain("answered HTTP 404");
+  });
+
+  it("fails tracking parameters when the page declares no canonical", async () => {
+    const link = "https://example.com/a?utm_source=rss";
+    const { result } = run({
+      feed: rss(
+        `<item><title>A</title><guid>https://example.com/a</guid><link>${link}</link></item>`,
+      ),
+      items: { [link]: "<html><head></head><body>x</body></html>" },
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(strings(r, "failures").join(" ")).toContain(
+      "carries utm_source and the page declares no canonical",
+    );
+  });
+
+  it("passes a tracking link the page itself names as canonical", async () => {
+    const link = "https://example.com/a?ref=feed";
+    const { result } = run({
+      feed: rss(
+        `<item><title>A</title><guid>https://example.com/a</guid><link>${link}</link></item>`,
+      ),
+      items: { [link]: itemPage(link) },
+    });
+    expect((await result).status).toBe(CheckStatus.Pass);
+  });
+
+  it("fails an Atom entry with two atom:id elements", async () => {
+    const { result } = run({
+      feed: atom(
+        entry(
+          "https://example.com/a",
+          "<id>https://example.com/dup</id><summary>S.</summary>",
+        ),
+      ),
+      feedType: "application/atom+xml",
+      items: CLEAN_ITEMS,
+    });
+    expect(strings(await result, "failures").join(" ")).toContain(
+      "2 atom:id elements",
+    );
+  });
+
+  it("fails an Atom entry with no atom:updated", async () => {
+    const { result } = run({
+      feed: atom(entry("https://example.com/a", "<summary>S.</summary>", 0)),
+      feedType: "application/atom+xml",
+      items: CLEAN_ITEMS,
+    });
+    expect(strings(await result, "failures").join(" ")).toContain(
+      "0 atom:updated elements",
+    );
+  });
+
+  it("requires a summary beside Base64 content but not beside +xml content", async () => {
+    const bin = await run({
+      feed: atom(
+        entry(
+          "https://example.com/a",
+          '<content type="image/png">iVBORw0KGgo=</content>',
+        ),
+      ),
+      feedType: "application/atom+xml",
+      items: CLEAN_ITEMS,
+    }).result;
+    expect(strings(bin, "failures").join(" ")).toContain(
+      'type="image/png", so RFC 4287 requires an atom:summary',
+    );
+    const svg = await run({
+      feed: atom(
+        entry(
+          "https://example.com/a",
+          '<content type="image/svg+xml"><svg/></content>',
+        ),
+      ),
+      feedType: "application/atom+xml",
+      items: CLEAN_ITEMS,
+    }).result;
+    expect(strings(svg, "failures").join(" ")).not.toContain("atom:summary");
+  });
+
+  it("checks identity on the newest twenty entries only", async () => {
+    const entries = Array.from({ length: 25 }, (_v, i) =>
+      entry(`https://example.com/p${i}`, "<summary>S.</summary>"),
+    ).join("");
+    const items = Object.fromEntries(
+      Array.from({ length: 25 }, (_v, i) => [
+        `https://example.com/p${i}`,
+        itemPage(`https://example.com/p${i}`),
+      ]),
+    );
+    const r = await run({
+      feed: atom(entries),
+      feedType: "application/atom+xml",
+      items,
+    }).result;
+    expect(r.details?.["entriesChecked"]).toBe(20);
+  });
+
+  it("parses through the result schema on pass and fail", async () => {
+    const pass = await run({
+      feed: CLEAN_ATOM,
+      feedType: "application/atom+xml",
+      items: CLEAN_ITEMS,
+    }).result;
+    const fail = await run({
+      feed: CLEAN_ATOM,
+      feedType: "text/html",
+      items: CLEAN_ITEMS,
+    }).result;
+    for (const r of [pass, fail]) {
+      expect(() => AuditResultSchema.parse(r)).not.toThrow();
+    }
+  });
+
+  it("does not throw on a truncated feed", async () => {
+    const r = await run({
+      feed: '<?xml version="1.0"?><rss version="2.0"><channel><item><title>A',
+    }).result;
+    expect(r).toBeDefined();
   });
 });

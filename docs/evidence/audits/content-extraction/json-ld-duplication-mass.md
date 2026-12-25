@@ -6,7 +6,7 @@ slug: json-ld-duplication-mass
 evidence_grade: C
 tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - schemaorg-articlebody
@@ -22,11 +22,17 @@ sources:
 
 ## What it checks
 
-Measure the token cost of structured data and how much of it is a verbatim second copy of content already in the DOM. Report three numbers. First, JSON-LD token share of the document. Second, body-duplication ratio: the fraction of main-content shingles that also appear inside ld+json, driven mostly by articleBody, description and FAQPage acceptedAnswer. Third, redundant-graph count: the same @type and @id entity emitted by multiple script blocks, which is the classic WordPress plugin-stack signature. Flags at > 20% token share, > 0.8 body duplication, or ≥ 2 identical entity graphs. Report-only — never scored, and never phrased as 'remove your schema'.
+Measures the entry page's structured data and reports three numbers. First, the `o200k_base` token cost of its JSON-LD blocks and their share of the page's tokens. Second, how much long prose inside the JSON-LD repeats the page's text: for each string of 500 characters or more under `articleBody`, `text`, `description`, `reviewBody`, `abstract` or `transcript`, the share of its five-word windows that also appear in the `<body>` text. Third, how many nodes are declared twice with identical content. The audit warns when any prose string repeats at least half of its windows, or when any node is declared twice. Otherwise it passes. It never fails, and the token share alone never warns.
+
+## Limits
+
+- The repeated-prose check reads the whole `<body>` text, script contents included. A JSON-LD block placed in `<body>` therefore matches itself, and its long prose reads as fully repeated even when the page shows none of it.
+- A prose string inside a nested node is counted once for each enclosing node, so its repeated tokens are counted more than once.
+- The repeated-prose measure is the share of the JSON-LD string found in the page, not the share of the page found in the JSON-LD.
 
 ## Claimed mechanism (falsifiable)
 
-Structured data must mirror visible page content by policy, so some duplication is mandatory and correct. The defect is unbounded duplication. articleBody is a defined Text property, in use on 1M-10M domains. Populated with a full article, it ships the entire body a second time inside a script tag. Plugin stacks routinely emit the same Organization and WebSite graph three times. A non-rendering agent tokenizes all of it. The cost claim is arithmetic and verifiable. What stops this from being scoreable is that no vendor documents a consumer that penalizes it. The correct remediation is also a judgement call rather than a rule: drop articleBody, dedupe graphs into one @graph, and keep every required property.
+Structured data must mirror visible page content by policy, so some duplication is mandatory and correct. The defect is unbounded duplication. articleBody is a defined Text property, in use on 1M-10M domains. Populated with a full article, it ships the entire body a second time inside a script tag. Stacked SEO plugins can emit the same Organization or WebSite graph more than once. A non-rendering agent tokenizes all of it. The cost claim is arithmetic and verifiable. What stops this from being scoreable is that no vendor documents a consumer that penalizes it. The correct remediation is also a judgement call rather than a rule: drop articleBody, dedupe graphs into one @graph, and keep every required property.
 
 ## Evidence
 
@@ -56,6 +62,8 @@ Tier per evidence policy: **informative (weight 0)** — grade C does not meet t
 - A bare reference (a node whose only key, apart from an inherited `@context`, is `@id`) is not a declaration and is not counted.
 - Only prose properties are compared with the DOM: `articleBody`, `text`, `description`, `reviewBody`, `abstract`, `transcript`, matched by name at any depth. Overlap is reported from 50% up.
 - Only the entry page is measured.
+- The proposal's cutoffs (over 20% token share, over 0.8 body duplication, two or more identical graphs) were not built. The token share is reported but never warns. Repeated prose warns from 50% overlap. One repeated node is enough to warn.
+- A JSON-LD block that does not parse still counts toward the token cost and the block count. Only parsed nodes are checked for repeats.
 
 ## Deferred
 

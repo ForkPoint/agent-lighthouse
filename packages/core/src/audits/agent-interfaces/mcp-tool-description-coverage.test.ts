@@ -9,6 +9,7 @@ import type { CheckContext } from "#core/check-context";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
@@ -446,5 +447,88 @@ describe("McpToolDescriptionCoverageAudit", () => {
       expect(r.status).toBe(CheckStatus.Warn);
       expect(num(r, "instructionsLength")).toBe(0);
     }
+  });
+  it("passes a fully documented surface through the result schema", async () => {
+    const r = await run({ tools: [GOOD()], instructions: "Search first." })
+      .result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(AuditResultSchema.safeParse(r).success).toBe(true);
+  });
+
+  it("puts the stub boundary at 40 characters", async () => {
+    const at39 = await run({
+      tools: [{ ...GOOD(), description: "a".repeat(39) }],
+      instructions: "Use search first.",
+    }).result;
+    expect(num(at39, "stubDescriptions")).toBe(1);
+    const at40 = await run({
+      tools: [{ ...GOOD(), description: "a".repeat(40) }],
+      instructions: "Use search first.",
+    }).result;
+    expect(num(at40, "stubDescriptions")).toBe(0);
+    expect(at40.status).toBe(CheckStatus.Pass);
+  });
+
+  it("treats a whitespace-only description as none", async () => {
+    const r = await run({
+      tools: [{ ...GOOD(), description: "   " }],
+      instructions: "x",
+    }).result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(num(r, "toolDescriptionCoverage")).toBe(0);
+  });
+
+  it("does not count a title that only repeats the name", async () => {
+    const r = await run({
+      tools: [{ ...GOOD(), title: "search_products" }],
+      instructions: "x",
+    }).result;
+    expect(num(r, "titleCoverage")).toBe(0);
+  });
+
+  it("counts an array of primitives as one leaf parameter", async () => {
+    const r = await run({
+      tools: [
+        {
+          ...GOOD(),
+          inputSchema: {
+            type: "object",
+            properties: {
+              tags: { type: "array", items: { type: "string" } },
+            },
+          },
+        },
+      ],
+      instructions: "x",
+    }).result;
+    expect(num(r, "parameters")).toBe(1);
+    expect(strings(r, "undescribedParams")).toEqual(["search_products.tags"]);
+  });
+
+  it("treats whitespace-only instructions as absent", async () => {
+    const r = await run({ tools: [GOOD()], instructions: "   " }).result;
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(num(r, "instructionsLength")).toBe(0);
+  });
+
+  it("joins every failure reason into one message", async () => {
+    const r = await run({
+      tools: [
+        {
+          name: "a",
+          inputSchema: {
+            type: "object",
+            properties: { q: { type: "string" } },
+            required: ["q"],
+          },
+        },
+      ],
+      instructions: "x",
+    }).result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("carry no description");
+    expect(r.message).toContain("required parameter(s) are undocumented");
+    expect(r.message).toContain("under the 90% threshold");
+    expect(AuditResultSchema.safeParse(r).success).toBe(true);
   });
 });

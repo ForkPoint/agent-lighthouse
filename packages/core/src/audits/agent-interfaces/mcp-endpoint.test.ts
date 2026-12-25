@@ -392,4 +392,198 @@ describe("McpEndpointAudit", () => {
     expect(toolsListCalls).toBe(0);
     expect(result.status).toBe(CheckStatus.Pass);
   });
+
+  // ── evidence and test pass 2026-12-24 ──
+
+  it("warns when the initialize result carries no protocolVersion", async () => {
+    const ctx = ctxWithServers();
+    ctx.fetch = async () =>
+      mockFetchResult(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          result: { capabilities: { tools: {} } },
+        }),
+        200,
+      );
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe(
+      "https://example.com/mcp -> HTTP 200, non-JSON-RPC response",
+    );
+  });
+
+  it("warns on a JSON-RPC error answered with HTTP 200", async () => {
+    const ctx = ctxWithServers();
+    ctx.fetch = async () =>
+      mockFetchResult(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          error: { code: -32601, message: "nope" },
+        }),
+        200,
+      );
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Warn);
+  });
+
+  it.each([
+    ["an empty body", ""],
+    ["a JSON array", "[]"],
+    ["truncated JSON", '{"jsonrpc":"2.0","id":1,"result":{'],
+    ["an HTML page", "<!doctype html><html></html>"],
+  ])("warns, without throwing, on a 200 carrying %s", async (_label, body) => {
+    const ctx = ctxWithServers();
+    ctx.fetch = async () => mockFetchResult(body, 200);
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Warn);
+  });
+
+  it.each([302, 404, 500])("fails on HTTP %i and names it", async (status) => {
+    const ctx = ctxWithServers();
+    ctx.fetch = async () => mockFetchResult("", status);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(`https://example.com/mcp -> HTTP ${status}`);
+  });
+
+  it("refuses a non-HTTP endpoint scheme without fetching it", async () => {
+    const ctx = ctxWithServers("ftp://example.com/mcp");
+    let calls = 0;
+    ctx.fetch = async () => {
+      calls += 1;
+      return mockFetchResult(initializeResult({ tools: {} }), 200);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("ftp://example.com/mcp -> refused");
+    expect(calls).toBe(0);
+  });
+
+  it("does not count 0, empty-string or false capability values", async () => {
+    const ctx = ctxWithServers();
+    ctx.fetch = rpcRouter({
+      initialize: () =>
+        mockFetchResult(
+          initializeResult({ tools: 0, resources: "", prompts: false }),
+          200,
+        ),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("negotiated no capabilities");
+  });
+
+  it("reads a non-object capabilities value as no capabilities", async () => {
+    const ctx = ctxWithServers();
+    ctx.fetch = rpcRouter({
+      initialize: () =>
+        mockFetchResult(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { protocolVersion: "2026-07-28", capabilities: ["tools"] },
+          }),
+          200,
+        ),
+    });
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Warn);
+  });
+
+  it("ignores capability keys other than tools, resources and prompts", async () => {
+    const ctx = ctxWithServers();
+    ctx.fetch = rpcRouter({
+      initialize: () =>
+        mockFetchResult(
+          initializeResult({ logging: {}, completions: {} }),
+          200,
+        ),
+    });
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Warn);
+  });
+
+  it("passes prompts alone without calling tools/list", async () => {
+    const ctx = ctxWithServers();
+    let listed = false;
+    ctx.fetch = rpcRouter({
+      initialize: () => mockFetchResult(initializeResult({ prompts: {} }), 200),
+      toolsList: () => {
+        listed = true;
+        return mockFetchResult(toolsListResult([]), 200);
+      },
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "https://example.com/mcp -> HTTP 200, valid JSON-RPC, capabilities: prompts",
+    );
+    expect(listed).toBe(false);
+  });
+
+  it("reports annotations as not assessed when tools/list throws or answers non-200", async () => {
+    for (const toolsList of [
+      () => {
+        throw new Error("reset");
+      },
+      () => mockFetchResult("", 500),
+      () =>
+        mockFetchResult(
+          JSON.stringify({ jsonrpc: "2.0", id: 2, result: { tools: {} } }),
+          200,
+        ),
+    ]) {
+      const ctx = ctxWithServers();
+      ctx.fetch = rpcRouter({
+        initialize: () => mockFetchResult(initializeResult({ tools: {} }), 200),
+        toolsList,
+      });
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain("annotations not assessed");
+    }
+  });
+
+  it("passes an empty tools list with 0/0 coverage", async () => {
+    const ctx = ctxWithServers();
+    ctx.fetch = rpcRouter({
+      initialize: () => mockFetchResult(initializeResult({ tools: {} }), 200),
+      toolsList: () => mockFetchResult(toolsListResult([]), 200),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("0/0 tools with a boolean readOnlyHint");
+  });
+
+  it("counts a non-object tool entry as unannotated", async () => {
+    const ctx = ctxWithServers();
+    ctx.fetch = rpcRouter({
+      initialize: () => mockFetchResult(initializeResult({ tools: {} }), 200),
+      toolsList: () =>
+        mockFetchResult(
+          toolsListResult([
+            "search",
+            { name: "a", annotations: { readOnlyHint: true } },
+          ]),
+          200,
+        ),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("1 of its 2 tool(s)");
+    expect(result.found).toContain("1/2 tools");
+  });
+
+  it("passes five thousand annotated tools", async () => {
+    const tools = Array.from({ length: 5000 }, (_, i) => ({
+      name: `t${i}`,
+      annotations: { readOnlyHint: i % 2 === 0 },
+    }));
+    const ctx = ctxWithServers();
+    ctx.fetch = rpcRouter({
+      initialize: () => mockFetchResult(initializeResult({ tools: {} }), 200),
+      toolsList: () => mockFetchResult(toolsListResult(tools), 200),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("5000/5000");
+  });
 });

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { ProductTransactionCertaintyAudit } from "./product-transaction-certainty";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 
 const ld = (obj: unknown) =>
   `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
@@ -166,5 +167,133 @@ describe("ProductTransactionCertaintyAudit", () => {
     // availability and price + currency; no priceValidUntil, no return policy.
     expect(result.status).toBe(CheckStatus.Warn);
     expect(result.found).toContain("2/4");
+  });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    const POLICY = {
+      "@type": "MerchantReturnPolicy",
+      applicableCountry: "US",
+      returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+    };
+    const judge = (...products: Record<string, unknown>[]) =>
+      new ProductTransactionCertaintyAudit().audit(
+        mockCheckContext([
+          mockPageContext(
+            "https://example.com/products/widget",
+            `<html><head>${products
+              .map((product) =>
+                ld({
+                  "@context": "https://schema.org",
+                  "@type": "Product",
+                  name: "Widget",
+                  ...product,
+                }),
+              )
+              .join("")}</head><body></body></html>`,
+            1,
+          ),
+        ]),
+      );
+    const offer = (fields: Record<string, unknown>) => ({
+      offers: { "@type": "Offer", ...fields },
+    });
+
+    it("is notApplicable on an empty site", async () => {
+      await expectNotApplicableOnEmpty(new ProductTransactionCertaintyAudit());
+    });
+
+    it("warns at three of four signals", () => {
+      const result = judge(
+        offer({
+          price: "9.00",
+          priceCurrency: "USD",
+          availability: "https://schema.org/InStock",
+          priceValidUntil: "2999-01-01",
+        }),
+      );
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toBe(
+        "3/4 certainty signals (missing: hasMerchantReturnPolicy)",
+      );
+    });
+
+    it("warns at exactly two signals", () => {
+      const result = judge(
+        offer({
+          price: "9.00",
+          priceCurrency: "USD",
+          availability: "https://schema.org/InStock",
+        }),
+      );
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toContain("2/4");
+    });
+
+    it("fails at one signal", () => {
+      const result = judge(offer({ price: "9.00", priceCurrency: "USD" }));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toContain("1/4");
+    });
+
+    it("fails at zero signals on an Offer with no usable fields", () => {
+      const result = judge(offer({ price: "", priceCurrency: "USD" }));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toContain("0/4");
+    });
+
+    it("does not count a null price as a price pair", () => {
+      const result = judge(offer({ price: null, priceCurrency: "USD" }));
+      expect(result.found).toContain("0/4");
+    });
+
+    it("counts a price of zero with a currency", () => {
+      const result = judge(offer({ price: 0, priceCurrency: "USD" }));
+      expect(result.found).toContain("1/4");
+    });
+
+    it("counts a return policy on the Offer", () => {
+      const result = judge(
+        offer({
+          price: "9.00",
+          priceCurrency: "USD",
+          availability: "https://schema.org/InStock",
+          priceValidUntil: "2999-01-01",
+          hasMerchantReturnPolicy: POLICY,
+        }),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("judges the product with the most signals", () => {
+      const result = judge(offer({ price: "9.00", priceCurrency: "USD" }), {
+        ...offer({
+          price: "9.00",
+          priceCurrency: "USD",
+          availability: "https://schema.org/InStock",
+          priceValidUntil: "2999-01-01",
+        }),
+        hasMerchantReturnPolicy: POLICY,
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("is notApplicable for a Product that uses the singular offer key", () => {
+      const result = judge({
+        offer: { "@type": "Offer", price: "9.00", priceCurrency: "USD" },
+      });
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    });
+
+    it("ignores non-object entries in an offers array", () => {
+      const result = judge({
+        offers: [
+          "9.00",
+          null,
+          { "@type": "Offer", price: 9, priceCurrency: "USD" },
+        ],
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.found).toContain("1/4");
+    });
   });
 });

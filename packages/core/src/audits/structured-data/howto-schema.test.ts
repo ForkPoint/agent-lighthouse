@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { HowToSchemaAudit } from "./howto-schema";
 import { weightForGrade } from "#core/scorer";
-import { AuditMetaSchema } from "#core/schemas";
+import { AuditMetaSchema, AuditResultSchema } from "#core/schemas";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { extractMicrodata } from "#core/parser";
@@ -128,5 +128,34 @@ describe("HowToSchemaAudit", () => {
     expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
     expect(meta.deprecated?.kind).toBe(NoticeKind.Obsolete);
     expect(AuditMetaSchema.safeParse(meta).success).toBe(true);
+  });
+});
+
+describe("HowToSchemaAudit — branch coverage", () => {
+  const audit = new HowToSchemaAudit();
+
+  it("does not report Recipe, the HowTo subtype Google still supports", () => {
+    const recipe = {
+      "@context": "https://schema.org",
+      "@type": "Recipe",
+      name: "Bread",
+    };
+    expect(
+      audit.audit(mockCheckContext([page(steps, ld(recipe))])).status,
+    ).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("parses through the result schema", () => {
+    const result = audit.audit(mockCheckContext([page(steps, ld(howto))]));
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Warn);
+  });
+
+  it("does not throw on malformed JSON-LD or an empty body", () => {
+    const bad = '<script type="application/ld+json">{"@type":"HowTo",</script>';
+    const ctx = mockCheckContext([
+      page(steps, bad),
+      mockPageContext("https://example.test/empty", "", 1),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
   });
 });

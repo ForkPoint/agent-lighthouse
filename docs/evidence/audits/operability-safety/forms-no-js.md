@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/forms-no-js.ts
 slug: forms-no-js
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - vercel-rise-of-ai-crawler
   - anthropic-browser-use-tool
@@ -14,11 +14,11 @@ sources:
 
 # forms-no-js (`5.19`)
 
-> operability-safety · source `forms-no-js.ts` · review verdict **fix** · evidence grade **unrated** · disposition: **keep — fix required**
+> operability-safety · source `forms-no-js.ts` · review verdict **fix** · evidence grade **C** · disposition: **keep — fix required**
 
 ## What it checks
 
-Many AI agents do not execute JavaScript, so forms that rely on JS for submission are invisible to them. Adding standard HTML action and method attributes ensures forms work via simple HTTP requests, making them accessible to all AI agents.
+Whether each form on the sampled pages declares an `action` and a `method` attribute. AI crawlers are measured not to execute JavaScript, and a form whose only submission path is a script handler cannot be submitted without one. The documented form-filling agents drive a browser that runs JavaScript, so the audit is informative.
 
 ## Evidence
 
@@ -37,3 +37,9 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - Playwright MCP likewise drives a real browser and exposes structured accessibility snapshots to the model — https://github.com/microsoft/playwright-mcp (verified 2026-08-21)
 
 **Counter-evidence:** The HTML Standard makes the graded attribute optional by design — in the form submission algorithm, if the action attribute "is null or attribute's value is the empty string, then return this's node document's URL" (https://html.spec.whatwg.org/multipage/form-control-infrastructure.html, verified 2026-08-21). A `<form method="post">` with no action is fully functional without JavaScript, so a missing `action` is not evidence of JS dependence. No vendor documents an agent that POSTs a form from parsed HTML without a browser, and every documented form-filling agent executes JavaScript — which removes the harm this audit's failure state describes.
+
+## Implementation deviations
+
+- The audit tests attribute presence only. A missing `method` reads as GET. An empty `action` counts as missing, although the HTML Standard then submits to the document URL.
+- Any non-empty `action` counts, including `action="javascript:void(0)"`, which only script can act on.
+- Every form with both attributes passes. Some forms without `action` warn. No form with `action` fails.

@@ -399,3 +399,76 @@ describe("NoBrokenLinksAudit", () => {
     },
   );
 });
+
+describe("NoBrokenLinksAudit sampling and thresholds", () => {
+  const audit = new NoBrokenLinksAudit();
+  const page = (links: string[]) =>
+    mockPageContext(
+      "https://example.com/",
+      `<html><body>${links.map((h) => `<a href="${h}">x</a>`).join("")}</body></html>`,
+    );
+
+  it("fails when two of three links are broken", async () => {
+    const ctx = mockCheckContext([page(["/a", "/b", "/c"])]);
+    ctx.fetch = fetchStub({
+      "https://example.com/a": 404,
+      "https://example.com/b": 410,
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("2/3 observed internal link(s)");
+  });
+
+  it("samples at most twenty distinct internal links", async () => {
+    const links = Array.from({ length: 30 }, (_, i) => `/p${i}`);
+    const ctx = mockCheckContext([page(links)]);
+    const seen = new Set<string>();
+    ctx.fetch = async ({ url }) => {
+      seen.add(url);
+      return { ...mockFetchResult("", 200), url, finalUrl: url };
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("All 20 sampled internal link(s)");
+    expect(seen.has("https://example.com/p20")).toBe(false);
+  });
+
+  it("ignores external links, excludes a subdomain with no robots evidence, and drops fragments", async () => {
+    const ctx = mockCheckContext([
+      page([
+        "https://other.example.net/x",
+        "https://blog.example.com/post",
+        "/a#top",
+        "/a#bottom",
+      ]),
+    ]);
+    const seen: string[] = [];
+    ctx.fetch = async ({ url }) => {
+      seen.push(url);
+      return { ...mockFetchResult("", 200), url, finalUrl: url };
+    };
+    const result = await audit.audit(ctx);
+    expect(result.found).toContain("1 link(s) checked");
+    expect(result.message).toContain("Excluded 1 internal link(s)");
+    expect(seen).not.toContain("https://other.example.net/x");
+    expect(seen).not.toContain("https://blog.example.com/post");
+  });
+
+  it("names non-200 success statuses in the pass message", async () => {
+    const ctx = mockCheckContext([page(["/a", "/b"])]);
+    ctx.fetch = fetchStub({ "https://example.com/b": 204 });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("non-error HTTP responses (200, 204)");
+  });
+
+  it("does not throw on javascript: and mailto: hrefs", async () => {
+    const ctx = mockCheckContext([
+      page(["javascript:void(0)", "mailto:x@example.com", "tel:+100"]),
+    ]);
+    ctx.fetch = fetchStub({});
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("No internal links found");
+  });
+});

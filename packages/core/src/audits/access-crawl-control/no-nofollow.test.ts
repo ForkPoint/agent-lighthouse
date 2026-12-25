@@ -269,3 +269,78 @@ describe("no-nofollow page scope", () => {
     );
   }
 });
+
+// Edge cases added in the evidence and test pass.
+describe("NoNofollowAudit edge cases", () => {
+  const audit = new NoNofollowAudit();
+  const at = (url: string, head: string) =>
+    mockPageContext(url, `<html><head>${head}</head><body>Hi</body></html>`);
+
+  it("reads the nofollow token case-insensitively", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at("https://example.com/", '<meta name="ROBOTS" content="NoFollow">'),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("does not read nofollow as a substring of another token", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "https://example.com/",
+          '<meta name="robots" content="nofollowing">',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not yet count none as nofollow (pinned; see Deferred)", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at("https://example.com/", '<meta name="robots" content="none">'),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("warns at one of two pages and fails at two of two", () => {
+    const one = audit.audit(
+      mockCheckContext([
+        at("https://example.com/", '<meta name="robots" content="nofollow">'),
+        at("https://example.com/a", ""),
+      ]),
+    );
+    expect(one.status).toBe(CheckStatus.Warn);
+    expect(one.found).toContain("1/2 pages have nofollow");
+    const two = audit.audit(
+      mockCheckContext([
+        at("https://example.com/", '<meta name="robots" content="nofollow">'),
+        at("https://example.com/a", '<meta name="robots" content="nofollow">'),
+      ]),
+    );
+    expect(two.status).toBe(CheckStatus.Fail);
+  });
+
+  it("does not throw on an empty content attribute or empty page", () => {
+    expect(() =>
+      audit.audit(
+        mockCheckContext([
+          at("https://example.com/", '<meta name="robots" content="">'),
+          mockPageContext("https://example.com/b", ""),
+        ]),
+      ),
+    ).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const head of ["", '<meta name="robots" content="nofollow">']) {
+      const result = audit.audit(
+        mockCheckContext([at("https://example.com/", head)]),
+      );
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
+  });
+});

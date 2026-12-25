@@ -701,4 +701,68 @@ describe("UcpProfileConformanceAudit", () => {
     expect(result.details?.["issues"]).toHaveLength(40);
     expect(AuditResultSchema.safeParse(result).success).toBe(true);
   });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    const withNulls = (n: number) =>
+      context({
+        ucp: {
+          version: "2026-08-25",
+          capabilities: {
+            "dev.ucp.shopping.checkout": Array.from({ length: n }, () => null),
+          },
+          payment_handlers: {},
+        },
+      });
+
+    it("reports exactly 40 issues without truncation", () => {
+      const result = audit.audit(withNulls(40));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.details).toMatchObject({
+        issueCount: 40,
+        issuesTruncated: false,
+      });
+      expect(result.details?.["issues"]).toHaveLength(40);
+    });
+
+    it("truncates at 41 issues", () => {
+      const result = audit.audit(withNulls(41));
+      expect(result.details).toMatchObject({
+        issueCount: 41,
+        issuesTruncated: true,
+      });
+      expect(result.details?.["issues"]).toHaveLength(40);
+    });
+
+    it("passes a conforming modern profile and parses through the schema", () => {
+      const result = audit.audit(context(modern()));
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(AuditResultSchema.safeParse(result).success).toBe(true);
+    });
+
+    it("is notApplicable on an empty body", () => {
+      const ctx = mockCheckContext([], {
+        "/.well-known/ucp": mockFetchResult("", 200, "application/json"),
+      });
+      expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+    });
+
+    it("is notApplicable on a body that is not JSON", () => {
+      const ctx = mockCheckContext([], {
+        "/.well-known/ucp": mockFetchResult(
+          "{not json",
+          200,
+          "application/json",
+        ),
+      });
+      expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+    });
+
+    it("fails, without throwing, when a modern capability registry is a string", () => {
+      const profile = modern();
+      (profile.ucp as Record<string, unknown>)["capabilities"] = "checkout";
+      const result = audit.audit(context(profile));
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(AuditResultSchema.safeParse(result).success).toBe(true);
+    });
+  });
 });

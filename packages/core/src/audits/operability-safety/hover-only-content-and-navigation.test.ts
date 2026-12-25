@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { HoverOnlyContentAndNavigationAudit } from "./hover-only-content-and-navigation";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { CheckContext } from "#core/check-context";
 import {
   AuditTier,
@@ -141,5 +142,130 @@ describe("HoverOnlyContentAndNavigationAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Binary);
+  });
+});
+
+describe("HoverOnlyContentAndNavigationAudit — evidence pass 2026-12-24", () => {
+  const audit = new HoverOnlyContentAndNavigationAudit();
+
+  it.each([
+    ['onclick="toggle()"', "inline click handler"],
+    ['aria-haspopup="true"', "aria-haspopup"],
+    ['onkeydown="k()"', "inline keydown handler"],
+  ])("does not fail when the trigger carries %s (%s)", async (attrs) => {
+    const result = await audit.audit(page(MENU(attrs), HOVER_CSS));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not fail when another element names the submenu in aria-controls", async () => {
+    const result = await audit.audit(
+      page(
+        `${MENU()}<button aria-controls="sub" aria-expanded="false">Menu</button>`,
+        HOVER_CSS,
+      ),
+    );
+    expect(result.status).not.toBe(CheckStatus.Fail);
+  });
+
+  it("passes, not notApplicable, when a hover rule reveals nothing hidden at rest", async () => {
+    const result = await audit.audit(
+      page(MENU(), ".nav li:hover .submenu { opacity: 1 }"),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("0 hover-only submenu(s)");
+  });
+
+  it.each([
+    ".submenu { visibility: hidden } .nav li:hover .submenu { visibility: visible }",
+    ".submenu { opacity: 0 } .nav li:hover .submenu { opacity: 1 }",
+    ".submenu { max-height: 0 } .nav li:hover .submenu { max-height: 400px }",
+  ])("fails each hide/reveal pair: %s", async (css) => {
+    const result = await audit.audit(page(MENU(), css));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["lostDestinations"]).toBe(2);
+  });
+
+  it("lists five destinations and counts the rest", async () => {
+    const links = Array.from(
+      { length: 7 },
+      (_v, i) => `<li><a href="/d/${i}">D${i}</a></li>`,
+    ).join("");
+    const html = `<nav class="nav"><ul><li><a href="/top">Top</a><ul class="submenu">${links}</ul></li></ul></nav>`;
+    const result = await audit.audit(page(html, HOVER_CSS));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("7 destination(s)");
+    expect(result.found).toContain("+2 more");
+    expect(result.found).not.toContain("/d/5");
+  });
+
+  it("does not fail a hover-revealed panel that holds no link", async () => {
+    const html =
+      '<nav class="nav"><ul><li><a href="/x">X</a><ul class="submenu"><li>Just text</li></ul></li></ul></nav>';
+    const result = await audit.audit(page(html, HOVER_CSS));
+    expect(result.status).not.toBe(CheckStatus.Fail);
+  });
+
+  it.each(["input", "button", "abbr", "iframe"])(
+    "exempts a title on <%s>",
+    async (tag) => {
+      const el =
+        tag === "input"
+          ? '<input title="Search the catalogue">'
+          : `<${tag} title="Search the catalogue"></${tag}>`;
+      const result = await audit.audit(page(el));
+      expect(result.details?.["titleOnly"]).toBe(0);
+    },
+  );
+
+  it("does not count a title that repeats the image alt inside the element", async () => {
+    const result = await audit.audit(
+      page(
+        '<a href="/m" title="Blue mug"><img src="m.png" alt="Blue mug"></a>',
+      ),
+    );
+    expect(result.details?.["titleOnly"]).toBe(0);
+  });
+
+  it("warns on a title-only string and quotes it", async () => {
+    const result = await audit.audit(
+      page('<span title="Ships within 48 hours">Info</span>'),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("Ships within 48 hours");
+  });
+
+  it("does not count a hover card an aria-labelledby points at", async () => {
+    const result = await audit.audit(
+      page(
+        '<button aria-labelledby="tip">?</button><div id="tip" class="tooltip">Help</div>',
+      ),
+    );
+    expect(result.details?.["hoverCards"]).toBe(0);
+  });
+
+  it("parses through AuditResultSchema on every verdict", async () => {
+    for (const ctx of [
+      page(MENU(), HOVER_CSS),
+      page('<span title="Ships within 48 hours">Info</span>'),
+      page(
+        MENU(),
+        `${HOVER_CSS} .nav li:focus-within .submenu { display: block }`,
+      ),
+      page("<p>plain</p>"),
+    ]) {
+      const result = await audit.audit(ctx);
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
+  });
+
+  it("does not throw on malformed CSS, a bad selector or an empty body", async () => {
+    for (const ctx of [
+      page(MENU(), ".submenu { display: none .nav li:hover"),
+      page(MENU(), ":::hover[[ { display: block } .submenu { display: none }"),
+      page("", ""),
+      page('<div title="">x</div><div class="">y</div>'),
+    ]) {
+      await expect(audit.audit(ctx)).resolves.toBeDefined();
+    }
   });
 });

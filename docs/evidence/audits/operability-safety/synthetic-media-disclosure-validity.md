@@ -6,7 +6,7 @@ slug: synthetic-media-disclosure-validity
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - iptc-photo-metadata-2025-1
@@ -66,6 +66,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   which spelling it accepts, so the dossier's own counter-evidence could not
   support a failure. Free text, unknown concepts and C2PA contradictions still
   fail. The near misses are listed under `details.warnings`.
+- An `https` spelling is classed as a near miss before its concept is checked, so `https://cv.iptc.org/newscodes/digitalsourcetype/<anything>` warns even when the concept is not in the vocabulary. Found 2026-12-24 and reported; the table above says an unknown concept fails.
+- At most three images per page are sampled, and the scan-wide image cap applies after that.
 
 ## Deferred
 

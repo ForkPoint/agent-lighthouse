@@ -427,4 +427,109 @@ describe("McpOauthDiscoveryChainAudit", () => {
     expect(result.found).toContain("challenge absent (HTTP 403)");
     expect(result.message).not.toContain("Also:");
   });
+  it("probes at most two authorization servers and still counts every declared one", async () => {
+    const a = "https://a.example.com";
+    const b = "https://b.example.com";
+    const c = "https://c.example.com";
+    const meta = (iss: string) => json({ ...AS_META, issuer: iss });
+    const { result, seen } = await run(challenge(), {
+      [PRM_URL]: json({ ...PRM, authorization_servers: [a, b, c] }),
+      [`${a}/.well-known/oauth-authorization-server`]: meta(a),
+      [`${b}/.well-known/oauth-authorization-server`]: meta(b),
+      [`${c}/.well-known/oauth-authorization-server`]: meta(c),
+    });
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("authorization_servers 3");
+    expect(result.found).toContain("AS metadata read 2");
+    expect(seen.map((u) => new URL(u).host)).not.toContain(new URL(c).host);
+  });
+
+  it("probes both servers when exactly two are declared", async () => {
+    const b = "https://b.example.com";
+    const { result } = await run(challenge(), {
+      [PRM_URL]: json({ ...PRM, authorization_servers: [ISSUER, b] }),
+      [AS_URL]: json(AS_META),
+      [`${b}/.well-known/oauth-authorization-server`]: json({
+        ...AS_META,
+        issuer: b,
+      }),
+    });
+    expect(result.found).toContain("AS metadata read 2");
+  });
+
+  // canonical() drops a trailing slash and lowercases scheme and host, so a
+  // declared URL that differs only in those still matches the PRM resource.
+  it("matches a PRM resource against an endpoint declared with a trailing slash and upper-case host", async () => {
+    const ctx: CheckContext = mockCheckContext([], {
+      "/.well-known/mcp/servers.json": json({
+        servers: [{ url: "https://API.example.com/mcp/" }],
+      }),
+    });
+    ctx.fetch = async (o: FetchOptions) => {
+      if (o.method === HttpMethod.Post) return challenge();
+      if (o.url === PRM_URL) return json(PRM);
+      if (o.url === AS_URL) return json(AS_META);
+      return mockFetchResult("Not Found", 404, "text/plain");
+    };
+    const result = (await audit.audit(ctx)) as Result;
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("https://api.example.com/mcp;");
+  });
+
+  it("fails a PRM resource that carries a trailing slash the canonical URI lacks", async () => {
+    const { result } = await run(challenge(), {
+      [PRM_URL]: json({ ...PRM, resource: `${ENDPOINT}/` }),
+      [AS_URL]: json(AS_META),
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("any character of drift");
+  });
+
+  it("notes the scope the challenge advertises", async () => {
+    const { result } = await run(challenge(), HEALTHY);
+    expect(result.message).toContain(
+      'the challenge advertises scope "mcp:tools"',
+    );
+  });
+
+  it("skips a PRM that answers non-200 or invalid JSON and falls back", async () => {
+    const { result } = await run(challenge(), {
+      [PRM_URL]: mockFetchResult("{not json", 200, "application/json"),
+      [PRM_ROOT]: json(PRM, 500),
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain(
+      "publishes no Protected Resource Metadata",
+    );
+  });
+
+  it("fails an authorization server on a link-local address", async () => {
+    const { result } = await run(challenge(), {
+      [PRM_URL]: json({
+        ...PRM,
+        authorization_servers: ["https://169.254.169.254"],
+      }),
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("link-local");
+  });
+
+  it("ignores non-string authorization_servers members", async () => {
+    const { result } = await run(challenge(), {
+      [PRM_URL]: json({ ...PRM, authorization_servers: [42, null] }),
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("no non-empty `authorization_servers`");
+  });
+
+  it("does not throw on a huge PRM body", async () => {
+    const { result } = await run(challenge(), {
+      [PRM_URL]: mockFetchResult(
+        `{"resource":"${"x".repeat(1_000_000)}"}`,
+        200,
+        "application/json",
+      ),
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
 });

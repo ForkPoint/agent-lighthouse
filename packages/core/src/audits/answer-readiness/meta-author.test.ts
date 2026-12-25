@@ -90,4 +90,30 @@ describe("MetaAuthorAudit", () => {
     );
     expect(AuditMetaSchema.safeParse(meta).success).toBe(true);
   });
+  it("treats a whitespace-only author tag as absent", () => {
+    const page = mockPageContext(
+      "https://example.com/",
+      '<html><head><meta name="author" content="   "></head><body></body></html>',
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("trims the reported author value and counts tagged pages", () => {
+    const tagged = (url: string, i: number) =>
+      mockPageContext(
+        url,
+        '<html><head><meta name="author" content="  Jane Smith "></head><body></body></html>',
+        i,
+      );
+    const result = audit.audit(
+      mockCheckContext([
+        tagged("https://example.com/a", 0),
+        tagged("https://example.com/b", 1),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe('meta author "Jane Smith" on 2 page(s)');
+  });
 });

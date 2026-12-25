@@ -3,6 +3,7 @@ import { FormErrorMessagesAudit } from "./form-error-messages";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 const page = (html: string, url = "https://example.com/signup") =>
   mockPageContext(url, `<html lang="en"><body>${html}</body></html>`);
@@ -284,5 +285,65 @@ describe("FormErrorMessagesAudit", () => {
       expect(copy).not.toContain("error messages linked");
       expect(copy).toContain("aria-errormessage");
     });
+  });
+});
+
+describe("FormErrorMessagesAudit reference resolution and edge input", () => {
+  const audit = new FormErrorMessagesAudit();
+  const run = (html: string) => audit.audit(mockCheckContext([page(html)]));
+
+  it("counts a field linked when either reference resolves", () => {
+    const result = run(
+      '<input required aria-errormessage="missing" aria-describedby="hint"><p id="hint">8+ characters</p>',
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "1 of 1 required field(s) reference a message element",
+    );
+    expect(result.pageUrl).toBe("https://example.com/signup");
+  });
+
+  it("resolves any one id in a space-separated idref list", () => {
+    const result = run(
+      '<input required aria-describedby="  nope   hint "><p id="hint">x</p>',
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("treats an empty or whitespace reference as unlinked", () => {
+    const result = run(
+      '<input required aria-describedby=""><input required aria-errormessage="   ">',
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(
+      "0 of 2 required field(s) reference a message element",
+    );
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("reads aria-invalid and aria-required case-insensitively", () => {
+    const invalid = run('<input aria-invalid="TRUE"><input required>');
+    expect(invalid.found).toContain("invalid-state field(s)");
+    const required = run('<textarea aria-required="True"></textarea>');
+    expect(required.found).toContain("1 required field(s)");
+  });
+
+  it("counts select and textarea fields and skips an upper-case HIDDEN input", () => {
+    const result = run(
+      '<select required></select><textarea required aria-describedby="t"></textarea><p id="t">x</p><input type="HIDDEN" required>',
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe(
+      "1 of 2 required field(s) reference a message element",
+    );
+  });
+
+  it("does not throw on an empty body or malformed markup", () => {
+    expect(run("").status).toBe(CheckStatus.NotApplicable);
+    expect(() =>
+      run(
+        `<input required aria-describedby='a"b\\c'><p id='a"b\\c'>x</p><<input required`,
+      ),
+    ).not.toThrow();
   });
 });

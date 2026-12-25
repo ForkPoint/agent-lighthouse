@@ -425,4 +425,149 @@ describe("LandedCostAndReturnsAudit", () => {
     );
     expect(result.message).not.toMatch(/no shippingDetails/i);
   });
+  // Branch coverage added by the evidence and test pass.
+  describe("verdict branches", () => {
+    const codes = (n: number) =>
+      Array.from(
+        { length: n },
+        (_v, i) =>
+          String.fromCharCode(65 + Math.floor(i / 26)) +
+          String.fromCharCode(65 + (i % 26)),
+      );
+
+    it("accepts exactly 50 applicable countries", () => {
+      const result = run({
+        hasMerchantReturnPolicy: {
+          ...FULL_RETURNS,
+          applicableCountry: codes(50),
+        },
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("fails 51 applicable countries", () => {
+      const result = run({
+        hasMerchantReturnPolicy: {
+          ...FULL_RETURNS,
+          applicableCountry: codes(51),
+        },
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("between 1 and 50");
+    });
+
+    it("fails an empty applicableCountry array", () => {
+      const result = run({
+        hasMerchantReturnPolicy: { ...FULL_RETURNS, applicableCountry: [] },
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain("between 1 and 50");
+    });
+
+    it("passes an unlimited return window with no day count", () => {
+      const result = run({
+        hasMerchantReturnPolicy: {
+          "@type": "MerchantReturnPolicy",
+          applicableCountry: "US",
+          returnPolicyCategory: "MerchantReturnUnlimitedWindow",
+        },
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("accepts the unit code D for days", () => {
+      const result = run({
+        shippingDetails: {
+          ...FULL_SHIPPING,
+          deliveryTime: {
+            "@type": "ShippingDeliveryTime",
+            handlingTime: { minValue: 0, maxValue: 1, unitCode: "d" },
+            transitTime: { minValue: 1, maxValue: 3, unitCode: "D" },
+          },
+        },
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain("shipping=US::standard:5.99:1:3");
+    });
+
+    it("fails a deliveryTime that carries only handlingTime", () => {
+      const result = run({
+        shippingDetails: {
+          ...FULL_SHIPPING,
+          deliveryTime: {
+            "@type": "ShippingDeliveryTime",
+            handlingTime: { minValue: 0, maxValue: 1, unitCode: "DAY" },
+          },
+        },
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(
+        "deliveryTime does not carry both handlingTime and transitTime",
+      );
+    });
+
+    it("fails shippingDetails that is not an object", () => {
+      const result = run({ shippingDetails: "Free shipping over $50" });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(
+        "shippingDetails does not describe any shipping option",
+      );
+    });
+
+    it("fails a hasMerchantReturnPolicy that is not an object", () => {
+      const result = run({ hasMerchantReturnPolicy: "30-day returns" });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(
+        "hasMerchantReturnPolicy does not describe a return policy",
+      );
+    });
+
+    it("uses an Organization return policy when the Offer has none", () => {
+      const audit = new LandedCostAndReturnsAudit();
+      const org = {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: "Example",
+        hasMerchantReturnPolicy: {
+          ...FULL_RETURNS,
+          merchantReturnDays: 0,
+        },
+      };
+      const result = audit.audit(
+        mockCheckContext([homePage(ld(org)), productPage(ld(product({})))]),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(
+        "merchantReturnDays must be a positive integer",
+      );
+    });
+
+    it("prefers an Offer return policy over the Organization one", () => {
+      const audit = new LandedCostAndReturnsAudit();
+      const org = {
+        "@context": "https://schema.org",
+        "@type": "OnlineStore",
+        name: "Example",
+        hasMerchantReturnPolicy: { ...FULL_RETURNS, merchantReturnDays: 0 },
+      };
+      const result = audit.audit(
+        mockCheckContext([
+          homePage(ld(org)),
+          productPage(ld(product({ hasMerchantReturnPolicy: FULL_RETURNS }))),
+        ]),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toContain("return_deadline_in_days=30");
+    });
+
+    it("does not throw on malformed JSON-LD and is notApplicable", () => {
+      const audit = new LandedCostAndReturnsAudit();
+      const result = audit.audit(
+        mockCheckContext([
+          productPage('<script type="application/ld+json">{"@type":</script>'),
+        ]),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    });
+  });
 });

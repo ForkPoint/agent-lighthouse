@@ -6,7 +6,7 @@ slug: preamble-tax
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - lost-in-the-middle-arxiv
@@ -23,7 +23,7 @@ sources:
 
 ## What it checks
 
-Measure the token offset, within the raw response body, at which the main content actually begins — i.e. how many tokens an agent must stream past before the first sentence of the answer appears. Pass < 2,000 tokens; warn 2,000-10,000; fail > 10,000. Also report the offset as a fraction of total document tokens and whether the content is split across a mid-document scripts/state island.
+Measure the token offset, within the raw response body, at which the main content actually begins — i.e. how many tokens an agent must stream past before the first sentence of the answer appears. Pass at 2,000 tokens or fewer; warn above 2,000 up to 10,000; fail above 10,000. Also reports the offset as a fraction of total document tokens and names the largest inline block ahead of the content. Only the entry page is measured.
 
 ## Claimed mechanism (falsifiable)
 
@@ -32,15 +32,21 @@ Non-rendering agents ingest the document as a linear byte stream, so DOM order e
 ## Evidence
 
 - **[Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172)** — Liu et al. (arXiv 2307.03172) (study, URL verified 2026-08-20)
-  - "performance is often highest when relevant information occurs at the beginning or end of the input context, and significantly degrades when models must access relevant information in the middle of long contexts", including for explicitly long-context models. Grounds position-sensitive checks: burying the answer behind kilotokens of preamble is not merely a cost problem, it measurably lowers retrieval accuracy.
+  - "performance is often highest when relevant information occurs at the beginning or end of the input context, and significantly degrades when models must access relevant information in the middle of long contexts", including for explicitly long-context models. Scope: the paper measures position within the model's input context, not position within a publisher's HTML page. It grounds this check only for an agent that places the raw page in context.
 - **[The rise of the AI crawler](https://vercel.com/blog/the-rise-of-the-ai-crawler)** — Vercel (study, URL verified 2026-08-20)
-  - "none of the major AI crawlers currently render JavaScript" — explicitly GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot — though they do fetch JS files as text (ChatGPT 11.50%, Claude 23.84% of requests). ChatGPT spends 34.82% and Claude 34.16% of fetches on 404s vs Googlebot's 8.22%. Establishes that (a) what an AI crawler ingests is the raw HTML byte stream with no CSS/JS applied, and (b) per-fetch yield is already terrible, so wasted tokens per fetch compound.
+  - None of the major AI crawlers measured (OpenAI, Anthropic, Meta, ByteDance, Perplexity) render JavaScript, though they do fetch JS files as text (ChatGPT 11.50%, Claude 23.84% of requests). ChatGPT spends 34.82% and Claude 34.16% of fetches on 404s vs Googlebot's 8.22%. Establishes that (a) what these crawlers ingest is the HTML as served, with no JavaScript executed, and (b) per-fetch yield is already poor, so wasted tokens per fetch compound.
 - **[OpenAI Bots / Crawler documentation](https://developers.openai.com/api/docs/bots)** — OpenAI (vendor-doc, URL verified 2026-08-20)
   - Four distinct user agents, with separate robots.txt tokens and separate published IP-range files. OAI-SearchBot surfaces sites in ChatGPT search — https://openai.com/searchbot.json. OAI-AdsBot validates ad landing pages — https://openai.com/adsbot.json. GPTBot handles model training — https://openai.com/gptbot.json, ChatGPT-User (user-initiated actions: web visits and GPT Actions — https://openai.com/chatgpt-user.json). ChatGPT-User is the agent that fetches on a shopper's behalf. Crucially these are separately controllable: blocking GPTBot does not block OAI-SearchBot or ChatGPT-User, and vice versa.
 - **[openai/tiktoken](https://github.com/openai/tiktoken)** — OpenAI (repo, URL verified 2026-08-20)
   - Fast BPE tokenizer with cl100k_base and o200k_base encodings and encoding_for_model(); counts tokens fully offline, 3-6x faster than comparable tokenizers. Makes every token metric in this domain deterministic, reproducible and CI-friendly with no network or model call.
 - **[mozilla/readability](https://github.com/mozilla/readability)** — Mozilla (repo, URL verified 2026-08-20)
   - parse() returns title, content, textContent, length, excerpt, byline, dir, siteName, lang, publishedTime; charThreshold default 500 chars below which no article is returned; isProbablyReaderable uses minContentLength 140 and minScore 20. Gives concrete pass/fail hooks (null result, length, title) for an extractability check.
+
+## Limits
+
+- No cited source documents that a named agent places the raw HTML, inline `<style>` and `<script>` included, in its model context. An agent that converts HTML to text first drops those blocks, and for it the measured offset overstates the cost.
+- No cited source documents a fetch truncation cap for a named agent. The truncation case in the example is illustrative.
+- Content is located by its first 200 non-whitespace characters. Only seven entities are decoded (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#39;`, `&apos;`, `&nbsp;`). Any other entity in those characters, such as `&#8217;` or `&mdash;`, or a bare `<` in text, stops the match and the audit returns `notApplicable`.
 
 ## Example failure
 
@@ -58,6 +64,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Fewer than 200 characters of extractable content returns `notApplicable`. Readability often returns a nav-sized stub.
 - The offset is also reported as a share of the whole document.
 - The largest opaque block ahead of the content (`<script>`, `<style>`, `<template>`, `<svg>`, `<noscript>` or a comment) is named with its token cost and line number.
+- The `whether the content is split across a mid-document state island` report in the original proposal was not built. See Deferred.
+- Text inside `<svg>` is not skipped when locating the content, because SVG `<text>` is visible. It is still named as an opaque block.
 
 ## Deferred
 

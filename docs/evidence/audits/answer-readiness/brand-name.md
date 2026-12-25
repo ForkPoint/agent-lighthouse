@@ -30,7 +30,9 @@ sources:
 
 ## What it checks
 
-AI engines build entity graphs by matching Organization schema names to in-content mentions. If your brand name only appears in schema but not body text, agents cannot associate your content with your entity.
+The audit collects candidate brand names from JSON-LD (`Organization`, `LocalBusiness` and `Corporation` names, `Article`, `BlogPosting`, `WebPage` and `WebSite` names and their `publisher` names) and from `og:site_name`. It tries each name, and each name with a trailing legal suffix such as Inc. or LLC removed, as a whole word against the body text of every scanned page. A match passes. No match fails. No candidate name warns.
+
+Google documents `WebSite` structured data and `og:site_name` as inputs to the site name it shows. No AI vendor documents matching schema names to body text.
 
 ## Evidence
 
@@ -41,3 +43,9 @@ AI engines build entity graphs by matching Organization schema names to in-conte
 **Evidence:** The entity-resolution half is documented, precisely and verbatim, by Google — just for a different outcome than AI citation. Google's site-names doc gives a ranked signal list (WebSite structured data > og:site_name > <title> > headings > other home page text) and instructs: 'Use your site name consistently across your home page. Make sure whatever you use as the site name in structured data is consistent with how you refer to your site in other sources on your home page that our system considers.' The Organization doc reinforces it: 'Use the same name and alternateName that you're using for your site name.' It also confirms that these properties influence the Knowledge Panel. On the AI side, Ahrefs' 75,000-brand study found that off-site brand signals dominate AI Overview visibility. Brand web mentions score 0.664 Spearman, brand anchors 0.527 and brand search volume 0.392 — roughly 3x backlinks at 0.218. Brands in the top mention quartile earn far more AI Overview mentions. Semrush found Organization schema on 25% (ChatGPT) / 34% (AI Mode) of cited pages. So entity clarity is plausibly load-bearing; the on-page consistency check is cheap and standards-conformant.
 
 **Counter-evidence:** The evidence measures a different variable than the audit does. Ahrefs measured off-site brand mentions, a reputation quantity built over years. It did not measure on-page name consistency, which no study has isolated. Ahrefs explicitly states 'correlation ≠ causation', and that 'all the factors we studied revealed moderate to very weak correlations'. Google's documented use of name consistency is for site-name DISPLAY and Knowledge Panel, not AI citation, and Google's AI-features doc says outright there is 'no special schema.org structured data that you need to add' for AI Overviews or AI Mode. The 2026 critical survey states brand signals are 'not independently evaluated' in the GEO literature. Most damaging of all, Semrush's 100M-citation study shows citation share is governed by platform-level source-mix policy rather than by brand attributes. Reddit collapsed from about 60% of ChatGPT responses in early August 2025 to about 10% by mid-September, and Wikipedia from about 55% to under 20%. Both moves took weeks, with no change in either brand's on-page markup. Correlational, unisolated, and swamped by platform policy: informative only.
+
+## Implementation deviations
+
+- The text searched is the whole `<body>` minus `script`, `style`, `noscript` and `template`, not only `<main>` as the expected-value string says.
+- A `WebPage` or `Article` `name` counts as a brand candidate. A page whose own title appears in its body therefore passes even when no organization is named.
+- Matching uses `\b` word boundaries, so a name that starts or ends with a non-word character (`C++`) cannot match.

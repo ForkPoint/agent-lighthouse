@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/ai-plugin-json.ts
 slug: ai-plugin-json
 disposition: "obsolete tier (2026-10-18)"
 evidence_grade: D
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 recommended_tier: obsolete
 consumers:
   - none (ChatGPT plugins closed 2024-03-19)
@@ -28,10 +28,10 @@ Whether the site still publishes a ChatGPT plugin manifest at `/.well-known/ai-p
 
 The check never asks a site to publish the file. It exists to tell an owner who still publishes it that the format is retired.
 
-| State                                                                                                       | Result                 |
-| :---------------------------------------------------------------------------------------------------------- | :--------------------- |
-| a JSON object with at least one plugin-manifest key                                                         | `warn`, priority `low` |
-| no response, a non-200, an HTML page, an empty body, a body that is not JSON, or JSON without manifest keys | `notApplicable`        |
+| State                                                                                                     | Result                 |
+| :-------------------------------------------------------------------------------------------------------- | :--------------------- |
+| a JSON object with `name_for_model` or `description_for_model`, or with any two of the four manifest keys | `warn`, priority `low` |
+| no response, a non-200, an HTML page, an empty body, a body that is not JSON, or JSON without enough keys | `notApplicable`        |
 
 ## Claimed mechanism (falsifiable)
 
@@ -44,7 +44,7 @@ The check never asks a site to publish the file. It exists to tell an owner who 
 - OpenAI's current extension surface for ChatGPT apps is built on MCP, and its Actions take an OpenAPI document the developer supplies. Neither reads the manifest.
 - The path is not in the IANA Well-Known URIs registry.
 
-**Counter-evidence:** Microsoft announced in May 2023 that it would "adopt the same open plugin standard that OpenAI introduced for ChatGPT", across Bing and its copilots — [Microsoft Build 2023](https://blogs.microsoft.com/blog/2023/05/23/microsoft-build-brings-ai-tools-to-the-forefront-for-developers/) (verified 2026-10-18). So a second vendor once adopted the format. No current Microsoft documentation of reading the file was found, so the audit says no current vendor reads it. The OpenAI help-centre article on winding down the beta returns HTTP 403 to scripts, so it is cited but not used as proof. The community post and the archived repository carry the claim.
+**Counter-evidence:** Microsoft announced in May 2023 that it would "adopt the same open plugin standard that OpenAI introduced for ChatGPT", across Bing and its copilots — [Microsoft Build 2023](https://blogs.microsoft.com/blog/2023/05/23/microsoft-build-brings-ai-tools-to-the-forefront-for-developers/) (verified 2026-10-18). So a second vendor once adopted the format. No current Microsoft documentation of reading the file was found, so the audit says no current vendor reads it. The OpenAI help-centre article on winding down the beta returned HTTP 403 to scripts and, re-checked 2026-12-24, now returns HTTP 404, so it is cited but not used as proof. The community post and the archived repository carry the claim.
 
 ## Scoring
 
@@ -58,7 +58,7 @@ The check never asks a site to publish the file. It exists to tell an owner who 
 
 - 2026-10-18: revived from `docs/evidence/sunset/agent-tools/ai-plugin-json.md` as an obsolete-tier audit, at the user's request that owners still publishing retired files be told. `migration-map.json` 5.11 changed from `removed` to `renamed`.
 - The v1 audit failed every site without the file. This one is `notApplicable` on absence and only warns on a recognised manifest.
-- An unrelated JSON object at the path is not called a manifest; one manifest key is required.
+- An unrelated JSON object at the path is not called a manifest. It needs `name_for_model` or `description_for_model`, which only this manifest uses, or two of the four manifest keys together. `schema_version` or `name_for_human` alone is too generic.
 
 ## Record before the obsolete tier
 

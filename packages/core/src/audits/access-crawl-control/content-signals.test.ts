@@ -167,3 +167,50 @@ it.each([
     );
   },
 );
+
+// Edge cases added in the evidence and test pass.
+describe("Content Signals audit edge cases", () => {
+  it("is not applicable when the scan recorded no robots.txt response", () => {
+    const result = audit.audit(mockCheckContext([], {}));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toBe(
+      "Could not check Content Signals declarations.",
+    );
+  });
+
+  it("warns, unscored, when the file exceeds the analysis limit", () => {
+    const result = run(
+      `#${"x".repeat(500 * 1024)}\nContent-Signal: search=yes`,
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toBe(
+      "Content Signals analysis is incomplete (unscored).",
+    );
+    expect(result.details?.["analysisComplete"]).toBe(false);
+  });
+
+  it("warns on a value outside yes and no", () => {
+    const result = run("User-agent: *\nContent-Signal: search=maybe\nAllow: /");
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(JSON.stringify(result.details?.["declarations"])).toContain(
+      "Could not check (invalid declaration)",
+    );
+  });
+
+  it("passes a complete, valid declaration with no edits to suggest", () => {
+    const result = run(
+      "User-agent: *\nContent-Signal: search=yes, ai-input=no, ai-train=no\nAllow: /",
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["conditionalEdits"]).toEqual([]);
+  });
+
+  it("does not throw on binary or CRLF input", () => {
+    expect(() =>
+      run("\uFEFFUser-agent: *\r\nContent-Signal: search=yes\r\n"),
+    ).not.toThrow();
+    expect(() =>
+      run("\u0000\uFFFD:::\nContent-Signal: \u0000=\u0001"),
+    ).not.toThrow();
+  });
+});

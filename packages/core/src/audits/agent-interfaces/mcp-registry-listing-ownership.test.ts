@@ -11,7 +11,6 @@ import {
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
-import type { AuditResult } from "#core/types";
 import { CheckStatus } from "#core/types";
 import { AuditResultSchema } from "#core/schemas";
 
@@ -25,8 +24,11 @@ vi.mock("#core/fetcher", async (importOriginal) => {
   };
 });
 
-const strings = (result: AuditResult, key: string): string[] =>
-  (result.details?.[key] ?? []) as string[];
+const strings = (
+  // Takes a result as the audit returns it or as the schema parses it.
+  result: { details?: Record<string, unknown> | undefined },
+  key: string,
+): string[] => (result.details?.[key] ?? []) as string[];
 
 const ENDPOINT = "https://mcp.example.com/mcp";
 const VALID_PROOF = "v=MCPv1; k=ed25519; p=dGhpcyBpcyBhIGtleQ==";
@@ -455,5 +457,80 @@ describe("McpRegistryListingOwnershipAudit", () => {
     const r = AuditResultSchema.parse(await result);
     expect(r.status).toBe(CheckStatus.Warn);
     expect(r.details?.["ownershipProof"]).toBe("malformed");
+  });
+  it("warns rather than fails when an aggregator listing sits beside a first-party one", async () => {
+    const { result } = run({
+      servers: [
+        FIRST_PARTY(),
+        entry("ai.aggregator/example", [
+          { type: "streamable-http", url: ENDPOINT },
+        ]),
+      ],
+      proof: VALID_PROOF,
+    });
+    const r = AuditResultSchema.parse(await result);
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(strings(r, "failures")).toEqual([]);
+    expect(strings(r, "warnings").join(" ")).toContain("ai.aggregator/example");
+  });
+
+  it("fails a GitHub-account listing paired with an aggregator listing", async () => {
+    const { result } = run({
+      servers: [
+        entry("io.github.alice/example", [
+          { type: "streamable-http", url: ENDPOINT },
+        ]),
+        entry("ai.aggregator/example", [
+          { type: "streamable-http", url: ENDPOINT },
+        ]),
+      ],
+    });
+    const r = AuditResultSchema.parse(await result);
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("no first-party registry listing");
+  });
+
+  it("counts a listing returned by both searches once", async () => {
+    const { result } = run({ servers: [FIRST_PARTY()], proof: VALID_PROOF });
+    const r = AuditResultSchema.parse(await result);
+    expect(strings(r, "listings")).toHaveLength(1);
+    expect(r.found).toContain("1 listing(s)");
+  });
+
+  it("accepts an ecdsap384 proof file as valid", async () => {
+    const { result } = run({
+      servers: [FIRST_PARTY()],
+      proof: "v=MCPv1; k=ecdsap384; p=QUJDRA==\n",
+    });
+    const r = AuditResultSchema.parse(await result);
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["ownershipProof"]).toBe("valid");
+  });
+
+  it("does not warn on a malformed proof when no first-party listing exists", async () => {
+    const { result } = run({
+      servers: [
+        entry("io.github.alice/example", [
+          { type: "streamable-http", url: ENDPOINT },
+        ]),
+      ],
+      proof: "not a proof",
+    });
+    const r = AuditResultSchema.parse(await result);
+    expect(r.details?.["ownershipProof"]).toBe("malformed");
+    expect(strings(r, "warnings").join(" ")).not.toContain("mcp-registry-auth");
+  });
+
+  it("reads the namespace prefix case-insensitively", () => {
+    expect(namespaceKind("COM.EXAMPLE/x", "example.com")).toBe("first-party");
+    expect(namespaceKind("uk.co.example/x", "example.co.uk")).toBe(
+      "first-party",
+    );
+  });
+
+  it("returns no listings for a body that is not JSON or has no servers array", () => {
+    expect(parseListings("<html>")).toEqual([]);
+    expect(parseListings('{"servers":"x"}')).toEqual([]);
+    expect(parseListings("")).toEqual([]);
   });
 });

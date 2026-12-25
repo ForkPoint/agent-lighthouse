@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/crawl-delay.ts
 slug: crawl-delay
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 recommended_tier: informative
 consumers:
   - ClaudeBot / Claude-User / Claude-SearchBot (Anthropic)
@@ -61,3 +61,8 @@ The audit is informative and carries weight 0, so no verdict changes a score. Th
 - A missing robots.txt and a robots.txt with no `Crawl-delay` are not applicable. Both used to warn or pass, which judged a directive that was not there.
 - Groups addressed only to Google crawlers (a product token that starts with `google`, ends with `-google` or contains `-google-`, such as `Googlebot-Image`, `AdsBot-Google` or `AdsBot-Google-Mobile`), Amazonbot, Applebot or Applebot-Extended are not judged. They used to fail above 10 s, although those crawlers document that they ignore the directive.
 - The copy used to say a large delay holds content back from AI search for "days or weeks". No source supports that, and it was removed.
+
+## Deferred
+
+- **Common Crawl's crawl-delay quote has no registered source.** The quote comes from https://commoncrawl.org/faq. The registered source `commoncrawl-ccbot` (https://commoncrawl.org/ccbot) says nothing about crawl-delay (checked 2026-12-24). The FAQ page needs its own entry in `sources.json`.
+- **Diffbot also documents crawl-delay.** Its robots.txt page says crawls follow robots.txt by default, "including the disallow and crawl-delay directives" (https://www.diffbot.com/docs/crawl/faq/robots-txt, checked 2026-12-24). The audit does not name Diffbot.

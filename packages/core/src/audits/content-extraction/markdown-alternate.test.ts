@@ -6,6 +6,7 @@ import {
   mockFetchResult,
 } from "#core/__tests__/test-utils";
 import type { CheckContext } from "#core/check-context";
+import { AuditResultSchema } from "#core/schemas";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import {
   AuditTier,
@@ -351,5 +352,127 @@ describe("MarkdownAlternateAudit", () => {
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.details?.["route"]).toBe('url + ".md"');
+  });
+});
+
+describe("MarkdownAlternateAudit boundaries and hostile responses", () => {
+  const audit = new MarkdownAlternateAudit();
+  const TOPICS = Array.from({ length: 10 }, (_, i) => `Topic number ${i}`);
+  const sentence = (i: number) =>
+    `Section ${i} explains the kettle behaviour in plain words for every reader here.`;
+  const PAGE = `<html><head><title>Kettles</title></head><body><main>${TOPICS.map(
+    (t, i) => `<h2>${t}</h2><p>${sentence(i)}</p>`,
+  ).join("")}</main></body></html>`;
+  const markdownKeeping = (headings: number) =>
+    TOPICS.map(
+      (t, i) => `${i < headings ? `## ${t}` : `**${t}**`}\n\n${sentence(i)}\n`,
+    ).join("\n");
+
+  function respond(
+    responder: (options: FetchOptions) => FetchResult,
+    html = PAGE,
+    head = "",
+  ): { ctx: CheckContext; calls: FetchOptions[] } {
+    const calls: FetchOptions[] = [];
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.test/kettles",
+        head ? html.replace("</head>", `${head}</head>`) : html,
+        1,
+      ),
+    ]);
+    ctx.fetch = async (options: FetchOptions) => {
+      calls.push(options);
+      return responder(options);
+    };
+    return { ctx, calls };
+  }
+  const onMd = (body: string, status = 200, type = "text/markdown") =>
+    respond((o) =>
+      o.url.endsWith(".md")
+        ? mockFetchResult(body, status, type)
+        : mockFetchResult("", 404),
+    );
+
+  it("keeps a document at exactly 90% heading recall and fails one at 80%", async () => {
+    const at90 = await audit.audit(onMd(markdownKeeping(9)).ctx);
+    expect(at90.status).toBe(CheckStatus.Pass);
+    expect(at90.details?.["headingRecall"]).toBe(0.9);
+    const at80 = await audit.audit(onMd(markdownKeeping(8)).ctx);
+    expect(at80.status).toBe(CheckStatus.Fail);
+    expect(at80.message).toContain("drifted");
+    expect(at80.message).toContain("80% of its headings");
+    expect(AuditResultSchema.safeParse(at90).success).toBe(true);
+    expect(AuditResultSchema.safeParse(at80).success).toBe(true);
+  });
+
+  it("fails on prose recall below 90% even with every heading kept", async () => {
+    const md = TOPICS.map(
+      (t, i) => `## ${t}\n\n${i < 5 ? sentence(i) : "Different words."}\n`,
+    ).join("\n");
+    const result = await audit.audit(onMd(md).ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(Number(result.details?.["shingleRecall"])).toBeLessThan(0.9);
+  });
+
+  it("still passes a faithful alternate that costs more tokens than the HTML", async () => {
+    const padded = `${markdownKeeping(10)}\n${"extra padding words ".repeat(3000)}`;
+    const result = await audit.audit(onMd(padded).ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(Number(result.details?.["tokenSaving"])).toBeLessThan(0);
+  });
+
+  it("warns on unresolved component tags and parses through the schema", async () => {
+    const result = await audit.audit(
+      onMd(`${markdownKeeping(10)}\n<Callout type="info" />\n<Tabs>x</Tabs>\n`)
+        .ctx,
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("2 unresolved component tag(s)");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it.each([
+    [500, "text/markdown"],
+    [301, "text/markdown"],
+    [403, "text/markdown"],
+  ])("ignores a %i response", async (status, type) => {
+    const result = await audit.audit(
+      onMd(markdownKeeping(10), status, type).ctx,
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("ignores an empty or whitespace-only 200", async () => {
+    expect((await audit.audit(onMd("   \n ").ctx)).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("does not probe a declared link to a private address", async () => {
+    const { ctx, calls } = respond(
+      () => mockFetchResult("", 404),
+      PAGE,
+      '<link rel="alternate" type="text/markdown" href="http://127.0.0.1/secret.md">',
+    );
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(calls.some((c) => c.url.includes("127.0.0.1"))).toBe(false);
+    expect(result.details?.["declared"]).toBe("http://127.0.0.1/secret.md");
+  });
+
+  it("does not throw on a fetch that rejects", async () => {
+    const { ctx } = respond(() => {
+      throw new Error("socket hang up");
+    });
+    await expect(audit.audit(ctx)).resolves.toBeDefined();
+  });
+
+  it("does not throw on huge or binary-looking markdown", async () => {
+    const huge = `# Kettles\n\n${"word ".repeat(200000)}`;
+    await expect(audit.audit(onMd(huge).ctx)).resolves.toBeDefined();
+    const junk = "# \u0000\uFFFD\uD800 heading\n\n```\nunclosed fence";
+    await expect(audit.audit(onMd(junk).ctx)).resolves.toBeDefined();
   });
 });

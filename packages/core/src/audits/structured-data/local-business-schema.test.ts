@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { LocalBusinessSchemaAudit } from "./local-business-schema";
+import { AuditResultSchema } from "#core/schemas";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
 
@@ -189,5 +190,75 @@ describe("LocalBusinessSchemaAudit", () => {
     // PostalAddress block + text-matched locator link = physical signals found,
     // but no LocalBusiness schema → fail
     expect(result.status).toBe(CheckStatus.Fail);
+  });
+});
+
+describe("LocalBusinessSchemaAudit — branch coverage", () => {
+  const audit = new LocalBusinessSchemaAudit();
+  const microAddress =
+    '<div itemscope itemtype="http://schema.org/PostalAddress"><span itemprop="streetAddress">1 Main St</span></div>';
+
+  it("reads a Microdata PostalAddress from the DOM", () => {
+    const result = audit.audit(
+      mockCheckContext([page(microAddress + locatorLink)]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("None");
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Fail);
+  });
+
+  it.each([
+    "/store-finder",
+    "/find-a-location",
+    "/where-to-buy",
+    "/locations?city=x",
+    "/store/",
+  ])("recognises the locator path %s", (href) => {
+    const result = audit.audit(
+      mockCheckContext([page(`${microAddress}<a href="${href}">Go</a>`)]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("does not take a /storefront path as a locator", () => {
+    const result = audit.audit(
+      mockCheckContext([page(`${microAddress}<a href="/storefront">Shop</a>`)]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("is not applicable with a locator link but no structured address", () => {
+    expect(audit.audit(mockCheckContext([page(locatorLink)])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it("does not count a plain Organization as LocalBusiness", () => {
+    const org = { ...localBusiness, "@type": "Organization" };
+    const result = audit.audit(mockCheckContext([page(locatorLink, ld(org))]));
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("counts the instances in the pass message", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          locatorLink,
+          ld([localBusiness, { ...localBusiness, "@type": "Bakery" }]),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("(2 instance(s))");
+  });
+
+  it("does not throw on malformed JSON-LD or an empty body", () => {
+    const bad =
+      '<script type="application/ld+json">{"@type":"LocalBusiness",</script>';
+    const ctx = mockCheckContext([
+      page(microAddress + locatorLink, bad),
+      page(""),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
   });
 });

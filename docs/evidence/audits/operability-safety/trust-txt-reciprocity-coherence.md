@@ -6,7 +6,7 @@ slug: trust-txt-reciprocity-coherence
 evidence_grade: C
 tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - journallist-trust-txt-spec
@@ -59,6 +59,7 @@ Tier per evidence policy: **informative (weight 0)** — grade C does not meet t
 - The weight is now computed with `weightForGrade` instead of being written as `0`.
 - At most three associations are resolved. The finding says how many were skipped.
 - The robots.txt comparison uses `parseRobots` and `isPathAllowed` from `gatherers/robots.ts`, as the `access-crawl-control` audits do.
+- The robots.txt comparison runs only when a robots.txt answered 200 with at least one group. With no robots.txt, a `datatrainingallowed=` value raises no observation.
 
 ## Deferred
 

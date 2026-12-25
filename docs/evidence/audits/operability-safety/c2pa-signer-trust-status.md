@@ -6,7 +6,7 @@ slug: c2pa-signer-trust-status
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - c2pa-spec-2-4
@@ -38,7 +38,7 @@ FALSIFIABLE: the claim is wrong if a conforming validator, with its default conf
 
 ## Evidence
 
-- **[C2PA Technical Specification 2.4](https://spec.c2pa.org/specifications/specifications/2.4/specs/C2PA_Specification.html)** — C2PA (spec, verified 2026-10-17)
+- **[C2PA Technical Specification 2.4](https://spec.c2pa.org/specifications/specifications/2.4/specs/C2PA_Specification.html)** — C2PA (spec, verified 2026-12-24)
   - Validation: "If a chain of trust cannot be verified, the claim shall be rejected with a failure code of signingCredential.untrusted." That code means "The signing credential is not listed on any of the validator's applicable trust lists."
   - Private credential store (14.4.3): a user may trust an individual signer by hand, but "A validator shall not be pre-configured with any entries in a private credential store."
   - `claimSignature.outsideValidity`: "The claim signature referenced in the claim was created outside the validity period of the signing credential."
@@ -46,10 +46,10 @@ FALSIFIABLE: the claim is wrong if a conforming validator, with its default conf
   - Validating the time-stamp (15.8.2): "when a time-stamp is present, trusted, and validated, validators shall use the attested time, and not the current time, when determining the time validity of the signing certificate". Without a usable time-stamp, the manifest is valid only "if the current time at validation is within the validity period of the signer's certificate". That is why an expired signer with a time-stamp warns rather than fails.
   - Display (15.3): "Manifest Consumers should not display data from manifests which are not Valid".
   - Certificates (14.5): the `x5chain` header carries the signer's certificate first, then the certificates that issued it. This is where the audit finds the certificate.
-- **[Trust lists](https://opensource.contentauthenticity.org/docs/conformance/trust-lists)** — Content Authenticity Initiative, C2PA conformance docs (vendor-doc, verified 2026-10-17)
+- **[Trust lists](https://opensource.contentauthenticity.org/docs/conformance/trust-lists)** — Content Authenticity Initiative, C2PA conformance docs (vendor-doc, verified 2026-12-24)
   - The C2PA Trust List is "a list of X.509 certificate trust anchors". Conforming validators must "refer to the C2PA trust list to determine whether" Content Credentials were signed with a valid certificate.
   - The Interim Trust List was frozen on January 1, 2026. Content signed during an ITL certificate's validity period stays valid under the legacy trust model.
-- **[How we're increasing transparency for gen AI content with the C2PA](https://blog.google/innovation-and-ai/products/google-gen-ai-content-transparency-c2pa/)** — Google (announcement, verified 2026-10-17)
+- **[How we're increasing transparency for gen AI content with the C2PA](https://blog.google/innovation-and-ai/products/google-gen-ai-content-transparency-c2pa/)** — Google (announcement, verified 2026-12-24)
   - "We will ensure that our implementations validate content against the forthcoming C2PA Trust list, which allows platforms to confirm the content's origin." The named surfaces are "About this image" in Google Images, Lens and Circle to Search, and Google's ad systems.
 
 **Counter-evidence:** The audit checks only what the certificate states about itself. It does not build a chain to the C2PA Trust List, check revocation, or validate the time-stamp, so a pass is necessary rather than sufficient. An expired certificate with a time-stamp only warns, because the audit cannot tell whether the attested time falls inside the validity period; a time-stamp made after expiry would fail in a real validator. Self-signed is judged by the subject and issuer names matching. The Google source is a 2024 announcement in the future tense. No source documents an AI agent that fetches a page and validates the C2PA signer of its images.
@@ -73,6 +73,11 @@ A brand runs an in-house signing script with a self-generated certificate. Every
 - An expired CA-issued certificate warns, not fails, when the store carries a `sigTst` or `sigTst2` label (spec 15.8.2). The time-stamp token is not decoded, so the attested time cannot be compared with the validity period. A certificate whose `notAfter` precedes its `notBefore` was never valid, so no time-stamp can save it; it still fails.
 - The self-signed message says no validator trusts the certificate "by default". Spec 14.4.3 lets a user trust one signer by hand in a private credential store.
 - Image fetches are shared with `c2pa-manifest-survives-delivery` through the per-scan cache in `gatherers/media.ts`.
+- The audit reads at most six images, three per page, from the same candidates as `c2pa-manifest-survives-delivery`.
+- The time-stamp test is a byte search for `sigTst` anywhere in the store, not a read of the COSE header. A store that mentions the label elsewhere counts as time-stamped.
+- The signer is the certificate that issues no other certificate found in the store. When none qualifies, the first certificate found is used.
+- The scan clock comes from the scan environment, so a replay judges validity at the time it records.
+- The `displayValue` counts every manifest without a failure as usable, including one whose certificate could not be read.
 
 ## Deferred
 

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/structured-data/local-business-schema.ts
 slug: local-business-schema
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-24
 sources:
   - google-localbusiness-doc
   - google-search-gallery
@@ -44,4 +44,14 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - Adoption: LocalBusiness found on 1.3M domains in the October 2024 Common Crawl, and on 3.97% of mobile pages — https://webdatacommons.org/structureddata/2024-12/stats/stats.html and https://almanac.httparchive.org/en/2024/structured-data (both verified 2026-08-21)
 - Google's type guidance recommends the most specific subtype. Schema.org defines the subtype hierarchy — https://developers.google.com/search/docs/appearance/structured-data/local-business and https://schema.org/LocalBusiness (both verified 2026-12-15)
 
-**Counter-evidence:** Google guarantees nothing: "Google does not guarantee that features that consume structured data will show up in search results." The audit's claim that without this markup a business is "invisible to location-aware AI systems" has no documented consumer behind it. No LLM or assistant vendor names LocalBusiness, and Apple's Applebot supported-type list does not include it — that list is AggregateRating, Offers, PriceRange, InteractionCount, Organization, Recipe, SearchAction and ImageObject — https://developer.apple.com/library/archive/documentation/General/Conceptual/AppSearch/WebContent.html (verified 2026-08-21). Google also disclaims any special schema requirement for AI Overviews and AI Mode — https://developers.google.com/search/docs/appearance/ai-features (verified 2026-08-21). Finally, Google's required set is `name` + `address` only; `telephone` and `openingHours` are recommended, so demanding them as the audit's guidance does overstates the documented contract.
+**Counter-evidence:** Google guarantees nothing: "Google does not guarantee that features that consume structured data will show up in search results." The audit's claim that without this markup a business is "invisible to location-aware AI systems" has no documented consumer behind it. No LLM or assistant vendor names LocalBusiness, and Apple's Applebot supported-type list does not include it — that list is AggregateRating, Offers, PriceRange, InteractionCount, Organization, Recipe, SearchAction and ImageObject — https://developer.apple.com/library/archive/documentation/General/Conceptual/AppSearch/WebContent.html (verified 2026-08-21). Google also disclaims any special schema requirement for AI Overviews and AI Mode — https://developers.google.com/search/docs/appearance/ai-features (verified 2026-08-21). Finally, Google's required set is `name` + `address` only; `telephone` and `openingHoursSpecification` are recommended. The audit's guidance now calls them recommended (verified 2026-12-24).
+
+## Implementation deviations
+
+- The audit runs on homepages only. A page is selected when it carries a
+  structured `PostalAddress` (JSON-LD, Microdata or RDFa) and a link whose
+  path or text names a store locator, store list or locations page.
+- A pass needs only a LocalBusiness-family `@type`. Google's required `name`
+  and `address` are not checked.
+- The type list includes `ProfessionalService`, which schema.org marks
+  deprecated "due to confusion with Service". Verified 2026-12-24.

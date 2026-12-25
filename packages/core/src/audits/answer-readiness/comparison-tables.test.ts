@@ -172,4 +172,75 @@ describe("ComparisonTablesAudit review follow-ups", () => {
       CheckStatus.Fail,
     );
   });
+  const cmp = (body: string, url = "https://example.com/deep/content/page") =>
+    mockPageContext(url, `<html><body><main>${body}</main></body></html>`, 1);
+  const TABLE =
+    "<table><tr><th>A</th><th>B</th></tr><tr><td>10</td><td>20</td></tr></table>";
+
+  it("warns when only some comparison pages carry a table", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        cmp(`<h1>A versus B</h1>${TABLE}`),
+        cmp(
+          "<h2>Comparing plans</h2><p>Prose only.</p>",
+          "https://example.com/b",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("1/2 comparison pages have data tables");
+  });
+
+  it("reads comparison intent from a table caption", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        cmp(
+          "<table><caption>Plan comparison</caption><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not take a bare Compare heading as intent", () => {
+    const result = audit.audit(mockCheckContext([cmp("<h2>Compare</h2>")]));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not take a word that only contains vs as intent", () => {
+    const result = audit.audit(mockCheckContext([cmp("<h2>Canvses</h2>")]));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("fails a table with a header row but a single data column", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        cmp(
+          "<h1>A vs B</h1><table><tr><th>A</th><th>B</th></tr><tr><td>only</td></tr></table>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("No data tables");
+  });
+
+  it("does not count rows of a nested table toward the outer table", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        cmp(
+          "<h1>A vs B</h1><table><tr><td><table><tr><th>A</th><th>B</th></tr></table></td></tr><tr><td>1</td><td>2</td></tr></table>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("does not throw on unclosed markup", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        cmp("<h1>A versus B<table><tr><th>A<th>B<tr><td>1<td>2"),
+      ]),
+    );
+    expect([CheckStatus.Pass, CheckStatus.Fail]).toContain(result.status);
+  });
 });

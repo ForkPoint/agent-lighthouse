@@ -6,7 +6,7 @@ slug: ai-crawler-surface-reachability
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - s18
@@ -25,7 +25,7 @@ Evaluates robots.txt per named AI user-agent against the exact URLs the site adv
 
 ## Claimed mechanism (falsifiable)
 
-The robots.txt Sitemap: directive is host-global and user-agent independent. But the sitemap file itself, the feed files, and every URL they list are subject to per-UA Disallow rules. Under the group-matching rule, a crawler that matches a named group ignores the '_' group entirely. OpenAI documents the consequence at the extreme: 'Sites that are opted out of OAI-SearchBot will not be shown in ChatGPT search answers.' Falsifiable claim: take any UA whose named group disallows the advertised sitemap or feed path, or a majority of the URLs it lists. The site's entire pull-indexing surface is then unreachable by that agent, however good the sitemap is. The high-frequency real-world trigger is a broad pattern (Disallow: /_.xml$, Disallow: /feed/, Disallow: /) added to an AI-bot group by a bot-blocking plugin while the site simultaneously advertises those exact paths.
+The robots.txt Sitemap: directive is independent of the user-agent line (sitemaps.org; RFC 9309 §2.2.4 lists it only as an "other record" crawlers MAY interpret). But the sitemap file itself, the feed files, and every URL they list are subject to per-UA Disallow rules. Under the group-matching rule, a crawler that matches a named group ignores the '_' group entirely. OpenAI documents the consequence at the extreme: 'Sites that are opted out of OAI-SearchBot will not be shown in ChatGPT search answers.' Falsifiable claim: take any UA whose named group disallows the advertised sitemap or feed path, or a majority of the URLs it lists. The site's entire pull-indexing surface is then unreachable by that agent, however good the sitemap is. The high-frequency real-world trigger is a broad pattern (Disallow: /_.xml$, Disallow: /feed/, Disallow: /) added to an AI-bot group by a bot-blocking plugin while the site simultaneously advertises those exact paths.
 
 ## Evidence
 
@@ -70,6 +70,16 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
   capitalised spelling, Meta-ExternalAgent
   (https://developers.facebook.com/docs/sharing/webmasters/web-crawlers/,
   verified 2026-10-19).
+- **No cited source documents an AI crawler fetching a sitemap or feed.**
+  OpenAI's bots page (verified 2026-12-24) documents per-bot robots.txt
+  control ("Each setting is independent") and the OAI-SearchBot exclusion,
+  but does not mention sitemaps. The sitemap and feed arms rest on a
+  compliant crawler's robots.txt obedience, not on documented sitemap use.
+- **A partial, deliberate block fails at high priority.** The opt-out
+  exemption covers only a named group that disallows everything. A named
+  group that deliberately keeps a crawler out of most sitemap URLs while the
+  wildcard allows them fails the same way as an accidental one.
+- **The 50% coverage floor is this audit's choice.** No cited source sets it.
 
 ## Deferred
 

@@ -358,4 +358,127 @@ describe("AiCatalogExistsAudit", () => {
     expect(code).not.toContain('"services"');
     expect(code).not.toContain('"owner"');
   });
+
+  // ── evidence and test pass 2026-12-24 ──
+
+  it("treats HTTP 410 at both paths as absence", () => {
+    const result = audit.audit(
+      mockCheckContext([], {
+        "/.well-known/ard.json": mockFetchResult("", 410),
+        "/.well-known/ai-catalog.json": mockFetchResult("", 410),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("HTTP 410");
+    expect(result.message).toContain("optional AI catalog");
+  });
+
+  it("does not turn an unread path into an advertised-but-absent warning", () => {
+    const ctx = mockCheckContext(
+      [page('<link rel="ai-catalog" href="/c.json">')],
+      {
+        "/.well-known/ard.json": mockFetchResult("", 404),
+        "/.well-known/ai-catalog.json": mockFetchResult("", 503),
+      },
+    );
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("not every well-known path was read");
+  });
+
+  it("reads JSON served with an HTML content type as an HTML stand-in", () => {
+    const result = audit.audit(
+      withCatalog(ard(), 200, "text/html; charset=utf-8"),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("HTML page");
+  });
+
+  it("fails a JSON array body as not a JSON object", () => {
+    const result = audit.audit(withCatalog("[]", 200, "application/json"));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("not a JSON object");
+  });
+
+  it("fails entries: null as a missing required field", () => {
+    const result = audit.audit(withCatalog(ard({ entries: null })));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("required field(s) entries");
+  });
+
+  it("names the specVersion in the pass message and omits it when blank", () => {
+    expect(audit.audit(withCatalog(ard())).message).toContain(
+      "(specVersion 1.0)",
+    );
+    expect(
+      audit.audit(withCatalog(ard({ specVersion: "  " }))).message,
+    ).not.toContain("specVersion");
+  });
+
+  it("counts a non-object entry toward existence: entries is non-empty", () => {
+    const result = audit.audit(withCatalog(ard({ entries: ["x"] })));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("Valid ARD manifest with 1 entry");
+  });
+
+  it("names the advertisement on an empty manifest's warning", () => {
+    const ctx = mockCheckContext(
+      [page('<link rel="ai-catalog" href="/c.json">')],
+      {
+        "/.well-known/ard.json": mockFetchResult("", 404),
+        "/.well-known/ai-catalog.json": mockFetchResult(
+          ard({ entries: [] }),
+          200,
+          "application/json",
+        ),
+      },
+    );
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe(
+      'Valid ARD manifest with 0 entries; also advertised via rel="ai-catalog" (link-tag)',
+    );
+  });
+
+  it("finds ai-catalog as the second link in a Link header, with an unquoted rel", () => {
+    const p = page("");
+    p.fetchResult.headers["link"] =
+      '</feed.xml>; rel="alternate", </c.json>; rel=ai-catalog';
+    const ctx = mockCheckContext([p], absentCatalogs);
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("advertised at /c.json");
+  });
+
+  it("ignores a Link header whose rel only resembles ai-catalog", () => {
+    const p = page("");
+    p.fetchResult.headers["link"] = '</c.json>; rel="ai-catalog-v2"';
+    const ctx = mockCheckContext([p], absentCatalogs);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not throw on a byte-order mark or a malformed Link header", () => {
+    const p = page("");
+    p.fetchResult.headers["link"] = "<<<;;;rel=";
+    const ctx = mockCheckContext([p], {
+      "/.well-known/ard.json": mockFetchResult(
+        "\uFEFF" + ard(),
+        200,
+        "application/json",
+      ),
+    });
+    expect(() => audit.audit(ctx)).not.toThrow();
+  });
+
+  it("passes a manifest with ten thousand entries", () => {
+    const entries = Array.from({ length: 10_000 }, (_, i) => ({
+      identifier: `urn:air:example.com:server:s${i}`,
+      displayName: `S${i}`,
+      type: "application/mcp-server-card+json",
+      url: `https://example.com/mcp/s${i}.json`,
+    }));
+    const result = audit.audit(withCatalog(ard({ entries })));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("Valid ARD manifest with 10000 entries");
+  });
 });

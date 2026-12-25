@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ServiceSchemaAudit } from "./service-schema";
+import { AuditResultSchema } from "#core/schemas";
+import { parsePageContext } from "#core/page-context";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import {
   AuditTier,
@@ -429,5 +431,63 @@ describe("ServiceSchemaAudit ProfessionalService fields", () => {
       ),
     ]);
     expect(new ServiceSchemaAudit().audit(ctx).status).toBe(CheckStatus.Warn);
+  });
+});
+
+describe("ServiceSchemaAudit — branch coverage", () => {
+  const audit = new ServiceSchemaAudit();
+
+  it("treats a node typed as both Service and ProfessionalService as a Service", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          ld({ "@type": ["Service", "ProfessionalService"], name: "Audit" }),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("missing: provider");
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Warn);
+  });
+
+  it("treats an empty name as missing", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(ld({ "@type": "ProfessionalService", name: "" })),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("missing: name");
+  });
+
+  it("does not match a full-URL @type", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(ld({ "@type": "https://schema.org/Service", name: "X" })),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("reads typed Microdata Service markup", () => {
+    const url = "https://example.test/services";
+    const html =
+      '<html><body><div itemscope itemtype="https://schema.org/Service"><span itemprop="name">Repair</span>' +
+      '<div itemprop="provider" itemscope itemtype="https://schema.org/Organization"><span itemprop="name">Example</span></div></div></body></html>';
+    const p = {
+      ...mockPageContext(url, html, 1),
+      ...parsePageContext(url, html),
+    };
+    expect(audit.audit(mockCheckContext([p])).status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on malformed JSON-LD or an empty body", () => {
+    const bad =
+      '<script type="application/ld+json">{"@type":"Service",</script>';
+    const ctx = mockCheckContext([
+      page(bad),
+      mockPageContext("https://example.test/", "", 0),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
   });
 });

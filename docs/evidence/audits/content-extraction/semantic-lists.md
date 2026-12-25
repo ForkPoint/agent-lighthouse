@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/content-extraction/semantic-lists.ts
 slug: semantic-lists
 evidence_grade: B
 disposition: "merged 2026-08-22 (Plan 4, Task 8) — absorbs definition-elements (6.13) and numbered-steps (9.6)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - trafilatura
@@ -54,9 +54,9 @@ Navigation, breadcrumb, pagination, tab, carousel and table-of-contents lists ar
 
 **Mechanism:** Content marked with ul/ol/li and table/tr/th/td survives HTML-to-markdown conversion and accessibility-tree serialization as discrete list items, rows and columns, with item and cell boundaries preserved. The same content built from nested divs collapses into undelimited running prose. An LLM must then re-infer where one item or row ends and the next begins, and cell-to-header association is lost entirely.
 
-**Grade: B** — The mechanism is documented at the standard level. HTML-AAM maps `table` to table, and `th` to columnheader or rowheader. Lists carry list and listitem roles. Playwright's snapshot contents enumerate lists and table structures, and browser-use treats `role='row'`, `'cell'` and `'gridcell'` as interactive. What is missing for an A is magnitude: no vendor document and no study isolates the effect of list and table markup on answer accuracy. ARIA is also an accepted substitute — a div grid carrying the right roles reaches the same accessibility tree — so "div soup" is not automatically a defect.
+**Grade: B** — The mechanism is documented at the standard level. HTML-AAM maps `table` to table, and `th` to columnheader or rowheader. Lists carry list and listitem roles. Playwright's snapshot contents enumerate lists, and browser-use treats `role='row'`, `'cell'` and `'gridcell'` as interactive. What is missing for an A is magnitude: no vendor document and no study isolates the effect of list and table markup on answer accuracy. ARIA is also an accepted substitute — a div grid carrying the right roles reaches the same accessibility tree — so "div soup" is not automatically a defect.
 
-**Evidence:** HTML-AAM makes lists and tables first-class in the tree that agents read: table→table, th→columnheader/rowheader, with list/listitem roles for ul/ol/li [w3c-html-aam]; Playwright's snapshot contents explicitly enumerate 'lists' and table structures [playwright-mcp-snapshots]. browser-use treats role='row'/'cell'/'gridcell' as interactive targets [browser-use-clickable-elements]. On the extraction side, trafilatura ships include_tables enabled by default, and include_formatting renders structure 'as markdown for text formats' [trafilatura-corefunctions]. Readability applies a dedicated list-aware threshold: a node survives when more than 90% of its text sits inside list items. Genuinely list-shaped ul and ol therefore survive its cleanup pass while div stacks of links do not [mozilla-readability-source]. Cloudflare's markdown pipeline is the mass-market version of the same conversion, delivering an 80% token reduction while keeping headings, lists and tables [cloudflare-markdown-for-agents].
+**Evidence:** HTML-AAM makes lists and tables first-class in the tree that agents read: table→table, th→columnheader/rowheader, with list/listitem roles for ul/ol/li [w3c-html-aam]; Playwright's snapshot contents explicitly enumerate lists [playwright-mcp-snapshots]. browser-use treats role='row'/'cell'/'gridcell' as interactive targets [browser-use-clickable-elements]. On the extraction side, trafilatura ships include_tables enabled by default, and include_formatting renders structure 'as markdown for text formats' [trafilatura-corefunctions]. Readability applies a dedicated list-aware threshold: a node survives when more than 90% of its text sits inside list items. Genuinely list-shaped ul and ol therefore survive its cleanup pass while div stacks of links do not [mozilla-readability-source]. Cloudflare's markdown pipeline is the mass-market version of the same conversion. It cut its own blog post from 16,180 to 3,150 tokens, an 80% reduction [cloudflare-markdown-for-agents].
 
 **Counter-evidence:** No vendor doc and no study isolates the effect of list/table markup on LLM answer accuracy — the mechanism is well documented, but the magnitude is not measured in any source located for this dossier. ARIA is an accepted substitute. A div grid carrying role='table', role='row' and role='cell' maps to the same accessibility tree nodes. 'div soup' with correct roles is therefore not penalised by a11y-tree consumers, and an audit that only looks for literal <table> and <ul> tags will produce false positives. Conversely raw-HTML consumers (which the observation-reduction study shows strong models sometimes prefer [observation-reduction-paper]) see the div tags either way. Definition lists (dl/dt/dd) in particular have no documented agent consumer beyond generic role mapping.
 
@@ -71,7 +71,9 @@ Navigation, breadcrumb, pagination, tab, carousel and table-of-contents lists ar
 - A `<dl>` counts as semantic only when it pairs `<dt>` with `<dd>`. `<dfn>` is reported, not scored. Definition subject matter is not judged.
 - An `<ol>` outside chrome with 3 or more items is reported as a step list. Absence of step content is not a failure.
 - `applicablePageTypes` is unset. A div-soup product page is as much a defect as a div-soup article.
-- ARIA `role="list"`/`role="listitem"` is not credited. The extraction consumers read tags, not roles.
+- ARIA `role="list"`/`role="listitem"` is not credited, and a `div` list carrying those roles can still count as a pseudo-list. Markdown converters read tags. The counter-evidence above notes that a11y-tree consumers treat the roles as equal.
+- A `<ul>` or `<ol>` with fewer than 2 direct `<li>` children is not counted on either side.
+- One container can add more than one pseudo-list: each class shared by 3 or more children counts once.
 - A repeated short-text card layout that is not a list still counts once against the ratio. On a page with no semantic list, that can fail it.
 - Browser snapshots provide serialized markup observations only. The browser assessment is informative with weight 0. Truncated, redacted and still-loading captures produce missing-evidence records rather than verdicts.
 

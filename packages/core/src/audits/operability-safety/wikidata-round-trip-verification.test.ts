@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { AuditResultSchema } from "#core/schemas";
 import {
   WikidataRoundTripVerificationAudit,
   wikidataId,
@@ -344,5 +345,101 @@ describe("WikidataRoundTripVerificationAudit", () => {
     expect(meta.weight).toBe(0);
     expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
     expect(meta.id.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe("WikidataRoundTripVerificationAudit — evidence pass 2026-12-24", () => {
+  it("compares only the first of two equal-rank P856 statements", () => {
+    const body = JSON.stringify({
+      claims: {
+        P856: [
+          {
+            rank: "normal",
+            mainsnak: { datavalue: { value: "https://example.org/" } },
+          },
+          {
+            rank: "normal",
+            mainsnak: { datavalue: { value: "https://example.com/" } },
+          },
+        ],
+      },
+    });
+    expect(officialWebsite(body)).toBe("https://example.org/");
+  });
+
+  it("lists a fail before a warn and counts both in found", async () => {
+    const { result } = run({
+      sameAs: [
+        "https://www.wikidata.org/wiki/Q1",
+        "https://www.wikidata.org/wiki/Q2",
+      ],
+      wikidata: {
+        Q1: claims(undefined),
+        Q2: claims("https://other-org.test/"),
+      },
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("Q2");
+    expect(r.found).toContain(
+      "0 verified, 1 pointing elsewhere, 1 unverifiable",
+    );
+  });
+
+  it("reads the /entity/ URL form and an http scheme", async () => {
+    const { result, requests } = run({
+      sameAs: ["http://wikidata.org/entity/q42"],
+    });
+    expect((await result).status).toBe(CheckStatus.Pass);
+    expect(requests[0]!.url).toContain("entity=Q42");
+  });
+
+  it("treats a missing rank as normal and a deprecated-only list as no website", () => {
+    const one = (rank?: string) =>
+      JSON.stringify({
+        claims: {
+          P856: [
+            {
+              ...(rank ? { rank } : {}),
+              mainsnak: { datavalue: { value: "https://a.test/" } },
+            },
+          ],
+        },
+      });
+    expect(officialWebsite(one())).toBe("https://a.test/");
+    expect(officialWebsite(one("deprecated"))).toBeUndefined();
+  });
+
+  it("parses through AuditResultSchema on pass, warn, fail and notApplicable", async () => {
+    for (const site of [
+      { sameAs: ["https://www.wikidata.org/wiki/Q1"] },
+      {
+        sameAs: ["https://www.wikidata.org/wiki/Q1"],
+        wikidata: { Q1: claims(undefined) },
+      },
+      {
+        sameAs: ["https://www.wikidata.org/wiki/Q1"],
+        wikidata: { Q1: claims("https://unrelated.example.net/") },
+      },
+      { sameAs: ["https://www.wikidata.org/wiki/Q1"], wikidata: { Q1: 503 } },
+    ]) {
+      const r = await run(site).result;
+      expect(() => AuditResultSchema.parse(r)).not.toThrow();
+    }
+  });
+
+  it("does not throw on hostile wbgetclaims bodies", async () => {
+    for (const body of [
+      "not json",
+      "null",
+      '{"claims":{"P856":[null,7,"x",{"mainsnak":null}]}}',
+      `{"claims":{"P856":[{"mainsnak":{"datavalue":{"value":"${"https://example.org/" + "a".repeat(450)}"}}}]}}`,
+    ]) {
+      const r = await run({
+        sameAs: ["https://www.wikidata.org/wiki/Q1"],
+        wikidata: { Q1: body },
+      }).result;
+      expect(() => AuditResultSchema.parse(r)).not.toThrow();
+    }
   });
 });

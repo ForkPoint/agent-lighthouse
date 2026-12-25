@@ -6,7 +6,7 @@ import {
   mockFetchResult,
 } from "#core/__tests__/test-utils";
 import type { CheckContext } from "#core/check-context";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
 
 // isSafeUrl performs a real DNS lookup before the audit fetches a sub-sitemap
 // harvested from the scanned site's own sitemap index. Stub it with an offline
@@ -471,5 +471,73 @@ describe("DiscoveryIndexCoverageAudit", () => {
     });
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+describe("DiscoveryIndexCoverageAudit keys and priorities", () => {
+  const audit = new DiscoveryIndexCoverageAudit();
+  const sm = (locs: string[]) => ({
+    "/sitemap.xml": mockFetchResult(sitemap(locs), 200, "application/xml"),
+  });
+
+  it("covers a page through its declared canonical", async () => {
+    const p = mockPageContext(
+      "https://example.com/a?session=1",
+      '<html><head><link rel="canonical" href="/a-canonical"></head><body>x</body></html>',
+    );
+    const ctx = mockCheckContext([p], sm(["https://example.com/a-canonical"]));
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
+  });
+
+  it("keeps a document-selecting query parameter in the key", async () => {
+    const ctx = mockCheckContext(
+      [page("https://example.com/product?id=2")],
+      sm(["https://example.com/product?id=1"]),
+    );
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Fail);
+  });
+
+  it("keeps a nondefault port in the key", async () => {
+    const ctx = mockCheckContext(
+      [page("https://example.com:8443/a")],
+      sm(["https://example.com/a"]),
+    );
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Fail);
+  });
+
+  it("fails at medium when two of three pages are missing, warns at low for one", async () => {
+    const pages = [
+      page("https://example.com/a"),
+      page("https://example.com/b", 1),
+      page("https://example.com/c", 2),
+    ];
+    const fail = await audit.audit(
+      mockCheckContext(pages, sm(["https://example.com/a"])),
+    );
+    expect(fail.status).toBe(CheckStatus.Fail);
+    expect(fail.priority).toBe(CheckPriority.Medium);
+    expect(fail.message).toBe(
+      "2/3 scanned page(s) are missing from the sitemap.",
+    );
+    const warn = await audit.audit(
+      mockCheckContext(
+        pages,
+        sm(["https://example.com/a", "https://example.com/b"]),
+      ),
+    );
+    expect(warn.status).toBe(CheckStatus.Warn);
+    expect(warn.priority).toBe(CheckPriority.Low);
+  });
+
+  it("does not throw on unparseable loc values and an unparseable canonical", async () => {
+    const p = mockPageContext(
+      "https://example.com/a",
+      '<html><head><link rel="canonical" href="http://[bad"></head><body>x</body></html>',
+    );
+    const ctx = mockCheckContext(
+      [p],
+      sm(["not a url", "http://[::1", "https://example.com/a"]),
+    );
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
   });
 });

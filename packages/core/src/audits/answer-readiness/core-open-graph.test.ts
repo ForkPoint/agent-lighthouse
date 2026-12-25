@@ -161,4 +161,47 @@ describe("CoreOpenGraphAudit", () => {
     const result = audit.audit(ctxFor(ALL_OG + SITE_NAME));
     expect(result.found?.toLowerCase()).toContain("informational");
   });
+  it("treats a whitespace-only core tag as missing", () => {
+    const result = audit.audit(
+      ctxFor(ALL_OG.replace('content="Title"', 'content="   "') + SITE_NAME),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toBe("Missing OG tags: og:title.");
+    expect(result.priority).toBe(CheckPriority.High);
+  });
+
+  it("warns, not fails, when only one core tag is present", () => {
+    const result = audit.audit(
+      ctxFor('<meta property="og:title" content="Title">'),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("og:description, og:image, og:url");
+  });
+
+  it.each(["${siteName}", "<%= name %>", "{% site %}", "SITE NAME"])(
+    "treats %s as a placeholder og:site_name",
+    (value) => {
+      const result = audit.audit(
+        ctxFor(`${ALL_OG}<meta property="og:site_name" content="${value}">`),
+      );
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.message).toContain("placeholder value");
+      expect(result.priority).toBe(CheckPriority.Low);
+    },
+  );
+
+  it("matches summary_large_image case-insensitively", () => {
+    const result = audit.audit(
+      ctxFor('<meta name="twitter:card" content="SUMMARY_LARGE_IMAGE">'),
+    );
+    expect(result.found).toContain("X renders no image");
+  });
+
+  it("fails without throwing on an empty document", () => {
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com/", "")]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("None found");
+  });
 });

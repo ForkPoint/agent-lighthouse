@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/in-content-links.ts
 slug: in-content-links
 evidence_grade: A
 disposition: "rewritten + merged 2026-08-22 (Plan 4, Task 4) — absorbs internal-cross-linking (10.11)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 recommended_tier: scored
 consumers:
   - Googlebot → AI Overviews / AI Mode (crawls only <a href> links)
@@ -63,6 +63,14 @@ Only the links are counted. `nofollow` is not read, neither as a page-level meta
 - **A page with no server-rendered in-content links is a true finding.** The
   evidence says the major AI crawlers do not execute JavaScript. The site-wide
   `fail` still needs every scanned page to be linkless.
+- **The two-destination bar and the content-versus-chrome split are not
+  Google's.** Google's links page (verified 2026-12-24) says "There's no
+  magical ideal number of links a given page should contain", sets only the
+  inbound rule that "Every page you care about should have a link from at
+  least one other page on your site", and does not separate body links from
+  navigation or footer links; it says only that the words around a link
+  matter. The grade-A quote covers `<a href>` crawlability. The bar of two
+  in-content destinations per page is this audit's choice.
 - **`nofollow` is not read.** Page-level meta robots and per-link `rel` are
   different mechanisms, and Google treats `rel=nofollow` as a hint. That
   belongs in a dedicated check, not a link count.

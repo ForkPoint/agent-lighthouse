@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { ClaimreviewAdvisoryAudit } from "./claimreview-advisory";
 import { mockPageContext, mockCheckContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import { AuditTier, CheckStatus, ScoreDisplayMode } from "#core/types";
 
 function withJsonLd(nodes: object[], url = "https://example.test/fact-check") {
@@ -107,5 +108,59 @@ describe("ClaimreviewAdvisoryAudit", () => {
   it("reports the page the markup is on", () => {
     const result = withJsonLd([VALID]);
     expect(result.pageUrl).toBe("https://example.test/fact-check");
+  });
+});
+
+describe("ClaimreviewAdvisoryAudit — branch coverage", () => {
+  it("warns when reviewRating is absent", () => {
+    const { reviewRating: _r, ...noRating } = VALID;
+    const result = withJsonLd([noRating]);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("1 node(s) carry no reviewRating");
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Warn);
+  });
+
+  it("lists every defect and counts them in found", () => {
+    const result = withJsonLd([
+      {
+        "@type": "ClaimReview",
+        claimReviewed: "  ",
+        url: "",
+        reviewRating: "2",
+      },
+    ]);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("carry no claimReviewed text");
+    expect(result.message).toContain("carry no url");
+    expect(result.message).toContain("carry no reviewRating");
+    expect(result.found).toContain("3 shape defect(s)");
+  });
+
+  it("matches ClaimReview in an array @type", () => {
+    const result = withJsonLd([
+      { ...VALID, "@type": ["CreativeWork", "ClaimReview"] },
+    ]);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("1 well-formed ClaimReview node(s)");
+  });
+
+  it("does not read ClaimReview Microdata", () => {
+    const audit = new ClaimreviewAdvisoryAudit();
+    const html =
+      '<html><body><div itemscope itemtype="https://schema.org/ClaimReview"><span itemprop="claimReviewed">X</span></div></body></html>';
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.test/f", html)]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not throw on malformed JSON-LD", () => {
+    const audit = new ClaimreviewAdvisoryAudit();
+    const html =
+      '<html><head><script type="application/ld+json">{"@type":"ClaimReview",</script></head></html>';
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.test/f", html)]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 });

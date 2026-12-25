@@ -131,4 +131,87 @@ describe("SearchEndpointAudit", () => {
     );
     expect(AuditMetaSchema.safeParse(meta).success).toBe(true);
   });
+  it("reads a bare-string target as the URL template", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        pageWithSearchAction({
+          "@type": "SearchAction",
+          target: "https://example.com/find?q={q}",
+        }),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe(
+      "SearchAction with URL template https://example.com/find?q={q}",
+    );
+  });
+
+  it("takes the first usable template from a target array", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        pageWithSearchAction({
+          "@type": "SearchAction",
+          target: [
+            null,
+            42,
+            { "@type": "EntryPoint" },
+            { urlTemplate: "https://example.com/s?q={term}" },
+          ],
+        }),
+      ]),
+    );
+    expect(result.found).toBe(
+      "SearchAction with URL template https://example.com/s?q={term}",
+    );
+  });
+
+  it("names a SearchAction with no template in found", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        pageWithSearchAction({ "@type": "SearchAction", target: {} }),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("SearchAction with no URL template");
+  });
+
+  it("matches an @type array and a SearchAction nested in @graph", () => {
+    const graph = page(
+      ld({
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "Organization", name: "Example" },
+          {
+            "@type": ["WebSite", "Thing"],
+            potentialAction: { ...SEARCH_ACTION, "@type": ["SearchAction"] },
+          },
+        ],
+      }),
+    );
+    const result = audit.audit(mockCheckContext([graph]));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("search?q={search_term_string}");
+  });
+
+  it("reports the first page that carries the action", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page("", "https://example.com/"),
+        page(
+          ld({ "@type": "WebSite", potentialAction: SEARCH_ACTION }),
+          "https://example.com/about",
+        ),
+      ]),
+    );
+    expect(result.pageUrl).toBe("https://example.com/about");
+  });
+
+  it("is not applicable on malformed JSON-LD", () => {
+    const broken = page(
+      '<script type="application/ld+json">{"@type": "SearchAction", </script>',
+    );
+    expect(audit.audit(mockCheckContext([broken])).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
 });

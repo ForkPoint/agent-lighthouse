@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/access-crawl-control/ai-bot-directives.ts
 slug: ai-bot-directives
 evidence_grade: B
 disposition: "consolidated 2026-08-22 (Plan 4, Task 2)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 sources:
   - youbot-docs
   - knownagents-youbot
@@ -102,9 +102,9 @@ That is also the disposition of YouBot inside this audit. **YouBot's own contrib
 
 **Mechanism:** Diffbot crawls sites to resell structured extractions to third-party AI systems; a disallow is expected to be honored but is not backed by a locatable vendor compliance statement.
 
-**Evidence:** Known Agents types Diffbot as an AI Data Provider: it "Crawls websites to supply structured content to AI systems as a third-party service". The UA is `Mozilla/5.0 (compatible; Diffbot/1.0; +https://diffbot.com)`. Its top-website blocking rate is a notably high 14% as of Aug 2026, which indicates real, recognized field presence. As a data broker it is a second-order AI exposure: blocking the named AI crawlers while allowing Diffbot can still route content into AI systems.
+**Evidence:** Known Agents types Diffbot as an AI Data Provider: it "Crawls websites to supply structured content to AI systems as a third-party service". The UA is `Mozilla/5.0 (compatible; Diffbot/1.0; +https://www.diffbot.com)`. Its top-website blocking rate is a notably high 20% as of 2026-12-23 (14% in August 2026), which indicates real, recognized field presence. As a data broker it is a second-order AI exposure: blocking the named AI crawlers while allowing Diffbot can still route content into AI systems.
 
-**Counter-evidence:** No vendor documentation was reachable (docs.diffbot.com's crawler guide 301s to diffbot.com/docs/). Diffbot does not appear in Cloudflare Radar's named AI-crawler breakdowns, and its crawl product has historically offered customers an option to disregard robots.txt for their own crawls, so token behaviour may vary by job. End users do not query Diffbot and it produces no citations or referral traffic, so blocking it costs nothing in ChatGPT/Claude/Gemini/Perplexity visibility — the v1 audit's high-priority FAIL for blocking it was net-misleading.
+**Counter-evidence:** Diffbot now publishes a robots.txt page (https://www.diffbot.com/docs/crawl/faq/robots-txt, checked 2026-12-24). It says crawls adhere to robots.txt by default, including disallow and crawl-delay, unless a customer partnership overrides it. Diffbot does not appear in Cloudflare Radar's named AI-crawler breakdowns, and its crawl product has historically offered customers an option to disregard robots.txt for their own crawls, so token behaviour may vary by job. End users do not query Diffbot and it produces no citations or referral traffic, so blocking it costs nothing in ChatGPT/Claude/Gemini/Perplexity visibility — the v1 audit's high-priority FAIL for blocking it was net-misleading.
 
 ## Counter-evidence for the merged audit
 

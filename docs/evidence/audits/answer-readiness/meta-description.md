@@ -20,7 +20,7 @@ sources:
 
 ## What it checks
 
-`<meta name="description">` on `ctx.pages[0]`, against the properties Google documents for it — presence, a usable length, prose rather than a keyword run, and relevance to this page.
+`<meta name="description">` on `ctx.pages[0]`, against three properties Google documents for it — presence, prose rather than a keyword run, and relevance to this page — and a 50–300 character length window. The window is this audit's own; Google states there is no length limit.
 
 | State                                                                                                 | Result                    |
 | :---------------------------------------------------------------------------------------------------- | :------------------------ |

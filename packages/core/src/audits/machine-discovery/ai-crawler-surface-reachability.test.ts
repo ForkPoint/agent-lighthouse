@@ -7,7 +7,8 @@ import {
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
-import { CheckStatus } from "#core/types";
+import { CheckPriority, CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
@@ -142,5 +143,66 @@ describe("AiCrawlerSurfaceReachabilityAudit", () => {
       urls: ALL_URLS,
     });
     expect(result.found).toContain("10 sampled sitemap URL");
+  });
+});
+
+describe("AiCrawlerSurfaceReachabilityAudit thresholds and scope", () => {
+  const block = (n: number) =>
+    Array.from({ length: n }, (_i, k) => `Disallow: /docs/page-${k}$`).join(
+      "\n",
+    );
+
+  it("passes a named group that keeps exactly half of the sample", async () => {
+    const result = await run({
+      robots: `User-agent: *\nAllow: /\n\nUser-agent: GPTBot\n${block(5)}`,
+      urls: ALL_URLS,
+    });
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("fails a named group that keeps under half of the sample", async () => {
+    const result = await run({
+      robots: `User-agent: *\nAllow: /\n\nUser-agent: GPTBot\n${block(6)}`,
+      urls: ALL_URLS,
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.priority).toBe(CheckPriority.High);
+    expect(result.message).toContain("reaches 40% of the sampled sitemap URLs");
+    expect(result.message).toContain("would have allowed 100%");
+  });
+
+  it("does not fail a named group no stricter than the wildcard", async () => {
+    const result = await run({
+      robots: `User-agent: *\n${block(6)}\n\nUser-agent: GPTBot\n${block(6)}`,
+      urls: ALL_URLS,
+    });
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("ignores a Sitemap line on another host", async () => {
+    const result = await run({
+      robots:
+        "User-agent: GPTBot\nDisallow: /sitemap.xml\n\nSitemap: https://cdn.example.net/sitemap.xml",
+    });
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("groups one blocked sitemap across several crawlers", async () => {
+    const result = await run({
+      robots:
+        "User-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /*.xml$\n\nSitemap: https://example.com/sitemap.xml",
+      urls: ALL_URLS,
+    });
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("blocks that path for 2 panel crawler(s)");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("does not throw on a garbage robots.txt", async () => {
+    const result = await run({
+      robots: "\u0000\uFFFD\nUser-agent\nDisallow\nSitemap:\nSitemap: ::::\n",
+      urls: ALL_URLS,
+    });
+    expect(result.status).toBe(CheckStatus.Pass);
   });
 });

@@ -318,3 +318,66 @@ describe("TrustTxtReciprocityCoherenceAudit", () => {
     expect(meta.id.length).toBeLessThanOrEqual(64);
   });
 });
+
+describe("TrustTxtReciprocityCoherenceAudit — evidence pass 2026-12-24", () => {
+  it("reads /.well-known/trust.txt when /trust.txt is absent", async () => {
+    const audit = new TrustTxtReciprocityCoherenceAudit();
+    const ctx = mockCheckContext(
+      [
+        mockPageContext(
+          "https://example.com/",
+          "<html><body><p>Hi.</p></body></html>",
+        ),
+      ],
+      {
+        "/trust.txt": mockFetchResult("", 404, "text/plain"),
+        "/.well-known/trust.txt": mockFetchResult(
+          "contact=mailto:a@example.com\n",
+          200,
+          "text/plain",
+        ),
+      },
+    );
+    ctx.fetch = async () => mockFetchResult("", 404, "text/plain");
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["source"]).toBe("/.well-known/trust.txt");
+  });
+
+  it("raises no coherence observation when robots.txt is absent", async () => {
+    const r = await run({ trustTxt: "datatrainingallowed=no\n" }).result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(strings(r, "observations")).toHaveLength(0);
+  });
+
+  it("reads datatrainingallowed case-insensitively", async () => {
+    const r = await run({
+      trustTxt: "DataTrainingAllowed=NO\n",
+      robotsTxt: "User-agent: *\nAllow: /\n",
+    }).result;
+    expect(strings(r, "observations").join(" ")).toContain(
+      "datatrainingallowed=no",
+    );
+  });
+
+  it("parses through AuditResultSchema with and without observations", async () => {
+    for (const site of [
+      { trustTxt: "contact=mailto:a@example.com\n" },
+      { trustTxt: "bogus=1\n" },
+    ]) {
+      const r = await run(site).result;
+      expect(() => AuditResultSchema.parse(r)).not.toThrow();
+    }
+  });
+
+  it("does not throw on a huge, binary or equals-free trust.txt", async () => {
+    for (const trustTxt of [
+      "member=https://a.example.org\n".repeat(20000),
+      "\u0000\uFFFE=\u0001\n",
+      "no equals sign on any line\n#only=comment\n",
+    ]) {
+      const r = await run({ trustTxt }).result;
+      expect(r.status).toBe(CheckStatus.Pass);
+    }
+  });
+});

@@ -9,6 +9,7 @@ import {
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("HeaderFooterAudit", () => {
   const audit = new HeaderFooterAudit();
@@ -114,6 +115,72 @@ describe("HeaderFooterAudit", () => {
     expect(forward.found).toContain(header.url);
     expect(forward.found).toContain(footer.url);
     expect(reverse).toEqual(forward);
+  });
+
+  it("fails a page with only a <header>, naming the missing footer", () => {
+    const page = mockPageContext(
+      "https://example.com/only-header",
+      "<html><body><header>Nav</header><main>x</main></body></html>",
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toBe(
+      "Header found on 1/1 pages, footer on 0/1 pages.",
+    );
+    expect(result.found).toContain(`${page.url}: missing <footer>`);
+    expect(result.pageUrl).toBe(page.url);
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  // Recorded under Deferred: the selectors are the literal elements, so a
+  // section-scoped pair counts and ARIA roles do not.
+  it("counts a header and footer scoped to an <article>", () => {
+    const page = mockPageContext(
+      "https://example.com/post",
+      "<html><body><article><header>Title</header><p>x</p><footer>Sources</footer></article></body></html>",
+    );
+    expect(audit.audit(mockCheckContext([page])).status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not read banner and contentinfo roles as the elements", () => {
+    const page = mockPageContext(
+      "https://example.com/roles",
+      '<html><body><div role="banner">Nav</div><main>x</main><div role="contentinfo">Legal</div></body></html>',
+    );
+    const result = audit.audit(mockCheckContext([page]));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("missing <header> and <footer>");
+  });
+
+  it("caps a long list of affected pages so the result stays valid", () => {
+    const pages = Array.from({ length: 120 }, (_, i) =>
+      mockPageContext(
+        `https://example.com/${"long-path-segment-".repeat(4)}${i}`,
+        "<p>No landmarks</p>",
+      ),
+    );
+    pages.push(
+      mockPageContext(
+        "https://example.com/complete",
+        "<header>H</header><footer>F</footer>",
+      ),
+    );
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found?.length).toBeLessThanOrEqual(5000);
+    expect(result.found).toMatch(/^1\/121 pages with both landmarks/);
+    expect(result.found).toContain("(truncated)");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("fails empty and malformed pages without throwing", () => {
+    const pages = [
+      mockPageContext("https://example.com/a", ""),
+      mockPageContext("https://example.com/b", "<header"),
+    ];
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("0/2 pages with both landmarks");
   });
 
   // The scan may hold a readable page that is not this site's — a broker's

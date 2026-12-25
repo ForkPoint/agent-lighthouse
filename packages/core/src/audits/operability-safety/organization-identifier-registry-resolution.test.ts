@@ -13,6 +13,7 @@ import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
@@ -423,5 +424,118 @@ describe("OrganizationIdentifierRegistryResolutionAudit", () => {
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
     expect(meta.id.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe("OrganizationIdentifierRegistryResolutionAudit — evidence pass 2026-12-24", () => {
+  const lei = { iso6523Code: `0199:${VALID_LEI}` };
+
+  it.each(["PENDING_TRANSFER", "PENDING_ARCHIVAL", "RETIRED", "ANNULLED"])(
+    "warns, not fails, on a %s registration",
+    async (registrationStatus) => {
+      const { result } = run({
+        organization: { legalName: "Example Incorporated", ...lei },
+        gleif: { registrationStatus },
+      });
+      const r = await result;
+      expect(r.status).toBe(CheckStatus.Warn);
+      expect(r.message).toContain(registrationStatus);
+    },
+  );
+
+  it("passes a name overlap of exactly 0.6 and fails one of 0.5", async () => {
+    const at = await run({
+      organization: { legalName: "Alpha Beta Gamma Zeta Eta", ...lei },
+      gleif: { legalName: "Alpha Beta Gamma Delta Epsilon" },
+    }).result;
+    expect(at.status).toBe(CheckStatus.Pass);
+    const below = await run({
+      organization: { legalName: "Alpha Beta Zeta Eta", ...lei },
+      gleif: { legalName: "Alpha Beta Gamma Delta" },
+    }).result;
+    expect(below.status).toBe(CheckStatus.Fail);
+    expect(below.message).toContain("does not match");
+  });
+
+  it("reads a lower-case 0199 prefix and a lower-case LEI", async () => {
+    const { result, requests } = run({
+      organization: {
+        legalName: "Example Incorporated",
+        iso6523Code: `0199:${VALID_LEI.toLowerCase()}`,
+      },
+    });
+    expect((await result).status).toBe(CheckStatus.Pass);
+    expect(requests[0]?.url).toContain(VALID_LEI);
+  });
+
+  it("prefers the iso6523Code LEI over a different bare leiCode", async () => {
+    const { result, requests } = run({
+      organization: {
+        legalName: "Example Incorporated",
+        leiCode: "XXXXXXXXXXXXXXXXXX00",
+        ...lei,
+      },
+    });
+    expect((await result).status).toBe(CheckStatus.Pass);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.url).toContain(VALID_LEI);
+  });
+
+  it("warns when the registry URL fails the safety gate", async () => {
+    // The module mock admits only api.gleif.org, so a 0-status probe stands in
+    // for an unreachable registry here.
+    const { result } = run({
+      organization: { legalName: "Example Incorporated", ...lei },
+      gleifStatus: 0,
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(r.message).toContain("HTTP 0");
+  });
+
+  it("parses through AuditResultSchema on pass, warn, fail and notApplicable", async () => {
+    const runs = [
+      run({ organization: { legalName: "Example Incorporated", ...lei } }),
+      run({
+        organization: { legalName: "Example Incorporated", ...lei },
+        gleifStatus: 503,
+      }),
+      run({
+        organization: { legalName: "Example Incorporated", ...lei },
+        gleif: null,
+      }),
+      run({ organization: { name: "No identifier" } }),
+    ];
+    for (const { result } of runs) {
+      const r = await result;
+      expect(() => AuditResultSchema.parse(r)).not.toThrow();
+    }
+  });
+
+  it("does not throw on hostile registry bodies", async () => {
+    for (const body of [
+      "",
+      "null",
+      '{"data":"x"}',
+      '{"data":[{"attributes":[]}]}',
+      `{"data":[${'{"attributes":{}},'.repeat(500)}{}]}`,
+    ]) {
+      const { result } = runRaw(
+        { "@context": "https://schema.org", "@type": "Organization", ...lei },
+        body,
+      );
+      await expect(result).resolves.toBeDefined();
+    }
+  });
+
+  it("does not throw on non-string identifier values", async () => {
+    const { result } = runRaw({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      leiCode: 12345,
+      iso6523Code: [null, 7, { a: 1 }],
+      duns: [],
+    });
+    await expect(result).resolves.toBeDefined();
   });
 });

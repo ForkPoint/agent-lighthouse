@@ -6,7 +6,7 @@ slug: boilerplate-tax
 evidence_grade: C
 tier: informative
 disposition: "informative on 2026-12-15"
-reviewed: 2026-12-15
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - vercel-rise-of-ai-crawler
@@ -24,18 +24,20 @@ sources:
 
 ## What it checks
 
-Identifies repeated text windows across sampled pages and estimates the share of raw page tokens occupied by distinct extracted text. Reports median distinct tokens per page alongside the share.
+Extracts the main text of each sampled page, finds five-word text windows that repeat on at least 80% of the sample, and estimates the share of raw HTML tokens occupied by the extracted text that does not repeat. Reports median distinct tokens per page alongside the share.
+
+The repeated windows are found in the extracted text only. Navigation, headers and footers that the extractor already drops never count as repeated windows. They lower the share through the raw HTML token count instead.
 
 ## Claimed mechanism (falsifiable)
 
-An agent answering a question rarely fetches one page; it fetches several and pays for the site's nav, footer, cookie banner, promo rail and legal boilerplate once per fetch. Per-fetch yield is already the binding constraint for these clients. Measured crawler traffic shows roughly a third of AI-crawler fetches landing on 404s, an order of magnitude worse than Googlebot. A site whose useful payload is a thin slice of each response multiplies an existing efficiency problem. The falsifiable claim: repeated shingles are mechanically identifiable across a sample, and the tokens they occupy are, by construction, information the agent already has after the first fetch. This check is also what makes the llms-full.txt / markdown-alternate recommendation quantitative rather than fashionable — it prices what the alternate would save.
+An agent answering a question rarely fetches one page; it fetches several and pays for the site's nav, footer, cookie banner, promo rail and legal boilerplate once per fetch. Per-fetch yield is already the binding constraint for these clients. Measured crawler traffic shows roughly a third of AI-crawler fetches landing on 404s, an order of magnitude worse than Googlebot. A site whose useful payload is a thin slice of each response multiplies an existing efficiency problem. The falsifiable claim: repeated shingles are mechanically identifiable across a sample, and the tokens they occupy are, by construction, information the agent already has after the first fetch. This check is also what makes the Markdown-alternate recommendation quantitative rather than fashionable: it measures how much of each fetch an alternate could save.
 
 ## Evidence
 
 - **[The rise of the AI crawler](https://vercel.com/blog/the-rise-of-the-ai-crawler)** — Vercel (study, URL verified 2026-08-20)
-  - "none of the major AI crawlers currently render JavaScript" — explicitly GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot — though they do fetch JS files as text (ChatGPT 11.50%, Claude 23.84% of requests). ChatGPT spends 34.82% and Claude 34.16% of fetches on 404s vs Googlebot's 8.22%. Establishes that (a) what an AI crawler ingests is the raw HTML byte stream with no CSS/JS applied, and (b) per-fetch yield is already terrible, so wasted tokens per fetch compound.
+  - None of the major AI crawlers measured (OpenAI, Anthropic, Meta, ByteDance, Perplexity) render JavaScript, though they do fetch JS files as text (ChatGPT 11.50%, Claude 23.84% of requests). ChatGPT spends 34.82% and Claude 34.16% of fetches on 404s vs Googlebot's 8.22%. Establishes that (a) what these crawlers ingest is the HTML as served, with no JavaScript executed, and (b) per-fetch yield is already poor, so wasted tokens per fetch compound.
 - **[The /llms.txt file](https://llmstxt.org/)** — Answer.AI (Jeremy Howard) (draft-spec, URL verified 2026-08-20)
-  - Defines llms.txt at /llms.txt (or any subpath) in Markdown, with H1 title, optional blockquote summary and H2-delimited link sections. Recommends clean Markdown mirrors 'at the same URL as the original page, either with .md appended (page.html.md) or with the extension replaced by .md (page.md)', and uses type="text/markdown" in link relations. CRITICALLY: the spec states no requirement for the file's own HTTP Content-Type, no CORS guidance and no caching guidance — so any content-type audit is enforcing convention, not spec.
+  - Recommends a per-page Markdown mirror, linked as `rel="alternate"; type="text/markdown"`. That mirror is the alternate whose saving this audit measures. The page defines no `llms-full.txt` and no `text/plain` relation.
 - **[Trafilatura — evaluation of web content extractors](https://trafilatura.readthedocs.io/en/latest/evaluation.html)** — Adrien Barbaresi / trafilatura docs (study, URL verified 2026-08-20)
   - Benchmark over 990 documents (run dated 2026-08-04): trafilatura 2.2.0 F=0.924 (P 0.906 / R 0.943), magic-html F=0.889, news-please F=0.836, readability-lxml F=0.826, goose3 F=0.810 with precision 0.936 but recall 0.714, inscriptis recall 0.991 with precision 0.534. Extractors disagree massively on what the main content of a page is — quantified spread that justifies an extractor-agreement metric.
 - **[openai/tiktoken](https://github.com/openai/tiktoken)** — OpenAI (repo, URL verified 2026-08-20)
@@ -47,7 +49,7 @@ An agent answering a question rarely fetches one page; it fetches several and pa
 
 ## Example finding
 
-A documentation page sends 5,200 HTML tokens. The audit estimates that 1,100 tokens are distinct extracted text, a 21% share.
+Five sampled pages deliver 26,000 HTML tokens. The audit estimates that 5,500 of them are distinct extracted text, a 21% share, with a median of 1,100 distinct tokens per page.
 
 ## How it scores
 
@@ -59,7 +61,10 @@ A documentation page sends 5,200 HTML tokens. The audit estimates that 1,100 tok
 - Stratification is by URL path depth, capped at 5 pages per depth. The proposal asked for template detection. Depth is a cheap, stable stand-in that keeps one large template from defining boilerplate for the whole site.
 - Per-page unique tokens are the extracted-content tokens scaled by the share of five-word windows that are not site-wide boilerplate. Counting tokens per shingle would double-count overlapping words.
 - Removed the proposal's 20% and 300-token fail cutoffs and the implementation's 35% warn cutoff. The distinct share and median remain descriptive measurements.
-- Fewer than 3 pages with extractable content returns `notApplicable`.
+- Fewer than 3 pages with extractable content returns `notApplicable`. A page whose extracted text is empty is dropped from the sample after stratification, so it still uses one of its depth's 5 slots.
+- Repeated windows are found in the extracted text, Readability first and the semantic-text fallback second. Chrome the extractor already removes never becomes a repeated window; it only raises the raw HTML token count.
+- Windows are counted as a set per page. Text repeated within one page counts once.
+- On an even sample the median is the upper of the two middle values.
 
 ## Deferred
 

@@ -9,6 +9,7 @@ import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { MAX_RESPONSE_BODY_BYTES } from "#core/constants";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
@@ -174,5 +175,133 @@ describe("C2paManifestSurvivesDeliveryAudit", () => {
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.weight).toBeCloseTo(0.6);
     expect(meta.id.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe("C2paManifestSurvivesDeliveryAudit branches and hostile input", () => {
+  const page = (imgs: string) => `<html><body>${imgs}</body></html>`;
+
+  it("fails a WordPress rendition that drops its origin's manifest", async () => {
+    const { result } = run({
+      html: page('<img src="/uploads/hero-300x200.jpg">'),
+      images: {
+        "https://example.com/uploads/hero-300x200.jpg": plainJpeg(),
+        "https://example.com/uploads/hero.jpg": signedJpeg(),
+      },
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("1 image(s) lose their Content Credentials");
+    expect(r.displayValue).toBe("0% signed");
+    expect(AuditResultSchema.safeParse(r).success).toBe(true);
+  });
+
+  it("fails a Cloudflare variant that drops its origin's manifest", async () => {
+    const { result } = run({
+      html: page('<img src="/cdn-cgi/image/width=400/a.jpg">'),
+      images: {
+        "https://example.com/cdn-cgi/image/width=400/a.jpg": plainJpeg(),
+        "https://example.com/a.jpg": signedJpeg(),
+      },
+    });
+    expect((await result).status).toBe(CheckStatus.Fail);
+  });
+
+  it("passes a mix of signed and unsigned plain assets and reports coverage", async () => {
+    const { result } = run({
+      html: page('<img src="/a.jpg"><img src="/b.jpg">'),
+      images: {
+        "https://example.com/a.jpg": signedJpeg(),
+        "https://example.com/b.jpg": plainJpeg(),
+      },
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["manifestCoverage"]).toBe(50);
+    expect(r.displayValue).toBe("50% signed");
+    expect(r.found).toContain("2 image(s) read, 1 signed (50%)");
+    expect(AuditResultSchema.safeParse(r).success).toBe(true);
+  });
+
+  it("is notApplicable when an unsigned variant's origin does not answer", async () => {
+    const { result } = run({
+      html: page('<img src="/_next/image?url=%2Fgone.jpg&w=640">'),
+      images: {
+        "https://example.com/_next/image?url=%2Fgone.jpg&w=640": plainJpeg(),
+      },
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(r.message).toContain("nothing for the pipeline to strip");
+  });
+
+  it("is notApplicable when no sampled image answers", async () => {
+    const { result } = run({ html: page('<img src="/a.jpg">'), images: {} });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(r.message).toContain("could be read");
+    expect(r.found).toContain("1 image(s) sampled; 0 skipped");
+  });
+
+  it("is notApplicable when every image is over the read cap", async () => {
+    const huge = new Uint8Array(MAX_RESPONSE_BODY_BYTES);
+    const { result } = run({
+      html: page('<img src="/big.jpg">'),
+      images: { "https://example.com/big.jpg": huge },
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(r.found).toContain("1 skipped");
+  });
+
+  it("reads an image one byte under the cap", async () => {
+    const big = new Uint8Array(MAX_RESPONSE_BODY_BYTES - 1);
+    big.set(signedJpeg(), 0);
+    const { result } = run({
+      html: page('<img src="/big.jpg">'),
+      images: { "https://example.com/big.jpg": big },
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["imagesChecked"]).toBe(1);
+  });
+
+  it("samples at most three images per page", async () => {
+    const images: Record<string, Uint8Array> = {};
+    const tags: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      images[`https://example.com/p${i}.jpg`] = signedJpeg();
+      tags.push(`<img src="/p${i}.jpg">`);
+    }
+    const { result, requests } = run({ html: page(tags.join("")), images });
+    await result;
+    expect(requests.map((o) => o.url)).not.toContain(
+      "https://example.com/p3.jpg",
+    );
+  });
+
+  it("ignores cross-host, data: and malformed image sources", async () => {
+    const { result, requests } = run({
+      html: page(
+        '<img src="https://cdn.other.test/a.jpg"><img src="data:image/png;base64,AAAA"><img src="http://[bad">',
+      ),
+      images: {},
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(r.found).toBe("No image found on any crawled page");
+    expect(requests).toHaveLength(0);
+  });
+
+  it("does not throw when an image URL returns non-image bytes", async () => {
+    const { result } = run({
+      html: page('<img src="/a.jpg">'),
+      images: {
+        "https://example.com/a.jpg": new TextEncoder().encode(
+          "<html>not an image</html>",
+        ),
+      },
+    });
+    expect((await result).status).toBe(CheckStatus.NotApplicable);
   });
 });

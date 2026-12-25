@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { BoilerplateTaxAudit } from "./boilerplate-tax";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { CheckContext } from "#core/check-context";
 import {
   AuditTier,
@@ -187,6 +188,144 @@ describe("BoilerplateTaxAudit", () => {
     expect(analyzed.length).toBeLessThan(22);
     expect(analyzed).toContain("https://example.com/mug");
     expect(analyzed).toContain("https://example.com/kettle");
+  });
+
+  it("counts only pages with extractable text toward the three-page floor", () => {
+    const ctx = site([
+      { url: "https://example.com/a", content: body("alpha"), chrome: false },
+      { url: "https://example.com/b", content: body("bravo"), chrome: false },
+      { url: "https://example.com/c", content: "", chrome: false },
+    ]);
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("2 usable page(s)");
+  });
+
+  // The extractor drops header chrome before shingling, so it only shows up
+  // in the raw HTML token count.
+  it("counts header chrome in the delivered tokens, not as repeated windows", () => {
+    const pages = (chrome: boolean) =>
+      site(
+        ["alpha", "bravo", "charlie", "delta", "echo"].map((seed) => ({
+          url: `https://example.com/${seed}`,
+          content: body(seed),
+          chrome,
+        })),
+      );
+    const bare = audit.audit(pages(false));
+    const dressed = audit.audit(pages(true));
+    expect(dressed.details?.["boilerplateShingles"]).toBe(0);
+    expect(Number(dressed.details?.["deliveredTokens"])).toBeGreaterThan(
+      Number(bare.details?.["deliveredTokens"]),
+    );
+    expect(Number(dressed.details?.["uniqueShare"])).toBeLessThan(
+      Number(bare.details?.["uniqueShare"]),
+    );
+  });
+
+  it("caps each path depth at five pages", () => {
+    const pages = (n: number) =>
+      Array.from({ length: n }, (_v, i) => ({
+        url: `https://example.com/p${i}`,
+        content: body(`depth${i}`, 10),
+        chrome: false,
+      }));
+    const five = audit.audit(site(pages(5)));
+    const six = audit.audit(site(pages(6)));
+    expect(five.details?.["analyzedPages"]).toHaveLength(5);
+    expect(six.details?.["analyzedPages"]).toHaveLength(5);
+    expect(six.details?.["analyzedPages"]).not.toContain(
+      "https://example.com/p5",
+    );
+  });
+
+  it("emits details that survive the result schema", () => {
+    const result = audit.audit(
+      site([
+        { url: "https://example.com/a", content: body("alpha") },
+        { url: "https://example.com/b", content: body("bravo") },
+        { url: "https://example.com/c", content: body("charlie") },
+      ]),
+    );
+    const parsed = AuditResultSchema.parse(result);
+    expect(parsed.details?.["analyzedPages"]).toHaveLength(3);
+    expect(typeof parsed.details?.["uniqueShare"]).toBe("number");
+    expect(result.displayValue).toMatch(/^\d+\.\d% distinct$/);
+  });
+
+  it("reports the middle page as the median on an odd sample", () => {
+    const sample = (largest: number) =>
+      audit.audit(
+        site([
+          {
+            url: "https://example.com/a",
+            content: body("alpha", 2),
+            chrome: false,
+          },
+          {
+            url: "https://example.com/b",
+            content: body("bravo", 20),
+            chrome: false,
+          },
+          {
+            url: "https://example.com/c",
+            content: body("charlie", largest),
+            chrome: false,
+          },
+        ]),
+      );
+    const small = sample(80);
+    const large = sample(400);
+    // Growing the largest page moves the total, not the median.
+    expect(Number(large.details?.["uniqueTokens"])).toBeGreaterThan(
+      Number(small.details?.["uniqueTokens"]),
+    );
+    expect(large.details?.["medianUniqueTokens"]).toBe(
+      small.details?.["medianUniqueTokens"],
+    );
+  });
+
+  it("reports a zero share instead of NaN when the raw bodies are empty", () => {
+    const ctx = site([
+      { url: "https://example.com/a", content: body("alpha"), chrome: false },
+      { url: "https://example.com/b", content: body("bravo"), chrome: false },
+      { url: "https://example.com/c", content: body("charlie"), chrome: false },
+    ]);
+    for (const page of ctx.pages) page.fetchResult.body = "";
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["deliveredTokens"]).toBe(0);
+    expect(result.details?.["uniqueShare"]).toBe(0);
+  });
+
+  it("does not throw on a URL that cannot be parsed for depth", () => {
+    const ctx = site([
+      { url: "https://example.com/a", content: body("alpha"), chrome: false },
+      { url: "https://example.com/b", content: body("bravo"), chrome: false },
+      { url: "https://example.com/c", content: body("charlie"), chrome: false },
+    ]);
+    ctx.pages[2]!.url = "not a url";
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["analyzedPages"]).toContain("not a url");
+  });
+
+  it("does not throw on large or markup-only pages", () => {
+    const ctx = site([
+      {
+        url: "https://example.com/a",
+        content: body("alpha", 3000),
+        chrome: false,
+      },
+      {
+        url: "https://example.com/b",
+        content: "<<<>>>&&&\u0000",
+        chrome: false,
+      },
+      { url: "https://example.com/c", content: body("charlie"), chrome: false },
+      { url: "https://example.com/d", content: body("delta"), chrome: false },
+    ]);
+    expect(() => audit.audit(ctx)).not.toThrow();
   });
 
   it("registers as an informative grade-C audit with zero weight", () => {

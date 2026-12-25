@@ -245,3 +245,119 @@ describe("ChangePasswordUrlAudit", () => {
     );
   });
 });
+
+describe("ChangePasswordUrlAudit remaining branches", () => {
+  const audit = new ChangePasswordUrlAudit();
+  const target = "https://example.com/account/password";
+  const ok = () => mockFetchResult("<form></form>", 200, "text/html");
+
+  it("warns on a 410 the same way as a 404", async () => {
+    const result = await audit.audit(
+      site({ [WELL_KNOWN]: mockFetchResult("", 410) }),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe("HTTP 410");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it.each([303, 307])(
+    "passes a %i redirect to a working page",
+    async (code) => {
+      const result = await audit.audit(
+        site({
+          [WELL_KNOWN]: redirect(code, "/account/password"),
+          [target]: ok(),
+        }),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.found).toBe(`HTTP ${code} to ${target}`);
+    },
+  );
+
+  it("warns on a 308 redirect", async () => {
+    const result = await audit.audit(
+      site({
+        [WELL_KNOWN]: redirect(308, "/account/password"),
+        [target]: ok(),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("HTTP 308");
+  });
+
+  it("fails a permanent redirect whose target is broken, before the permanence warning", async () => {
+    const result = await audit.audit(
+      site({
+        [WELL_KNOWN]: redirect(301, "/account/password"),
+        [target]: mockFetchResult("", 404),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("Redirect target answers HTTP 404");
+  });
+
+  it("fails a redirect whose target answers a server error", async () => {
+    const result = await audit.audit(
+      site({
+        [WELL_KNOWN]: redirect(302, "/account/password"),
+        [target]: mockFetchResult("", 500),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("HTTP 500");
+  });
+
+  it.each([500, 503, 204, 300])(
+    "is notApplicable on a non-redirect status %i",
+    async (code) => {
+      const result = await audit.audit(
+        site({ [WELL_KNOWN]: mockFetchResult("", code) }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toBe(`HTTP ${code}`);
+    },
+  );
+
+  it("prefers the meta refresh pass over a password field on the same page", async () => {
+    const result = await audit.audit(
+      site({
+        [WELL_KNOWN]: mockFetchResult(
+          '<meta http-equiv="refresh" content="0;url=/account/password"><input type="password">',
+          200,
+          "text/html",
+        ),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("is notApplicable on an empty 200 body", async () => {
+    const result = await audit.audit(
+      site({ [WELL_KNOWN]: mockFetchResult("", 200, "text/html") }),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("detects a password field in any case and on any sampled page", async () => {
+    const upper = mockPageContext(
+      "https://example.com/account",
+      '<html><body><input TYPE="PASSWORD"></body></html>',
+      1,
+    );
+    const result = await audit.audit(
+      site({ [WELL_KNOWN]: mockFetchResult("", 404) }, [PLAIN_PAGE, upper]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("resolves a relative Location against the well-known URL", async () => {
+    const result = await audit.audit(
+      site({
+        [WELL_KNOWN]: redirect(302, "../account/password"),
+        [target]: ok(),
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(`HTTP 302 to ${target}`);
+  });
+});

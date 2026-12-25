@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/search-endpoint.ts
 slug: search-endpoint
 evidence_grade: D
 disposition: "obsolete tier (2026-10-18)"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 consumers:
   - none (Google's sitelinks search box, the only documented consumer, was removed 2024-11-21)
 sources:
@@ -55,6 +55,7 @@ The homepage JSON-LD has a `WebSite` with `potentialAction: SearchAction`. The r
 - 2026-10-18: moved from informative (grade C) to the obsolete tier (grade D).
 - The probe of the search URL and the OpenAPI half were removed. The audit no longer makes a request.
 - An unusable `SearchAction` (no template, no placeholder) is reported the same way as a usable one.
+- Only the first `SearchAction` found is reported. `@type` must equal `SearchAction` exactly, so a prefixed form such as `schema:SearchAction` is not matched.
 
 ## Record before the obsolete tier
 

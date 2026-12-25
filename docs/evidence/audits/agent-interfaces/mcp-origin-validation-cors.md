@@ -6,7 +6,7 @@ slug: mcp-origin-validation-cors
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - S1
@@ -47,6 +47,9 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - An endpoint with no authentication surface is never scored on missing Origin differentiation or permissive CORS. That case is a note.
 - The baseline discover call is the shared probe, so this audit adds two requests.
 - `X-Accel-Buffering` is a note and never scored.
+- A reflected Origin paired with `Access-Control-Allow-Credentials: true` fails even when the endpoint shows no challenge and admits no `Authorization` header. The credentials flag lets a browser attach cookies, so the pairing is treated as an authentication surface in itself. Only a wildcard or a reflected Origin without credentials is held to the no-auth-surface rule above.
+- Missing Origin differentiation on a credential-accepting endpoint is a `warn`, not a `fail`. Only the reflected-plus-credentials pairing and a wildcard on a credential-accepting endpoint fail.
+- When the preflight answers at all, its headers are the CORS policy read, even if the Origin-bearing POST carries different ones. The POST's headers are read only when the preflight gets no answer.
 
 ## Deferred
 

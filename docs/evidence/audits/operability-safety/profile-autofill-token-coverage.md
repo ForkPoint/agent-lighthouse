@@ -6,7 +6,7 @@ slug: profile-autofill-token-coverage
 evidence_grade: C
 tier: informative
 disposition: "new 2026-10-18 — split from form-autofill-token-coverage, which keeps the credential tokens; graded C informative after the 2026-10-18 review"
-reviewed: 2026-10-18
+reviewed: 2026-12-24
 sources:
   - whatwg-autofill
   - webdev-learn-forms-autofill

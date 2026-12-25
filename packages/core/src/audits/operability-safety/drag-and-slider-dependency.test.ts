@@ -3,6 +3,7 @@ import { DragAndSliderDependencyAudit } from "./drag-and-slider-dependency";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { CheckContext } from "#core/check-context";
+import { AuditResultSchema } from "#core/schemas";
 import {
   AuditTier,
   CheckStatus,
@@ -246,5 +247,89 @@ describe("DragAndSliderDependencyAudit", () => {
     expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(meta.tier).toBe(AuditTier.Scored);
     expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Binary);
+  });
+});
+
+describe("DragAndSliderDependencyAudit verdict shape and edge input", () => {
+  const audit = new DragAndSliderDependencyAudit();
+
+  it("lists every failing arm in found and parses through the result schema", () => {
+    const result = audit.audit(
+      page(
+        `<input type="range"><div role="slider"></div>${DRAG_LIST}<div class="file-drop">Drop</div><div class="carousel" data-swipe="1"><button>Buy</button></div>`,
+        "https://example.com/cart",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(
+      "1 slider(s) with no typed value; 1 slider(s) whose value cannot be read; 1 reorderable list(s) with no move buttons; 1 drop zone(s) with no file input; 1 carousel(s) with no next/previous button",
+    );
+    expect(result.displayValue).toBe(result.found);
+    expect(result.pageUrl).toBe("https://example.com/cart");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it.each([
+    '<input type="text">',
+    '<input type="tel">',
+    '<input inputmode="numeric">',
+  ])("accepts a range paired with %s in its fieldset", (input) => {
+    const result = audit.audit(
+      page(`<fieldset><input type="range">${input}</fieldset>`),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not accept a checkbox as a discrete value for a range", () => {
+    const result = audit.audit(
+      page('<form><input type="range"><input type="checkbox"></form>'),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["sliders"]).toBe(1);
+  });
+
+  it.each(["configure", "builder", "order"])(
+    "treats a /%s path as task-critical for reorder lists",
+    (segment) => {
+      const result = audit.audit(
+        page(DRAG_LIST, `https://example.com/${segment}/step-2`),
+      );
+      expect(result.details?.["dragLists"]).toBe(1);
+    },
+  );
+
+  it("passes a reorder list off the critical path rather than returning notApplicable", () => {
+    const result = audit.audit(page(DRAG_LIST, "https://example.com/blog"));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("accepts a swipe carousel with a Back button", () => {
+    const result = audit.audit(
+      page(
+        '<div class="swiper" ontouchstart="x()"><button aria-label="Back">&lt;</button></div>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("names the first finding's page when a later page fails", () => {
+    const ctx = mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        '<fieldset><input type="range"><select></select></fieldset>',
+      ),
+      mockPageContext("https://example.com/filters", '<input type="range">', 1),
+    ]);
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.pageUrl).toBe("https://example.com/filters");
+  });
+
+  it("does not throw on an empty body or a huge malformed page", () => {
+    expect(audit.audit(page("")).status).toBe(CheckStatus.NotApplicable);
+    const junk = `${'<div class="carousel" data-swipe><ul class="sortable">'.repeat(500)}<input type="range"`;
+    expect(() =>
+      audit.audit(page(junk, "https://example.com/checkout")),
+    ).not.toThrow();
   });
 });

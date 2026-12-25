@@ -9,6 +9,7 @@ import {
   mockFetchResult,
 } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
+import { AuditResultSchema } from "#core/schemas";
 import type { PageContext } from "#core/check-context";
 import {
   AuditTier,
@@ -380,5 +381,80 @@ describe("TdmRepAudit", () => {
     expect(
       plan.skipped.find((stub) => stub.id === TdmRepAudit.meta.id)?.status,
     ).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+// Edge cases added in the evidence and test pass.
+describe("TdmRepAudit edge cases", () => {
+  const audit = new TdmRepAudit();
+  const withFile = (body: string, status = 200, type = "application/json") =>
+    mockCheckContext([page()], {
+      "/.well-known/tdmrep.json": mockFetchResult(body, status, type),
+    });
+
+  it("warns on an empty JSON array", () => {
+    const result = audit.audit(withFile("[]"));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("non-conforming shape");
+  });
+
+  it("warns when one entry lacks a location", () => {
+    const result = audit.audit(
+      withFile(
+        JSON.stringify([
+          { location: "/", "tdm-reservation": 1 },
+          { "tdm-reservation": 1 },
+        ]),
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toContain("non-conforming shape");
+  });
+
+  it('reads a string reservation of "1" in the file', () => {
+    const result = audit.audit(
+      withFile(JSON.stringify([{ location: "/", "tdm-reservation": "1" }])),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("rights reserved");
+  });
+
+  it("ignores a tdmrep.json that answers a non-200 status", () => {
+    const result = audit.audit(withFile(specFile(1), 404));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("ignores a tdmrep.json served with a non-JSON media type", () => {
+    const result = audit.audit(withFile(specFile(1), 200, "image/png"));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("ignores a whitespace-only reservation header", () => {
+    const result = audit.audit(
+      mockCheckContext([withHeader(page(), "tdm-reservation", "   ")]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not throw on huge or binary JSON", () => {
+    expect(() =>
+      audit.audit(
+        withFile(
+          `[${'{"location":"/","tdm-reservation":1},'.repeat(20_000)}{}]`,
+        ),
+      ),
+    ).not.toThrow();
+    expect(() => audit.audit(withFile("\u0000\uFFFD{[["))).not.toThrow();
+  });
+
+  it("returns results that satisfy the result schema", () => {
+    for (const ctx of [
+      withFile(specFile(1)),
+      withFile("{not json"),
+      mockCheckContext([withHeader(page(), "tdm-reservation", "2")]),
+      mockCheckContext([page()]),
+    ]) {
+      expect(() => AuditResultSchema.parse(audit.audit(ctx))).not.toThrow();
+    }
   });
 });

@@ -138,3 +138,107 @@ describe("StatefulControlIntrospectabilityAudit", () => {
     expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Ternary);
   });
 });
+
+describe("StatefulControlIntrospectabilityAudit — evidence pass 2026-12-24", () => {
+  const audit = new StatefulControlIntrospectabilityAudit();
+  const natives = (n: number) =>
+    Array.from(
+      { length: n },
+      (_v, i) => `<input type="checkbox" name="c${i}">`,
+    ).join("");
+
+  it("warns at exactly 0.9 and fails at 0.89", async () => {
+    const opaque = '<div role="switch">x</div>';
+    const at = await audit.audit(page(`${natives(9)}${opaque}`));
+    expect(at.status).toBe(CheckStatus.Warn);
+    expect(at.found).toContain("ratio 0.90");
+    const below = await audit.audit(page(`${natives(8)}${opaque}`));
+    expect(below.status).toBe(CheckStatus.Fail);
+    expect(below.found).toContain("ratio 0.89");
+  });
+
+  it("names three state classes and counts the rest", async () => {
+    const body = ["is-on", "is-active", "is-open", "is-selected", "is-current"]
+      .map((c, i) => `<button class="${c}">b${i}</button>`)
+      .join("");
+    const result = await audit.audit(page(body));
+    expect(result.found).toMatch(
+      /state in class "[^"]+", "[^"]+", "[^"]+" and \d+ more only/,
+    );
+  });
+
+  it("treats a trigger followed by a collapse panel as a disclosure", async () => {
+    const result = await audit.audit(
+      page(
+        '<button>Shipping</button><div class="collapse">Ships in 2 days</div>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("aria-expanded");
+  });
+
+  it.each([
+    [
+      '<table><tr><th data-sort-key="price">Price</th></tr></table>',
+      "data-sort attribute",
+    ],
+    [
+      "<table><tr><th><button>Price</button></th></tr></table>",
+      "button inside",
+    ],
+  ])("flags a sortable header found by %s (%s)", async (html) => {
+    const result = await audit.audit(page(html));
+    expect(result.message).toContain("aria-sort");
+  });
+
+  it("accepts a sortable header that carries aria-sort", async () => {
+    const result = await audit.audit(
+      page(
+        '<table><tr><th class="sortable" aria-sort="ascending">Price</th></tr></table>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("flags an option with no aria-selected", async () => {
+    const result = await audit.audit(
+      page(
+        '<ul role="listbox"><li role="option" class="is-selected">A</li></ul>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain('"is-selected"');
+  });
+
+  it("counts a native radio, select and details as introspectable", async () => {
+    const result = await audit.audit(
+      page(
+        '<input type="radio" name="r"><select><option>1</option></select><details><summary>More</summary>x</details>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["introspectableCount"]).toBe(3);
+  });
+
+  it("parses through AuditResultSchema on warn, fail and notApplicable", async () => {
+    for (const body of [
+      `${natives(9)}<div role="switch">x</div>`,
+      '<div role="switch">x</div>',
+      "<p>prose</p>",
+    ]) {
+      const result = await audit.audit(page(body));
+      expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    }
+  });
+
+  it("does not throw on malformed markup or a page of many controls", async () => {
+    for (const body of [
+      '<div role="SWITCH " class=" is-on  ">',
+      "<th><th><table",
+      '<button aria-controls="">x</button>',
+      '<div role="switch" aria-checked="true">x</div>'.repeat(3000),
+    ]) {
+      await expect(audit.audit(page(body))).resolves.toBeDefined();
+    }
+  });
+});

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/form-actionability.ts
 slug: form-actionability
 evidence_grade: A
 disposition: "merged 2026-08-22 (Plan 4, Task 8) — absorbs webmcp-input-quality (5.22)"
-reviewed: 2026-08-22
+reviewed: 2026-12-24
 sources:
   - anthropic-browser-use-tool
   - playwright-mcp-repo
@@ -51,6 +51,9 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - The `autocomplete` half is a convention (C) riding on the A-grade label mechanism. No vendor documents an agent reading `autocomplete`.
 - `type` is not scored. It only skips non-data inputs.
 - `toolautosubmit`, `tooldescription` and `toolparamdescription` are not evaluated.
+- The verdict is the share of actionable fields across every form on every sampled page. At least 90% passes, at least 50% warns, and less fails. A field fails on any one of the four checks, so a labelled identity field with no standard `autocomplete` counts against the share exactly like an unlabelled one.
+- Only fields inside a `<form>` are counted. A `[role="textbox"]` or `[contenteditable="true"]` element in a form counts as a non-native field.
+- An `autocomplete` value passes when its last token, after `section-*` and the shipping, billing, home, work, mobile, fax and pager qualifiers, is a standard purpose token. `off` and `on` are not purpose tokens, so they fail on an identity field.
 
 ## Deferred
 

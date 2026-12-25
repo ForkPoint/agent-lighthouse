@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { BreadcrumbSchemaAudit } from "./breadcrumb-schema";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
+import { AuditResultSchema } from "#core/schemas";
 
 describe("BreadcrumbSchemaAudit", () => {
   const audit = new BreadcrumbSchemaAudit();
@@ -236,5 +237,86 @@ describe("BreadcrumbSchemaAudit trail shapes from review", () => {
     ],
   ])("ignores %s", (_, body) => {
     expect(status(body)).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+describe("BreadcrumbSchemaAudit — branch coverage", () => {
+  const audit = new BreadcrumbSchemaAudit();
+  const trail =
+    '<nav aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li aria-current="page">Here</li></ol></nav>';
+  const markup =
+    '<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[]}</script>';
+  const at = (path: string, body: string, i = 1) =>
+    mockPageContext(
+      `https://example.test${path}`,
+      `<html><body>${body}</body></html>`,
+      i,
+    );
+
+  it("warns when only some breadcrumb pages carry BreadcrumbList", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at("/a", trail + markup),
+        at("/b", trail),
+        at("/c", "<p>No trail</p>"),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found).toBe(
+      "1/2 breadcrumb-bearing pages have BreadcrumbList",
+    );
+    expect(AuditResultSchema.parse(result).status).toBe(CheckStatus.Warn);
+  });
+
+  it("names the coverage in the fail result", () => {
+    const result = audit.audit(
+      mockCheckContext([at("/a", trail), at("/b", trail)]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe(
+      "0/2 breadcrumb-bearing pages have BreadcrumbList",
+    );
+  });
+
+  it("recognises a plain-text separator trail beside a link", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "/p",
+          '<div class="breadcrumb"><a href="/">Home</a> / Product</div>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("ignores a breadcrumb-labelled wrapper that holds the main region", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        at(
+          "/p",
+          '<div class="breadcrumbs"><main><ul><li><a href="/">A</a></li><li><a href="/b">B</a></li></ul></main></div>',
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("accepts BreadcrumbList in an @graph or with an array @type", () => {
+    const graph =
+      '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["BreadcrumbList"]}]}</script>';
+    expect(
+      audit.audit(mockCheckContext([at("/g", trail + graph)])).status,
+    ).toBe(CheckStatus.Pass);
+  });
+
+  it("does not throw on malformed JSON-LD or empty bodies", () => {
+    const bad =
+      '<script type="application/ld+json">{"@type":"BreadcrumbList",</script>';
+    const ctx = mockCheckContext([
+      at("/x", trail + bad),
+      mockPageContext("https://example.test/e", "", 1),
+    ]);
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
   });
 });

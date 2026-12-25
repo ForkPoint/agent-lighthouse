@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { AboutCredentialsAudit } from "./about-credentials";
-import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
+import {
+  mockCheckContext,
+  mockFetchResult,
+  mockPageContext,
+} from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
 
 describe("AboutCredentialsAudit", () => {
@@ -85,6 +89,78 @@ describe("AboutCredentialsAudit", () => {
     const ctx = mockCheckContext([], {
       "/about-us/": mockFetchResult(
         "Our professional team has expertise in software.",
+        200,
+        "text/html",
+      ),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+  it("uses a scanned page whose URL contains /about", async () => {
+    const page = mockPageContext(
+      "https://example.com/company/about-the-firm",
+      "<html><body><p>Certified professionals with expertise.</p></body></html>",
+    );
+    const result = await audit.audit(mockCheckContext([page], {}));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("certified");
+  });
+
+  it("matches /who-we-are among scanned pages", async () => {
+    const page = mockPageContext(
+      "https://example.com/who-we-are",
+      "<p>Our team</p>",
+    );
+    const result = await audit.audit(mockCheckContext([page], {}));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain('only "team"');
+  });
+
+  it("treats a 200 about page with an empty body as missing", async () => {
+    const ctx = mockCheckContext([], {
+      "/about/": mockFetchResult("", 200, "text/html"),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("is notApplicable when a probe gets no HTTP response", async () => {
+    const ctx = mockCheckContext([], {});
+    ctx.fetch = async ({ url }: { url: string }) => {
+      if (url === "https://example.com/our-story") {
+        return { ...mockFetchResult("", 0), error: "ETIMEDOUT timed out" };
+      }
+      return mockFetchResult("", 404);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("1 of 7 common paths were not assessed");
+    expect(result.message).toContain("timed out");
+  });
+
+  it("is notApplicable when every probe throws", async () => {
+    const ctx = mockCheckContext([], {});
+    ctx.fetch = async () => {
+      throw new Error("socket hang up");
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("7 of 7");
+  });
+
+  it("fails when every path answers 404 or 500", async () => {
+    const ctx = mockCheckContext([], {});
+    ctx.fetch = async ({ url }: { url: string }) =>
+      mockFetchResult("error", url.includes("about-us") ? 500 : 404);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("About page not found");
+  });
+
+  it("handles a huge about page without throwing", async () => {
+    const ctx = mockCheckContext([], {
+      "/about": mockFetchResult(
+        "x".repeat(2_000_000) + " team experience",
         200,
         "text/html",
       ),
