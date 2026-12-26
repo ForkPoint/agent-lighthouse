@@ -3,10 +3,10 @@ audit: operability-safety/form-error-messages
 category: operability-safety
 source_file: packages/core/src/audits/operability-safety/form-error-messages.ts
 slug: form-error-messages
-evidence_grade: A
+evidence_grade: C
 disposition: "kept — rewritten to a validation-linkage coverage check 2026-08-22 (Plan 4, Task 16)"
-reviewed: 2026-12-24
-recommended_tier: scored
+reviewed: 2026-12-26
+recommended_tier: informative
 consumers:
   - Anthropic browser use form_input / find
   - Playwright MCP browser_fill_form
@@ -14,6 +14,9 @@ consumers:
   - browser-use
   - Chrome/Firefox autofill and screen readers (accname consumers)
 signals:
+  - name: Error-message linkage read by agents
+    grade: C
+    domain: semantic-dom-a11y
   - name: Form labels and ARIA naming for agent form-filling
     grade: A
     domain: semantic-dom-a11y
@@ -21,6 +24,7 @@ sources:
   - anthropic-browser-use-tool
   - playwright-mcp-snapshots
   - playwright-mcp-repo
+  - playwright-aria-snapshots
   - w3c-accname
   - w3c-html-aam
   - browser-use-clickable-elements
@@ -33,7 +37,7 @@ sources:
 
 # form-error-messages (`7.6`)
 
-> operability-safety · source `form-error-messages.ts` · evidence grade **A** · tier **scored** (weight 1.0) · rewritten from a vacuous first-match `aria-describedby` count to a two-population coverage ratio — see below
+> operability-safety · source `form-error-messages.ts` · evidence grade **C** · tier **informative** (weight 0) · rewritten from a vacuous first-match `aria-describedby` count to a two-population coverage ratio — see below
 
 ## What it checks
 
@@ -48,6 +52,19 @@ The audit does not see live validation errors. A GET returns the page before any
 - No required or invalid-state field on the scanned pages is not applicable.
 
 ## Evidence
+
+### Signal: Error-message linkage read by agents — grade C (semantic-dom-a11y)
+
+**Mechanism:** After a rejected submit, an agent reads the message a field references through `aria-errormessage` or `aria-describedby`, and corrects the value. A field with no reference leaves the agent to find the message by position, or not at all.
+
+**Grade: C** — the attributes are ARIA practice, but no cited agent tool documents reading the referenced text. Playwright's ARIA snapshot, which Playwright MCP hands to the model, surfaces a field's state and not its description: "A value of `true` renders as `[invalid]`", in nodes of the form `- role "name" [attribute=value]`, with `invalid` and `required` among the listed attributes. Descriptions, `aria-describedby` and `aria-errormessage` are not mentioned. An agent sees the field is invalid, and reads any visible message as ordinary page text. The grade-A signal below proves that agents find fields by accessible name. It does not reach the message linkage, which is what this audit scores.
+
+**Evidence:**
+
+- Playwright ARIA snapshots: "The `aria-invalid` value is surfaced directly." "A value of `true` renders as `[invalid]`", for example `- textbox "Email" [invalid]: not-an-email`. The listed attributes are checked, disabled, expanded, invalid, level, pressed, required and selected — https://playwright.dev/docs/aria-snapshots (verified 2026-12-26)
+- Playwright MCP "enables LLMs to interact with web pages through structured accessibility snapshots" — https://github.com/microsoft/playwright-mcp (verified 2026-12-26). Its snapshot guide shows role, name and bracketed attributes, and mentions no descriptions or error messages — https://playwright.dev/mcp/snapshots (verified 2026-12-26)
+
+**Counter-evidence:** Screen readers announce `aria-describedby` and `aria-errormessage` text, so the linkage helps people. Agents that drive a real browser could read the description through the platform accessibility API, but none of the cited tools documents doing so.
 
 ### Signal: Form labels and ARIA naming for agent form-filling — grade A (semantic-dom-a11y)
 
@@ -70,4 +87,8 @@ The audit does not see live validation errors. A GET returns the page before any
 - `aria-attributes` validates that a present reference resolves, and `label` covers naming. This audit asks only whether constrained fields carry a reference at all.
 - A required field counts as linked on any resolvable `aria-describedby`, including a hint that is not an error message. The audit does not read what the referenced element says.
 - A site that adds the reference only when it renders the error is a valid ARIA pattern, but its required fields read as unlinked on a GET and fail here.
-- The cited signal grades how agents find a field by its accessible name. No cited source documents an agent reading `aria-errormessage` or an `aria-describedby` error text after a rejected submit, so the grade A rests on the shared accessibility-tree mechanism, not on a documented error-message consumer.
+- The grade-A signal grades how agents find a field by its accessible name. No cited source documents an agent reading `aria-errormessage` or an `aria-describedby` error text after a rejected submit. Before 2026-12-26 the audit borrowed that A; it is now graded C on its own signal.
+
+## Review history
+
+- 2026-12-26: grade A moved to C, tier scored to informative. The A was borrowed from the accessible-name signal, which shows agents locate fields by name. No source documents an agent reading the message a field references, and Playwright's snapshot format surfaces `[invalid]` and `[required]` but no description. Added a signal of its own and the `playwright-aria-snapshots` record. Verdicts are unchanged; they no longer move the score.

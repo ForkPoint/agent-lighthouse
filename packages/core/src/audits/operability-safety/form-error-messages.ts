@@ -118,10 +118,14 @@ export class FormErrorMessagesAudit extends Audit {
     failureTitle: "Form fields wired to their validation messages",
     description:
       "An agent filling a form reads the accessibility tree, where a message is attached to a field by aria-errormessage or aria-describedby. Fields the server rendered as aria-invalid are checked directly; where a page carries no invalid state — the normal case on a GET, since error markup is injected after a failed submit — the required fields are checked instead, because those are the ones that can fail.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.A,
-    tier: AuditTier.Scored,
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    // No cited agent tool documents reading the message a field references:
+    // Playwright's snapshot shows `[invalid]` and `[required]`, not the
+    // description. The linkage is ARIA practice without a documented agent
+    // consumer, so the audit reports without scoring.
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/operability-safety/form-error-messages.md",
     requires: [
       EvidenceKey.OriginReachable,

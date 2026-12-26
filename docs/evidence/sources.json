@@ -1317,11 +1317,11 @@
     {
       "id": "browser-use-clickable-elements",
       "title": "browser-use ClickableElementDetector source",
-      "url": "https://raw.githubusercontent.com/browser-use/browser-use/main/browser_use/dom/serializer/clickable_elements.py",
+      "url": "https://raw.githubusercontent.com/browser-use/browser-use/468d149588b32bee4c771647a62cddadc55331df/browser_use/dom/serializer/clickable_elements.py",
       "type": "vendor-doc",
       "publisher": "browser-use",
-      "verified": "2026-08-20",
-      "keyFindings": "The most-used open-source browser-agent library detects interactivity from accessibility semantics: interactive tags (button, input, select, textarea, a, details, summary, option, optgroup); ARIA roles (button, link, menuitem, option, radio, checkbox, tab, textbox, combobox, slider, spinbutton, search, searchbox, row, cell, gridcell); attributes role and tabindex; ARIA state (checked, expanded, pressed, selected); and accessibility properties 'focusable, editable, settable'. Elements lacking these fall back to cursor:pointer and CDP click-listener sniffing."
+      "verified": "2026-12-26",
+      "keyFindings": "Pinned to commit 468d1495 (2026-01-25): the file on `main` was deleted on 2026-11-05 and now returns 404. The most-used open-source browser-agent library detects interactivity from accessibility semantics: interactive tags (button, input, select, textarea, a, details, summary, option, optgroup); ARIA roles (button, link, menuitem, option, radio, checkbox, tab, textbox, combobox, slider, spinbutton, search, searchbox, row, cell, gridcell); attributes role and tabindex; ARIA state (checked, expanded, pressed, selected); and accessibility properties 'focusable, editable, settable'. Elements lacking these fall back to cursor:pointer and CDP click-listener sniffing."
     },
     {
       "id": "browserarena-arxiv",

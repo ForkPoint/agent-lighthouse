@@ -2,7 +2,12 @@ import { describe, it, expect } from "vitest";
 import { FormErrorMessagesAudit } from "./form-error-messages";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
-import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import {
+  AuditTier,
+  CheckStatus,
+  EvidenceGrade,
+  ScoreDisplayMode,
+} from "#core/types";
 import { AuditResultSchema } from "#core/schemas";
 
 const page = (html: string, url = "https://example.com/signup") =>
@@ -264,11 +269,13 @@ describe("FormErrorMessagesAudit", () => {
   describe("meta contract", () => {
     const meta = FormErrorMessagesAudit.meta;
 
-    it("keeps the id, and stays grade A / scored / weight 1.0", () => {
+    // Grade C since 2026-12-26: no cited agent tool reads the linked message.
+    it("keeps the id, and is grade C / informative / weight 0", () => {
       expect(meta.id).toBe("operability-safety/form-error-messages");
-      expect(meta.evidenceGrade).toBe(EvidenceGrade.A);
-      expect(meta.tier).toBe(AuditTier.Scored);
-      expect(meta.weight).toBe(1.0);
+      expect(meta.evidenceGrade).toBe(EvidenceGrade.C);
+      expect(meta.tier).toBe(AuditTier.Informative);
+      expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
+      expect(meta.weight).toBe(0);
     });
 
     // The dossier's required fix: it must stop being titled and described as a
