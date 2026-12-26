@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/duplicate-id.ts
 slug: duplicate-id
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 sources:
   - mdn-getelementbyid
   - w3c-accname-11
@@ -41,9 +41,9 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 - `getElementById`: "IDs should be unique inside a document. If two or more elements in a document have the same ID, this method returns the first element found" — https://developer.mozilla.org/en-US/docs/Web/API/Document/getElementById (verified 2026-12-24)
 - Accessible Name and Description Computation 1.1 is a W3C Recommendation of 18 December 2018. It defines the LabelledBy step: "For each IDREF: Set the current node to the node referenced by the IDREF… Compute the text alternative of the current node" — https://www.w3.org/TR/accname-1.1/ (verified 2026-12-24). The same step text is carried in the 1.2 Working Draft — https://www.w3.org/TR/accname-1.2/ (verified 2026-12-24)
-- Playwright ARIA snapshots serialise each node's role and accessible name for the model — https://playwright.dev/docs/aria-snapshots (verified 2026-12-24)
-- Playwright MCP and Chrome DevTools MCP both address elements by reference/uid taken from an accessibility-tree snapshot, so a wrong name is what the agent selects on — https://github.com/microsoft/playwright-mcp and https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md (both verified 2026-08-21)
-- axe rule: the id "must be unique to prevent the second instance from being overlooked by assistive technology"; "only the first instance gets acted upon by client-side scripting" (impact: critical) — https://dequeuniversity.com/rules/axe/4.10/duplicate-id-aria (verified 2026-12-24)
+- Playwright ARIA snapshots "provide a YAML representation of the accessibility tree of a page", one node per element in the form `- role "name"`, where name is the "Accessible name of the element" — https://playwright.dev/docs/aria-snapshots (verified 2026-12-26)
+- Playwright MCP and Chrome DevTools MCP both address elements by reference/uid taken from an accessibility-tree snapshot, so a wrong name is what the agent selects on — https://github.com/microsoft/playwright-mcp (verified 2026-12-26: it "enables LLMs to interact with web pages through structured accessibility snapshots", and `browser_click` takes an "Exact target element reference from the page snapshot") and https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md (verified 2026-08-21)
+- axe rule: the id "must be unique to prevent the second instance from being overlooked by assistive technology"; "only the first instance gets acted upon by client-side scripting" (impact: critical; WCAG 4.1.2 Name, Role, Value) — https://dequeuniversity.com/rules/axe/4.10/duplicate-id-aria (verified 2026-12-26)
 
 **Counter-evidence:** Deque frames the effect as the second instance being _overlooked_ rather than misresolved. The harm materialises only when a duplicated id is actually the target of an ARIA reference or a `for` attribute. A duplicated id that nothing references changes nothing in the accessibility tree. Duplicate ids from repeated third-party embeds are true positives the site owner cannot fix. Independently of the signal's grade, this audit as wired can essentially never report the failure: `reviewOnFail` turns it into an incomplete result, which another page's pass then overrides.
 
@@ -60,3 +60,7 @@ The review appears in [Browser-rendered snapshot assessment](../../../architectu
 The accessibility engine indexes exact ID values and explicit labels once per document root during a rule pass. It preserves CSS escape behavior for NULs and uses the original selector for values containing supplementary characters or unmatched surrogates. The rule runner detects duplicates from group membership without allocating related-node lists that its result does not use. Each new pass rebuilds the indexes, including when the same DOM has changed.
 
 The engine marks `duplicate-id-aria` as a review rule. A duplicate id it finds is reported as incomplete, not as a failure. The audit therefore never fails: it warns when no sampled page passes, and passes otherwise.
+
+## Review history
+
+- 2026-12-26: grade A held. IDREF resolution and the accname LabelledBy step are ratified behaviour, and Playwright MCP documents that it acts on "structured accessibility snapshots" whose nodes carry the accessible name. The grade is sound; the wiring is not. `duplicate-id-aria` is a review rule in `engine/rules.ts`, so the audit can never return `fail`, and a pass on any other page overrides the warning. That is a verdict that disagrees with its own A-grade dossier: turning a referenced duplicate id into a failure is a patch, left open here because this review changes grades, not verdicts.
