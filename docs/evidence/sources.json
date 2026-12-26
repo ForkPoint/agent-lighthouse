@@ -5236,8 +5236,8 @@
       "url": "https://rslstandard.org/rsl",
       "type": "spec",
       "publisher": "RSL Collective",
-      "verified": "2026-08-20",
-      "keyFindings": "robots.txt directive `License: https://example.com/license.xml` — \"The value MUST be an absolute URI\"; may be global or inside a User-agent group; multiple allowed. HTTP discovery: `Link: <https://example.com/license.xml>; rel=\"license\"; type=\"application/rsl+xml\"`. HTML: `<link rel=\"license\" type=\"application/rsl+xml\" href=\"...\">` or inline `<script type=\"application/rsl+xml\">`. NO default/well-known location is mandated. XML: root `<rsl xmlns=\"https://rslstandard.org/rsl\" max-age>`, `<content url required, server, encrypted>`, `<license>`, `<permits|prohibits type=\"usage|user|geo\">`, `<payment type=\"purchase|subscription|crawl|use|attribution|free\">`, `<amount currency=ISO4217>`, `<standard>`, `<copyright type contactEmail contactUrl>`, `<legal type=\"warranty|disclaimer|attestation|contact|proof\">`."
+      "verified": "2026-12-26",
+      "keyFindings": "robots.txt directive `License: https://example.com/license.xml` — \"The value MUST be an absolute URI\"; may be global or inside a User-agent group; multiple allowed. HTTP discovery: `Link: <https://example.com/license.xml>; rel=\"license\"; type=\"application/rsl+xml\"`. HTML: `<link rel=\"license\" type=\"application/rsl+xml\" href=\"...\">` or inline `<script type=\"application/rsl+xml\">`. NO default/well-known location is mandated. XML: root `<rsl xmlns=\"https://rslstandard.org/rsl\" max-age>`, `<content url required, server, encrypted>`, `<license>`, `<permits|prohibits type=\"usage|user|geo\">`, `<payment type=\"purchase|subscription|training|crawl|use|contribution|attribution|free\">` (RSL-SPEC-1.0 Recommendation, published 2025-12-10; `training` = payment each time content is used for AI training, `contribution` = a good-faith monetary or in-kind contribution), `<amount currency=ISO4217>`, `<standard>`, `<copyright type contactEmail contactUrl>`, `<legal type=\"warranty|disclaimer|attestation|contact|proof\">`."
     },
     {
       "id": "s13",

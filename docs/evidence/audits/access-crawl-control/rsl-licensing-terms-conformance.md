@@ -6,7 +6,7 @@ slug: rsl-licensing-terms-conformance
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
   - s12
@@ -27,8 +27,8 @@ RSL 1.0 mandates explicit association — it defines no default or well-known lo
 
 ## Evidence
 
-- **[RSL 1.0 Standard Specification](https://rslstandard.org/rsl)** — RSL Collective (spec, URL verified 2026-08-20)
-  - robots.txt directive `License: https://example.com/license.xml` — "The value MUST be an absolute URI"; the directive "is global and applies to all clients regardless of its placement" (re-checked 2026-12-24); multiple allowed. HTTP discovery: `Link: <https://example.com/license.xml>; rel="license"; type="application/rsl+xml"`. HTML: `<link rel="license" type="application/rsl+xml" href="...">` or inline `<script type="application/rsl+xml">`. no default/well-known location is mandated. XML: root `<rsl xmlns="https://rslstandard.org/rsl" max-age>`, `<content url required, server, encrypted>`, `<license>`, `<permits|prohibits type="usage|user|geo">`, `<payment type="purchase|subscription|crawl|use|attribution|free">`, `<amount currency=ISO4217>`, `<standard>`, `<copyright type contactEmail contactUrl>`, `<legal type="warranty|disclaimer|attestation|contact|proof">`.
+- **[RSL 1.0 Standard Specification](https://rslstandard.org/rsl)** — RSL Collective (spec, verified 2026-12-26)
+  - robots.txt directive `License: https://example.com/license.xml` — "The value MUST be an absolute URI"; the directive "is global and applies to all clients regardless of its placement" (re-checked 2026-12-24); multiple allowed. HTTP discovery: `Link: <https://example.com/license.xml>; rel="license"; type="application/rsl+xml"`. HTML: `<link rel="license" type="application/rsl+xml" href="...">` or inline `<script type="application/rsl+xml">`. no default/well-known location is mandated. XML: root `<rsl xmlns="https://rslstandard.org/rsl" max-age>`, `<content url required, server, encrypted>`, `<license>`, `<permits|prohibits type="usage|user|geo">`, `<payment type="purchase|subscription|training|crawl|use|contribution|attribution|free">` (RSL-SPEC-1.0, re-checked 2026-12-26), `<amount currency=ISO4217>`, `<standard>`, `<copyright type contactEmail contactUrl>`, `<legal type="warranty|disclaimer|attestation|contact|proof">`.
 - **[Really Simple Licensing (RSL) — home](https://rslstandard.org/)** — RSL Collective (spec, URL verified 2026-08-20)
   - RSL 1.0 released; open standard for machine-readable licensing incl. attribution, pay per crawl, pay per inference. Supporters listed: Akamai, Cloudflare, Creative Commons, Fastly, Reddit, O'Reilly Media, Vox Media, Yahoo, Ziff Davis. Discovery via rsl.xml files, robots.txt, HTTP headers, HTML, RSS, media files, plus an Encrypted Media Standard.
 
@@ -51,7 +51,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Deferred
 
-- **Payment types drifted (checked 2026-12-24).** The RSL 1.0 spec now also lists `training` and `contribution` payment types, and a `lastmod` attribute on `<content>`. The audit accepts only purchase, subscription, crawl, use, attribution and free, so `<payment type="training">` fails as non-conformant although the current spec defines it.
+- **`lastmod` on `<content>`.** The RSL 1.0 spec lists a `lastmod` attribute on `<content>` (checked 2026-12-24). The audit does not validate it.
 - **Quoted Link parameters.** `parseLinkHeader` splits parameters on every `;`, including one inside a quoted value. A `type="application/rsl+xml; charset=utf-8"` parameter therefore does not match the RSL media type and the licence link is skipped.
 
 - **`max-age` and `<legal>`.** Neither is validated. Neither changes whether a
@@ -59,3 +59,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - **Encrypted and server-scoped content.** `<content encrypted>` and
   `<content server>` describe delivery paths a scanner cannot exercise.
 - **More than three documents.** The first three are read and the rest counted.
+
+## Review history
+
+- 2026-12-26: `<payment type="training">` and `<payment type="contribution">` failed as non-conformant. The RSL 1.0 specification's `paymentToken` lists both, beside purchase, subscription, crawl, use, attribution and free. The audit now accepts all eight. Verdict correction; grade and tier unchanged.
