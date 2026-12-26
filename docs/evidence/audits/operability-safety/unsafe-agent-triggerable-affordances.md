@@ -22,7 +22,7 @@ sources:
 
 ## What it checks
 
-Enumerate state-changing operations that a page exposes behind a plain GET — <a href> links and method="get" forms matching delete/cancel/logout/unsubscribe/add-to-cart/checkout patterns — and check whether any confirmation affordance stands between the link and the effect.
+Enumerate state-changing operations that a page exposes behind a plain GET — <a href> links and method="get" forms matching delete/cancel/logout/unsubscribe/add-to-cart/confirm-order patterns — and check whether any confirmation affordance stands between the link and the effect.
 
 ## Claimed mechanism (falsifiable)
 
@@ -53,7 +53,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Any one guard stops the finding: `rel="nofollow"`, `data-confirm`, `data-turbo-confirm`, `data-method`, an `onclick` calling `confirm(`, or a `method="post"` form.
 - A path in a robots.txt `Disallow` rule is still reported, with the mitigation called partial. `Disallow: /` is ignored here: a site-wide block says nothing about one path.
 - The empty-findings branch returns `notApplicable` when no page text was read. A JS shell exposes no links or forms, so silence is not safety.
-- The path arm matches `/checkout` and `/confirm-order` as well as `/logout`. A plain `<a href="/checkout">` link, which on most stores opens a checkout page and changes nothing, fails. Found 2026-12-24 and reported.
+- The path arm matches `/confirm-order` as well as `/logout`, but not `/checkout`. A GET to `/checkout` renders a page, and the order is placed by a later POST, so a plain checkout link is a read under RFC 9110.
 - The robots.txt match reads every `Disallow` line as a plain path prefix. It ignores which user-agent group the line sits in and does not expand `*` or `$`.
 - The `openai-searchbot-ips` source is OpenAI's published IP list for OAI-SearchBot. It says nothing about safe methods or robots.txt on user-initiated fetches; the robots.txt claim rests on the OpenAI bots page.
 
@@ -61,3 +61,9 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 - Verifying that a URL really mutates. That means fetching it, which this audit must not do.
 - Buttons wired by script. A click handler carries no href to match. Detecting it needs the page to run.
+
+## Review history
+
+- **2026-12-26:** dropped `/checkout` from the state-changing path arm. A plain
+  `<a href="/checkout">` failed at critical priority, though a GET to it opens
+  a page and changes nothing. `/confirm-order` still fails.
