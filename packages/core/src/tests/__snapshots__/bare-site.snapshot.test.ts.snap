@@ -12,12 +12,12 @@ fail 0.6 answer-readiness/og-type
 fail 0.6 answer-readiness/specific-numbers
 fail 0.6 answer-readiness/trust-signals
 fail 0.6 content-extraction/content-depth
+fail 0.6 machine-discovery/in-content-links
 fail 1   answer-readiness/core-open-graph
 fail 1   answer-readiness/dates-on-content
 fail 1   content-extraction/article-element
 fail 1   content-extraction/header-footer
 fail 1   content-extraction/main-element
-fail 1   machine-discovery/in-content-links
 fail 1   machine-discovery/sitemap-exists
 fail 1   operability-safety/aria-landmarks
 fail 1   structured-data/article-schema
