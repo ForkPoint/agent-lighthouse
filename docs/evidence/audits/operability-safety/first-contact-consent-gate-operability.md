@@ -51,9 +51,17 @@ Tier per evidence policy: **informative (weight 0)** — grade C does not meet t
 ## Implementation deviations
 
 - No second fetch with a consent cookie is made. A scanner has no standing to fabricate a visitor's consent choice. Content presence is judged from the single response: a main landmark or article with at least 200 characters, or a JSON-LD main entity beside shorter text.
-- The action cost is read from the controls in the top document. A refusal control costs one click, a "manage preferences" journey costs two. A layer with neither is reported in `found` as having no refusal control. `details.actionCost` is then 0, and the audit still passes when no other defect is found, with a message that says refusal costs 0 clicks.
-- A consent platform is detected by a pattern match over the whole served HTML, body text included. Only the first page with a detected platform is reported.
+- The action cost is read from the controls in the top document. A refusal control costs one click, a "manage preferences" journey costs two. A layer in the top document with neither warns as having no refusal control, and `details.actionCost` is 0. No message claims a refusal costs 0 clicks.
+- A detected platform whose layer is not in the served HTML is `notApplicable`. Its loader injects the banner after load, so there is no layer to measure. A layer is in the served HTML when an element or frame has an id or class matching a consent pattern.
+- A consent platform is detected by a pattern match over script `src` and inline script bodies, `link` and `iframe` URLs, and element ids and classes. Body text is not read, so an article that names a platform is not gated. Only the first page with a detected platform is reported.
 - A control belongs to the layer when its name, id, class or value, or an ancestor's id or class, matches a consent pattern such as `cookie-banner`, `consent` or `gdpr`.
+
+## Review history
+
+- **2026-12-26:** a platform loader with no layer markup in the served HTML
+  is `notApplicable` instead of a pass that claimed "0 click(s)". A layer
+  with no refusal control warns. Platform detection no longer reads body
+  text.
 
 ## Deferred
 

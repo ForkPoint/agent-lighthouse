@@ -211,9 +211,60 @@ describe("FirstContactConsentGateOperabilityAudit branches and edge input", () =
     expect(result.pageUrl).toBe("https://example.com/");
   });
 
+  // A loader with no layer markup in the served HTML is not assessable.
   it("does not throw on an empty body", () => {
     const result = audit.audit(page(""));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+describe("FirstContactConsentGateOperabilityAudit — verdict fixes 2026-12-26", () => {
+  const audit = new FirstContactConsentGateOperabilityAudit();
+
+  // The usual deployment: the loader script is served and the banner is
+  // injected by it after load. The served HTML has no layer to measure, so
+  // no action cost can be given.
+  it("is notApplicable when the platform loader is served but no layer markup is", () => {
+    const result = audit.audit(page(ARTICLE));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message ?? "").not.toContain("0 click");
+    expect(result.found ?? "").toContain("OneTrust");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("warns on a layer in the top document with no refusal control", () => {
+    const result = audit.audit(
+      page(
+        `<div class="cookie-banner"><button>Accept all</button></div>${ARTICLE}`,
+      ),
+    );
     expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.details?.["contentBehindGate"]).toBe(false);
+    expect(result.details?.["actionCost"]).toBe(0);
+    expect(result.message ?? "").not.toContain("0 click");
+    expect(result.message ?? "").toContain("no refusal control");
+  });
+
+  // A platform is named by its loader, config or markup, not by prose.
+  it.each([
+    "<p>Osano and OneTrust are consent platforms.</p>",
+    "<p>The variable _sp_ shows up in some configs.</p>",
+  ])("does not detect a platform from body text: %s", (text) => {
+    const result = audit.audit(
+      page(
+        `<div class="cookie-banner"><button>Reject all</button></div><main><p>${"x".repeat(250)}</p>${text}</main>`,
+        "",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("still detects a platform from an inline config script", () => {
+    const result = audit.audit(
+      page(
+        `<div class="cookie-banner"><button>Reject all</button></div>${ARTICLE}`,
+        "<script>window._sp_ = { config: {} };</script>",
+      ),
+    );
+    expect(result.details?.["platform"]).toBe("Sourcepoint");
   });
 });

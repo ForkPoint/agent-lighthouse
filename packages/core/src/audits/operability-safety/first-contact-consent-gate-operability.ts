@@ -51,6 +51,8 @@ const MAIN_TEXT_FLOOR = 200;
 interface Gate {
   pageUrl: string;
   platform: string;
+  /** The layer is in the served HTML, so its controls can be read. */
+  layerPresent: boolean;
   contentBehindGate: boolean;
   crossOriginDialog: boolean;
   mainHidden: boolean;
@@ -60,13 +62,50 @@ interface Gate {
   unnamedControls: number;
 }
 
-/** The consent platform whose marker appears in the served HTML, if any. */
+/**
+ * The consent platform whose marker appears in the served markup, if any.
+ *
+ * Read from what a platform leaves behind: loader and stylesheet URLs, frame
+ * sources, inline script bodies, and element ids and classes. Prose is not
+ * read, so an article that names a platform or quotes `_sp_` is not gated.
+ */
 function detectPlatform(page: PageContext): string {
-  const html = page.fetchResult.body ?? "";
+  const $ = page.$;
+  const markers: string[] = [];
+  $("script").each((_i, node) => {
+    const $n = $(node as never);
+    markers.push($n.attr("src") ?? "", $n.text());
+  });
+  $("link[href], iframe[src]").each((_i, node) => {
+    const $n = $(node as never);
+    markers.push($n.attr("href") ?? "", $n.attr("src") ?? "");
+  });
+  $("[id], [class]").each((_i, node) => {
+    const $n = $(node as never);
+    markers.push($n.attr("id") ?? "", $n.attr("class") ?? "");
+  });
+  const markup = markers.join(" ");
   for (const { name, pattern } of PLATFORMS) {
-    if (pattern.test(html)) return name;
+    if (pattern.test(markup)) return name;
   }
   return "";
+}
+
+/**
+ * True when the served HTML carries the layer itself: an element or frame
+ * whose id or class names a consent layer. A loader that injects its banner
+ * after load leaves none, and a static read cannot measure that layer.
+ */
+function layerInMarkup(page: PageContext): boolean {
+  const $ = page.$;
+  return (
+    $("[id], [class]")
+      .not("script, style, link, meta, noscript")
+      .filter((_i, node) => {
+        const a = (node as { attribs?: Record<string, string> }).attribs ?? {};
+        return DIALOG_ROOT.test(`${a["id"] ?? ""} ${a["class"] ?? ""}`);
+      }).length > 0
+  );
 }
 
 /** True when the page a reader came for is present behind the layer. */
@@ -87,6 +126,7 @@ function surveyPage(page: PageContext): Gate | null {
   const gate: Gate = {
     pageUrl: page.url,
     platform,
+    layerPresent: layerInMarkup(page),
     contentBehindGate: contentPresent(page),
     crossOriginDialog: false,
     mainHidden: false,
@@ -212,6 +252,18 @@ export class FirstContactConsentGateOperabilityAudit extends Audit {
     }
 
     const gate = gates[0]!;
+    if (!gate.layerPresent) {
+      // The platform's loader is served but its layer is injected by script.
+      // There is nothing to count, so no action cost is claimed.
+      return {
+        ...this.notApplicable(
+          `${gate.platform} is loaded, but its consent layer is not in the served HTML; it is injected by script, which this static read cannot assess.`,
+          EXPECTED,
+          `${gate.platform}; layer not in the served HTML`,
+        ),
+        details: { platform: gate.platform, actionCost: 0 },
+      };
+    }
     const details = {
       platform: gate.platform,
       actionCost: gate.actionCost,
@@ -247,6 +299,9 @@ export class FirstContactConsentGateOperabilityAudit extends Audit {
       defects.push(
         `${gate.unnamedControls} control(s) in the layer carry no accessible name`,
       );
+    }
+    if (gate.actionCost === 0 && !gate.crossOriginDialog) {
+      defects.push("the layer in the top document offers no refusal control");
     }
     if (gate.actionCost > 1) {
       defects.push(
