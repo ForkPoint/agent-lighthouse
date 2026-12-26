@@ -72,3 +72,4 @@ Earlier versions of this audit demanded `<meta name="ai-content-declaration">` a
 ## Review history
 
 - 2026-12-26: an empty robots.txt `Content-Usage:` rule passed. The pattern let whitespace cross the line break, so the next line (`Allow: /`) was read as the preference. The value is now read from the rule's own line. Verdict correction, no grade or tier change.
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade D holds. Google's supported-meta-tags page lists no `noai`, `noimageai` or `Content-Usage` and says "Google will ignore `meta` tags that it doesn't support" (https://developers.google.com/search/docs/crawling-indexing/special-tags, verified 2026-12-26). No Bing page documents reading these signals either. No search engine documents the consumer the grade lacks.
