@@ -188,10 +188,13 @@ export class PreambleTaxTokensBeforeTheFirstContentTokenAudit extends Audit {
     failureTitle: "The answer sits behind thousands of tokens of preamble",
     description:
       "Measures how many `o200k_base` tokens an agent must stream past before the first sentence of the main content appears, by locating the extracted content inside the raw response body. Reports the offset in tokens and as a share of the document, and names the single heaviest block sitting in front of the content.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    tier: AuditTier.Scored,
-    evidenceGrade: EvidenceGrade.B,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    // Grade C: Lost in the Middle measures position inside a model's context,
+    // not inside a served HTML page. No source documents an agent that places
+    // raw HTML in context or truncates a fetch at a stated cap.
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    tier: AuditTier.Informative,
+    evidenceGrade: EvidenceGrade.C,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     defaultPriority: CheckPriority.Medium,
     dossier: "docs/evidence/audits/content-extraction/preamble-tax.md",
     requires: [

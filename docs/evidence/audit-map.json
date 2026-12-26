@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 152,
-      "informative": 62,
+      "scored": 151,
+      "informative": 63,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 124.4,
+    "registryMass": 123.8,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -4343,10 +4343,10 @@
       },
       "source": "packages/core/src/audits/content-extraction/preamble-tax.ts",
       "test": "packages/core/src/audits/content-extraction/preamble-tax.test.ts",
-      "tier": "scored",
-      "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "ternary",
+      "tier": "informative",
+      "evidenceGrade": "C",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/content-extraction/preamble-tax.md",
       "requires": [
         "origin-reachable",

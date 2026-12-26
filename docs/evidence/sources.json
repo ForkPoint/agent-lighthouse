@@ -3767,7 +3767,7 @@
       "url": "https://arxiv.org/abs/2307.03172",
       "type": "study",
       "publisher": "Liu, Lin, Hewitt, Paranjape, Bevilacqua, Petroni, Liang (arXiv / TACL)",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "Mechanistic support for answer-first placement, at the context level: 'performance can degrade significantly when changing the position of relevant information'; 'performance is often highest when relevant information occurs at the beginning or end of the input context, and significantly degrades when models must access relevant information in the middle of long contexts, even for explicitly long-context models.' Important scope caveat: this is position within the model's input context (i.e. which retrieved chunk sits where), not position within a publisher's HTML page."
     },
     {
