@@ -61,7 +61,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
   testimonial components, a star-rating widget, microdata review items, or
   review markup of any quality. With none, the result is `notApplicable`.
 - A rating counts only with `ratingValue` plus a non-zero `reviewCount` or
-  `ratingCount`. A review counts only with `reviewRating`, `reviewBody` or
+  `ratingCount`; either one is enough. A review counts only with `reviewRating`, `reviewBody` or
   `author`. An empty `review` array or an empty `aggregateRating` does not
   count.
 - On product pages, ratings that never sit on a Product node warn. A product
@@ -77,7 +77,11 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - A review counts with any one of `reviewRating`, `reviewBody` or `author`.
   Google requires `author` and `reviewRating` together, so a review with a
   body alone passes here and is not eligible for a review snippet.
-- `reviewCount` is read before `ratingCount`. A `reviewCount` of `0` hides a
-  non-zero `ratingCount`, so `{ "ratingValue": 4.5, "reviewCount": 0,
-"ratingCount": 12 }` does not count, though Google needs only one non-zero
-  count. Verified 2026-12-24.
+- Fixed 2026-12-26: `reviewCount` was read before `ratingCount`, so a
+  `reviewCount` of `0` hid a non-zero `ratingCount`. See Review history.
+
+## Review history
+
+- 2026-12-26: a rating now counts when either `reviewCount` or
+  `ratingCount` is non-zero. `{ "ratingValue": 4.5, "reviewCount": 0,
+"ratingCount": 12 }` passes, as Google needs only one of the two counts.

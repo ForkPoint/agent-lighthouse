@@ -59,8 +59,10 @@ function isUsableAggregateRating(value: unknown): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const rec = value as Record<string, unknown>;
   if (toNumber(rec["ratingValue"]) === undefined) return false;
-  const count = toNumber(rec["reviewCount"]) ?? toNumber(rec["ratingCount"]);
-  return count !== undefined && count > 0;
+  // Either count satisfies Google, so take the larger one: a `reviewCount: 0`
+  // (ratings without written reviews) must not hide a positive `ratingCount`.
+  const counts = [toNumber(rec["reviewCount"]), toNumber(rec["ratingCount"])];
+  return counts.some((count) => count !== undefined && count > 0);
 }
 
 /** A review record counts only when it carries a rating, a body or an author. */
