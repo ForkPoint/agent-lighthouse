@@ -3002,7 +3002,7 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/special-tags",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Exhaustive list of head-level meta tags Google supports: description, robots/googlebot, notranslate, nopagereadaloud, google-site-verification, Content-Type/charset, refresh, viewport, rating. Explicitly notes Google ignores unsupported tags including the meta-keywords tag. Notably absent from the supported list: author, keywords, noai, noimageai, tdm-reservation. Re-checked 2026-10-18: the supported-tags list does not include `author`, and the page says \"Google will ignore meta tags that it doesn't support.\""
     },
     {
@@ -4083,7 +4083,7 @@
       "url": "https://developers.facebook.com/docs/sharing/webmasters",
       "type": "vendor-doc",
       "publisher": "Meta",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Instructs sites to add `og:url` (\"The canonical URL for your page\"), `og:title`, `og:description` and `og:image`, and names the crawler user-agent `facebookexternalhit/1.1`."
     },
     {
@@ -4316,7 +4316,7 @@
       "url": "https://ogp.me/",
       "type": "spec",
       "publisher": "Open Graph protocol (originated at Facebook), Open Web Foundation Agreement v0.9",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Defines the four required properties (og:title, og:type, og:image, og:url) and optional og:description, og:site_name, og:locale. Governed under Open Web Foundation Agreement 0.9 — not a W3C/IETF standard. Names social platforms and search engines as consumers; no AI/answer-engine consumer is named anywhere in the spec."
     },
     {
@@ -5317,7 +5317,7 @@
       "url": "https://developers.openai.com/api/docs/bots",
       "type": "vendor-doc",
       "publisher": "OpenAI",
-      "verified": "2026-10-19",
+      "verified": "2026-12-26",
       "keyFindings": "Exact UA strings and published IP-range JSONs. OAI-SearchBot (…compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot) → https://openai.com/searchbot.json. GPTBot (…compatible; GPTBot/1.4; +https://openai.com/gptbot) → https://openai.com/gptbot.json. ChatGPT-User (…compatible; ChatGPT-User/1.0; +https://openai.com/bot) → https://openai.com/chatgpt-user.json. OAI-AdsBot → https://openai.com/adsbot.json. All four JSON endpoints return HTTP 200 (curl-verified). No mention of Web Bot Auth. Note Google-Extended has no UA at all, so it cannot be probed by request. Re-checked 2026-10-19: the OAI-SearchBot example string now carries a full Mac Chrome/131 prefix: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot'. GPTBot/1.4 and ChatGPT-User/1.0 strings unchanged."
     },
     {
@@ -5793,7 +5793,7 @@
       "url": "https://docs.slack.dev/messaging/unfurling-links-in-messages",
       "type": "vendor-doc",
       "publisher": "Slack",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "\"Slack crawls the URL, looks for common OpenGraph and X (formerly known as Twitter) Card metadata, and renders some micro-approximation of the content.\""
     },
     {
