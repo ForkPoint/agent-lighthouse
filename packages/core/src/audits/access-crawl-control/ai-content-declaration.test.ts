@@ -277,6 +277,24 @@ describe("AiContentDeclarationAudit edge cases", () => {
     expect(result.found).toContain("train-ai=n (robots.txt)");
   });
 
+  it("does not read the next line as the value of an empty Content-Usage rule", () => {
+    const result = audit.audit(
+      robotsCtx("User-agent: *\nContent-Usage:   \nAllow: /"),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found ?? "").not.toContain("Allow");
+  });
+
+  it("reads a later non-empty Content-Usage rule after an empty one", () => {
+    const result = audit.audit(
+      robotsCtx(
+        "User-agent: *\r\nContent-Usage:\r\nAllow: /\r\nContent-Usage: train-ai=n\r\n",
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("train-ai=n (robots.txt)");
+  });
+
   it("ignores a whitespace-only Content-Usage header", () => {
     const result = audit.audit(
       mockCheckContext([withHeader(page(""), "content-usage", "   ")]),
