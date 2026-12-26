@@ -84,7 +84,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 **Evidence:**
 
-- `SearchAction` is a stable schema.org type ("The act of searching for an object"), used as a `potentialAction` on `WebSite` with an `EntryPoint` `urlTemplate` carrying the query placeholder; schema.org's Google-index aggregation reports adoption on 10M+ domains — https://schema.org/SearchAction (verified 2026-08-21)
+- `SearchAction` is a stable schema.org type ("The act of searching for an object"), used as a `potentialAction` on `WebSite`; schema.org's own examples give a plain string `target` carrying the `{query}` placeholder, and `target` also accepts an `EntryPoint`. schema.org's Google-index aggregation reports adoption on 10M+ domains — https://schema.org/SearchAction (verified 2026-12-26)
 - Google retired the only documented consumer of that markup, the sitelinks search box. It announced the retirement on 2024-10-21 ("Farewell, Sitelinks Search Box") and began removing the feature on 2024-11-21; its documentation was archived on 2024-11-29 — https://developers.google.com/search/blog/2024/10/sitelinks-search-box (verified 2026-10-18)
 - The OpenAPI half of the signal depends on an agent obtaining the spec at all, which is documented only for developer-registered documents (GPT Actions, Copilot API plugins) — https://developers.openai.com/api/docs/actions/getting-started (verified 2026-08-21)
 

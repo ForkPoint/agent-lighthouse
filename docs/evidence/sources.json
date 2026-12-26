@@ -215,8 +215,8 @@
       "url": "https://acceptmarkdown.com/status",
       "type": "dataset",
       "publisher": "acceptmarkdown.com",
-      "verified": "2026-08-20",
-      "keyFindings": "Per-agent Accept-header matrix, tests Apr–Jun 2026, last updated 2026-06-22. Methodology: capture Accept headers in server logs, trigger agents at specific URLs, inspect access logs. SEND text/markdown (7): Claude Code ('Accept: text/markdown, text/html, */*'), Copilot Chat, Copilot CLI, Cursor, Microsoft Copilot, OpenClaw, OpenCode (q=1.0). PARTIAL — Codex CLI (OpenAI): no markdown Accept preference, but 'fetches the canonical URL as HTML first, then parses the response for <link rel=\"alternate\" type=\"text/markdown\" href=…>' and requests the markdown version separately. This is the ONLY named consumer of the rel=alternate link tag I found, and it is single-sourced. NO SUPPORT (HTML only): Aider, ChatGPT, Claude.ai, Cline, Devin, Gemini variants, Grok, Perplexity, v0, Windsurf, Zed."
+      "verified": "2026-12-26",
+      "keyFindings": "Per-agent Accept-header matrix. The AI agents section reads 'Last updated 2026-06-22'; the platforms section reads 'Last updated 2026-10-13'. Agent rows carry their own verification dates, from 2025-11-13 (Claude Code) to 2026-06-22. The page says little about its own test method beyond 'We test the matrix ourselves'; it asks readers to corroborate by logging the Accept header, prompting an agent to fetch a unique URL and sending the log lines. SUPPORTS text/markdown (7): Claude Code ('text/markdown, text/html, */*'), Copilot Chat (VS Code), Copilot CLI, Cursor, Microsoft Copilot, OpenClaw, OpenCode (SST, 'text/markdown;q=1.0'). Claude Code, Copilot CLI and Microsoft Copilot weight Markdown and HTML equally, so a server that requires Markdown to rank strictly higher serves them HTML. PARTIAL: Codex CLI (OpenAI, verified 2026-04-18), mechanism 'Follows <link rel=\"alternate\" type=\"text/markdown\" href=…>': it fetches the page as HTML with no Markdown preference, finds the alternate link in the <head> and requests the .md version separately. It is the only named consumer of the rel=alternate link on the page, and the claim is single-sourced. FETCHES ONLY HTML: Aider, ChatGPT (browse), Claude.ai (web app), Cline, Devin, Gemini (web app), Gemini CLI, Grok, Perplexity, v0, Windsurf, Zed."
     },
     {
       "id": "acp-architecture",
@@ -949,8 +949,8 @@
       "url": "https://support.apple.com/en-us/120320",
       "type": "vendor-doc",
       "publisher": "Apple",
-      "verified": "2026-08-20",
-      "keyFindings": "Apple's stated position: web publishers can use standard robots.txt directives to direct Applebot not to crawl, or to direct Apple not to use their content to train Apple's foundation models (Applebot-Extended). Applebot-Extended is a training/AI-use opt-out token only and does not remove a site from Apple search surfaces (Siri/Spotlight/Safari Suggestions). CAVEAT: page body JS-rendered; title-only extraction succeeded."
+      "verified": "2026-12-26",
+      "keyFindings": "Apple support page, published 9 September 2026; the body text now extracts. Apple uses Applebot to crawl publicly available web content and says Applebot 'does not crawl data from websites that require login credentials or that are protected by a paywall'. Web publishers can 'use standard robots.txt directives to direct Applebot not to crawl their website', or direct Apple not to use their content 'to train Apple's foundation models'. Apple filters profane, low-quality and personally identifiable content before training, and individuals may object to the crawling of URLs containing their personal data. The page does not name the Applebot-Extended token and says nothing about Siri, Spotlight or Safari. For the user agent and robots.txt directives it links to 'About Applebot' (support.apple.com/en-us/119829)."
     },
     {
       "id": "applebot",
@@ -1032,12 +1032,12 @@
     },
     {
       "id": "ard-spec-v091",
-      "title": "ARD Specification v0.91 — well-known path and manifest schema",
+      "title": "ARD Specification v1.0 — well-known paths and manifest schema",
       "url": "https://github.com/ards-project/ard-spec/blob/main/spec/ard.md",
       "publisher": "ARD Project",
       "type": "draft-spec",
-      "keyFindings": "v0.91 (commit a305a528, 2026-08-26), status Proposal. §5.1: a consumer MUST fetch /.well-known/ard.json and MUST honour rel=\"ard\"; the predecessor path /.well-known/ai-catalog.json and rel=\"ai-catalog\" MAY additionally be consulted, and publishers on the predecessor path SHOULD move. The ArdManifest JSON schema (spec/schemas/ard-entry.schema.json) requires only entries; additionalProperties is open, so specVersion and host are not ARD requirements (they come from the Linux Foundation AI Catalog spec). Authors are listed from Google and Hugging Face; Microsoft appears in the acknowledgements, not among the authors. The URL tracks the main branch; v0.91 is pinned at commit a305a528.",
-      "verified": "2026-10-18"
+      "keyFindings": "The spec on main is v1.0, status Release, dated 17 December 2026. Authors: Junjie Bu (Google), R.V. Guha, Shaun Smith (Hugging Face) and Jeffrey Damick (Amazon); Microsoft, Cisco, GitHub and others appear in the acknowledgements. §5.1 lists discovery by well-known URI (/.well-known/ai-catalog.json, /.well-known/ard.json, or both), in-page JSON-LD, an Agentmap robots.txt directive, a link relation (rel=\"ai-catalog\", with rel=\"ard\" equivalent) and DNS. Normatively, a consumer 'MUST fetch both /.well-known/ai-catalog.json and /.well-known/ard.json' and 'MUST honour both rel=\"ai-catalog\" and rel=\"ard\"'; neither name is a lower-requirement alias. A consumer 'MUST NOT refuse to resolve a well-known document on the ground of its media type' when the body is a JSON object with entries; the document 'SHOULD be served as application/ai-catalog+json'. Serving a well-known path is optional, and a consumer must not read the absence of both paths and both relations as meaning no entries exist. Informatively, new adopters SHOULD serve ai-catalog.json and emit rel=\"ai-catalog\"; publishers already on ard.json need no change. The ArdManifest schema (spec/schemas/ard-entry.schema.json, $defs/ArdManifest) requires only entries and sets additionalProperties true. specVersion is recommended, not required, and its absence is reported as a warning; host is optional. An ARD entry is defined as a subclass of the AI Catalog catalog entry (Agent-Card/ai-catalog). The spec does not mention the Linux Foundation.",
+      "verified": "2026-12-26"
     },
     {
       "id": "ardvark-crawler",
@@ -1411,8 +1411,8 @@
       "url": "https://raw.githubusercontent.com/ChromeDevTools/chrome-devtools-mcp/main/docs/tool-reference.md",
       "type": "vendor-doc",
       "publisher": "Google / Chrome DevTools",
-      "verified": "2026-10-20",
-      "keyFindings": "Google's own MCP server: 'Take a text snapshot of the currently selected page based on the a11y tree. The snapshot lists page elements along with a unique identifier (uid).' Confirms a third independent major-vendor agent harness built on the accessibility tree."
+      "verified": "2026-12-26",
+      "keyFindings": "Google's own MCP server. take_snapshot: 'Take a text snapshot of the target page based on the a11y tree.' The snapshot lists page elements with a unique identifier (uid), and the description tells the model to use the latest snapshot and prefer snapshots over screenshots. It takes a required pageId and optional filePath and verbose ('include all possible information available in the full a11y tree'). Interaction tools such as click and fill address elements by those uids. The reference lists 68 tools in 13 categories, including WebMCP. Confirms a third independent major-vendor agent harness built on the accessibility tree."
     },
     {
       "id": "chrome-devtools-mcp-tools",
@@ -1454,12 +1454,12 @@
     },
     {
       "id": "chrome-lighthouse-agentic-browsing",
-      "title": "Agentic Browsing category | Lighthouse | Chrome for Developers",
-      "url": "https://developer.chrome.com/docs/lighthouse/agentic-browsing",
+      "title": "Agentic Browsing scoring | Lighthouse | Chrome for Developers",
+      "url": "https://developer.chrome.com/docs/lighthouse/agentic-browsing/scoring",
       "type": "vendor-doc",
       "publisher": "Google Chrome",
-      "verified": "2026-08-20",
-      "keyFindings": "Category index (Lighthouse 13.3+). Seven documented audits: Scoring, Registered WebMCP tools, Forms missing declarative WebMCP, WebMCP schema validity, llms.txt, Accessibility for agents, Layout stability. There is NO auto-discovery-links / markdown-alternate audit (I fetched that hypothesized URL and got HTTP 404). Category reports a fractional pass ratio, not a 0-100 score."
+      "verified": "2026-12-26",
+      "keyFindings": "The category URL now 301-redirects to its /scoring page. 'The Agentic Browsing category evaluates how well your site is constructed for machine interaction through a set of deterministic audits.' It 'does not have a weighted average score from 0 to 100'; the report shows a fractional score, 'A ratio showing how many agentic readiness checks your site passes', plus pass or fail per audit. 'Testing this category requires Chrome 150 or later', and the WebMCP audits require registering for the WebMCP origin trial. The page states no Lighthouse version. It groups the audits into three areas: WebMCP integration (declarative and imperative tools, read through the CDP WebMCP domain), agent-centric accessibility (names and labels, tree integrity, visibility), and stability and discoverability (Cumulative Layout Shift and llms.txt, which 'Checks for the presence of a machine-readable summary at the domain root'). No audit covers markdown alternates or link relations."
     },
     {
       "id": "chrome-lighthouse-llms-txt-doc",
@@ -1593,12 +1593,12 @@
     },
     {
       "id": "cloudflare-block-ai-bots",
-      "title": "Cloudflare — block AI bots",
-      "url": "https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots",
+      "title": "Cloudflare — AI Crawler and Agent access policies",
+      "url": "https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/",
       "type": "vendor-doc",
       "publisher": "Cloudflare",
-      "verified": "2026-10-19",
-      "keyFindings": "Groups AI bot controls as Search, Agent and Training categories, making the training/realtime split an operational reality rather than a taxonomy invented for this audit. Re-checked 2026-10-19: \"Each blocking option will block Verified bots classified with that behavior, plus additional unverified bots that fall under these classifications.\" A block seen by a spoofed AI-bot User-Agent is consistent with the real bot being blocked, but does not prove it. Re-checked 2026-10-19: the legacy setting is labelled \"Block AI bots [Deprecating on September 15, 2026]\"; it \"blocks verified bots that are classified as crawling for the purpose of AI training\" and \"excludes mixed-purpose bots that are used both for Training and for Search.\""
+      "verified": "2026-12-26",
+      "keyFindings": "Page now titled 'AI Crawler and Agent access policies' ('This feature was previously called Configure AI bot policies'; dateModified 2026-11-02). Groups AI bot controls as Search ('crawlers that collect or index your content to answer questions about it later'), Agent ('automated activity acting in real time on a person's behalf') and Training ('crawlers taking your content to train or fine-tune a model'), plus Personal Agents, which inherit the Agents policy. This makes the training/realtime split an operational reality rather than a taxonomy invented for this audit. 'Each policy applies to Verified bots with that behavior and matching unverified bots.' A block seen by a spoofed AI-bot User-Agent is consistent with the real bot being blocked, but does not prove it. Actions are Block, Block on pages with ads, Allow and, for Training only, Disallow via robots.txt. 'For new domains, Search, Agents, and Training use Allow (do not block) by default.' 'Training actions also apply to mixed-purpose crawlers used for both Search and Training'; with Bot Preference Sync enabled, Disallow also blocks training crawlers at the edge, and mixed-purpose crawlers 'are excluded from this edge block'. The legacy 'Block AI bots' setting and any 15 September 2026 date are no longer on the page."
     },
     {
       "id": "cloudflare-content-independence-day",
@@ -1606,8 +1606,8 @@
       "url": "https://blog.cloudflare.com/content-independence-day-no-ai-crawl-without-compensation/",
       "type": "article",
       "publisher": "Cloudflare",
-      "verified": "2026-08-21",
-      "keyFindings": "Published 2025-07-01. Cloudflare switched to blocking AI crawlers by default for new domains and launched pay-per-crawl. States it is ~750x harder to earn a visitor from OpenAI and ~30,000x harder from Anthropic than under Google's classic crawl-for-traffic bargain. Marks the structural break in the crawl-for-traffic exchange that all crawl-to-refer numbers describe."
+      "verified": "2026-12-26",
+      "keyFindings": "Published 2025-07-01 by Matthew Prince (metadata shows a later modification on 2026-07-15). Cloudflare, with publishers and AI companies, is 'changing the default to block AI crawlers unless they pay creators for their content'; the post does not say which domains or customers the new default covers. 'With OpenAI, it's 750 times more difficult to get traffic than it was with the Google of old. With Anthropic, it's 30,000 times more difficult.' Pay per crawl appears only as a tag; the body describes a marketplace between creators and AI companies as future work and does not announce a pay-per-crawl launch. Marks the structural break in the crawl-for-traffic exchange that all crawl-to-refer numbers describe."
     },
     {
       "id": "cloudflare-content-signals",
@@ -1679,8 +1679,8 @@
       "url": "https://blog.cloudflare.com/markdown-for-agents/",
       "type": "vendor-doc",
       "publisher": "Cloudflare",
-      "verified": "2026-08-20",
-      "keyFindings": "Quantifies boilerplate cost at CDN scale. 'This blog post you're reading takes 16,180 tokens in HTML and 3,150 tokens when converted to markdown. That's a 80% reduction in token usage.' 'A simple ## About Us on a page in markdown costs roughly 3 tokens; its HTML equivalent — <h2 class=\"section-title\" id=\"about\">About Us</h2> — burns 12-15'. Names the padding explicitly: 'the <div> wrappers, nav bars, and script tags that pad every real web page and have zero semantic value.' Named consumers already sending Accept: text/markdown: 'Claude Code and OpenCode'. Response carries x-markdown-tokens and x-original-tokens headers."
+      "verified": "2026-12-26",
+      "keyFindings": "Published 2026-02-12 (modified 2026-07-15). Quantifies boilerplate cost at CDN scale. 'This blog post you're reading takes 16,180 tokens in HTML and 3,150 tokens when converted to markdown. That's a 80% reduction in token usage.' 'A simple ## About Us on a page in markdown costs roughly 3 tokens'; its HTML equivalent 'burns 12-15'. Names the padding explicitly: 'the <div> wrappers, nav bars, and script tags that pad every real web page and have zero semantic value.' Named consumers already sending Accept: text/markdown: 'Claude Code and OpenCode'. The converted response carries an x-markdown-tokens header, which 'indicates the estimated number of tokens in the markdown document', a content-signal header (ai-train=yes, search=yes, ai-input=yes), and vary: accept."
     },
     {
       "id": "cloudflare-pay-per-crawl",
@@ -1688,8 +1688,8 @@
       "url": "https://developers.cloudflare.com/ai-crawl-control/features/pay-per-crawl/what-is-pay-per-crawl/",
       "type": "vendor-doc",
       "publisher": "Cloudflare",
-      "verified": "2026-08-20",
-      "keyFindings": "Crawlers 'either present payment intent via request headers for successful HTTP 200 access, or receive an HTTP 402 Payment Required response with pricing.' Minimum price $0.001/crawl. WAF/Bot Management block rules override pay-per-crawl's charge behaviour — i.e. an existing WAF rule silently converts a monetizable crawl into a hard block."
+      "verified": "2026-12-26",
+      "keyFindings": "Site owners 'control and monetize AI crawler access to content by setting a price per zone'. Crawlers 'either present payment intent via request headers for successful HTTP 200 access, or receive an HTTP 402 Payment Required response with pricing.' The page names no price amount or minimum, and no header names. If a crawler is blocked through WAF or Bot Management, 'those products' rulesets will override pay per crawl's \"charge\" feature' — an existing block rule turns a monetizable crawl into a hard block. 'Pay per crawl is currently in closed beta.'"
     },
     {
       "id": "cloudflare-perplexity-stealth-crawlers",
@@ -1697,8 +1697,8 @@
       "url": "https://blog.cloudflare.com/perplexity-is-using-stealth-undeclared-crawlers-to-evade-website-no-crawl-directives/",
       "type": "article",
       "publisher": "Cloudflare",
-      "verified": "2026-08-20",
-      "keyFindings": "Published 2025-08-04. Controlled experiment: brand-new unpublished, unindexed domains with robots.txt universal disallow; Perplexity still returned detailed page content. Perplexity used a generic Chrome-on-macOS impersonating user agent rotating undisclosed IPs/ASNs. Volumes: declared PerplexityBot 20–25M requests/day; stealth crawler 3–6M requests/day across tens of thousands of domains. Control: OpenAI's ChatGPT fetched robots.txt and stopped when disallowed. Perplexity publicly disputed the findings."
+      "verified": "2026-12-26",
+      "keyFindings": "Published 2025-08-04. Controlled experiment: brand-new domains, 'newly purchased and had not yet been indexed by any search engine', with a robots.txt disallowing all bots; Perplexity still provided detailed information about the content on each restricted domain. The stealth crawler used a generic macOS Chrome user agent ('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36') from rotating undisclosed IPs and ASNs. Volumes: the declared crawler, whose user agent includes Perplexity-User/1.0, at 20–25M requests/day; the stealth crawler at 3–6M requests/day across tens of thousands of domains. Control: 'ChatGPT-User fetched the robots file and stopped crawling when it was disallowed.' The post cites no response from Perplexity."
     },
     {
       "id": "cloudflare-radar-2025-year-review",
@@ -1778,8 +1778,8 @@
       "url": "https://arxiv.org/abs/2506.11097",
       "type": "study",
       "publisher": "Puerto, Gubri, Green, Oh, Yun (arXiv; NeurIPS 2025 Datasets & Benchmarks)",
-      "verified": "2026-08-20",
-      "keyFindings": "Replication failure for GEO-style content edits: 9 C-SEO methods across 6 domains and 1,921 queries. 'Most current C-SEO methods are not only largely ineffective but also frequently have a negative impact on document ranking, which is opposite to what is expected.' Traditional retrieval-ranking SEO (moving the source to context position 1) was ~7.6x more effective in the retail domain than the best C-SEO method. Effectiveness further degrades as adoption rises ('congested and zero-sum nature'). Per the critical survey's reading, 'only three of 54 method–domain combinations are significantly positive in the main experiment; none is positive in question answering.'"
+      "verified": "2026-12-26",
+      "keyFindings": "Replication failure for GEO-style content edits. 'Overall, we benchmark a total of ten methods': eight from Aggarwal et al. (Authoritative, Statistics, Citations, Fluency, Unique Words, Technical Terms, Simple Language, Quotes) plus Content Improvement and LLM Guidance, across six domains (Retail, Video Games, Books, Web, News, Debate) and 'more than 1.9k queries and 16k documents' (1,921 by the per-domain counts). 'Most current C-SEO methods are not only largely ineffective but also frequently have a negative impact on document ranking, which is opposite to what is expected.' Traditional SEO strategies that improve the source's ranking in the LLM context are 'significantly more effective'; in the retail domain with gpt-4o-mini, moving the document to first position scores 2.77 against 0.36 for the best C-SEO method (LLM Guidance), roughly 7.7x by Table 3 (the paper states no ratio). 'Out of 54 cases, we uncover only three where the ranking improvements are statistically significant' (LLM Guidance in retail and video games, Content Improvement in retail); the 54 does not match the ten-method tables. 'We found no method effective for the question answering task.' Effectiveness degrades as adoption rises: C-SEO 'is both a congested and a zero-sum game.'"
     },
     {
       "id": "data-action-adoption-search",
@@ -1824,8 +1824,8 @@
       "url": "https://arxiv.org/html/2508.04412v1",
       "type": "study",
       "publisher": "arXiv (Thassilo M. Schiepanski, 2025)",
-      "verified": "2026-08-20",
-      "keyFindings": "Quantifies DOM bloat as an agent-context problem. 'Some real world DOMs surpass the size of a megabyte' ≈ 1e6 input tokens. The proposed D2Snap downsampling reaches ~1e3–1e4 tokens via hierarchical merging of containers, Markdown conversion of content elements, and semantic-aware attribute filtering that selectively preserves alt, href and aria-*. Ablation result that matters most here: DOM hierarchy 'emerged as the strongest among those features' for LLM performance. Best configs hit 73% task success vs 65% for the grounded-GUI (screenshot) baseline."
+      "verified": "2026-12-26",
+      "keyFindings": "Quantifies DOM bloat as an agent-context problem. 'Some real world DOMs surpass the size of a megabyte', roughly 1e6 input tokens. The proposed D2Snap downsampling combines element downsampling (container elements 'merged depth-wise', content elements translated to Markdown, interactive elements kept as is), TextRank-based text downsampling and attribute downsampling. The attribute filter removes any attribute whose GPT-4o-derived semantics score falls below a threshold m; alt and href score 0.9 and aria-* 0.6, so aria-* survives only while m is at or below 0.6, and unrated attributes count as zero. Ablation result that matters most here: 'hierarchy is revealed to be the strongest among those features'. The best configurations reach 73% task success, 8 points above the 65% grounded-GUI (screenshot) baseline, at token counts in the 1e3–1e4 range (about 7,178 for the linearised variant, about 18,943 for a top configuration)."
     },
     {
       "id": "dries-buytaert-markdown-llmstxt",
@@ -1833,8 +1833,8 @@
       "url": "https://dri.es/markdown-llms-txt-and-ai-crawlers",
       "type": "study",
       "publisher": "Dries Buytaert (Drupal founder)",
-      "verified": "2026-08-20",
-      "keyFindings": "One month of Cloudflare logs, January 2026. llms.txt: 'My site received 52 requests for it last month. Every one came from SEO audit tools. Not a single request came from an AI answer engine or crawler.' MARKDOWN: GPTBot requested markdown 34.8% of the time, ChatGPT-User 0.1% — but discovery was via dedicated .md URLs only: 'No AI crawler uses content negotiation. Not one.' Serving markdown did not reduce bot load; crawl volume rose ~7%. Also: ~1,241 pages fetched per citation returned. NOTE the direct conflict with Evil Martians on content negotiation, which is best explained by date (Jan vs May–Jul 2026) and by crawlers-vs-coding-agents population."
+      "verified": "2026-12-26",
+      "keyFindings": "Post dated 5 March 2026. 'In January, I made every page on my site available as Markdown.' He then 'pulled a month of Cloudflare logs'; the post does not name the month, and 'last month' read from the post date points to February 2026. llms.txt: 'My site received 52 requests for it last month. Every one came from SEO audit tools. Not a single request came from an AI answer engine or crawler.' MARKDOWN: GPTBot fetched the .md version 34.8% of the time, ChatGPT-User 0.1%, but discovery was via dedicated .md URLs only: 'No AI crawler uses content negotiation. Not one.' Serving markdown did not reduce bot load: 'Bots fetch both versions, and my crawler traffic increased by about 7%.' 'For every citation they sent, their crawlers had fetched 1,241 pages.' Note the direct conflict with Evil Martians on content negotiation, best explained by date (early 2026 versus May–July 2026) and by the crawlers-versus-coding-agents population."
     },
     {
       "id": "duckduckgo-duckassistbot",
@@ -1887,8 +1887,8 @@
       "url": "https://evilmartians.com/chronicles/which-ai-actually-reads-your-site-two-months-of-llm-traffic-measured",
       "type": "study",
       "publisher": "Evil Martians",
-      "verified": "2026-08-20",
-      "keyFindings": "Best-instrumented study found. evilmartians.com, early May – early July 2026, ~268,000 agent requests vs ~107,000 human pageviews, measured at the edge (Netlify edge functions reading raw User-Agent and Accept headers pre-JS). llms.txt: ~770 direct fetches but only 37 from named AI assistants; the rest 'a zoo' of search crawlers and 'llms.txt-curious fetchers'; of 117 pageviews referred from /llms.txt, >90% came from one client sending a frozen Chrome/111.0 UA (bot signature). MARKDOWN: agents took markdown on ~15% of reads (~40,000 fetches), wildly uneven by agent — Claude Code 76%, ChatGPT-User 0.1%. Concludes content negotiation 'is the mechanism actually delivering Markdown to the client that wants it (Claude Code), it requires zero site-specific knowledge from the agent.'"
+      "verified": "2026-12-26",
+      "keyFindings": "Best-instrumented study found. Post dated 2026-07-21, 'Updated in October 2026' (changelog v2.0.0 on 2026-11-04, v2.0.1 on 2026-12-23). Measured on the site's own traffic at the edge: a Netlify edge function 'reads the raw User-Agent and Accept headers, classifies the client' and sends a server-side GA4 event. First window, May to July 2026: '218,568 requests against 106,990 pageviews'; llms.txt fetches 'roughly 770, but that count still included people opening the file in a browser'; 'Of those 117 referred hits, 106 came from a single client with a frozen Chrome/111.0 string', 'a typical sign of a bot'; 'In May–July, Markdown was 15% of agent reads, with the crawlers still counted.' Second window, September to October 2026, with training and indexing crawlers (143,000+ requests) excluded: about 62,000 requests from agents acting for a person against 84,000 human pageviews; '/llms.txt was fetched 498 times and /llms-full.txt 95 times'; 'Of the 593 direct fetches, only 47 came from named AI assistants, and 43 of those were Claude Code'; the 57 llms.txt-referred page views all came from SEO crawlers. Agents fetched Markdown on 56% of tracked reads; 'Claude Code asks for Markdown 88% of the time' and produced 94% of Markdown reads; ChatGPT-User took Markdown on 0.7% (118 of about 16,400 fetches). Conclusion: 'Treat content negotiation as the load-bearing technique'; 'It's the mechanism that actually delivers Markdown to the clients that want it' (Claude Code 88%, OpenCode 93%, GitHub Copilot 100%)."
     },
     {
       "id": "fastmcp-openapi",
@@ -1941,8 +1941,8 @@
       "url": "https://arxiv.org/html/2508.15793v1",
       "type": "study",
       "publisher": "Liu, Xu, Pi, Li, Zhong, Zhu, Liu, Qian (arXiv, Aug 2025 / rev. Jan 2026)",
-      "verified": "2026-08-20",
-      "keyFindings": "Direct counter-evidence for the comparison-table signal: 'our cross-model analysis reveals a clear preference hierarchy: semantically rich formats such as texts and KGs are consistently favored over visually structured ones like infoboxes and tables.' Reported format-preference rates vs plain text: tables 0.398, knowledge graphs 0.336, infoboxes 0.235 — i.e. when the same fact is available as prose or as a table, models preferentially draw on the prose. Format bias is 'consistent across model families, driven by information richness, structure quality, and representation type.'"
+      "verified": "2026-12-26",
+      "keyFindings": "Direct counter-evidence for the comparison-table signal: 'our cross-model analysis reveals a clear preference hierarchy: semantically rich formats such as texts and KGs are consistently favored over visually structured ones like infoboxes and tables.' Table 1 reports the average Format Preference Ratio (FPR = Pref-A / (Pref-A + Pref-B), with 0.5 as no preference) of each structured format against text across ten LLMs: tables 0.398, knowledge graphs 0.336, infoboxes 0.235. Text wins against every structured format, and 'tables are most competitive, followed by KGs, with infoboxes least preferred.' When the same fact is available as prose or as a table, models preferentially draw on the prose. 'LLMs demonstrate a surprisingly consistent pattern of format preferences', with 'no clear scaling trend'. The conclusion calls format bias 'a consistent effect driven by information richness, structure quality, and format type.'"
     },
     {
       "id": "freecodecamp-webmcp-zero-adoption",
@@ -1955,12 +1955,12 @@
     },
     {
       "id": "gemini-computer-use-docs",
-      "title": "Computer use — Gemini API",
-      "url": "https://ai.google.dev/gemini-api/docs/computer-use",
+      "title": "Computer use — Gemini API (Google AI Studio docs)",
+      "url": "https://aistudio.google.com/docs/computer-use",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
-      "keyFindings": "COUNTER-EVIDENCE. 'Using screenshots, the model can \"see\" a computer screen, and \"act\" by generating specific UI actions like mouse clicks and keyboard inputs.' Inputs are user request + screenshot + recent action history. No DOM or accessibility-tree input."
+      "verified": "2026-12-26",
+      "keyFindings": "COUNTER-EVIDENCE. The old ai.google.dev URL 301-redirects here. 'Using screenshots, the model can \"see\" a computer screen, and \"act\" by generating specific UI actions like mouse clicks and keyboard inputs.' Each request carries the Computer Use tool, configuration such as the target environment, the user's prompt and a screenshot; after each action the client returns a function_result with the current URL and a new screenshot, and history is kept by appending model and function responses. No DOM or accessibility-tree input is described. The response may include a safety_decision that classifies an action as allowed, require_confirmation ('prompt the end user') or blocked, and the application 'should always implement safety decision handling'. The sample system instruction says the agent 'MUST NEVER attempt to solve or bypass' CAPTCHAs of any kind."
     },
     {
       "id": "gemini-for-home",
@@ -1975,11 +1975,11 @@
     {
       "id": "gemini-function-calling",
       "title": "Gemini API — function calling",
-      "url": "https://ai.google.dev/gemini-api/docs/function-calling",
+      "url": "https://aistudio.google.com/docs/function-calling",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-21",
-      "keyFindings": "Consumes only \"a subset of the OpenAPI schema\" and instructs \"Use descriptive names without spaces or special characters\" for function names."
+      "verified": "2026-12-26",
+      "keyFindings": "The old ai.google.dev URL 301-redirects to the AI Studio docs page 'Function calling with the Gemini API'. Under Notes and limitations: 'Only a subset of the OpenAPI schema is supported.' Under Best practices: 'Naming: Use descriptive names without spaces or special characters.' A function declaration's name field is described as a 'Unique function name (use underscores or camelCase)', and parameters is an object holding type, properties and required."
     },
     {
       "id": "geo-16-study",
@@ -2006,8 +2006,8 @@
       "url": "https://arxiv.org/html/2607.14035v1",
       "type": "study",
       "publisher": "arXiv",
-      "verified": "2026-08-21",
-      "keyFindings": "Systematic critique of the GEO literature. On the original paper: the 'up to 40%' gain applies only when 'a source is already present in a five-document context', effects are 'conditional on retrieval' and do not establish durable traffic effects; results are 'valid within its experimental setting' but do not generalize to production systems. Replication status by tactic — strong: topical relevance and position ('the most reproducible levers'), extractable evidence (figures, definitions, quotations, references) with moderate-to-strong support; moderate/mixed: dates and recency (help time-sensitive queries, 'lack universality'), statistics (gains observed but 'factuality not guaranteed'), HTML structure (heterogeneous); poor: generic heuristics ('only three of 54 method–domain combinations significantly positive'), keyword stuffing ('null or negative'), formatting alone. Methodological criticisms: LLM-as-judge introduces 'model dependence, stylistic bias, and circularity', worst 'when the same model generates the rewrite, the response, and the score'. SAGEO Arena found body-only optimization REDUCES average top-20 presence by ~9%, contradicting fixed-context gains. Cross-engine citation overlap is low (26% Bing–Perplexity; Jaccard <0.2). Critically for this domain: authority signals (authorship, E-E-A-T credentials, brand) are 'not systematically studied'; authority/credibility effects are 'weak and unstable' and 'may conflict with credibility'; brand signals 'not independently evaluated'."
+      "verified": "2026-12-26",
+      "keyFindings": "Systematic critique of the GEO literature (Martinez 2026). On the original GEO paper: the 'up to approximately 40%' gain holds only when 'the source is already present in a five-document context', with no end-to-end retrieval, so it does not establish durable traffic effects. The abstract names 'topical relevance and context position' as 'the most reproducible levers'. Table 4 rates white-hat levers: query–document relevance 'Strong in controlled settings'; position in context 'Strong' (document already retrieved); extractable evidence (verifiable figures, definitions, comparisons) 'Moderate to strong'; recency, prices and dates 'Moderate', for time-sensitive or commercial queries, 'Useful but non-universal signals' ('A recent date helps with a time-sensitive query, but not necessarily with a stable definition'); document structure 'Moderate and heterogeneous'; fluency and simplification 'Weak to moderate'; 'Authoritative tone' 'Weak and unstable', which 'May conflict with credibility'; keyword stuffing 'Null or negative'; formatting alone or fixed recipes 'Poor generalization'. Statistics Addition shows a 'Substantial gain, factuality not guaranteed'. Citing C-SEO Bench, 'only three of 54 method–domain combinations are significantly positive in the main experiment'. LLM-as-judge evaluation introduces 'model dependence, stylistic bias, and circularity'. SAGEO Arena, which reinstates retrieval and reranking, finds 'body-only optimization reduces average top-20 presence by approximately 9%'. Cross-engine overlap is low: 26% of 355 domains were cited by both Bing Chat and Perplexity, and URL-level Jaccard similarity is 0.11–0.18 among organic Google, AI Overviews and Gemini. The survey never mentions authorship, author credentials or E-E-A-T, and rates no brand lever; it notes that third-party mentions 'may expand the ecosystem of retrievable evidence'."
     },
     {
       "id": "geo-dominate-ai-search-arxiv",
@@ -2062,8 +2062,8 @@
       "url": "https://arxiv.org/html/2311.09735v3",
       "publisher": "arXiv (Aggarwal et al., KDD 2024)",
       "type": "study",
-      "keyFindings": "Nine tested optimization methods, all content-level: quotation addition (+41%), statistics addition (+39%), cite sources (+28%), fluency optimization, easy-to-understand, authoritative, unique words, technical terms, keyword stuffing. No HTTP header, security header, security.txt, page-speed or resource-hint lever was tested or discussed.",
-      "verified": "2026-08-21",
+      "keyFindings": "Nine tested optimization methods, all LLM-driven rewrites of page text: Authoritative, Statistics Addition, Keyword Stuffing, Cite Sources, Quotation Addition, Easy-to-Understand, Fluency Optimization, Unique Words, Technical Terms. Table 1 (GPT-3.5 engine, GEO-bench) overall Position-Adjusted Word Count against a 19.3 no-optimization baseline: Quotation Addition 27.2 (about +41%), Statistics Addition 25.2 (about +31%), Fluency Optimization 24.7, Cite Sources 24.6 (about +27%), Technical Terms 22.7, Easy-to-Understand 22.0, Authoritative 21.3, Unique Words 20.5, Keyword Stuffing 17.7. The caption says the best methods 'improve upon baseline by 41% and 28% on Position-Adjusted Word Count and Subjective Impression'; the text claims the top three achieved 'a relative improvement of 30-40%' on Position-Adjusted Word Count. No HTTP header, security header, security.txt, page-speed or resource-hint lever was tested or discussed; the limitations note that domain name and backlinks are untouched.",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -2090,8 +2090,8 @@
       "url": "https://arxiv.org/html/2603.29979v1",
       "type": "study",
       "publisher": "Yu, Yang, Ding, Sato (arXiv, March 2026)",
-      "verified": "2026-08-21",
-      "keyFindings": "The only controlled study isolating STRUCTURE from semantics. 200 articles across 6 domains, 377 queries, 2,400 test cases, 6 engines (Google SGE, Bing Chat, Perplexity, Phind, ChatGPT, Claude), semantic preservation verified (mean Bge-m3 similarity 0.843). Overall citation improvement 17.3% (p<0.001); Visibility Score 0.411→0.483; +18.5 average subjective G-Eval. Decomposition: macro-structure (document architecture/headings, target heading depth 3–5 levels, internal linking 0.15–0.20 links per concept) = 44.9% of gains, up to +19.2% citation rate on search-then-synthesize engines, ablation −3.5pp; meso-structure (information chunking; paragraph length 150–300 words; 25–35% structured elements such as lists and tables) = 39.7% of gains, +14.0% on iterative-refinement engines, ablation −3.1pp; micro-structure (emphasis markers at 5–10% of content, position-weighted keyword placement 2.0x initial / 1.5x boundary) = 15.4% of gains, ablation −1.2pp. Caveat: the paper reports no null or negative per-feature results, and does not isolate question-form headings, FAQ blocks, definition sentences or dates individually."
+      "verified": "2026-12-26",
+      "keyFindings": "The only controlled study isolating STRUCTURE from semantics. 200 articles across 6 domains, 377 queries, 2,400 test cases, 6 engines (Google SGE, Bing Chat, Perplexity, Phind, ChatGPT, Claude), semantic preservation verified (mean Bge-m3 similarity 0.843). Overall citation improvement 17.3% (p<0.001; citation rate 45.0 to 52.8); Visibility Score 0.411→0.483; +18.5 average subjective G-Eval. By engine architecture, 'Structural optimization yielded significant improvements across all architectures 14-20%': +19.2% for Search-then-Synthesize engines and +14.0% for Iterative Refinement engines. Decomposition: 'macro-structure contributes 44.9% of total gains, meso-structure 39.7%, and micro-structure 15.4%', computed from Table VI ablation drops of −3.5, −3.1 and −1.2 points against the 7.8-point total gain. Macro-structure covers document architecture and headings (target heading depth 3–5 levels, internal linking 0.15–0.20 links per concept); meso-structure covers information chunking (paragraph length 150–300 words; 25–35% structured elements such as lists and tables); micro-structure covers emphasis markers at 5–10% of content and position-weighted keyword placement (2.0x initial, 1.5x boundary). Caveat: the paper reports no null or negative per-feature results, and does not isolate question-form headings, FAQ blocks, definition sentences or dates individually."
     },
     {
       "id": "geo-survey",
@@ -2209,12 +2209,12 @@
     },
     {
       "id": "google-ai-features-trust",
-      "title": "AI features and your website",
-      "url": "https://developers.google.com/search/docs/appearance/ai-features",
+      "title": "Google's Guide to Optimizing for Generative AI Features on Google Search",
+      "url": "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
       "publisher": "Google Search Central",
       "type": "vendor-doc",
-      "verified": "2026-08-21",
-      "keyFindings": "No special optimization or additional technical requirement for AI Overviews/AI Mode beyond standard indexability and snippet eligibility; no mention of on-page trust signals.",
+      "verified": "2026-12-26",
+      "keyFindings": "The old 'AI features and your website' URL 301-redirects to Google's AI optimization guide. Eligibility: a page must be 'indexed and eligible to be shown in Google Search with a snippet', meeting the Search technical requirements, and, 'In addition to the technical requirements for Search', the site must be 'included in Search generative AI features in Search Console'; 'Indexing and serving aren't guaranteed.' The features are 'rooted in our core Search ranking and quality systems' and 'highlight content from our Search index'. 'optimizing for generative AI search is optimizing for the search experience, and thus still SEO.' 'You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search'; 'Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add.' Google Search ignores llms.txt files. No mention of on-page trust signals, E-E-A-T, authorship or credentials; the closest language values 'unique expert or experienced takes' and asks owners to 'Keep important information accurate and up to date'. It does not mention HTTPS, sitemaps or security headers, and it links to a separate page for content-use controls rather than naming nosnippet or noindex.",
       "accessed": "2026-08-21"
     },
     {
@@ -2330,11 +2330,11 @@
     {
       "id": "google-common-crawlers",
       "title": "Google crawlers and fetchers (user agents) — Common crawlers",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/google-common-crawlers",
+      "url": "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-10-19",
-      "keyFindings": "Google-Extended is 'a standalone product token that web publishers can use to manage whether content Google crawls from their sites may be used for training future generations of Gemini models that power Gemini Apps and Vertex AI API for Gemini and for grounding ... in Gemini Apps and Grounding with Google Search on Vertex AI'. It 'does not impact a site's inclusion in Google Search nor is it used as a ranking signal.' Also documents Google-CloudVertexBot (owner-requested Vertex AI Agent builds) and GoogleOther (generic/R&D one-off crawls). Re-checked 2026-10-19 at https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers (this URL 301s there): 'Google-Extended doesn't have a separate HTTP request user agent string.' Googlebot's IP list is common-crawlers.json. Google-CloudVertexBot is listed by substring only. Read by the bot registry."
+      "verified": "2026-12-26",
+      "keyFindings": "The old search/docs URL 301-redirects to Google's crawling-infrastructure docs. 'Google-Extended doesn't have a separate HTTP request user agent string. Crawling is done with existing Google user agent strings; the robots.txt user-agent token is used in a control capacity.' The page links to a separate Google-Extended page (developers.google.com/crawling/docs/google-extended), which carries the 'standalone product token' definition and the statement that it 'doesn't impact a site's inclusion in Google Search nor is it used as a ranking signal in Google Search'. Google 'intends to support the shared machine-readable training preference signal', via 'user-agent: __usage_ai-training', in early 2027. GoogleOther is 'the generic crawler that may be used by various product teams for fetching publicly accessible content from sites', for example one-off internal research crawls. Google-CloudVertexBot, listed by substring only, covers crawls 'requested by the site owners' for building Vertex AI Agents and has 'no effect on Google Search or other products'. Rules for Googlebot 'affect Google Search (including Discover and all Google Search features)'. The IP list for common crawlers, Googlebot included, is common-crawlers.json. Read by the bot registry."
     },
     {
       "id": "google-consolidate-duplicate-urls",
@@ -2366,12 +2366,12 @@
     },
     {
       "id": "google-crawl-budget-docs",
-      "title": "Large site owner's guide to managing your crawl budget",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/large-site-managing-crawl-budget",
+      "title": "Crawl Budget Management | Google Crawling Infrastructure",
+      "url": "https://developers.google.com/crawling/docs/crawl-budget",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-21",
-      "keyFindings": "The only first-party vendor doc tying response latency to crawl volume: 'If the site slows down (latency increases or response times become longer)... the limit goes down and Google crawls less.' Crawl capacity limit = hostload. Also: 'Soft 404 pages will continue to be crawled, and waste your budget'; 'Google reads your sitemap regularly... we recommend including the <lastmod> tag'; returning 304 'tells Google to reuse the cached version, saving your server bandwidth and resources.'"
+      "verified": "2026-12-26",
+      "keyFindings": "The old search/docs URL 301-redirects to Google's crawling-infrastructure docs. The only first-party vendor doc tying response latency to crawl volume: 'If the site slows down (latency increases or response times become longer)... the limit goes down and Google crawls less.' 'Google's crawlers calculate a crawl capacity limit (also known as hostload).' Also: 'soft 404 pages will continue to be crawled, and waste your budget'; 'Google reads your sitemap regularly... If your site includes updated content, we recommend including the <lastmod> tag'; returning a 304 'tells Google to reuse the cached version... saving your server bandwidth and resources.' 'Avoid long redirect chains, which have a negative effect on crawling', and 'Eliminate duplicate content to focus crawling on unique content rather than unique URLs.'"
     },
     {
       "id": "google-crawling-infra-overview",
@@ -2393,12 +2393,12 @@
     },
     {
       "id": "google-faqpage-structured-data",
-      "title": "FAQPage (FAQ) Structured Data Documentation",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/faqpage",
+      "title": "Google Search Central — Latest documentation updates (FAQ rich result removal)",
+      "url": "https://developers.google.com/search/updates#removing-faq-rich-result",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
-      "keyFindings": "Deprecation counter-evidence for the FAQ signal: as of September 14, 2023 the FAQ rich result 'is only shown for well-known, authoritative government and health websites.' The markup is specified as describing an FAQ section actually presented visibly on the page, not hidden data."
+      "verified": "2026-12-26",
+      "keyFindings": "The FAQPage documentation URL now 301-redirects to the Search Central changelog; the documentation itself is gone. Changelog, 8 May 2026, 'Deprecating the FAQ rich result feature': 'This feature will no longer appear in Google Search starting May 7, 2026.' Changelog, 15 June 2026, 'Removing documentation for the FAQ rich result feature': 'The FAQ rich result feature is no longer shown in Google Search results.' The earlier restriction to well-known, authoritative government and health websites and the requirement that the markup describe a visible FAQ section are no longer on any page at this URL; the 2023 restriction survives in Google's August 2023 blog post on HowTo and FAQ changes. Deprecation counter-evidence for the FAQ signal: the only documented consumer was retired."
     },
     {
       "id": "google-featured-snippets",
@@ -2484,12 +2484,12 @@
     },
     {
       "id": "google-http-status-codes",
-      "title": "How HTTP status codes, and network and DNS errors affect Google Search",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/http-network-errors",
+      "title": "How HTTP Status Codes Affect Google's Crawlers",
+      "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-21",
-      "keyFindings": "Defines soft 404 as content that 'suggests an error... an empty page or an error message' returned with a 2xx status. States '5xx and 429 server errors prompt Google's crawlers to temporarily slow down with crawling', with the reduction proportional to the share of erroring URLs. 304 signals unchanged content downstream."
+      "verified": "2026-12-26",
+      "keyFindings": "The old search/docs URL 301-redirects to Google's crawling-infrastructure docs. A 2xx response carrying 'an empty page or an error message' shows in Search Console as a soft 404. '5xx and 429 server errors prompt Google's crawlers to temporarily slow down with crawling'; 'The decrease in crawl rate is proportionate to the number of individual URLs that are returning a server error.' On 304, 'Google crawlers signal the next processing system that the content is the same as last time it was crawled.' 'By default, Google's crawlers follow up to 10 redirect hops. However, specific products' crawlers may have different limits.' 'Any content Google receives from the redirecting URL is ignored, and the final target URL's content is processed instead.'"
     },
     {
       "id": "google-image-seo-docs",
@@ -2788,12 +2788,12 @@
     },
     {
       "id": "google-qrg-2025",
-      "title": "Google Search Quality Rater Guidelines (General Guidelines), September 11, 2025",
+      "title": "Google Search Quality Rater Guidelines (General Guidelines), December 10, 2026",
       "url": "https://guidelines.raterhub.com/searchqualityevaluatorguidelines.pdf",
       "type": "vendor-doc",
       "publisher": "Google LLC",
-      "verified": "2026-08-20",
-      "keyFindings": "Verified by reading the PDF directly: title 'General Guidelines', dated September 11, 2025, Copyright 2025. Content-creator identity is structurally central to Page Quality rating — §2.5.2 'Finding Who is Responsible for the Website and Who Created the Content on the Page', §2.5.3 'Finding About Us, Contact Information, and Customer Service Information', §3.3 'Reputation of the Website and Content Creators' (incl. §3.3.2 Customer Reviews as Reputation Information, §3.3.4 Reputation of the Content Creators), §3.4 'Experience, Expertise, Authoritativeness, and Trust (E-E-A-T)', §4.5.1 'Inadequate Information about the Website or Content Creator', §4.5.2 'Lowest E-E-A-T', §5.1 'Lacking E-E-A-T', §5.5 'Unsatisfying Amount of Information about the Website or Content Creator', §7.3 'High Level of E-E-A-T', §8.3 'Very High Level of E-E-A-T'. IMPORTANT CAVEAT: this is a human-rater calibration document, not an algorithm specification, and no AI Overviews rating section appears in the table of contents I verified."
+      "verified": "2026-12-26",
+      "keyFindings": "Verified by reading the PDF directly on 2026-12-26 (the URL 302-redirects to static.googleusercontent.com; about 12.7 MB). Title 'General Guidelines', dated December 10, 2026, Copyright 2026. The change log lists a December 2026 revision (query interpretation and intent, multi-part queries, PQ guidance for outdated and mildly misleading content) after the September 2025 one. Content-creator identity is structurally central to Page Quality rating — §2.5.2 'Finding Who is Responsible for the Website and Who Created the Content on the Page', §2.5.3 'Finding About Us, Contact Information, and Customer Service Information', §3.3 'Reputation of the Website and Content Creators' (incl. §3.3.2 Customer Reviews as Reputation Information, §3.3.4 Reputation of the Content Creators), §3.4 'Experience, Expertise, Authoritativeness, and Trust (E-E-A-T)', §4.5.1 'Inadequate Information about the Website or Content Creator for the Purpose of the Page', §4.5.2 'Lowest E-E-A-T and Lowest Reputation of the Website or Content Creator', §5.1 'Lacking E-E-A-T', §5.5 'Unsatisfying Amount of Information about the Website or Content Creator', §7.3 'High Level of E-E-A-T', §8.3 'Very High Level of E-E-A-T'. Caveat: this is a human-rater calibration document, not an algorithm specification; 'No single rating can directly impact how a particular webpage, website, or result appears in Google Search'. The text never mentions AI Overviews or AI Mode."
     },
     {
       "id": "google-qualify-outbound-links",
@@ -2806,12 +2806,12 @@
     },
     {
       "id": "google-quality-rater-guidelines",
-      "title": "Search Quality Rater Guidelines (11 September 2025)",
+      "title": "Search Quality Rater Guidelines (10 December 2026)",
       "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf",
       "type": "vendor-doc",
       "publisher": "Google",
-      "keyFindings": "§2.5.2: \"Most websites have 'contact us' or 'about us' or 'about' pages that provide information about who owns the site.\" §3.3: \"reputation research is required for all PQ rating tasks\". Calibrates human raters; states E-E-A-T is not itself a ranking factor.",
-      "verified": "2026-08-21"
+      "keyFindings": "Read by downloading the PDF on 2026-12-26 (about 12.7 MB, too large for WebFetch). Edition dated December 10, 2026. §2.5.2: \"Most websites have 'contact us' or 'about us' or 'about' pages that provide information about who owns the site.\" §3.3: \"reputation research is required for all PQ rating tasks\". §5.6 warns about \"claims of personal experience or expertise that seem overstated or included just to impress website visitors\". Calibrates human raters: \"No single rating can directly impact how a particular webpage, website, or result appears in Google Search\". The guidelines themselves do not call E-E-A-T a ranking factor or deny it; that statement is in Google's helpful-content documentation.",
+      "verified": "2026-12-26"
     },
     {
       "id": "google-recaptcha-display",
@@ -2956,8 +2956,8 @@
       "url": "https://developers.google.com/search/docs/appearance/site-names",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-20",
-      "keyFindings": "\"Our site name system will also consider content in og:site_name, <title>, heading elements, and other text on a home page. However, WebSite structured data is most important.\" Documents og:site_name as a real (secondary) consumed signal."
+      "verified": "2026-12-26",
+      "keyFindings": "\"Our site name system will also consider content in og:site_name, <title>, heading elements, and other text on a home page. However, WebSite structured data is most important, if you want to specify a preference.\" Documents og:site_name as a real (secondary) consumed signal for the site name Google displays."
     },
     {
       "id": "google-sitelinks-searchbox-farewell",
@@ -3161,8 +3161,8 @@
       "url": "https://raw.githubusercontent.com/adbar/htmldate/master/htmldate/extractors.py",
       "type": "vendor-doc",
       "publisher": "Adrien Barbaresi / htmldate",
-      "verified": "2026-08-20",
-      "keyFindings": "FAST_PREPEND includes './/*[self::div or self::h2 or self::h3 or self::h4 or self::li or self::p or self::span or self::time or self::ul]' — the <time> element is an explicit extraction target. DATE_EXPRESSIONS additionally match @itemprop and date-ish @class/@id. Notably there is no XPath keyed on the @datetime or @pubdate attribute itself, so the element is used as a text container more than as a machine-readable value carrier."
+      "verified": "2026-12-26",
+      "keyFindings": "Read at master commit 648a8ae (2026-12-10). extractors.py builds FAST_PREPEND from FAST_TAGS = (\"div\", \"h2\", \"h3\", \"h4\", \"li\", \"p\", \"span\", \"time\", \"ul\"), giving './/*[self::div or ... or self::time or self::ul]', so the <time> element is an explicit text-extraction target; 'time' is also among the INLINE_TAGS used to find the dateline next to the headline. extractors.py no longer defines DATE_EXPRESSIONS, has no @itemprop or date-ish @class/@id matching, and has no XPath keyed on @datetime or @pubdate. The attribute is read elsewhere: htmldate/core.py examine_time_elements reads each <time> element's datetime attribute (and, in original-date mode, pubdate=\"pubdate\" or an entry-date class as a shortcut), but find_date calls it only after date candidates, the title and the h1 have failed. add_element_time also uses a <time datetime> value to add the time of day to a date already found in text. Meta-tag itemprop and pubdate handling lives in core.py."
     },
     {
       "id": "htmldate-joss-paper",
@@ -3226,8 +3226,8 @@
       "url": "https://www.iana.org/assignments/well-known-uris/well-known-uris.xhtml",
       "publisher": "IANA",
       "type": "spec",
-      "keyFindings": "'ai-plugin' and 'ai-plugin.json' are absent from the 180+ registered well-known suffixes — the path was never standardized beyond OpenAI's own vendor convention, so nothing outlived the program's shutdown.",
-      "verified": "2026-08-20",
+      "keyFindings": "The registry, last updated 2026-12-24, holds 113 well-known URI suffixes. 'ai-plugin' and 'ai-plugin.json' are absent: the path was never standardized beyond OpenAI's own vendor convention, so nothing outlived the program's shutdown. No suffix for an AI plugin, AI catalog or MCP manifest is registered; api-catalog is.",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -3280,11 +3280,11 @@
     {
       "id": "ietf-aipref-wg",
       "title": "IETF AI Preferences (aipref) working group",
-      "url": "https://datatracker.ietf.org/wg/aipref/about",
+      "url": "https://datatracker.ietf.org/wg/aipref/about/",
       "type": "spec",
       "publisher": "IETF",
-      "verified": "2026-08-21",
-      "keyFindings": "The standards-track venue where TDM-REP and robots.txt AI extensions are being reconciled."
+      "verified": "2026-12-26",
+      "keyFindings": "The IETF AI Preferences working group is 'Active' under charter-ietf-aipref-01. Its deliverables are a standards-track vocabulary for expressing AI-related preferences, 'independent of how those preferences are associated with content', and a document on attaching those preferences to content in IETF-defined protocols, 'using Well-Known URIs (RFC 8615) such as the Robots Exclusion Protocol (RFC 9309), and HTTP response header fields', plus 'A standard method for reconciling multiple expressions of preferences.' Both drafts (draft-ietf-aipref-vocab, draft-ietf-aipref-attach) carry milestones for IESG submission by 31 August 2026. Formats outside the IETF are handled through liaisons with IPTC and the PLUS Coalition, WHATWG and/or W3C, and other format bodies. The charter does not mention TDM-REP or the W3C TDM Reservation Protocol."
     },
     {
       "id": "ietf-draft-serra-mcp-discovery-uri",
@@ -3310,8 +3310,8 @@
       "url": "https://arxiv.org/abs/2603.12282",
       "publisher": "arXiv",
       "type": "study",
-      "verified": "2026-08-21",
-      "keyFindings": "'AI Search exhibits a systematic and overwhelming bias towards Earned media (third-party, authoritative sources) over Brand-owned content'; ~78% of citations go to earned media. Compliance/regulatory signals act as authority multipliers, but derive force from third-party validation rather than self-hosted claims.",
+      "verified": "2026-12-26",
+      "keyFindings": "Single-author technical report (Julen Oruesagasti, 'Produced by Interamplify Research Division (UK)', report INT-2026-RAG-03), submitted 5 March 2026, 9 KB. The abstract states that 'AI Search exhibits a systematic and overwhelming bias towards Earned media (third-party, authoritative sources) over Brand-owned content', and that compliance signals such as UKGC standards act as 'authority multipliers' for LLMs 'when properly structured' as machine-readable data. The full text gives brand-owned domains as 'typically accounting for fewer than 15–20% of total citations in commercial recommendation queries' and states no earned-media percentage. It reports no dataset of its own: the earned-media claim rests on a 2024 SparkToro analysis without a stated sample, and its strategy figures come from the 2024 GEO study. It does not tie the authority-multiplier effect to third-party validation.",
       "accessed": "2026-08-21"
     },
     {
@@ -3329,8 +3329,8 @@
       "url": "https://www.implicator.ai/is-chatgpt-quietly-reshaping-the-web-by-penalizing-slow-sites/",
       "type": "article",
       "publisher": "Implicator.ai (reporting research by Jérôme Salomon with Oncrawl data)",
-      "verified": "2026-08-20",
-      "keyFindings": "Reports that OAI-SearchBot / ChatGPT-User / GPTBot requests appear as HTTP 499 (client closed request) in origin logs when the origin is too slow, and that 499 growth tracks AI-visibility decline. Attribution is to original research by Jérôme Salomon with Oncrawl data, but the article publishes NO sample size, NO timeout threshold in seconds, and NO link to an underlying methodology — treat as directional, not probative."
+      "verified": "2026-12-26",
+      "keyFindings": "Article by Marcus Schuler, 17 June 2025, headlined 'Is ChatGPT Quietly Reshaping the Web by Penalizing Slow Sites?'. Reports that slow origins log HTTP 499 (client closed request) for OpenAI fetches: 'The data shows 99% of these timeout errors come from ChatGPT-user', the real-time fetcher, and some sites see the error on 5% of ChatGPT crawler visits. It gives no 499 figures for OAI-SearchBot or GPTBot. It asserts, without showing data, that a missed fetch window costs the citation and the referral traffic. Attribution is to 'original research by Jérôme Salomon and data from Oncrawl', linking only to a LinkedIn profile and the Oncrawl homepage. The article publishes no sample size, no timeout threshold in seconds (only that responses 'under 500ms work best') and no methodology; treat as directional, not probative."
     },
     {
       "id": "incumbent-advantage",
@@ -3366,8 +3366,8 @@
       "url": "https://searchengineland.com/chatgpt-citations-content-study-469483",
       "type": "study",
       "publisher": "Search Engine Land (reporting Kevin Indig / Growth Memo research)",
-      "verified": "2026-08-21",
-      "keyFindings": "Largest observational dataset located for passage-position and passage-linguistics. Method: 3 million ChatGPT responses and 30 million citations, narrowed to 18,012 verified citations; sentence-transformer embeddings matched answer text to source sentences. Findings: '44.2% of citations come from the first 30% of content', middle third 31.1%, final third 24.7%. Within paragraphs, 53% of cited sentences came from the MIDDLE of the paragraph, 24.5% first sentences, 22.5% last sentences. '78.4% of citations tied to questions came from headings', suggesting H2s function as prompts and the following paragraph as the answer. Cited passages showed entity richness ~20.6% proper nouns (vs typical 5–8%); definitive 'X is' phrasing cited nearly twice as often; conversational Q&A structure 2x more likely to be cited; Flesch-Kincaid grade 16 vs 19.1 for lower performers. All correlational, single-engine, single-vendor tooling."
+      "verified": "2026-12-26",
+      "keyFindings": "Search Engine Land article by Danny Goodwin, 18 February 2026, reporting Kevin Indig's research. Largest observational dataset located for passage-position and passage-linguistics. Method: 'Indig analyzed 3 million ChatGPT responses and 30 million citations, isolating 18,012 verified citations'; sentence-transformer embeddings matched responses to source sentences (the lead paragraph instead cites 1.2 million AI answers). Findings: '44.2% of citations come from the first 30% of content', 31.1% from the middle (30–70%), 24.7% from the final third. Within paragraphs, '53% of citations come from the middle of paragraphs', 24.5% from first sentences, 22.5% from last sentences. '78.4% of citations tied to questions came from headings'; the article says AI often treats H2s as prompts and the following paragraph as the answer. Cited text averaged 20.6% proper nouns against 5–8% in typical English; cited passages were nearly twice as likely to use definitive 'X is' language; cited content was 2x more likely to include a question mark; Flesch-Kincaid grade 16 versus 19.1 for lower performers. All correlational, single-engine, single-vendor tooling."
     },
     {
       "id": "iptc-synthetic-media-guidance",
@@ -3384,8 +3384,8 @@
       "url": "https://ipullrank.com/page-speed-impacts",
       "type": "article",
       "publisher": "iPullRank (reporting Profound data)",
-      "verified": "2026-08-20",
-      "keyFindings": "Cites Profound analysis of a random sample of 700K pages over a multi-day period in April 2026: pages with fetch-failure rates above 75% received roughly 18x fewer citation events than more stable pages, many with zero citations. One client case: 22% AI-search visibility increase after fixing 499s. LIMITATION acknowledged in the piece: no published methodology for defining failure rates, and no explicit timeout threshold in seconds for any AI crawler."
+      "verified": "2026-12-26",
+      "keyFindings": "Article by Mike King, dated 2026-05-08, citing Profound data: 'They analyzed a random sample of 700K pages over a multi-day period in April 2026.' Pages with failure rates above 75 percent 'received dramatically fewer citation interactions' — 'roughly 18X fewer citation events than more stable pages'. One client case: 'the client saw a 22% bump in AI Search visibility' after fixing 499s. The piece does not define failure rate, gives no further methodology and reports no measured AI-agent timeout; its only second values are hypothetical examples (a five-second CDN wait, a three-second agent wait), and it suggests inferring the wait window from one's own 499 timings. The findings are correlational."
     },
     {
       "id": "isitagentready",
@@ -3439,8 +3439,8 @@
       "url": "https://knownagents.com/agents/anthropic-ai",
       "type": "dataset",
       "publisher": "Known Agents",
-      "verified": "2026-08-20",
-      "keyFindings": "Classified as an 'Undocumented AI Agent' — 'Crawls websites without disclosing its purpose, collecting data for an unknown AI use case.' 16% of top websites block anthropic-ai despite it appearing in no current Anthropic documentation. Claude-Web is likewise listed as Undocumented: 'currently unclear exactly what it's used for, since there's no official documentation.'"
+      "verified": "2026-12-26",
+      "keyFindings": "Classified as an 'Undocumented AI Agent' operated by Anthropic: 'Collects web content for an undisclosed AI use case.' As of 25 December 2026, 19% of top websites block anthropic-ai, although it appears in no current Anthropic documentation. Measured robots.txt compliance is 'Not Enough Data'; the page marks it as expected to follow robots.txt. Claude-Web is listed in the same category: 'It's currently unclear exactly what it's used for, since there's no official documentation.'"
     },
     {
       "id": "knownagents-bravebot",
@@ -3448,8 +3448,8 @@
       "url": "https://knownagents.com/agents/bravebot",
       "type": "dataset",
       "publisher": "Known Agents",
-      "verified": "2026-08-20",
-      "keyFindings": "Lists UA 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Bravebot/1.0; +https://search.brave.com/help/brave-search-crawler) Chrome/W.X.Y.Z Safari/537.36' and only 2% top-site blocking as of 2026-08-19. Directly conflicts with brave-search-crawler, where Brave states its crawler does not advertise a differentiated user agent."
+      "verified": "2026-12-26",
+      "keyFindings": "Classified as an 'AI Data Provider' operated by Brave: 'Bravebot is a web crawler by Brave that indexes pages for Brave Search', also supplying search data to AI systems. Lists three user agents: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Bravebot/1.0; +https://search.brave.com/help/brave-search-crawler) Chrome/W.X.Y.Z Safari/537.36', 'Bravebot/1.0 (+https://search.brave.com/help/brave-search-crawler)' and 'Mozilla/5.0 (compatible; Bravebot/1.0; +https://brave.com/search/)'. As of 25 December 2026, 9% of top websites block Bravebot, and it follows robots.txt rules 91.8% of the time by the directory's measurement. Directly conflicts with brave-search-crawler, where Brave states its crawler does not advertise a differentiated user agent."
     },
     {
       "id": "knownagents-bytespider",
@@ -3457,8 +3457,8 @@
       "url": "https://knownagents.com/agents/bytespider",
       "type": "dataset",
       "publisher": "Known Agents",
-      "verified": "2026-08-20",
-      "keyFindings": "Operated by ByteDance; typed AI Data Scraper. UA: 'Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; https://bytedance.sg.larkoffice.com/docx/...)'. As of 2026-08-19, '19% of top websites are blocking Bytespider'; crawls from Singapore; makes 'broad, high-volume sweeps'. Only operator-side reference is the Chinese-language zhanzhang.toutiao.com portal — there is no English vendor bot page comparable to OpenAI's or Anthropic's."
+      "verified": "2026-12-26",
+      "keyFindings": "Operated by ByteDance; typed 'AI Data Scraper' ('Collects web content for use in AI training datasets'); 'allegedly used to download training data for its LLMs'. Lists three user agents: an Android 5.0 Mobile Safari string ending '(compatible; Bytespider; spider-feedback@bytedance.com)', 'Mozilla/5.0 (compatible; Bytespider; spider-feedback@bytedance.com)' with a Chrome/70 token, and 'Mozilla/5.0 (compatible; Bytespider; https://zhanzhang.toutiao.com/)' with the same token; the larkoffice URL is no longer listed. As of 25 December 2026, '23% of top websites block Bytespider in their robots.txts'. Singapore is the country with the most pageviews. 'Bytespider tends to make broad, high-volume sweeps across many pages.' The directory now measures it following robots.txt rules 99.8% of the time, which sits against TollBit's H1 2026 non-compliance finding. The only operator-side reference is the Chinese-language zhanzhang.toutiao.com portal; there is no English vendor bot page comparable to OpenAI's or Anthropic's."
     },
     {
       "id": "knownagents-claudebot",
@@ -3466,8 +3466,8 @@
       "url": "https://knownagents.com/agents/claudebot",
       "type": "dataset",
       "publisher": "Known Agents",
-      "verified": "2026-08-20",
-      "keyFindings": "As of 2026-08-19: '21% of top websites are blocking ClaudeBot'; AI data scrapers overall generated 1.4% of all web traffic. UA: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)'."
+      "verified": "2026-12-26",
+      "keyFindings": "Operated by Anthropic; typed AI Data Scraper ('Collects web content for use in AI training datasets'). The page states '22% of top websites block ClaudeBot in their robots.txts' (figures live; insights dated 'As of December 25, 2026'; 21% on 2026-08-19). It reports '0.7652% of all website traffic is coming from ClaudeBot' and a 98.2% robots.txt compliance rate, and marks it 'Expected To Follow Robots.txt'. UAs listed include 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)' and 'Mozilla/5.0 (compatible; ClaudeBot/1.0; +claudebot@anthropic.com)'."
     },
     {
       "id": "knownagents-cohere-training-crawler",
@@ -3475,8 +3475,8 @@
       "url": "https://knownagents.com/agents/cohere-training-data-crawler",
       "type": "dataset",
       "publisher": "Known Agents",
-      "verified": "2026-08-20",
-      "keyFindings": "Operated by Cohere; typed AI Data Scraper; token is the literal string 'cohere-training-data-crawler'. 7% of top websites block it as of 2026-08-19. Separately, 'cohere-ai' is catalogued as an 'Undocumented AI Agent' — 'an unconfirmed agent possibly dispatched by Cohere's AI chat products'. No public Cohere vendor bot documentation page was located."
+      "verified": "2026-12-26",
+      "keyFindings": "Operated by Cohere; typed AI Data Scraper ('Collects web content for use in AI training datasets'). Token 'cohere-training-data-crawler'; UA 'Mozilla/5.0 (compatible; cohere-training-data-crawler/1.0; +http://cohere.com)'. The page states '13% of top websites block cohere-training-data-crawler in their robots.txts' (figures live; insights dated 'As of December 25, 2026'; 7% on 2026-08-19). It is marked 'Expected To Follow Robots.txt: Yes', with measured compliance 'Not Enough Data' and traffic 'Not enough activity'. The operator 'does not publish a verification method', and the page links no Cohere documentation. Separately, 'cohere-ai is an undocumented AI agent operated by Cohere', typed Undocumented AI Agent ('Collects web content for an undisclosed AI use case')."
     },
     {
       "id": "knownagents-diffbot",
@@ -3484,8 +3484,8 @@
       "url": "https://knownagents.com/agents/diffbot",
       "type": "dataset",
       "publisher": "Known Agents",
-      "verified": "2026-08-20",
-      "keyFindings": "Typed AI Data Provider ('Crawls websites to supply structured content to AI systems as a third-party service'). UA: 'Mozilla/5.0 (compatible; Diffbot/1.0; +https://diffbot.com)'. 14% of top websites block Diffbot as of Aug 2026. No dedicated vendor robots.txt page was reachable (docs.diffbot.com crawler guide 301s to diffbot.com/docs/)."
+      "verified": "2026-12-26",
+      "keyFindings": "Operated by Diffbot; typed AI Data Provider ('Supplies structured web content to third-party AI systems'). UAs listed include 'Diffbot/1.0', 'Mozilla/5.0 (compatible; Diffbot/1.0; +https://www.diffbot.com)' and a Chrome-style string ending '(compatible; Diffbot-User/1.0; +https://www.diffbot.com)'. The page states '20% of top websites block Diffbot in their robots.txts' (figures live; insights dated 'As of December 25, 2026'; 14% in August 2026). It is marked 'Expected To Follow Robots.txt: Yes', with measured compliance 'Not Enough Data', and reports '0.0004% of all website traffic is coming from Diffbot'. The operator 'does not publish a verification method'. Known Agents links only Diffbot's home page, but Diffbot itself publishes https://www.diffbot.com/docs/crawl/faq/robots-txt: 'By default Diffbot's web crawls adhere to a site's robots.txt instructions', covering disallow and crawl-delay, unless a customer's partnership with the site lets it be 'ignored/overridden'; that page describes the Diffbot agent as general crawling for a search engine and says 'It is not used for AI training'."
     },
     {
       "id": "knownagents-directory",
@@ -3502,8 +3502,8 @@
       "url": "https://knownagents.com/agents/youbot",
       "type": "dataset",
       "publisher": "Known Agents",
-      "verified": "2026-08-20",
-      "keyFindings": "Operated by You.com, typed AI Data Provider. 11% of top websites block YouBot as of Aug 2026; AI data providers as a class were 0.4% of all web traffic."
+      "verified": "2026-12-26",
+      "keyFindings": "Operated by You.com; typed AI Data Provider ('Supplies structured web content to third-party AI systems'), with https://docs.you.com/youbot as the official source. UAs listed include 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; YouBot/1.0; +https://docs.you.com/youbot; env:prod)' followed by Chrome and Safari tokens, and 'Mozilla/5.0 (compatible; YouBot/1.0; +https://you.com/bot)'. The page states '16% of top websites block YouBot in their robots.txts' (figures live; insights dated 'As of December 25, 2026'; 11% in August 2026). It is marked 'Expected To Follow Robots.txt: Yes', with measured compliance 'Not Enough Data', and reports '0.0749% of all website traffic is coming from YouBot'. No class-level traffic share for AI data providers is given."
     },
     {
       "id": "langchain-html-splitters",
@@ -3534,12 +3534,12 @@
     },
     {
       "id": "lh-ard-pr",
-      "title": "Lighthouse PR #17168 — new_audit(ard-schema): add Agent Resource Discovery gatherer and schema audit",
+      "title": "Lighthouse PR #17168 — new_audit(ard-schema): add Agent Resource Discovery audit",
       "url": "https://github.com/GoogleChrome/lighthouse/pull/17168",
       "type": "repo",
       "publisher": "GoogleChrome/lighthouse",
-      "verified": "2026-08-20",
-      "keyFindings": "OPEN PR (created 2026-08-10, branch agentic-resource-discovery). Adds core/audits/agentic/ard-schema.js + core/gather/gatherers/agentic/ard.js + vendored third-party/ard/ard.js ConformanceTester. Discovery precedence implemented: robots.txt 'Agentmap:' > <link rel=\"ai-catalog\"> > Link: <...>; rel=ai-catalog HTTP header > /.well-known/ai-catalog.json fallback. Scores 1 / 0.5 (warnings) / 0 (errors); adds a Lighthouse-only warning for entries missing representativeQueries. This is the single biggest false-uniqueness risk for any ai-catalog.json check."
+      "verified": "2026-12-26",
+      "keyFindings": "Merged to main on 2026-08-31 (merge commit 39fb22b6); created 2026-08-10 on branch agentic-resource-discovery. Adds core/audits/agentic/ard-schema.js, core/gather/gatherers/agentic/ard.js and a vendored third-party/ard/ard.js ConformanceTester, and registers ard-schema in core/config/agentic-browsing-config.js. At merge the gatherer picked the first of robots.txt 'Agentmap:' > <link rel=\"ai-catalog\"> > Link: rel=ai-catalog HTTP header > /.well-known/ai-catalog.json. The audit scores 1 when clean, 0.9 when the tester reports only warnings, and 0 on any error. The vendored tester warns on entries missing 'representativeQueries' ('2 to 5 queries are recommended'). The code has since moved on: main now also reads rel=\"ard\" and /.well-known/ard.json and orders Agentmap, then the Link header, then <link> elements, then the well-known paths, citing ARD §5.1. Issue #17251 ('ard-schema not updated for ARD v0.91') was closed as completed on 2026-10-09. This is the single biggest false-uniqueness risk for any ai-catalog.json check."
     },
     {
       "id": "lh-config",
@@ -3547,8 +3547,8 @@
       "url": "https://raw.githubusercontent.com/GoogleChrome/lighthouse/main/core/config/agentic-browsing-config.js",
       "type": "repo",
       "publisher": "GoogleChrome/lighthouse",
-      "verified": "2026-08-20",
-      "keyFindings": "Complete shipped list of the Agentic Browsing category: exactly 6 auditRefs — agent-accessibility-tree, webmcp-form-coverage, webmcp-registered-tools, webmcp-schema-validity, cumulative-layout-shift, llms-txt. Two groups (webmcp, agent-accessibility). Category description says 'still under development and subject to change'. Copyright 2026 Google LLC."
+      "verified": "2026-12-26",
+      "keyFindings": "The Agentic Browsing category lists 7 auditRefs, each weight 1: agent-accessibility-tree, webmcp-form-coverage, webmcp-registered-tools, webmcp-schema-validity, cumulative-layout-shift, llms-txt and ard-schema (ard-schema added by PR #17168, merged 2026-08-31). Three groups: webmcp, agent-accessibility and agent-discoverability, the last holding llms-txt and ard-schema; cumulative-layout-shift has no group. Artifacts include LlmsTxt (gatherer agentic/llms-txt) and AgentResourceDiscovery (agentic/ard). Category description says 'This category is still under development and subject to change.' Copyright 2026 Google LLC."
     },
     {
       "id": "lh-gatherer-llmstxt",
@@ -3747,8 +3747,8 @@
       "url": "https://llmstxt.org/",
       "publisher": "Answer.AI (Jeremy Howard)",
       "type": "spec",
-      "keyFindings": "Only link relation recommended is '</docs/page.html.md>; rel=\"alternate\"; type=\"text/markdown\"' for per-page markdown. No text/plain relation, no llms-full.txt, no head-link discovery for any root file.",
-      "verified": "2026-08-21",
+      "keyFindings": "For per-page markdown the spec says: for /docs/page.html 'either append .md (/docs/page.html.md) or replace the extension (/docs/page.md)', and /docs/index.html.md or /docs/index.md for a URL without a file name. It recommends two standard link relations: rel=\"alternate\" type=\"text/markdown\" 'points to the markdown version of a page', and rel=\"describedby\" 'points to the llms.txt file that covers it'; an llms.txt file 'describes all pages under its path'. Both 'can be provided as HTML <link> elements, or as an HTTP Link: response header', and the header form 'also works for non-HTML resources'. The example is 'Link: </docs/page.md>; rel=\"alternate\"; type=\"text/markdown\", </docs/llms.txt>; rel=\"describedby\"'. No text/plain relation is defined, and llms-full.txt is not mentioned.",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -3940,12 +3940,12 @@
     },
     {
       "id": "mcp-sep-2127",
-      "title": "SEP-2127: MCP Server Cards — HTTP Server Discovery (pull request)",
-      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2127",
+      "title": "SEP-2127: MCP Server Cards — HTTP Server Discovery",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2127-mcp-server-cards.md",
       "type": "draft-spec",
       "publisher": "Model Context Protocol (dsp-ant)",
-      "verified": "2026-08-20",
-      "keyFindings": "Opened 2026-01-21, labels ['SEP','in-review','extension','roadmap/transport'], state OPEN, NOT merged as of 2026-08-11. Current text: 'Cards themselves can be hosted at any unreserved URI, with `<streamable-http-url>/server-card` reserved as the recommended location.' Domain-level discovery is delegated to an AI Catalog at `/.well-known/ai-catalog.json`. Explicitly names the pain point: 'No Domain-Level Discovery: Clients cannot automatically discover available MCP servers on a domain.' Deliberately EXCLUDES tools/resources/prompts from the card."
+      "verified": "2026-12-26",
+      "keyFindings": "PR #2127 (opened 2026-01-21, labels SEP, in-review, extension, roadmap/transport) merged on 2026-10-06; the SEP text now lives at seps/2127-mcp-server-cards.md with 'Status: Final', 'Type: Extensions Track' and extension identifier 'io.modelcontextprotocol/server-card'. It charters the extension and defers the normative wire format to the experimental-ext-server-card repository (schema.ts, docs/discovery.md). Text: 'Cards themselves can be hosted at any unreserved URI, with `<streamable-http-url>/server-card` reserved as the recommended location.' For domain-level discovery 'an AI Catalog can link to or embed the relevant Server Cards', and 'an AI Catalog can be published at `/.well-known/ai-catalog.json`'. It names the pain point: 'No Domain-Level Discovery: Clients cannot automatically discover available MCP servers on a domain.' It 'intentionally omits primitive definitions (tools, resources, and prompts) from server cards', because 'MCP servers are inherently dynamic' and 'A static document cannot reliably represent this surface'."
     },
     {
       "id": "mcp-server-tools",
@@ -4082,8 +4082,8 @@
       "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity",
       "type": "vendor-doc",
       "publisher": "MDN / Mozilla",
-      "verified": "2026-08-20",
-      "keyFindings": "integrity= pins a cryptographic hash on <script> and <link>; the browser refuses the resource on mismatch. Explicit threat model: 'if an attacker gains control of the third-party host, then they can inject arbitrary malicious content into its files.' Quantifies the unpinned third-party surface that can write into the DOM an agent later reads."
+      "verified": "2026-12-26",
+      "keyFindings": "SRI 'enables browsers to verify that resources they fetch (for example, from a CDN) are delivered without unexpected manipulation'. The integrity attribute applies to <script> elements and to <link> elements whose rel is stylesheet, preload or modulepreload. On mismatch the browser 'will refuse to load the resource, and return a network error'. Threat model: 'if an attacker gains control of the third-party host, then they can inject arbitrary malicious content into its files (or replace the files completely).' Cross-origin SRI requires CORS, so markup must carry the crossorigin attribute; a no-cors request with integrity always fails. The page says nothing about AI agents, prompt injection or counting third-party origins; applying SRI to what an agent reads is an inference, not a claim of this source."
     },
     {
       "id": "mdn-title-element",
@@ -4155,8 +4155,8 @@
       "url": "https://www.mintlify.com/docs/ai/llmstxt",
       "type": "vendor-doc",
       "publisher": "Mintlify",
-      "verified": "2026-08-20",
-      "keyFindings": "Mintlify auto-generates llms.txt AND llms-full.txt for every hosted docs site (rolled out Nov 2024) — the single largest driver of llms.txt adoption. Serves at both /llms.txt and /.well-known/llms.txt, advertises locations via HTTP Link headers, and appends .md to page links 'so AI tools can fetch the Markdown version of each page directly.' Auto-generated llms.txt capped at 100,000 characters; no cap on llms-full.txt. Claims only vaguely that 'AI tools like ChatGPT and Claude can index and understand your documentation' — names no confirmed consumer."
+      "verified": "2026-12-26",
+      "keyFindings": "Mintlify states it 'automatically hosts an llms.txt file at the root of your project' and does the same for llms-full.txt, each also served under /.well-known/ (/.well-known/llms.txt, /.well-known/llms-full.txt); a custom file overrides the generated one. It advertises locations with HTTP Link headers using its own relation names, such as '</llms.txt>; rel=\"llms-txt\", </llms-full.txt>; rel=\"llms-full-txt\"', plus an 'X-Llms-Txt: /llms.txt' header. 'Page links in the llms.txt file include a .md extension so AI tools can fetch the Markdown version of each page directly.' 'Automatically generated llms.txt index files cannot exceed 100,000 characters'; 'This limit does not apply to llms-full.txt', and when llms-full.txt exceeds 100 KB a note says the file may be truncated and points to llms.txt as the index. It claims only generally that 'AI tools like ChatGPT and Claude can index and understand your documentation', naming no confirmed consumer. The page gives no rollout date."
     },
     {
       "id": "mintlify-no-headlink",
@@ -4370,8 +4370,8 @@
       "url": "https://developers.openai.com/apps-sdk/deploy/",
       "type": "vendor-doc",
       "publisher": "OpenAI",
-      "verified": "2026-08-20",
-      "keyFindings": "Connection is via ChatGPT developer mode (paste URL) for testing, and for production: 'deploy the MCP server at a stable, publicly reachable HTTPS endpoint' for 'public plugin submission', with 'plugin review and domain verification'. No automatic .well-known discovery is described."
+      "verified": "2026-12-26",
+      "keyFindings": "'For public plugin submission, deploy the MCP server at a stable, publicly reachable HTTPS endpoint' that supports the MCP streamable HTTP transport and responds 'at a stable URL, typically ending in /mcp'. 'The public endpoint must remain reachable for plugin review and domain verification.' Secure MCP Tunnel 'can connect a private MCP server in ChatGPT, but it does not satisfy public submission requirements'. Local testing uses MCP Inspector against the /mcp endpoint; connecting the server to ChatGPT is covered on a separate page (plugins/deploy/connect-chatgpt). No .well-known path or automatic discovery is described; the server URL is supplied by the developer."
     },
     {
       "id": "openai-apps-sdk-mcp",
@@ -4398,8 +4398,8 @@
       "url": "https://developers.openai.com/apps-sdk/guides/security-privacy",
       "type": "vendor-doc",
       "publisher": "OpenAI",
-      "verified": "2026-08-20",
-      "keyFindings": "'Widgets run inside an isolated iframe with a strict Content Security Policy.' Nested frames are unavailable by default and must be opted into via _meta.ui.csp.frameDomains; connect_domains maps to connect-src and resource_domains to style-src/img-src/font-src/media-src. Widgets cannot use window.alert/prompt/confirm or navigator.clipboard. Shows that CSP/CORS constraints in the AI-agent world are imposed BY the agent host on the widget, not read FROM the publisher's site."
+      "verified": "2026-12-26",
+      "keyFindings": "'Widgets run inside an isolated iframe with a strict Content Security Policy', and 'The CSP controls standard fetch requests.' Widgets 'cannot access privileged browser APIs such as window.alert, window.prompt, window.confirm, or navigator.clipboard'. 'Nested frames are unavailable by default'; specific origins are enabled in resource CSP metadata such as _meta.ui.csp.frameDomains. The widget allowlists are named connectDomains and resourceDomains; the page does not map them to individual CSP directives. Widget origins 'are derived from the exact MCP server URL', and developers must 'Update API CORS allowlists and embedded pages' frame-ancestors policies when the widget origin changes'; 'Widget CSP metadata does not update those policies.' Shows that CSP constraints in the AI-agent world are imposed by the agent host on the widget, while the publisher's own API still has to allow the widget origin through CORS."
     },
     {
       "id": "openai-bots",
@@ -4407,8 +4407,8 @@
       "url": "https://developers.openai.com/api/docs/bots",
       "type": "vendor-doc",
       "publisher": "OpenAI",
-      "verified": "2026-10-19",
-      "keyFindings": "Four distinct user agents with separate robots.txt tokens and separate published IP-range files: OAI-SearchBot (surfaces sites in ChatGPT search — https://openai.com/searchbot.json), OAI-AdsBot (validates ad landing pages — https://openai.com/adsbot.json), GPTBot (model training — https://openai.com/gptbot.json), ChatGPT-User (user-initiated actions: web visits and GPT Actions — https://openai.com/chatgpt-user.json). ChatGPT-User is the agent that fetches on a shopper's behalf. Crucially these are separately controllable: blocking GPTBot does not block OAI-SearchBot or ChatGPT-User, and vice versa. Re-checked 2026-10-18: \"Because these actions are initiated by a user, robots.txt rules may not apply. … Please use OAI-SearchBot in robots.txt for managing Search opt outs and automatic crawl.\" Re-checked 2026-10-19: OAI-SearchBot example string is 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot'. GPTBot example 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot'. ChatGPT-User full string '…; compatible; ChatGPT-User/1.0; +https://openai.com/bot'. GPTBot and OAI-SearchBot strings are labelled 'Example' and 'the version number may change'."
+      "verified": "2026-12-26",
+      "keyFindings": "The page 'Overview of OpenAI Crawlers' lists four user agents with separate robots.txt tokens and separate published IP-range files: OAI-SearchBot ('used to surface websites in search results in ChatGPT's search features'; https://openai.com/searchbot.json), OAI-AdsBot ('used to validate the safety of web pages submitted as ads on ChatGPT'; https://openai.com/adsbot.json), GPTBot ('used to make our generative AI foundation models more useful and safe'; https://openai.com/gptbot.json) and ChatGPT-User (certain user actions in ChatGPT and Custom GPTs, including web visits and GPT Actions; https://openai.com/chatgpt-user.json). ChatGPT-User is the agent that fetches on a shopper's behalf. 'Each setting is independent': blocking GPTBot does not block OAI-SearchBot or ChatGPT-User, though 'If your site has allowed both bots, we may use the results of one crawl for both purposes.' On ChatGPT-User: 'ChatGPT-User is not used for crawling the web in an automatic fashion. Because these actions are initiated by a user, robots.txt rules may not apply.' and 'Use OAI-SearchBot in robots.txt to manage Search opt-outs and automatic crawling.' UA strings: OAI-SearchBot is a macOS Chrome 131 string ending 'compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot'; GPTBot 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot'; OAI-AdsBot '…; compatible; OAI-AdsBot/1.0; +https://openai.com/adsbot'; ChatGPT-User '…; compatible; ChatGPT-User/1.0; +https://openai.com/bot'. The GPTBot and OAI-SearchBot strings are labelled 'Example user-agent string (the version number may change)'."
     },
     {
       "id": "openai-bots-doc",
@@ -4518,8 +4518,8 @@
       "url": "https://community.openai.com/t/plugin-store-and-new-chats-with-plugins-closed-march-19-2024/689877",
       "type": "article",
       "publisher": "OpenAI Developer Community",
-      "verified": "2026-10-18",
-      "keyFindings": "Quotes OpenAI's help-centre wording: 'On March 19, 2024, you will no longer be able to install new plugins or create new conversations with existing plugins. You will be able to continue existing conversations until April 9, 2024.' Note: OpenAI's own help.openai.com article (8988022) and openai.com return HTTP 403 to automated fetches, so this forum thread is the fetchable carrier of the primary quote."
+      "verified": "2026-12-26",
+      "keyFindings": "Forum post of 2024-03-19 quoting OpenAI's help-centre wording: 'On March 19, 2024, you will no longer be able to install new plugins or create new conversations with existing plugins. You will be able to continue existing conversations until April 9, 2024.' It links help.openai.com article 8988022 ('Winding down the ChatGPT plugins beta'), which now returns HTTP 404, so this thread is the surviving fetchable carrier of the quote. The forum answers 403 to some automated fetchers; the raw post (https://community.openai.com/raw/689877) and topic JSON load with a browser user agent."
     },
     {
       "id": "openai-chat-completions-create",
@@ -4536,8 +4536,8 @@
       "url": "https://developers.openai.com/api/docs/guides/tools-computer-use",
       "type": "vendor-doc",
       "publisher": "OpenAI",
-      "verified": "2026-08-21",
-      "keyFindings": "COUNTER-EVIDENCE. Screenshots only: 'The model looks at the current UI through a screenshot, returns actions such as clicks, typing, or scrolling, and your harness executes those actions.' Inputs are base64 PNG screenshots with detail:'original'. No mention of DOM, accessibility tree, or semantic HTML anywhere in the input format."
+      "verified": "2026-12-26",
+      "keyFindings": "The guide offers two paths. To 'Use screenshots and mouse or keyboard actions in your browser or desktop', use ComputerToolset with the Responses computer tool: 'The API exchange has three steps: send a task, execute the returned actions, and return a screenshot.' Screenshots go back as computer_screenshot items with a data:image/png;base64 image_url, and the guide advises detail: \"original\" to preserve resolution. To 'Read page text or use controls and tabs in your browser', use BrowserToolset: 'Your driver exposes selected operations as function tools.' Its read_page example returns the body text and an elements list of { ref, role, label } entries (for example ref \"name\", role \"textbox\", label \"Name\"), and click and type target those refs. The guide does not name the DOM or the accessibility tree, and does not mention CAPTCHA. Counter-evidence for a11y audits applies only to the screenshot path; the browser path reads role and label per element."
     },
     {
       "id": "openai-connectors-mcp",
@@ -4606,11 +4606,11 @@
     {
       "id": "openai-feed-spec-confirm",
       "title": "Product feed specification",
-      "url": "https://developers.openai.com/commerce/specs/feed",
+      "url": "https://developers.openai.com/commerce/specs/file-upload/products",
       "publisher": "OpenAI",
       "type": "vendor-doc",
-      "keyFindings": "The Google-compatible profile takes tab- or comma-delimited flat files only: 'JSON, spreadsheets, XML, RSS, and Atom are not supported by this compatibility path.' Feeds are uploaded; nothing reads JSON-LD from the page. The OpenAI format requires nine fields per row (item_id, title, description, url, brand, seller_name, image_url, availability, price as 'amount CURRENCY'); titles and descriptions 'aim for at most 150 and 5,000 characters'; no item_id or brand length cap; gtin, mpn and target_countries are optional; a supplied gtin needs 8, 12, 13 or 14 digits and a valid check digit; an omitted or unrecognised availability rejects the row; a sale_price not strictly below price is not used. gtin-or-mpn unless identifier_exists=no and availability_date for preorder/backorder apply only to the Google-compatible profile.",
-      "verified": "2026-10-17",
+      "keyFindings": "The old /commerce/specs/feed URL now redirects to the product feed schema at /commerce/specs/file-upload/products. The page no longer describes a Google-compatible profile: it has no 'JSON, spreadsheets, XML, RSS, and Atom' exclusion and no identifier_exists or availability_date rule. Feeds are submitted files (JSONL examples, CSV/TSV cells described); nothing reads JSON-LD from the page. Submitters 'Include the nine required fields in Basic product data and the required target_countries field in Geo tagging': item_id, title, description, url, brand, seller_name, image_url, availability, price (money such as '79.99 USD'), plus target_countries. Titles and descriptions 'aim for at most 150 and 5,000 characters, respectively'. gtin and mpn are optional; a supplied gtin needs 'exactly 8, 12, 13, or 14 digits, including a valid check digit'. For availability, 'Omitted, empty, or unrecognized values reject the row.' sale_price must be 'greater than zero, strictly less than price, and in the same currency'.",
+      "verified": "2026-12-26",
       "accessed": "2026-10-17"
     },
     {
@@ -4647,8 +4647,8 @@
       "url": "https://developers.openai.com/api/docs/actions/introduction",
       "publisher": "OpenAI",
       "type": "vendor-doc",
-      "keyFindings": "The successor documentation to plugins. Explains Actions via Function Calling with an OpenAPI example; contains no reference to ai-plugin.json, plugin manifests, or the /.well-known/ path.",
-      "verified": "2026-08-21",
+      "keyFindings": "'GPT Actions let custom GPTs call external APIs.' 'A custom GPT uses function calling to choose an operation and supply its arguments', and the action then calls the developer's API. The worked example is a weather trip-planning request that makes two calls to api.weather.gov, shown as JSON arguments; the page does not use the words OpenAPI or schema. It contains no reference to ai-plugin.json, plugin manifests or a /.well-known/ path. It states 'The standard retirement date for custom GPTs was December 11, 2026' (the date can vary by account) and that 'Custom actions don't transfer when you migrate a GPT to a plugin'; the suggested replacement is an existing app or a tool defined on an MCP server.",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -4657,17 +4657,17 @@
       "url": "https://developers.openai.com/api/docs/actions/getting-started",
       "type": "vendor-doc",
       "publisher": "OpenAI",
-      "verified": "2026-08-21",
-      "keyFindings": "'A GPT Action requires an Open API schema to describe the parameters of the API call, which is a standard for describing APIs.' This is a documented consumer of the OpenAPI FORMAT. The page contains no mention of ai-plugin.json and no automatic discovery — the schema is pasted or fetched from a URL the builder supplies."
+      "verified": "2026-12-26",
+      "keyFindings": "The walkthrough defines a weather action with an OpenAPI schema ('Use the following schema to define both operations, getPointData and getGridpointForecast'), whose servers array is 'url: https://api.weather.gov'. The builder adds it by hand: 'Under Actions, select Create new action' and 'Paste the OpenAPI schema from step 1.' 'ChatGPT uses those names and descriptions to understand (a) which API action should be called and (b) which parameter should be used', and uses the info block, especially its description, 'to determine if this action is relevant'. This is a documented consumer of the OpenAPI format. The page has no import-from-URL step in the GPT editor, no ai-plugin.json and no automatic discovery. Its steps apply only 'if you can still edit an existing custom GPT that you haven't migrated'; for a plugin, 'replace the action instead.'"
     },
     {
       "id": "openai-help-plugins-winddown",
-      "title": "Winding down the ChatGPT plugins beta (OpenAI Help Center)",
-      "url": "https://help.openai.com/en/articles/8988022-winding-down-the-chatgpt-plugins-beta",
+      "title": "Winding down the ChatGPT plugins beta (OpenAI Help Center, archived 2025-04-10)",
+      "url": "https://web.archive.org/web/20250410060151/https://help.openai.com/en/articles/8988022-winding-down-the-chatgpt-plugins-beta",
       "publisher": "OpenAI",
       "type": "announcement",
-      "keyFindings": "(Resolves; returns 403 to non-browser clients — page exists, bot-blocked.) Could not be verified — the help center returned HTTP 403 to automated fetching, and web.archive.org is not fetchable from this environment. No claim is based on this document; the discontinuation is instead established by the archived openai/plugins-quickstart repo and the 404'd manifest docs, both verified directly.",
-      "verified": "2026-08-20",
+      "keyFindings": "The live help-centre article now returns HTTP 404; the Wayback Machine snapshot of 2025-04-10 is the citable copy. It reads: 'As of April 9, 2024 conversations with plugins can no longer be continued.' OpenAI says it has 'wound down the plugin beta' in favour of GPTs, and that during the beta 'the store had a little more than 1,000 plugins available', against 'hundreds of thousands of GPTs' in the GPT Store. Earlier captures (from 2024-02-23) carried the March 19, 2024 install and new-conversation cutoff quoted in the OpenAI Developer Community thread.",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -4692,12 +4692,12 @@
     },
     {
       "id": "openai-product-feed-spec",
-      "title": "Product Feed Spec — Products (Agentic Commerce)",
+      "title": "Product feed schema — Products (OpenAI Commerce)",
       "url": "https://developers.openai.com/commerce/specs/file-upload/products",
       "type": "spec",
       "publisher": "OpenAI",
-      "verified": "2026-08-20",
-      "keyFindings": "Documented consumer of rating/review data by a named AI surface (ChatGPT shopping). Review fields: review_count (Optional, 'Number of product reviews'), star_rating (Optional, average review score 0–5), store_review_count (Optional, 'Number of brand or store reviews'), store_star_rating (Optional, average store rating 0–5), reviews (Recommended — entries with title, content, ratings), q_and_a (Recommended — FAQ question/answer pairs). Brand/seller: brand (REQUIRED, max 70 chars), seller_name (Required for display; OpenAI replaces uploaded values with the registered merchant name), marketplace_seller (Optional). Trust/returns: accepts_returns, return_deadline_in_days, accepts_exchanges, return_policy (all Optional); seller_privacy_policy and seller_tos required if checkout is enabled. Note: this is a pushed merchant FEED over allow-listed HTTPS, not on-page schema scraping."
+      "verified": "2026-12-26",
+      "keyFindings": "Documented consumer of rating data by a named AI surface (ChatGPT shopping), received through a submitted merchant feed, not on-page markup. Review fields: review_count (Optional, 'Nonnegative whole number of product reviews', excluding seller and store reviews), star_rating (Optional, 'Average product rating on a 0–5 scale'), store_review_count and store_star_rating (both 'Optional; requires setup'). 'Raw review entries and question-and-answer lists are not part of this discovery contract.' Brand and seller: brand (Required, 'Product brand as shown on the product page'; no length cap stated), seller_name (Required, 'Name of the seller supplying this offer'), marketplace_seller ('Conditionally required for third-party marketplace offers; requires setup'). Returns: accepts_returns, return_deadline_in_days and return_policy (Optional), accepts_exchanges (Optional; requires setup). seller_privacy_policy and seller_tos are 'Conditionally required for checkout'. Required for discovery: item_id, title, description, url, brand, seller_name, image_url, availability, price and target_countries; is_eligible_search is optional (defaults to true) and is_eligible_checkout is conditionally required to opt into checkout; gtin is optional. Feeds are submitted files; the page does not state how delivery is authenticated."
     },
     {
       "id": "openai-publishers-faq",
@@ -4714,8 +4714,8 @@
       "url": "https://openai.com/searchbot.json",
       "type": "dataset",
       "publisher": "OpenAI",
-      "verified": "2026-08-20",
-      "keyFindings": "Live JSON with creationTime (2026-01-02T11:00:00.000000) and a prefixes[] array of 35 IPv4 CIDR blocks (/24 to /28), e.g. 104.210.140.128/28 and 172.182.193.224/28. Machine-consumable, so an auditor can both spoof the documented UA and tell a merchant exactly which ranges to allowlist at the WAF."
+      "verified": "2026-12-26",
+      "keyFindings": "Live JSON with creationTime 2026-01-02T11:00:00.000000 and a prefixes[] array of ipv4Prefix entries (39 on 2026-12-26: 24 /28, 13 /25 and 2 /24 blocks), including 104.210.140.128/28 and 172.182.193.224/28. The count changes while creationTime stays the same, so the file should be read live, not pinned. Machine-consumable, so an auditor can both spoof the documented UA and tell a merchant exactly which ranges to allowlist at the WAF."
     },
     {
       "id": "openapi-31-spec",
@@ -4769,8 +4769,8 @@
       "url": "https://github.com/search?q=llms.txt+validator&type=repositories",
       "type": "dataset",
       "publisher": "GitHub (queried via GitHub REST search API)",
-      "verified": "2026-08-20",
-      "keyFindings": "Enumerated via gh api search/repositories. The field is generators, not auditors: AnswerDotAI/llms-txt (2575*, the spec itself), firecrawl/llmstxt-generator (537*), delucis/starlight-llms-txt (109*), thedaviddias/mcp-llms-txt-explorer (76*). Auditor-shaped projects are all <5 stars: hanselhansel/context-cli (robots+llms.txt+Schema.org+content density, 0-100), agentmarkup/agentmarkup (22*, build-time generation+validation), portdeveloper/llms-txt-check (1*, validates llms.txt against what the site actually serves), mikiships/agent-trust-scan (1*, A2A+MCP+llms.txt endpoint validation), abhi725/growth-mcp (1*), JerryZhi/AI-Crawler-Detector (5*, detects server-side AI crawler blocking beyond robots.txt), arturseo-geo/mcp-crawl-parity (1*, Googlebot vs AI crawler parity from Nginx logs). No project combines active differential fetching with robots.txt policy reconciliation."
+      "verified": "2026-12-26",
+      "keyFindings": "A census taken with gh api (search/repositories plus per-repository lookups), not reproduced by this one search URL, which returns about 140 repositories for 'llms.txt validator' on 2026-12-26. Star counts on 2026-12-26: the field is generators, not auditors. AnswerDotAI/llms-txt (2755, the spec itself), firecrawl/llmstxt-generator (538, now archived), delucis/starlight-llms-txt (122), thedaviddias/mcp-llms-txt-explorer (78). Auditor-shaped projects are small: agentmarkup/agentmarkup (29, build-time generation and validation), hanselhansel/context-cli (5, robots, llms.txt, Schema.org and content density scored 0-100), JerryZhi/AI-Crawler-Detector (5, detects server-side AI crawler blocking beyond robots.txt), and portdeveloper/llms-txt-check, mikiships/agent-trust-scan, abhi725/growth-mcp and arturseo-geo/mcp-crawl-parity (1 each). No project combines active differential fetching with robots.txt policy reconciliation."
     },
     {
       "id": "otterly",
@@ -4801,12 +4801,12 @@
     },
     {
       "id": "otterly-markdown-vs-html",
-      "title": "GEO Experiment: Markdown vs. HTML, Which Format Do AI Crawlers Prefer?",
+      "title": "Markdown vs HTML for AI: Do AI Crawlers Read .md Files? (Updated GEO Experiment)",
       "url": "https://otterly.ai/blog/geo-experiment-html-vs-markdown/",
       "type": "study",
       "publisher": "Otterly.ai",
-      "verified": "2026-08-20",
-      "keyFindings": "KEY COUNTER-EVIDENCE for markdown alternates. 14-day controlled test, two scenarios (existing HTML + new .md; new HTML + .md published together), equal footer-link discoverability. HTML test pages: 137 crawler visits. Markdown files: 0 visits, 0 citations across all tracked platforms. 'If AI bots never visit a .md file, that file never enters the retrieval pipeline.' Note the scope limit: this measures indexing crawlers, not interactive coding agents, and tests .md URLs rather than Accept-header negotiation."
+      "verified": "2026-12-26",
+      "keyFindings": "Counter-evidence for markdown alternates as a search-visibility lever. Originally published 2026-04-01, last updated 2026-12-01. The original test ran 1 March to 1 April 2026 with two scenarios (an existing indexed HTML page plus a new .md copy; a new HTML page plus a new .md copy), all linked from the site footer. In that window the two HTML pages drew 4.64% and 2.76% of all AI agent visits to the site, most of them ChatGPT-User, while 'The two .md files received 0%' and no AI search platform cited either .md URL. A follow-up for 1 September to 30 November 2026 found the .md files did get fetched: 323 and 146 visits against 3,166 and 887 for the HTML twins (10.2% and 16.5%), mostly by Microsoft's AzureAI-SearchBot and ChatGPT, with zero Claude visits. Citations were 9 for one .md file, all from Perplexity, against 277 for its HTML twin, and 0 against 846 for the other. The article says the 'zero visits' headline 'no longer holds' but the conclusion stands: HTML is what AI search cites, and it recommends Accept: text/markdown negotiation on the same URL over separate .md pages. Scope limit: this measures crawlers and AI search, not interactive coding agents."
     },
     {
       "id": "palewire-news-homepages-robotstxt",
@@ -4860,8 +4860,8 @@
       "url": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers",
       "type": "vendor-doc",
       "publisher": "Perplexity",
-      "verified": "2026-10-19",
-      "keyFindings": "COUNTER-EVIDENCE. Perplexity's crawler doc names robots.txt as the sole webmaster control mechanism and never states that PerplexityBot consumes llms.txt. The only llms.txt reference is Perplexity publishing its own docs index. Publishing != consuming. Re-checked 2026-10-19: PerplexityBot full UA 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)'; 'It is not used to crawl content for AI foundation models.' Perplexity-User full UA 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)'; 'Since a user requested the fetch, this fetcher generally ignores robots.txt rules.'"
+      "verified": "2026-12-26",
+      "keyFindings": "Counter-evidence for llms.txt consumption. Perplexity's crawler doc names robots.txt tags and WAF allowlisting (User-Agent match plus the published IP ranges, with Cloudflare and AWS WAF guides) as the webmaster controls, and never states that PerplexityBot reads llms.txt. The only llms.txt reference is Perplexity publishing its own docs index ('Fetch the complete documentation index at: https://docs.perplexity.ai/llms.txt'). Publishing is not consuming. PerplexityBot 'is designed to surface and link websites in search results on Perplexity' and 'is not used to crawl content for AI foundation models'; UA 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)'. Perplexity-User 'supports user actions within Perplexity'; UA 'Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)'; 'Since a user requested the fetch, this fetcher generally ignores robots.txt rules.' robots.txt changes can take up to 24 hours to apply."
     },
     {
       "id": "perplexity-crawlers-docs",
@@ -4869,8 +4869,8 @@
       "url": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers",
       "type": "vendor-doc",
       "publisher": "Perplexity",
-      "verified": "2026-08-20",
-      "keyFindings": "PerplexityBot (search indexing, 'not used to crawl content for AI foundation models') and Perplexity-User (user-triggered). Direct quote: 'Since a user requested the fetch, this fetcher generally ignores robots.txt rules.' IP lists at www.perplexity.ai/perplexitybot.json and /perplexity-user.json. User-Agent strings (verified 2026-12-26): 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)' and 'Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)'. No statements on JS rendering, sitemaps, caching, HTTPS or content types."
+      "verified": "2026-12-26",
+      "keyFindings": "PerplexityBot ('designed to surface and link websites in search results on Perplexity'; 'not used to crawl content for AI foundation models') and Perplexity-User ('supports user actions within Perplexity'; 'not used for web crawling or to collect content for training AI foundation models'). Direct quote: 'Since a user requested the fetch, this fetcher generally ignores robots.txt rules.' IP lists at https://www.perplexity.ai/perplexitybot.json and https://www.perplexity.ai/perplexity-user.json (perplexity.com paths 302 there). User-Agent strings: 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)' and 'Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)'. Webmaster controls are robots.txt (changes take up to 24 hours) and WAF allowlisting by User-Agent plus IP range. No statements on JS rendering, sitemaps, caching, HTTPS or content types."
     },
     {
       "id": "perplexity-merchant-program-terms",
@@ -4915,8 +4915,8 @@
       "url": "https://github.com/microsoft/playwright-mcp",
       "type": "vendor-doc",
       "publisher": "Microsoft",
-      "verified": "2026-10-20",
-      "keyFindings": "'Uses Playwright's accessibility tree, not pixel-based input.' Tools: browser_snapshot (accessibility snapshot), browser_find (search the accessibility snapshot), browser_click / browser_type / browser_fill_form / browser_select_option all act on snapshot refs. browser_take_screenshot is explicitly 'for reference only, not for actions'."
+      "verified": "2026-12-26",
+      "keyFindings": "'Uses Playwright's accessibility tree, not pixel-based input.' browser_snapshot captures an 'accessibility snapshot of the current page, this is better than screenshot'; browser_find searches 'the accessibility snapshot of the current page' and returns matching nodes with their refs. Action tools such as browser_click, browser_type, browser_fill_form and browser_select_option take a target described as 'Exact target element reference from the page snapshot, or a unique element selector'. browser_take_screenshot: 'Use browser_snapshot for actions by default. With the vision capability enabled, use screenshot coordinates with the coordinate-based mouse tools for elements not exposed in the accessibility snapshot.' Coordinate-based tools are opt-in via --caps=vision. The README also notes coding agents increasingly favour its CLI over MCP for token efficiency."
     },
     {
       "id": "playwright-mcp-snapshots",
@@ -5028,8 +5028,8 @@
       "url": "https://zapier.com/.well-known/api-catalog",
       "type": "dataset",
       "publisher": "Zapier (probed by Agent Lighthouse research, 2026-08-20)",
-      "verified": "2026-08-20",
-      "keyFindings": "HTTP 200 application/linkset+json (no profile parameter — RFC 9727 says SHOULD). Anchors https://mcp.zapier.com/mcp with service-desc → the MCP server card, showing RFC 9727 being repurposed as an MCP discovery carrier."
+      "verified": "2026-12-26",
+      "keyFindings": "HTTP 200 'application/linkset+json; charset=utf-8', with no profile parameter (RFC 9727 says SHOULD). The catalog anchor lists four items. One is an MCP endpoint, https://mcp.zapier.com/api/v1/connect, whose service-desc points to the MCP server card at /.well-known/mcp/server-card.json and whose service-doc points to MCP documentation; this shows RFC 9727 being repurposed as an MCP discovery carrier. The other three are REST APIs, each with an OpenAPI YAML service-desc and a service-doc page."
     },
     {
       "id": "probe-zapier-server-card",
@@ -5524,8 +5524,8 @@
       "url": "https://schema.org/FAQPage",
       "type": "spec",
       "publisher": "schema.org",
-      "verified": "2026-08-21",
-      "keyFindings": "\"A FAQPage is a WebPage presenting one or more 'Frequently asked questions'\". Adoption reported at 1M–10M domains."
+      "verified": "2026-12-26",
+      "keyFindings": "\"A FAQPage is a WebPage presenting one or more \"Frequently asked questions\" (see also QAPage).\" Subtype of WebPage (Thing > CreativeWork > WebPage > FAQPage). The page reports 'Usage: 10M+ Domains', 'Based on monthly aggregations from Google's web index. (Google - November 2026)'; the July 2026 figure was 1M–10M."
     },
     {
       "id": "schema-person",
@@ -5542,8 +5542,8 @@
       "url": "https://schema.org/SearchAction",
       "type": "spec",
       "publisher": "schema.org",
-      "verified": "2026-08-21",
-      "keyFindings": "\"The act of searching for an object\" — used as a `potentialAction` on `WebSite` with an `EntryPoint` `urlTemplate` carrying the query placeholder."
+      "verified": "2026-12-26",
+      "keyFindings": "\"The act of searching for an object.\" It 'generally leads to a FindAction, but not necessarily', and has a query property. Usage: '10M+ Domains' (Google - November 2026). The examples (Microdata, RDFa, JSON-LD) put SearchAction as the potentialAction of a WebSite with a plain string target carrying the placeholder, e.g. \"target\": \"http://example.com/search?&q={query}\" with \"query\": \"required\". The inherited target property also accepts an EntryPoint, but no example uses an EntryPoint urlTemplate."
     },
     {
       "id": "schemaorg-about",
@@ -5736,8 +5736,8 @@
       "url": "https://www.semrush.com/blog/ai-overviews-study/",
       "type": "dataset",
       "publisher": "Semrush",
-      "verified": "2026-08-21",
-      "keyFindings": "200,000 US keywords (100k desktop, 100k mobile), AI Overviews captured September 1–10, 2024. AI Overview length averages 119 words desktop / 91 mobile (range 5–417). Average 11 links per AI Overview. Only 20–26% of AIO links matched the top-10 organic results. Informational intent dominates (80% desktop, 76% mobile); 'how' and 'what' questions are the most common question types (35% desktop, 32% mobile). Important limitation for this domain: the study reports the FORMAT OF THE OUTPUT (AI Overviews frequently render as lists) and provides no data on on-page input structure requirements — a distinction routinely conflated in secondary SEO coverage."
+      "verified": "2026-12-26",
+      "keyFindings": "200,000 US keywords (100,000 desktop, 100,000 mobile) that triggered an AI Overview at least once between September 1 and 10, 2024; article dated 2025-07-22. 'The average length of an AIO was 119 words on desktop and 91 words on mobile'; 'Responses ranged from 5 to 488 words', and the longest desktop response was 417 words. 'On both desktop and mobile SERPs, we saw an average of 11 links within an AI Overview', and 'the overlap between these links and the top 10 organic results is only around 20-26%.' '80% of desktop and 76% of mobile AIOs targeted informational keywords'; transactional under 3%, navigational under 2%. '35% on desktop and 32% on mobile were question keywords', and 'question keywords starting with \"how,\" \"what,\" and \"is\" were seen most often.' Limitation for this domain: the study measures which queries trigger AI Overviews and what they link to; it says nothing about the formatting of AI Overview output or about on-page input structure."
     },
     {
       "id": "semrush-most-cited-domains",
@@ -5745,8 +5745,8 @@
       "url": "https://www.semrush.com/blog/most-cited-domains-ai/",
       "type": "study",
       "publisher": "Semrush",
-      "verified": "2026-08-20",
-      "keyFindings": "230,000+ prompts across ChatGPT Search, Google AI Mode and Perplexity; 100M+ AI citations tracked; 14 July – 12 October 2025. Top cited domains overall: Reddit, Wikipedia, LinkedIn, YouTube, Forbes. Extreme volatility on ChatGPT: Reddit collapsed from ~60% of responses in early August to ~10% by mid-September; Wikipedia fell from ~55% to under 20%. Google AI Mode was stable and prefers Google-owned/partnered properties (LinkedIn ~15%, Wikipedia ~2%). The study attributes shifts to deliberate platform-level source rebalancing and manipulation-resistance, NOT to authority metrics, freshness or page-level content quality — strong counter-evidence that on-page authority signals drive citation selection."
+      "verified": "2026-12-26",
+      "keyFindings": "230K prompts across ChatGPT search, Google AI Mode and Perplexity; over 100M AI citations; weekly snapshots of the top 25 cited domains from July 14 to October 12, 2025. No single cross-platform top five is given; 'Reddit and Linkedin were among the top five most-cited domains on ChatGPT, Google's AI Mode, and Perplexity.' AI Mode's top domains are LinkedIn, YouTube, Reddit, Google and Google Blog; Perplexity's are Reddit, LinkedIn, NIH, Microsoft and Google. On ChatGPT, Reddit fell from 'close to 60% of prompt responses in early August' to 'around 10% by mid-September', and Wikipedia from 'roughly 55%' to 'less than 20%', yet both remain its two most-cited domains; Forbes 'doubled its number of AI responses with a citation after September'. AI Mode cited LinkedIn in 'nearly 15%' of responses and Wikipedia in about 2–3% (the article gives both figures). The study does not explain the shifts: 'The data doesn't tell us exactly why these shifts happened.' One theory links them to Google dropping the num=100 parameter; Semrush's head of organic and AI visibility doubts that and suggests 'an attempt to avoid over-citing on certain websites'. Either way, the shifts happened at platform level, within weeks, without page-level changes, which is counter-evidence that on-page authority signals drive citation selection."
     },
     {
       "id": "semrush-technical-seo-ai",
@@ -5754,8 +5754,8 @@
       "url": "https://www.semrush.com/blog/technical-seo-impact-on-ai-search-study/",
       "type": "study",
       "publisher": "Semrush",
-      "verified": "2026-08-20",
-      "keyFindings": "5 million cited URLs across ChatGPT Search and Google AI Mode. Schema presence among cited pages: Organization 25% (ChatGPT) / 34% (AI Mode); Article 20% / 26%; Breadcrumb 15% / 20%; Open Graph and JSON-LD on the majority of cited pages. URL structure: citation peak at 21–25 character slugs (~87K citations), secondary peak at 6–10 characters (~57K), with moderate slug lengths (17–40 chars) consistently outperforming very short or very long URLs. Cited pages also showed higher visits, longer sessions, more pages/visit. Explicitly correlational, not causal. Notably NOT tested: internal linking structure, author markup, publication/modification dates, page speed, heading hierarchy — and the slug data is a distribution over already-cited URLs with no uncited baseline."
+      "verified": "2026-12-26",
+      "keyFindings": "5 million URLs cited by ChatGPT Search and Google AI Mode, with schema data from Semrush Site Audit and engagement from Traffic Analytics. Schema presence among cited pages (ChatGPT / AI Mode): Organization 25% / 34%, Article 20% / 26%, Breadcrumb 15% / 20%, FAQ 3% / 5.5%, Product 1.5% / 2.5%. Markup formats: Open Graph about 40% / 60%, JSON-LD about 30% / 40%, Twitter Cards about 30% / 50%, Microdata about 10%; the authors note these formats are widely adopted across the web. URL structure comes from a smaller subset, '378,000 URL citations analyzed via Botpresso': citations peak at 21–25 character slugs (~87,000), then 6–10 characters (~57,000), and moderate slugs (17–40 characters) 'consistently outperformed' very short or very long ones. Pages cited in positions 1–5 show higher visits, longer sessions and more pages per visit, though engagement 'is unlikely to be a direct input signal'. 'This study identifies correlations, not causation.' Not tested: internal linking, author markup, publication or modification dates, page speed and heading hierarchy; the slug data is a distribution over already-cited URLs with no uncited baseline."
     },
     {
       "id": "seoclarity",
@@ -5918,11 +5918,11 @@
     {
       "id": "tdmrep-cg-final",
       "title": "TDM Reservation Protocol — Community Group Final Report",
-      "url": "https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240510",
+      "url": "https://w3c.github.io/cg-reports/tdmrep/CG-FINAL-tdmrep-20240510/",
       "type": "draft-spec",
       "publisher": "W3C Community Group",
-      "verified": "2026-08-21",
-      "keyFindings": "Final Report of 10 May 2024. Its own status section states: \"It is not a W3C Standard nor is it on the W3C Standards Track.\" Defines the three signalling methods the audit looks for."
+      "verified": "2026-12-26",
+      "keyFindings": "TDM Reservation Protocol (TDMRep), Final Community Group Report of 10 May 2024 (the w3.org /community/reports/ URL now answers 301 here). Its status section states: 'It is not a W3C Standard nor is it on the W3C Standards Track.' It is framed as 'a technical answer to the constraints set by the Article 4' of the EU copyright directive. It defines the three web signalling methods the audit looks for: a tdmrep.json file that 'MUST be hosted in the /.well-known repository of a Web server'; tdm-reservation and tdm-policy HTTP response headers, which 'is currently the preferred technique for implementing the protocol, as it is simple and already integrated in the swpawning.ai API' (sic); and TDM metadata in HTML. It also covers EPUB 2, EPUB 3 and PDF metadata and a processing priority between methods."
     },
     {
       "id": "tdmrep-community-group",
@@ -5975,8 +5975,8 @@
       "url": "https://trafilatura.readthedocs.io/en/latest/evaluation.html",
       "type": "study",
       "publisher": "Adrien Barbaresi / trafilatura docs",
-      "verified": "2026-08-20",
-      "keyFindings": "Benchmark over 990 documents (run dated 2026-08-04): trafilatura 2.2.0 F=0.924 (P 0.906 / R 0.943), magic-html F=0.889, news-please F=0.836, readability-lxml F=0.826, goose3 F=0.810 with precision 0.936 but recall 0.714, inscriptis recall 0.991 with precision 0.534. Extractors disagree massively on what the main content of a page is — quantified spread that justifies an extractor-agreement metric."
+      "verified": "2026-12-26",
+      "keyFindings": "Results table dated 2026-10-02: 990 documents, 2951 text and 2966 boilerplate segments, Python 3.13. trafilatura 2.3.0 (standard) F=0.926 (P 0.906 / R 0.946); magic-html 0.1.8 F=0.889; justext 3.0.2 F=0.862; readability-lxml 0.9 F=0.853; news-please 1.6.16 F=0.836; goose3 3.1.22 F=0.810 with precision 0.936 but recall 0.713; inscriptis 2.7.5 recall 0.991 with precision 0.534; the raw-HTML baseline scores F=0.667. Across the extractors, recall spans 0.713 (goose3) to 0.991 (inscriptis) and precision 0.525 (html2text) to 0.936 (goose3). Extractors disagree widely on what the main content of a page is, a quantified spread that justifies an extractor-agreement metric. news-please is now marked as archived in 2026."
     },
     {
       "id": "trafilatura-settings",
@@ -6004,8 +6004,8 @@
       "url": "https://raw.githubusercontent.com/adbar/trafilatura/master/trafilatura/xpaths.py",
       "type": "vendor-doc",
       "publisher": "Adrien Barbaresi / trafilatura",
-      "verified": "2026-08-20",
-      "keyFindings": "Hard proof that landmark elements drive main-content extraction in the library most used to build LLM web corpora. BODY_XPATH selects on 'self::article or self::div or self::main or self::section', plus @itemprop='articleBody', @role='article', @id='article'/'story'. OVERALL_DISCARD_XPATH removes nodes whose role contains 'nav' (case-normalised), footer/header markers, comment sections, and @aria-hidden='true'."
+      "verified": "2026-12-26",
+      "keyFindings": "Proof that landmark elements drive main-content extraction in the library most used to build LLM web corpora. BODY_XPATH is an ordered list of XPath stages over 'self::article or self::div or self::main or self::section' nodes: first content-area id and class tokens and @itemprop='articleBody', then the first <article>, then @role='article', @id='article' or @id='story' and story-class tokens, then content and main-content tokens, and last a main-prefixed class, id or role or the first <main>. OVERALL_DISCARD_XPATH is now a list of two Python functions, [_discard_boilerplate, _discard_hidden]. _discard_boilerplate removes div, item, list, p, section and span nodes whose role contains 'nav' (case-normalised), or whose id or class carries navigation, footer, share, ad, related or similar tokens. _discard_hidden removes any element with aria-hidden='true', display:none or hidden-class markers. Header elements are not in that pass: PRECISION_DISCARD_XPATH drops './/header' only when extraction favours precision. Comment sections are removed separately by REMOVE_COMMENTS_XPATH. Whole <nav>, <footer> and <aside> elements are deleted earlier by tree cleaning (MANUALLY_CLEANED in settings.py), not by this file."
     },
     {
       "id": "trojan-source",
@@ -6167,8 +6167,8 @@
       "url": "https://www.w3.org/TR/html-aam-1.0/",
       "type": "draft-spec",
       "publisher": "W3C",
-      "verified": "2026-08-21",
-      "keyFindings": "W3C Working Draft (5 August 2026). The normative element→role table: main→main, nav→navigation, header (body-scoped)→banner, footer (body-scoped)→contentinfo, article→article, aside→complementary, section (named)→region, figure→figure, figcaption→caption, table→table, th→columnheader/rowheader, h1-h6→heading with aria-level, img[alt]→image, img[alt='']→none/presentation, label→provides accessible naming for form controls. Critically for the <time> signal: time→GENERIC role, i.e. <time datetime> is invisible in the accessibility tree."
+      "verified": "2026-12-26",
+      "keyFindings": "W3C Working Draft (16 December 2026). The normative element-to-role table: main to main, nav to navigation, header scoped to body to banner, footer scoped to body to contentinfo, article to article, aside scoped to body or main to complementary, search to search, section to region when it has an accessible name and otherwise generic, figure to figure, figcaption to caption, table to table, th to columnheader or rowheader (cell when it heads neither), h1-h6 to heading with aria-level set from the tag name, img to image (or img), img with empty alt to none or presentation, and label to no role but an accessible-name relation for its labelable control. time maps to the WAI-ARIA 'time' role; it was earlier recorded as generic."
     },
     {
       "id": "w3c-i18n-lang-declarations",
@@ -6212,8 +6212,8 @@
       "url": "https://www.w3.org/community/reports/tdmrep/CG-FINAL-tdmrep-20240202/",
       "type": "draft-spec",
       "publisher": "W3C Text and Data Mining Reservation Protocol Community Group (2 Feb 2024)",
-      "verified": "2026-08-20",
-      "keyFindings": "The only quasi-standard that defines AI/TDM opt-out via HTML head metadata. Defines <meta name=\"tdm-reservation\" content=\"1|0\"> and <meta name=\"tdm-policy\" content=\"<URL>\">, plus a /.well-known/tdmrep.json file and HTTP response header. Explicitly \"not a W3C Standard\" — a Final Community Group Report. Framed as a technical answer to EU DSM Directive Article 4. Contains no statements about implementing consumers or adoption."
+      "verified": "2026-12-26",
+      "keyFindings": "TDMRep Final Community Group Report of 02 February 2024, later superseded by the 10 May 2024 Final Report (see tdmrep-cg-final). The only quasi-standard that defines an AI/TDM opt-out in HTML head metadata: <meta name=\"tdm-reservation\" content=\"1\"> (1 or 0) and <meta name=\"tdm-policy\" content=\"<URL>\">. It also defines a tdmrep.json file that 'MUST be hosted in the /.well-known repository', an array of rules with location, tdm-reservation and tdm-policy; tdm-reservation and tdm-policy HTTP response headers; and EPUB metadata. 'It is not a W3C Standard nor is it on the W3C Standards Track.' Framed as 'a technical answer to the constraints set by the Article 4' of the EU DSM Directive. Its only implementation remark is that the header method 'is currently the preferred technique for implementing the protocol, as it is simple and already integrated in the swpawning.ai API' (sic, Spawning); it names no AI vendor that consumes any method and gives no adoption figures."
     },
     {
       "id": "w3c-wai-aria-1-2",
@@ -6254,11 +6254,11 @@
     {
       "id": "wcag-22",
       "title": "WCAG 2.2",
-      "url": "https://www.w3.org/TR/WCAG22",
+      "url": "https://www.w3.org/TR/WCAG22/",
       "type": "spec",
       "publisher": "W3C",
-      "verified": "2026-08-21",
-      "keyFindings": "W3C Recommendation of 12 December 2024. SC 3.1.1 (Level A): \"The natural language of each web page can be programmatically determined.\""
+      "verified": "2026-12-26",
+      "keyFindings": "W3C Recommendation of 12 December 2024. SC 3.1.1 Language of Page (Level A): \"The default human language of each web page can be programmatically determined.\" SC 3.1.2 Language of Parts (Level AA) extends this to each passage or phrase, with exceptions for proper names, technical terms and similar. The document also defines SC 2.4.2 Page Titled and SC 2.5.7 Dragging Movements."
     },
     {
       "id": "wcag-f41",
@@ -6266,8 +6266,17 @@
       "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F41",
       "type": "spec",
       "publisher": "W3C",
-      "verified": "2026-08-21",
-      "keyFindings": "The failure and technique set behind SC 2.4.2 Page Titled (Level A), which is the page-title expectation this audit checks."
+      "verified": "2026-12-26",
+      "keyFindings": "'F41: Failure of Success Criteria 2.2.1, 2.2.4, and 3.2.5 due to using meta refresh to reload the page' (HTML only). It notes meta http-equiv=\"refresh\" 'is often used to periodically refresh pages or to redirect users to another page'. 'If the time interval is too short, and there is no way to turn auto-refresh off, people who are blind will not have enough time to make their screen readers read the page before the page refreshes unexpectedly and causes the screen reader to begin reading at the top.' The test checks whether the refresh delay is present and less than 1 or greater than 72000 seconds, whether a 2.2.1 exception applies, and whether the user can turn off, extend or adjust the refresh. It does not concern SC 2.4.2 Page Titled."
+    },
+    {
+      "id": "wcag-f25",
+      "title": "F25: Failure of Success Criterion 2.4.2 due to the title of a web page not identifying the contents",
+      "url": "https://www.w3.org/WAI/WCAG22/Techniques/failures/F25",
+      "type": "spec",
+      "publisher": "W3C WAI",
+      "verified": "2026-12-26",
+      "keyFindings": "Failure technique for WCAG 2.2 SC 2.4.2 Page Titled (Level A). Applies when \"the web page has a title, but the title does not identify the contents or purpose of the web page.\" Test procedure: \"Check whether the title of each web page identifies the contents or purpose of the web page\"; if false, the content fails the success criterion."
     },
     {
       "id": "wcag-g1",
@@ -6314,8 +6323,8 @@
       "url": "https://almanac.httparchive.org/en/2024/accessibility",
       "type": "dataset",
       "publisher": "HTTP Archive",
-      "verified": "2026-08-20",
-      "keyFindings": "Prior-year baseline for trend lines: 69% of images pass the alt audit (up from 59% in 2022), 30% of alt attributes are empty (legitimate for decorative images) and 15% of images have no alt at all; 57% of mobile sites keep proper heading hierarchy; <main> 37%; 43% use either native landmarks or ARIA roles, up from 35% in 2021; 32% of inputs named by <label>; 5.5% of sites with tables use captions; 24% of pages likely have skip links."
+      "verified": "2026-12-26",
+      "keyFindings": "Prior-year baseline for trend lines. '69% of images passed the Google Lighthouse audit for images with alt text (up from 59% in 2022)'; '30% of alt text attributes on both desktop and mobile sites are empty, up from 27% in 2022' (legitimate for decorative images); images with no alt are 'currently at 15%'. 57% of mobile sites pass the Lighthouse audit for properly ordered headings. 'only 37% of all pages use the native HTML <main> element', and '43% are using either one of them (up from 35% in 2021)', meaning <main> or role=\"main\" (the desktop table shows 44%); this is not a measure of landmarks in general. 32% of inputs get their accessible name from a label element, while only 15% of mobile sites use <label>. Among desktop sites with tables, 5.5% caption them (1.6% of all desktop sites use <caption>). '24% of both desktop and mobile pages likely include a skip link'."
     },
     {
       "id": "web-almanac-2025-accessibility",
@@ -6557,11 +6566,11 @@
     {
       "id": "whatwg-declarative-refresh",
       "title": "HTML Standard — shared declarative refresh steps",
-      "url": "https://html.spec.whatwg.org/multipage/document-lifecycle.html#shared-declarative-refresh-steps",
+      "url": "https://html.spec.whatwg.org/multipage/semantics.html#shared-declarative-refresh-steps",
       "type": "spec",
       "publisher": "WHATWG",
-      "verified": "2026-08-21",
-      "keyFindings": "Defines the `refresh` pragma and the shared declarative refresh steps that navigate or reload the document."
+      "verified": "2026-12-26",
+      "keyFindings": "The Semantics section of the HTML Standard defines the Refresh state of meta http-equiv (http-equiv=\"refresh\"): 'This pragma acts as a timed redirect.' Its steps run 'the shared declarative refresh steps' with the meta element's document and content value. Those steps parse a delay in seconds and an optional URL (defaulting to the document's own URL), refuse javascript: URLs, and, once at least that many seconds have passed since the document completely loaded, navigate the document's navigable to the URL with historyHandling 'replace', unless the user cancelled the redirect or the document is sandboxed against automatic features. User agents may instead offer an interface to follow the redirect, or do nothing. A bare integer means the page 'is to be reloaded'; an integer with ';URL=' means it 'is to be replaced by the page at the given URL'. The same steps serve the HTTP Refresh header, which the document-lifecycle section invokes."
     },
     {
       "id": "whatwg-html-dfn",
@@ -6860,8 +6869,8 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/canonicalization",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-10-17",
-      "keyFindings": "Describes how Google picks a canonical from a set of duplicates: it \"chooses the page that, based on the factors (or signals) the indexing process collected, is objectively the most complete and useful for search users, and marks it as the canonical.\" Signals listed include HTTP vs HTTPS, redirects, sitemap presence and rel=\"canonical\" annotations. States no cost to a site that leaves the choice to Google."
+      "verified": "2026-12-26",
+      "keyFindings": "Describes how Google picks a canonical from a set of duplicates: it \"chooses the page that, based on the factors (or signals) the indexing process collected, is objectively the most complete and useful for search users, and marks it as the canonical.\" Signals listed include 'whether the page is served over HTTP or HTTPS, redirects, presence of the URL in a sitemap' and rel=\"canonical\" link annotations. Site owners can indicate a preference, but 'Google may choose a different page as canonical than you do', and 'indicating a canonical preference is a hint, not a rule.' The page says nothing about the cost of leaving the choice to Google; it links to the consolidate-duplicate-urls page for whether a preference is needed."
     },
     {
       "id": "bing-robots-meta-tags",
@@ -6869,8 +6878,8 @@
       "url": "https://www.bing.com/webmasters/help/robots-meta-tags-and-attributes-that-bing-supports-5198d240",
       "type": "vendor-doc",
       "publisher": "Microsoft Bing Webmaster Tools",
-      "verified": "2026-10-17",
-      "keyFindings": "Client-rendered help page; read in a rendered browser. noarchive: \"Do not link in Chat and Copilot. Do not use the content for training Microsoft's generative AI foundation models.\" nocache: \"Display only URL/Snippet/Title in Chat or Copilot. Use only URLs, Titles and Snippets for training Microsoft's generative AI foundation models. If content has both NOCACHE and NOARCHIVE tags, we will treat it as NOCACHE.\" max-snippet: \"If value = 0, we will not show a text snippet.\" Each tag may also be sent as X-Robots-Tag, and name=\"bingbot\" scopes it to Bing."
+      "verified": "2026-12-26",
+      "keyFindings": "Client-rendered help page; read in a rendered browser 2026-12-26. A banner now reads: 'Microsoft is introducing separate AI Training and AI Grounding preferences, replacing NoArchive and NoCache for these uses', and points to a blog post and FAQ for transition guidance. The tag table still says: noindex, 'Do not use the content for training Microsoft's generative AI foundation models.' noarchive: 'Do not link in Chat and Copilot. Do not use the content for training Microsoft's generative AI foundation models.' nocache: 'Display only URL/Snippet/Title in Chat or Copilot. Use only URLs, Titles and Snippets for training Microsoft's generative AI foundation models. If content has both NOCACHE and NOARCHIVE tags, we will treat it as NOCACHE.' max-snippet: 'If value = 0, we will not show a text snippet.' Each tag 'can also be specified as X-Robots-Tag', and name=\"bingbot\" limits it to Bing. nosnippet, data-nosnippet, max-image-preview and max-video-preview are also listed."
     },
     {
       "id": "a2a-python-card-resolver",
@@ -6968,8 +6977,8 @@
       "url": "https://github.com/Spawning-Inc/datadiligence/blob/ea09739a0589dbeab7a0e56d195f91512f49ea25/src/datadiligence/rules/http.py#L90-L140",
       "publisher": "Spawning",
       "type": "repo",
-      "keyFindings": "`TDMRepHeader` reads the `tdm-reservation` HTTP response header only and treats the value \"1\" as disallowed; `HttpEvaluator(respect_tdmrep=True)` is the default. The library does not read `/.well-known/tdmrep.json` or the meta tag. The only consumer code found for TDM-Rep.",
-      "verified": "2026-10-18"
+      "keyFindings": "At the pinned commit, rules/http.py holds two rules, XRobotsTagHeader and TDMRepHeader. TDMRepHeader evaluates 'the TDM Reservation Protocol headers', reads only the 'tdm-reservation' HTTP response header (HEADER_NAME), and returns header_value.strip() != \"1\", so the value \"1\" is disallowed and an absent header is allowed. Nothing in the library reads /.well-known/tdmrep.json or the HTML meta tag. The default wiring is in a separate module, evaluators/http.py at the same commit (https://github.com/Spawning-Inc/datadiligence/blob/ea09739a0589dbeab7a0e56d195f91512f49ea25/src/datadiligence/evaluators/http.py): HttpEvaluator(user_agent=None, respect_robots=True, respect_tdmrep=True) appends TDMRepHeader when respect_tdmrep is set. The only consumer code found for TDM-Rep.",
+      "verified": "2026-12-26"
     },
     {
       "id": "chrome-https-by-default",
@@ -7202,8 +7211,8 @@
       "url": "https://claude.com/docs/connectors/building/review-criteria",
       "publisher": "Anthropic",
       "type": "vendor-doc",
-      "keyFindings": "\"Every tool must include a title and the applicable hint: readOnlyHint: true for read-only tools, and destructiveHint: true for tools that modify or delete data. These determine auto-permissions in Claude. Read-only tools can run without per-call confirmation, and destructive tools always prompt.\"",
-      "verified": "2026-10-19"
+      "keyFindings": "Anthropic's connector pre-submission checklist, organised around the most common rejection reasons. Under 'Provide tool annotations': \"Every tool must include a title and the applicable hint: readOnlyHint: true for read-only tools, and destructiveHint: true for tools that modify or delete data. Claude can use these hints to decide when to ask the user for confirmation. Read-only tools can run without per-call confirmation, and destructive tools can require it.\" Whether they do 'can depend on the user's settings, the organization's settings, and the conversation's permission setting.' The page also rejects a single tool that mixes safe and unsafe HTTP methods, requires tool names of 64 characters or fewer, and rejects prompt-injection patterns in tool descriptions.",
+      "verified": "2026-12-26"
     },
     {
       "id": "claude-connector-submission",
@@ -7225,12 +7234,12 @@
     },
     {
       "id": "openai-plugin-guidelines",
-      "title": "OpenAI: Plugin guidelines (formerly Apps SDK submission guidelines)",
+      "title": "OpenAI: Plugin guidelines",
       "url": "https://developers.openai.com/plugins/plugin-guidelines",
       "publisher": "OpenAI",
       "type": "vendor-doc",
-      "keyFindings": "\"Set readOnlyHint, destructiveHint, and openWorldHint to explicit boolean values (true or false) in each tool's annotations object.\" \"If our automated review flags an annotation issue, you can submit an appeal\". Defines destructive effects such as deletion, overwriting, cancellation and access revocation.",
-      "verified": "2026-10-19"
+      "keyFindings": "The guidelines set 'the minimum standard a published plugin must meet to remain available in the universal directory shared by ChatGPT and Codex'; 'Failure to follow these guidelines may result in your plugin being rejected or removed.' Section 6.3: 'Set readOnlyHint, destructiveHint, and openWorldHint to the appropriate explicit boolean values (true or false) in each tool’s annotations object. Annotation justifications are no longer required.' destructiveHint true covers 'potentially destructive or irreversible effects, such as deletion, overwriting, cancellation, access revocation' and irreversible sends or transactions; 'Being able to undo an action does not, by itself, justify setting destructiveHint to false.' The page describes no appeal process and no automated review of annotations.",
+      "verified": "2026-12-26"
     },
     {
       "id": "openai-plugins-reference",
@@ -7265,8 +7274,8 @@
       "url": "https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=1",
       "type": "dataset",
       "publisher": "Google (Chromium project)",
-      "verified": "2026-10-19",
-      "keyFindings": "Current Chrome Stable for Mac on 2026-10-19 is version '155.0.8059.85'. Used only to keep the browser baseline User-Agent of the UA-parity probes on the current Stable major."
+      "verified": "2026-12-26",
+      "keyFindings": "Current Chrome Stable for Mac on 2026-12-26 is version '159.0.8154.113' (milestone 159, previous version 159.0.8154.112), released 2026-12-17 by the endpoint's timestamp. The 2026-10-19 snapshot was 155.0.8059.85. Used only to keep the browser baseline User-Agent of the UA-parity probes on the current Stable major; packages/core/src/constants.ts sends Chrome/159.0.0.0."
     },
     {
       "id": "bing-crawlers",
@@ -7274,8 +7283,8 @@
       "url": "https://www.bing.com/webmasters/help/which-crawlers-does-bing-use-8c184ec0",
       "type": "vendor-doc",
       "publisher": "Microsoft",
-      "verified": "2026-10-19",
-      "keyFindings": "Rendered in a browser 2026-10-19 (the page is script-built). 'Bingbot is our standard crawler and handles most of our crawling needs each day.' UA strings include 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/W.X.Y.Z Safari/537.36' and 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)'. 'User agent strings are easy to spoof'; verification is through the Verify Bingbot tool. The page links no IP list. Read by the bot registry."
+      "verified": "2026-12-26",
+      "keyFindings": "Rendered in a browser 2026-12-26 (the page is script-built). 'Bingbot is our standard crawler and handles most of our crawling needs each day.' UA strings include 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/W.X.Y.Z Safari/537.36' and 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)', plus a mobile variant; W.X.Y.Z is the current Microsoft Edge version. The page also lists AdIdxBot, BingPreview, MicrosoftPreview and BingVideoPreview. 'User agent strings are easy to spoof'; to confirm an IP, use the Verify Bingbot tool or the other verification methods Bing offers. The page lists no IP ranges itself. Read by the bot registry."
     },
     {
       "id": "cloudflare-fake-bot-rules",

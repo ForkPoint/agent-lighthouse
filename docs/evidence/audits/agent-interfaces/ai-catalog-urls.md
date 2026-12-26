@@ -45,7 +45,7 @@ Some urls dead warns; all dead fails. A client that follows a dead url gets noth
 
 ## Implementation deviations
 
-- The manifest comes from the shared `_ard.ts` reader: `/.well-known/ard.json` or `/.well-known/ai-catalog.json`, with only `entries` required (ARD v0.91, verified 2026-10-18). Before 2026-10-18 a manifest without `host` or `specVersion` was rejected upstream and this audit returned `notApplicable`.
+- The manifest comes from the shared `_ard.ts` reader: `/.well-known/ard.json` or `/.well-known/ai-catalog.json`, with only `entries` required (ARD v1.0, verified 2026-12-26). Before 2026-10-18 a manifest without `host` or `specVersion` was rejected upstream and this audit returned `notApplicable`.
 
 - Reachable means 2xx, 3xx, or 401, 403, 405 or 429. Catalog entries often point at auth-gated or POST-only endpoints.
 - 429 counts as reachable. Counting it as broken would let the audit's own probing cause the failure it reports.

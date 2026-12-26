@@ -29,7 +29,7 @@ Google documents that on a 304 'Google crawlers signal the next processing syste
 
 ## Evidence
 
-- **[How HTTP status codes, and network and DNS errors affect Google Search](https://developers.google.com/search/docs/crawling-indexing/http-network-errors)** — Google Search Central (vendor-doc, URL verified 2026-08-20)
+- **[How HTTP status codes affect Google's crawlers](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes)** — Google Search Central (vendor-doc, URL verified 2026-08-20)
   - 304 Not Modified: 'Google crawlers signal the next processing system that the content is the same as last time it was crawled.' 5xx 'prompt Google's crawlers to temporarily slow down with crawling'. 4xx causes crawl frequency to gradually decrease. Up to 10 redirect hops followed.
 - **[Reduce Googlebot crawl rate](https://developers.google.com/search/docs/crawling-indexing/reduce-crawl-rate)** — Google Search Central (vendor-doc, URL verified 2026-08-20)
   - Checked as a candidate source for 304/conditional-request guidance: it does not discuss 304, If-Modified-Since or If-None-Match. Only 500/503/429 are named as crawl-rate-reducing responses. Cited here to bound the evidence for the conditional-request proposal.
