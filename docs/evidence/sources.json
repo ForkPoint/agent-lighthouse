@@ -2900,7 +2900,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "Verbatim: 'Don't mark up content that is not visible to readers of the page.' and 'Your structured data must be a true representation of the page content.' This is the documented-consumer-behaviour basis for auditing markup↔DOM value agreement rather than markup syntax."
     },
     {

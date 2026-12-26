@@ -38,7 +38,7 @@ Structured data must mirror visible page content by policy, so some duplication 
 
 - **[schema.org/articleBody](https://schema.org/articleBody)** — Schema.org (spec, URL verified 2026-08-20)
   - articleBody: "The actual body of the article", expected type Text, used on Article; reported in use across 1M-10M domains. Confirms the specific property that, when populated, duplicates the entire visible article inside a <script type="application/ld+json"> block.
-- **[Structured data general guidelines](https://developers.google.com/search/docs/appearance/structured-data/sd-policies)** — Google (vendor-doc, URL verified 2026-08-20)
+- **[Structured data general guidelines](https://developers.google.com/search/docs/appearance/structured-data/sd-policies)** — Google (vendor-doc, URL verified 2026-12-26)
   - "Don't mark up content that is not visible to readers of the page"; "Your structured data must be a true representation of the page content"; hidden content is listed as a reason rich results fail. Constrains the JSON-LD bloat check: the fix is never "delete schema", it is "stop shipping the entire body twice".
 - **[openai/tiktoken](https://github.com/openai/tiktoken)** — OpenAI (repo, URL verified 2026-08-20)
   - Fast BPE tokenizer with cl100k_base and o200k_base encodings and encoding_for_model(); counts tokens fully offline, 3-6x faster than comparable tokenizers. Makes every token metric in this domain deterministic, reproducible and CI-friendly with no network or model call.
@@ -51,9 +51,11 @@ Structured data must mirror visible page content by policy, so some duplication 
 
 A publisher emits Article with a full articleBody, an identical NewsArticle graph from a second plugin, plus a FAQPage repeating all six on-page Q&As. The 2,400-token article is delivered three times in one response — 7,200 tokens — and the model, seeing near-identical passages, has more surface for contradiction if any copy is stale.
 
-## Scoring
+## How it scores
 
 Tier per evidence policy: **informative (weight 0)** — grade C does not meet the A/B bar required for scored audits.
+
+**Grade C.** Google Search is a documented consumer of JSON-LD, and the search-consumer policy counts it. But Google documents what structured data must contain, not what it costs: "Your structured data must be a true representation of the page content" ([Structured data general guidelines](https://developers.google.com/search/docs/appearance/structured-data/sd-policies), verified 2026-12-26). The page says nothing against repeated nodes or a long `articleBody`. No search engine documents a cost for the duplication this check measures.
 
 ## Implementation deviations
 
@@ -69,3 +71,7 @@ Tier per evidence policy: **informative (weight 0)** — grade C does not meet t
 
 - Cross-page duplication of one `@graph`.
 - A dollar figure. No per-million rate is supplied to the scanner.
+
+## Review history
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google reads JSON-LD and requires it to be "a true representation of the page content" (https://developers.google.com/search/docs/appearance/structured-data/sd-policies, verified 2026-12-26), but documents no cost for duplicate nodes or long prose properties. Renamed `## Scoring` to `## How it scores` so the grade reasoning is published.
