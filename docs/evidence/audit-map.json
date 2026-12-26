@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 138,
-      "informative": 76,
+      "scored": 137,
+      "informative": 77,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 111.2,
+    "registryMass": 110.6,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -6724,10 +6724,10 @@
       },
       "source": "packages/core/src/audits/operability-safety/stateful-control-introspectability.ts",
       "test": "packages/core/src/audits/operability-safety/stateful-control-introspectability.test.ts",
-      "tier": "scored",
-      "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "ternary",
+      "tier": "informative",
+      "evidenceGrade": "C",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/operability-safety/stateful-control-introspectability.md",
       "requires": [
         "origin-reachable",

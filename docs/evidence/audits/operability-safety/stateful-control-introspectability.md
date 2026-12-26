@@ -3,8 +3,8 @@ audit: operability-safety/stateful-control-introspectability
 category: operability-safety
 source_file: packages/core/src/audits/operability-safety/stateful-control-introspectability.ts
 slug: stateful-control-introspectability
-evidence_grade: B
-tier: scored
+evidence_grade: C
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-26
 graduated: 2026-08-23
@@ -18,7 +18,7 @@ sources:
 
 # Stateful Control Introspectability
 
-> Shipped in v2. Evidence grade **B** · scored tier · unique · implementation: `static-fetch`
+> Shipped in v2. Evidence grade **C** · informative tier · unique · implementation: `static-fetch`
 
 ## What it checks
 
@@ -48,9 +48,11 @@ Falsifiable claim: an agent operates as observe → act → verify. If a toggle'
 
 A privacy settings page renders 'Share my data' as <div class="toggle toggle--on" onclick="flip()">. The task is 'turn off data sharing'. The agent cannot read the initial state from the snapshot. It clicks once, and sees an identical snapshot: the class changed, but nothing in the AX tree did. It concludes the click failed and clicks again. It leaves sharing enabled, while reporting the task complete.
 
-## Scoring
+## How it scores
 
-**Grade: B** — strong empirical evidence over a documented read path. Playwright documents that its snapshot, the one Playwright MCP hands the model, carries `checked`, `expanded`, `pressed` and `selected` and nothing for a class. WebSP-Eval measures toggles as a primary cause of agent failure on live sites. Not A: no vendor documents an agent failing because state lives in a class, and the study does not isolate the attribute. Tier per evidence policy: **scored**.
+Informative, weight 0. The verdict is shown in the report and never moves the score. Below a ratio of 0.9 introspectable controls fails, from 0.9 up to but excluding 1 warns, and 1 passes.
+
+**Grade C.** The read path is documented. Playwright documents that its snapshot, the one Playwright MCP hands the model, carries `checked`, `expanded`, `pressed` and `selected` and nothing for a class [playwright-aria-snapshots] (verified 2026-12-26). WebSP-Eval measures toggles as a primary cause of agent failure on live sites [websp-eval-stateful-ui] (verified 2026-12-26). But the study does not isolate ARIA state attributes from class-only state: it measures that toggles are hard, not that class-only toggles are harder. No vendor documents an agent failing because state lives in a class. A documented read path with no measured effect of the pattern the audit flags is grade C. Tier per evidence policy: **informative**.
 
 ## Implementation deviations
 
@@ -73,3 +75,4 @@ A privacy settings page renders 'Share my data' as <div class="toggle toggle--on
 ## Review history
 
 - 2026-12-26: grade B held, on a new basis. Two cited sources were unrelated (`webdev-text-fragments`, `mcp-spec-2026-07-28-authorization`) and one was tangential (`openai-operator-system-card`, on confirmation prompts, not on reading state); all three are removed with their Evidence entries. The mechanism's WebSP-Eval figure had no source; it is now the new `websp-eval-stateful-ui` record, verified. Playwright's snapshot attribute list (`playwright-aria-snapshots`, `playwright-mcp-repo`) documents the read path.
+- 2026-12-26 (grade review): grade B to C, tier scored to informative, weight 0.6 to 0. The B rested on WebSP-Eval, a security and privacy task benchmark whose record says it does not isolate ARIA state attributes from class-only state. It shows toggles are hard for agents, not that class-only toggles are harder. Playwright's documented read path alone is a mechanism, not a measured effect. Removed the unsourced Operator claim from the impact text. Verdict logic unchanged.

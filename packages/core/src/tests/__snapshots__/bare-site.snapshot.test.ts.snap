@@ -86,6 +86,7 @@ na   0   operability-safety/organization-identifier-registry-resolution
 na   0   operability-safety/profile-autofill-token-coverage
 na   0   operability-safety/reflected-parameter-injection-canary
 na   0   operability-safety/security-header-hygiene
+na   0   operability-safety/stateful-control-introspectability
 na   0   operability-safety/tabindex
 na   0   operability-safety/trust-txt-reciprocity-coherence
 na   0   operability-safety/wikidata-round-trip-verification
@@ -138,7 +139,6 @@ na   0.6 operability-safety/drag-and-slider-dependency
 na   0.6 operability-safety/form-autofill-token-coverage
 na   0.6 operability-safety/ghost-clickable-element-ratio
 na   0.6 operability-safety/hover-only-content-and-navigation
-na   0.6 operability-safety/stateful-control-introspectability
 na   0.6 operability-safety/synthetic-media-disclosure-validity
 na   0.6 operability-safety/table-headers
 na   0.6 operability-safety/ugc-trust-boundary-markers
