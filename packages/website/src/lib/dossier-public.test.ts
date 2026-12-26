@@ -673,8 +673,10 @@ describe("publicDossier", () => {
         // size audits a Limits section recording their sources' counter-evidence
         // (one already published Limits from it).
         // 178 since 2026-12-26: `organization-identifier-registry-resolution`
-        // records that no agent documents resolving an LEI.
-        Limits: 178,
+        // records that no agent documents resolving an LEI. 179 the same day:
+        // `url-addressable-state-and-pagination-fallback` states its consumer
+        // is a crawler.
+        Limits: 179,
         // Every scored audit publishes its grade reasoning; the shortfall is
         // in the informative and experimental tiers, which the bar exempts.
         // 199 since 2026-10-18 (9.0.0): the new audits, and the obsolete and

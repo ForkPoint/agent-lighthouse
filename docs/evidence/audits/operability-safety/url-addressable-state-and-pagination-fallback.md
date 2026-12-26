@@ -6,13 +6,11 @@ slug: url-addressable-state-and-pagination-fallback
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
-  - mcp-spec-2026-07-28-streamable-http
-  - mcp-spec-latest-index
-  - llm-web-agent-failures-hierarchical-planning
-  - playwright-actionability
+  - google-pagination-ecommerce
+  - google-ai-features-trust
 ---
 
 # URL-Addressable State and Pagination Fallback
@@ -29,14 +27,15 @@ Falsifiable claim: an agent's dominant recovery primitive is re-navigation. A st
 
 ## Evidence
 
-- **[MCP Specification 2026-07-28 — Streamable HTTP Transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)** — Model Context Protocol (Anthropic / MCP Working Groups) (spec, URL verified 2026-08-20)
-  - Revision 2026-07-28 removed the GET stream endpoint and protocol-level sessions (Mcp-Session-Id, Last-Event-ID). Server MUST expose one POST endpoint. Server MUST validate Origin; if Origin is present and invalid it MUST return 403 Forbidden. Every POST MUST carry MCP-Protocol-Version, Mcp-Method, and (for tools/call, resources/read, prompts/get) Mcp-Name headers; these are 'REQUIRED for compliance'. Header value MUST match the _meta body value or server MUST return 400 + JSON-RPC code -32020 HeaderMismatch. Unknown protocol version -> 400 + UnsupportedProtocolVersionError. Unknown method -> 404 + -32601. x-mcp-header constraints defined; clients MUST reject (exclude from tools/list) tools that violate them. Servers SHOULD send X-Accel-Buffering: no on SSE. GET/DELETE to endpoint SHOULD now return 405.
-- **[MCP Specification (latest) — index](https://modelcontextprotocol.io/specification/latest)** — Model Context Protocol (spec, URL verified 2026-08-20)
-  - Confirms the current authoritative revision is 2026-07-28 (schema/2026-07-28/schema.ts). Lists optional extensions negotiated in capabilities: Tasks (io.modelcontextprotocol/tasks), MCP Apps (io.modelcontextprotocol/ui), Skills over MCP. Restates that annotations describing tool behavior 'should be considered untrusted, unless obtained from a trusted server'.
-- **[Why Do LLM-based Web Agents Fail? A Hierarchical Planning Perspective](https://arxiv.org/abs/2603.14248)** — arXiv (study, URL verified 2026-08-20)
-  - Decomposes failures across planning, execution and replanning layers and concludes 'low-level execution remains the dominant bottleneck', arguing that 'improving perceptual grounding and adaptive control, not only high-level reasoning, is critical'. Supports prioritising DOM-level operability checks over content/semantics checks when predicting agent task failure.
-- **[Playwright: Auto-waiting / Actionability checks](https://playwright.dev/docs/actionability)** — Microsoft (vendor-doc, URL verified 2026-08-20)
-  - Before click/check/fill/selectOption, Playwright enforces six checks (the page added Not Inert; checked 2026-12-24). The five described here are: Visible (non-empty bounding box, not visibility:hidden), Stable (same bounding box over 2 animation frames), Receives Events (element is the hit target at the action point — overlays cause failure), Enabled (not [disabled]/aria-disabled), Editable (not readonly/aria-readonly). Fill requires visible+enabled+editable. This is the exact gate every Playwright-based agent (Playwright-MCP, browser-use, most CUA harnesses) passes through, so each check is a directly testable site-side failure cause.
+- **[Pagination, incremental page loading, and their impact on Google Search](https://developers.google.com/search/docs/specialty/ecommerce/pagination-and-incremental-page-loading)** — Google Search Central (vendor-doc, URL verified 2026-12-26)
+  - "Google's crawlers don't \"click\" buttons and generally don't trigger JavaScript functions that require user actions", and "\"Load more\" functionalities and infinite scroll are generally implemented using JavaScript."
+  - "Give each page a unique URL"; "Google generally crawls URLs found in the `href` attribute of `<a>` elements"; "include links from each page to the following page using `<a href>` tags."
+  - Google no longer uses `rel="next"` and `rel="prev"`, though other search engines may.
+  - For sort and filter parameters it advises the opposite of exposure: "To avoid indexing variations of the same list of results, block unwanted URLs from being indexed".
+- **[AI features and your website](https://developers.google.com/search/docs/appearance/ai-features)** — Google Search Central (vendor-doc, URL verified 2026-12-26)
+  - To appear in generative AI features, "a page must be indexed and eligible to be shown in Google Search with a snippet". A listing page Google cannot reach is not indexed, so its items cannot surface there either.
+
+**Counter-evidence:** The documented consumer is Google's crawler, not an interactive agent. No agent vendor documents re-entering a task state by URL, and the WebVoyager figure once quoted here had no source. The facet leg has no consumer at all: Google asks sites to keep filter variants out of the index. A `rel="next"` link passes the pagination leg although Google no longer reads it.
 
 ## Example failure
 
@@ -44,7 +43,7 @@ A jobs board renders 15 of 400 listings and appends more via an IntersectionObse
 
 ## Scoring
 
-Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+**Grade: B** — the pagination leg has a documented consumer. Google states its crawlers do not click "Load more" or trigger user-action JavaScript, and follow `<a href>` links to each page, so items past the first screen of a scroll-only listing are not crawled. Google's AI features draw only on indexed pages. That chain is documented, but for a crawler, and it does not cover the facet and declared-total legs, which can also fail a listing. No agent vendor documents the re-navigation mechanism this audit was written for. Documented core, inferred remainder: B, not A. Tier per evidence policy: **scored**.
 
 ## Implementation deviations
 
@@ -52,7 +51,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Pagination is graded in three steps. An `href` or `rel="next"` passes. A "Load more" button warns. Scroll machinery alone fails.
 - The declared-total check fires only when the total exceeds the rendered items by more than half.
 - Facet probing is capped at two same-origin GETs per listing, through the shared sampled-page cache. A facet is client-only when the response is byte-identical to the unfiltered page, or holds the same number of items.
-- The two MCP sources (`mcp-spec-2026-07-28-streamable-http`, `mcp-spec-latest-index`) and the Playwright actionability page (`playwright-actionability`) say nothing about pagination, infinite scroll or facets. `llm-web-agent-failures-hierarchical-planning` is a general study of web-agent failures. None measures the cost of scroll-only listings (checked 2026-12-24).
+- `rel="next"` passes the pagination leg, although Google no longer uses it. Other search engines may.
 - A facet whose filtered page holds the same number of items as the unfiltered page counts as client-only. A filter on a large catalogue that still fills a full page of results is reported as ignored by the server. Found 2026-12-24 and reported.
 - The declared-total regex runs over `body` text with no spaces added between elements. Adjacent text can join digits, so "Mug 19" followed by "400 products" reads as 19,400.
 
@@ -61,3 +60,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Tabs and modals. Clicking each and checking `location.href` needs a live browser.
 - Varying the page parameter. The audit trusts the page numbers the listing advertises rather than fetching `?page=2`.
 - Unlabelled facet links. Only links whose class, `data-filter` or parent class reads as a facet are probed.
+
+## Review history
+
+- 2026-12-26: grade B held, on a new basis. All four cited sources said nothing about pagination: two MCP transport pages (`mcp-spec-2026-07-28-streamable-http`, `mcp-spec-latest-index`), Playwright actionability (`playwright-actionability`) and a general web-agent failure study (`llm-web-agent-failures-hierarchical-planning`). They are removed with their Evidence entries. The grade now rests on Google's pagination guide (`google-pagination-ecommerce`): its crawlers "don't click buttons" and follow `<a href>` page links, and AI features need an indexed page (`google-ai-features-trust`). Not A: the consumer is a crawler, the facet leg has none, and no agent vendor documents the re-navigation mechanism.
