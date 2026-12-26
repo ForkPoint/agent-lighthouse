@@ -49,3 +49,11 @@ Google documents `WebSite` structured data and `og:site_name` as inputs to the s
 - The text searched is the whole `<body>` minus `script`, `style`, `noscript` and `template`, not only `<main>` as the expected-value string says.
 - A `WebPage` or `Article` `name` counts as a brand candidate. A page whose own title appears in its body therefore passes even when no organization is named.
 - Matching uses `\b` word boundaries, so a name that starts or ends with a non-word character (`C++`) cannot match.
+
+## Deferred
+
+- **Re-scope to Google's site-name rule (2026-12-26).** Google documents the consumer this audit is near. A scored version would read the home page only, take the `WebSite` `name` (and `alternateName`) as the declared site name, and check it against `og:site_name`, `<title>` and headings there. A declared name the home page never uses would warn or fail on Google's stated cost, that a less confident system "may sometimes generate site names using other sources". A home page with no `WebSite` markup would be not applicable. That is a new measurement, not a verdict fix, so it is a separate change.
+
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds. Google reads the site name: "WebSite structured data is most important, if you want to specify a preference", and "Our site name system will also consider content in og:site_name, <title>, heading elements, and other text on a home page". It asks owners to "Use your site name consistently across your home page", and says "The WebSite structured data must be on the home page of the site" ([Site names in Google Search](https://developers.google.com/search/docs/appearance/site-names), verified 2026-12-26). The audit does not test that. It takes names from `Organization`, `Article`, `WebPage` and `publisher` nodes on any scanned page, passes when any of them appears in any page's body, so a page whose own title is in its text passes, and it warns when no candidate exists. Those verdicts sit outside the source. See Deferred.

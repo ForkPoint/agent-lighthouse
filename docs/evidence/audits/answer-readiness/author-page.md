@@ -61,6 +61,10 @@ The audit probes the first author link it finds. A probe that got no HTTP respon
 - Only the first author URL is probed. Since 2026-12-26 redirects are followed, so an author URL that answers 301 to a working bio page passes; the final status is judged.
 - A JSON-LD `author.url` must be absolute (`http` prefix). A relative one is ignored.
 
+## Deferred
+
+- **Re-scope to what Google reads (2026-12-26).** A scored version would judge the Article `author` node only: an `author.url` or `sameAs` that is a valid URL passes, an author node with neither warns, and an article with no author markup is not applicable. That overlaps `answer-readiness/author-same-as` and `structured-data/author-schema`; one audit should own it.
+
 ## Review history
 
 - 2026-12-26: the author URL probe did not follow redirects, so a URL that
@@ -68,3 +72,4 @@ The audit probes the first author link it finds. A probe that got no HTTP respon
   cited Google Article doc does not ask for a URL that never redirects. The
   probe now follows redirects and judges the final status.
 - **2026-12-26 (review):** Review of the combined fix: an author link that redirects to the site root or a sign-in page fails, because that is a disabled author archive, not a bio page.
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds. Google's Article documentation reads the author link: `author.url` is "A link to a web page that uniquely identifies the author of the article", "You can use the sameAs property as an alternative", and "Google can understand both sameAs and url when disambiguating authors". It also says "There are no required properties" (https://developers.google.com/search/docs/appearance/structured-data/article, verified 2026-12-26). Google reads the URL to tell authors apart. It documents neither following the link nor any cost when the author page does not answer 200, and it requires no author link at all. This audit probes the page and fails an article with no author link, so its verdicts sit outside what the source describes. See Deferred.

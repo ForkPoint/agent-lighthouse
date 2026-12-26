@@ -29,7 +29,6 @@ na   0   access-crawl-control/bot-content-delta-declared
 na   0   access-crawl-control/bravebot
 na   0   access-crawl-control/chatgpt-user
 na   0   access-crawl-control/content-signals
-na   0   access-crawl-control/crawl-delay
 na   0   access-crawl-control/meta-external-fetcher
 na   0   access-crawl-control/sensitive-paths
 na   0   access-crawl-control/tdm-rep
@@ -96,6 +95,7 @@ na   0   structured-data/howto-schema
 na   0   structured-data/service-schema
 na   0.6 access-crawl-control/ai-bot-directives
 na   0.6 access-crawl-control/ai-usage-signal-coherence-across-channels
+na   0.6 access-crawl-control/crawl-delay
 na   0.6 access-crawl-control/machine-actionable-402-paid-access
 na   0.6 access-crawl-control/no-blanket-block
 na   0.6 access-crawl-control/rsl-licensing-terms-conformance

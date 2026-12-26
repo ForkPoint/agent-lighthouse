@@ -116,3 +116,15 @@ An undeclared delta keyed on the crawler's name, a declared selector that matche
   claim that ChatGPT and Perplexity cite the stub had no source and was
   removed. Added `google-spam` for the cloaking definition. Verdict logic
   unchanged.
+- 2026-12-26: re-read under the policy change that counts a documented
+  Google Search or Bing consumer toward a grade. Grade C holds. Google is a
+  documented consumer of the declaration, but for its own crawlers: "make
+  sure Googlebot, and Googlebot-News if applicable, can access your page"
+  ([Paywalled content structured data](https://developers.google.com/search/docs/appearance/structured-data/paywalled-content),
+  verified 2026-12-26). The C grade did not rest on Google being a search
+  engine. It rests on the population: the audit probes GPTBot, ClaudeBot and
+  PerplexityBot and never Googlebot, so a stub served to a request naming
+  GPTBot is not content served to Google. No source says that stub costs the
+  site anything at Google or Bing. A Googlebot probe would bring the audit
+  inside the source, but a spoofed Googlebot request is not what Google
+  receives either, so that change needs its own review.

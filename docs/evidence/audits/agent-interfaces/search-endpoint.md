@@ -57,6 +57,10 @@ The homepage JSON-LD has a `WebSite` with `potentialAction: SearchAction`. The r
 - An unusable `SearchAction` (no template, no placeholder) is reported the same way as a usable one.
 - Only the first `SearchAction` found is reported. `@type` must equal `SearchAction` exactly, so a prefixed form such as `schema:SearchAction` is not matched.
 
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade D and the obsolete tier hold. The search feature this audit's `SearchAction` once fed is retired: Google is "removing this visual element starting on November 21, 2024", and "Unsupported structured data like this won't cause issues in Search" ([Sitelinks search box farewell](https://developers.google.com/search/blog/2024/10/sitelinks-search-box), verified 2026-12-26). A retired feature stays at grade D.
+
 ## Record before the obsolete tier
 
 The dossier as it stood before the move on 2026-10-18. Kept as the research record; withheld from the public page.

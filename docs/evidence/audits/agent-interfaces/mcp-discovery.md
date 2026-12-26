@@ -89,6 +89,10 @@ The `/.well-known/ucp` commerce profile this audit used to read is not obsolete.
 - The `/.well-known/ucp` half moved to `agentic-commerce/ucp-profile`. The orchestrator still fetches `/.well-known/ucp` for that audit.
 - A present file is reported whatever it holds. The old `fail` rows (invalid JSON, no `servers` array, empty array) are now the same `warn`: a broken copy of an unread file is not a failure.
 
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade D and the obsolete tier hold. The dossier cites no search-engine consumer, and no Google Search Central or Bing Webmaster page describes reading these MCP discovery paths. The D rests on its own ground: no specification defines the path and no client reads it.
+
 ## Record before the obsolete tier
 
 The dossier as it stood before the move on 2026-10-18. Kept as the research record; withheld from the public page.

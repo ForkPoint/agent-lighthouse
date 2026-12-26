@@ -59,3 +59,7 @@ Intent detection covers explicit English headings and captions only. Prose compa
 ## Deferred
 
 - Broader language and layout recognition requires new fixtures. Do not infer missing obligations from page type alone.
+
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds. No Google Search Central or Bing Webmaster page documents reading comparison tables. Google's AI optimization guide says "optimizing for generative AI search is optimizing for the search experience, and thus still SEO" and "You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-12-26). The guide does not discuss tables; comparison appears only as something agents do, "comparing product specifications".

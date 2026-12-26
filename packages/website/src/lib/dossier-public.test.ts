@@ -689,7 +689,8 @@ describe("publicDossier", () => {
         // 208 since 2026-12-26: experimental `webmcp-registered-tools` states
         // the consumers its grade rests on. 209 since the same day:
         // `contact-form` states why a search consumer does not raise its grade.
-        "How it scores": 209,
+        // 210 the same day: `crawl-delay` moved to scored on Bing's cost.
+        "How it scores": 210,
         // 70 since 2026-08-29: the four `openapi-*` content audits gained one,
         // to publish that an absent OpenAPI document is not a failure. 83 since
         // 2026-10-18 (9.0.0): five new audits and eight obsolete-tier rewrites
@@ -697,7 +698,8 @@ describe("publicDossier", () => {
         // finding" because warn-only and obsolete audits never fail. 84 since
         // 2026-10-19: `mcp-tool-annotation-coverage`.
         // 85 since 2026-10-21: service-schema now explains optional absence.
-        "Example finding": 87,
+        // 88 since 2026-12-26: `crawl-delay`.
+        "Example finding": 88,
       });
     });
 

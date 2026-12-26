@@ -76,3 +76,4 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 ## Review history
 
 - 2026-12-26: grade B corrected to C. The meta said B while the published Evidence argued C. The dossier governs: every documented consumer (GPT Actions, Microsoft 365 Copilot plugins) receives the OpenAPI document from a developer, and no source documents an agent probing `/openapi.json` or `/.well-known/api-catalog`. Tier stays informative, weight stays 0. All four Evidence sources re-fetched.
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds. The C rests on the discovery leg: no documented consumer finds a spec by probing `/openapi.json` or `/.well-known/api-catalog`. No Google Search Central or Bing Webmaster page describes that either.

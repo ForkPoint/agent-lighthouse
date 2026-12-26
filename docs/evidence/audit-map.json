@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 137,
-      "informative": 77,
+      "scored": 138,
+      "informative": 76,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 110.6,
+    "registryMass": 111.2,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -613,7 +613,7 @@
       "category": "access-crawl-control",
       "slug": "crawl-delay",
       "title": "Crawl-delay is reasonable",
-      "purpose": "Checks the Crawl-delay values robots.txt sets for crawlers that honour the directive (Anthropic's crawlers, Bingbot, CCBot, YouBot). Bing recommends no value above 10 seconds. Groups addressed only to Google, Amazonbot or Applebot are not judged: those crawlers document that they ignore Crawl-delay.",
+      "purpose": "Checks the Crawl-delay values Bingbot reads from robots.txt: the wildcard group and any bingbot or msnbot group. Bing documents that a long delay means fewer pages crawled and less content indexed, and recommends no value above 10. Groups for other crawlers are not judged.",
       "features": [
         "crawler-permissions",
         "performance",
@@ -627,10 +627,10 @@
       },
       "source": "packages/core/src/audits/access-crawl-control/crawl-delay.ts",
       "test": "packages/core/src/audits/access-crawl-control/crawl-delay.test.ts",
-      "tier": "informative",
-      "evidenceGrade": "C",
-      "weight": 0,
-      "scoreDisplayMode": "informative",
+      "tier": "scored",
+      "evidenceGrade": "B",
+      "weight": 0.6,
+      "scoreDisplayMode": "ternary",
       "dossier": "docs/evidence/audits/access-crawl-control/crawl-delay.md",
       "requires": [
         "origin-reachable",

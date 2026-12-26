@@ -1279,6 +1279,33 @@
       "keyFindings": "The strongest CURRENT vendor statement tying sitemaps to AI answers: 'freshness signals directly influence how quickly updates are reflected in search results and AI generated answers'; 'The lastmod field in your sitemap remains a key signal, helping Bing prioritize URLs for recrawling and reindexing'; sitemaps deliver 'comprehensive URL coverage' so 'all your relevant URLs are discoverable — even at enterprise scale'; recommends pairing with IndexNow for real-time submission; ties accurate sitemap signals to 'both traditional search and AI-powered experiences like Copilot'. Re-checked 2026-12-26: 'Bing recommends submitting XML sitemaps following the Sitemap specification' 'to help ensure full site discovery and indexing coverage', 'both for traditional search and AI-powered experiences like Copilot'. Not scoped by site size; large sites are named only for the protocol limits. Also: 'no tool can guarantee when or how your content will appear in AI-generated results'."
     },
     {
+      "id": "bing-crawl-delay-msnbot-2009",
+      "title": "Crawl delay and the Bing crawler, MSNBot (Bing Webmaster Blog, August 2009)",
+      "url": "https://blogs.bing.com/webmaster/2009/08/10/crawl-delay-and-the-bing-crawler-msnbot",
+      "type": "vendor-doc",
+      "publisher": "Microsoft Bing",
+      "verified": "2026-12-26",
+      "keyFindings": "robots.txt is \"the only valid place to set a crawl-delay directive for MSNBot\". \"The higher the value, the more throttled down the crawl rate will be.\" Table: 1 = Slow, 5 = Very slow, 10 = Extremely slow. \"We recommend against using any value higher than 10\", which would \"severely affect the ability of the bot to effectively crawl your site for index freshness\". Any delay \"will only reduce the amount and the freshness of the content placed into the index on a daily basis.\" Describes the value as relative throttling, not seconds."
+    },
+    {
+      "id": "bing-crawl-delay-bingbot-2012",
+      "title": "To crawl or not to crawl, that is BingBot's question (Bing Webmaster Blog, May 2012)",
+      "url": "https://blogs.bing.com/webmaster/May-2012/To-crawl-or-not-to-crawl,-that-is-BingBot-s-questi",
+      "type": "vendor-doc",
+      "publisher": "Microsoft Bing",
+      "verified": "2026-12-26",
+      "keyFindings": "BingBot reads the bingbot group, then msnbot, then the wildcard, but honours Crawl-delay \"whether it is defined in the most specific set of directives or in the default one\". Crawl-delay \"defines the size of a time window (from 1 to 30 seconds) during which BingBot will crawl your web site only once\"; a value of 5 gives \"a maximum of around 17,280 pages during the day\". \"The higher your crawl delay is, the fewer pages BingBot will crawl\"; \"As crawling fewer pages may result in getting less content indexed, we usually do not recommend it\". A robots.txt crawl delay overrides the Webmaster Tools setting."
+    },
+    {
+      "id": "commoncrawl-faq",
+      "title": "Common Crawl - FAQ",
+      "url": "https://commoncrawl.org/faq",
+      "type": "vendor-doc",
+      "publisher": "Common Crawl Foundation",
+      "verified": "2026-12-26",
+      "keyFindings": "\"We obey the Crawl-delay parameter for robots.txt.\" \"By increasing that number, you will indicate to CCBot to slow down the rate of crawling.\" CCBot checks robots.txt first and follows up to five redirects when fetching it, in line with RFC 9309. Supports sitemaps announced in robots.txt."
+    },
+    {
       "id": "bing-snippet-controls-2020",
       "title": "Announcing new options for webmasters to control their snippets at Bing",
       "url": "https://blogs.bing.com/webmaster/april-2020/Announcing-new-options-for-webmasters-to-control-their-snippets-at-Bing",
@@ -1311,7 +1338,7 @@
       "url": "https://search.brave.com/help/brave-search-crawler",
       "type": "vendor-doc",
       "publisher": "Brave Software",
-      "verified": "2026-10-19",
+      "verified": "2026-12-26",
       "keyFindings": "MAJOR COUNTER-EVIDENCE for the 'BraveBot' token: 'The Brave Search crawler does not advertise a differentiated user agent because we must avoid discrimination from websites that allow only Google to crawl them.' Also states 'robots.txt is not used to prevent a page from being indexed. A site owner can delist a page by using the robots noindex directive.' No mention of Brave Leo / AI training controls tied to a crawler token. This directly undercuts advice to add a 'Bravebot' disallow rule. Re-checked 2026-10-18: \"The Brave Search crawler does not advertise a differentiated user agent … if a domain or page is not crawlable by Googlebot, then Brave Search's bot will not crawl it either.\" Re-checked 2026-10-19: the crawler 'does not advertise a differentiated user agent'; the page names no Bravebot token."
     },
     {
@@ -2433,7 +2460,7 @@
       "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "E-E-A-T status, verbatim: 'While E-E-A-T itself isn't a specific ranking factor, using a mix of factors that can identify content with good E-E-A-T is useful.' And 'Of these aspects, trust is most important. The others contribute to trust, but content doesn't necessarily have to demonstrate all of them.' Authorship ('Who'): 'Is it self-evident to your visitors who authored your content? Do pages carry a byline, where one might be expected?' and 'We strongly encourage adding accurate authorship information, such as bylines to content where readers might expect it.' Originality: 'Does the content provide original information, reporting, research, or analysis? If the content draws on other sources, does it avoid simply copying or rewriting those sources, and instead provide substantial additional value and originality?' Dates anti-pattern: 'Are you changing the date of pages to make them seem fresh when the content has not substantially changed?'"
     },
     {
@@ -2965,7 +2992,7 @@
       "url": "https://developers.google.com/search/blog/2024/10/sitelinks-search-box",
       "type": "vendor-doc",
       "publisher": "Google Search Central Blog",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Posted Monday, October 21, 2024: usage dropped, so 'we'll be removing this visual element starting on November 21, 2024.' Search Console report and Rich Results Test highlighting stop. 'While you can remove sitelinks search box structured data from your site, there's no need to do so. Unsupported structured data like this won't cause issues in Search, and won't trigger errors in Search Console reports.' It was the only mainstream consumer of WebSite/SearchAction potentialAction markup."
     },
     {
@@ -3047,7 +3074,7 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/url-structure",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "'When possible, use readable words rather than long ID numbers in your URLs.' 'Use words in your audience's language in the URL (and, if applicable, transliterated words).' 'We recommend using hyphens (-) instead of underscores (_) to separate words in your URLs.' Crucially, the page frames these as best practices for crawlability and human/machine understanding — it makes NO claim that descriptive URLs are a ranking factor, only that they help 'Google Search (and your users) better understand your site'."
     },
     {
