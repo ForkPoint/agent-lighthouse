@@ -70,6 +70,10 @@ The check never asks a site to publish the file. It exists to tell an owner who 
 - The soft-404 warnings (HTML 200, unparseable body, wrong shape, `text/html` media type) are gone. Those are not obsolete documents; they are now `notApplicable`. The soft-404 signal stays scored in `agent-interfaces/openapi-exists`.
 - The media type is not read. A valid document served as `text/html` still warns; an HTML body does not.
 
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade D and the obsolete tier hold. The dossier cites no search-engine consumer, and no Google Search Central or Bing Webmaster page describes reading `agents.json`. The D rests on its own ground: no consumer is documented, the spec is dormant and the path is unregistered.
+
 ## Record before the obsolete tier
 
 The dossier as it stood before the move on 2026-10-18. Kept as the research record; withheld from the public page.
