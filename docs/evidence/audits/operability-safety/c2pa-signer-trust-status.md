@@ -70,14 +70,21 @@ A brand runs an in-house signing script with a self-generated certificate. Every
 - The audit reports only what the signing certificate states: self-signed or CA-issued, inside or outside its validity window, and whether a timestamp token is present. A test asserts no output claims the certificate is trusted or chains to anything.
 - Certificates are found by DER shape, not by decoding COSE. The audit scans the store for the `30 82` SEQUENCE header and hands each candidate to Node's `X509Certificate`, which rejects anything else.
 - A CA-issued certificate with no RFC 3161 timestamp warns rather than passes. Without one the credential stops validating when the certificate expires.
-- An expired CA-issued certificate warns, not fails, when the store carries a `sigTst` or `sigTst2` label (spec 15.8.2). The time-stamp token is not decoded, so the attested time cannot be compared with the validity period. A certificate whose `notAfter` precedes its `notBefore` was never valid, so no time-stamp can save it; it still fails.
+- An expired CA-issued certificate warns, not fails, when the store carries a `sigTst` or `sigTst2` time-stamp header (spec 15.8.2). The time-stamp token is not decoded, so the attested time cannot be compared with the validity period. A certificate whose `notAfter` precedes its `notBefore` was never valid, so no time-stamp can save it; it still fails.
 - The self-signed message says no validator trusts the certificate "by default". Spec 14.4.3 lets a user trust one signer by hand in a private credential store.
 - Image fetches are shared with `c2pa-manifest-survives-delivery` through the per-scan cache in `gatherers/media.ts`.
 - The audit reads at most six images, three per page, from the same candidates as `c2pa-manifest-survives-delivery`.
-- The time-stamp test is a byte search for `sigTst` anywhere in the store, not a read of the COSE header. A store that mentions the label elsewhere counts as time-stamped.
+- The time-stamp test is a byte search for the CBOR-encoded header entry: the text key `sigTst` or `sigTst2` followed by a tstContainer map keyed `tstTokens`. It does not decode the COSE structure, but a store that only mentions the label in text does not count.
 - The signer is the certificate that issues no other certificate found in the store. When none qualifies, the first certificate found is used.
 - The scan clock comes from the scan environment, so a replay judges validity at the time it records.
-- The `displayValue` counts every manifest without a failure as usable, including one whose certificate could not be read.
+- The `displayValue` counts a manifest as usable only when its certificate was read and raised no failure. An unreadable certificate is not usable.
+
+## Review history
+
+- **2026-12-26:** the time-stamp test matches the CBOR-encoded `sigTst` or
+  `sigTst2` header entry instead of the bare label, so text that names the
+  label no longer turns an expired-signer fail into a warn. `displayValue` no
+  longer counts an unreadable certificate as a usable signer.
 
 ## Deferred
 

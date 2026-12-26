@@ -22,8 +22,14 @@ import { scanNow } from "#core/scan-environment";
 /** Images sampled per page, before the per-scan cap applies. */
 const PER_PAGE = 3;
 
-/** The C2PA assertion label that carries an RFC 3161 timestamp token. */
-const TIMESTAMP_LABEL = "sigTst";
+/**
+ * The COSE unprotected-header entry that carries an RFC 3161 time-stamp, as
+ * CBOR read in latin1: the text key `sigTst` (0x66) or `sigTst2` (0x67),
+ * whose value is a tstContainer map (0xA1, or 0xBF indefinite) keyed
+ * `tstTokens` (0x69). Matching the encoded header rather than the bare label
+ * keeps an assertion that merely mentions "sigTst" from counting as one.
+ */
+const TIMESTAMP_HEADER = /(?:\x66sigTst|\x67sigTst2)[\xa1\xbf]\x69tstTokens/;
 
 /** How many candidate offsets are handed to the DER parser. */
 const MAX_PARSE_ATTEMPTS = 256;
@@ -142,9 +148,9 @@ export class C2paSignerTrustStatusAudit extends Audit {
         location.start,
         location.start + location.length,
       );
-      const hasTimestamp = Buffer.from(store)
-        .toString("latin1")
-        .includes(TIMESTAMP_LABEL);
+      const hasTimestamp = TIMESTAMP_HEADER.test(
+        Buffer.from(store).toString("latin1"),
+      );
       if (hasTimestamp) timestamped += 1;
 
       const certs = certificatesIn(store);
@@ -227,7 +233,8 @@ export class C2paSignerTrustStatusAudit extends Audit {
     const expected =
       "Every Content Credential is signed by a CA-issued certificate inside its validity window";
     const found = `${manifests} manifest(s) read, ${timestamped} carrying a timestamp; ${failures.length} unusable signer(s), ${unreadable.length} unreadable.`;
-    const displayValue = `${manifests - failures.length}/${manifests} signers usable`;
+    // An unreadable certificate is not a usable signer: nothing was verified.
+    const displayValue = `${manifests - failures.length - unreadable.length}/${manifests} signers usable`;
 
     if (failures.length > 0) {
       return {
