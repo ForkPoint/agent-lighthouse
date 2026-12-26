@@ -49,8 +49,21 @@ const SWIPE_ATTRS = [
 /** Labels a discrete carousel control carries. */
 const CAROUSEL_CONTROL = /next|prev|previous|forward|back|slide/i;
 
-/** Labels a discrete reorder control carries. */
-const REORDER_CONTROL = /up|down|move|position|order|top|bottom/i;
+/**
+ * Accessible names and aria-labels a discrete reorder control carries. Word
+ * matches only: an unanchored `up|order|top` counted "Sign up", "Add coupon"
+ * and "Place order" as move buttons and hid the finding. A bare "Up", "Down"
+ * or arrow counts only as the whole label.
+ */
+const REORDER_LABEL =
+  /\b(move|reorder|re-order)\b|\bposition\b|\bto (the )?(top|bottom)\b|^\s*(up|down|[↑↓▲▼⬆⬇])\s*$/i;
+
+/** Class tokens a reorder control carries: `move-up`, `arrow-down`, `reorder`. */
+const REORDER_CLASS =
+  /^(.*[-_])?(move|reorder)([-_].*)?$|^(.*[-_])?(arrow|move)[-_]?(up|down)([-_].*)?$/i;
+
+/** `draggable` is enumerated, so its keyword matches ASCII case-insensitively. */
+const DRAGGABLE_SELECTOR = '[draggable="true" i]';
 
 /** The three values APG requires a slider to publish. */
 const SLIDER_VALUES = ["aria-valuenow", "aria-valuemin", "aria-valuemax"];
@@ -104,8 +117,16 @@ function hasReorderControl($: PageContext["$"], scope: unknown): boolean {
   let found = false;
   $scope.find('button, [role="button"], a[href]').each((_i, node) => {
     if (!isElement(node)) return;
-    const label = `${accessibleName(node, $)} ${node.attribs?.["aria-label"] ?? ""} ${node.attribs?.["class"] ?? ""}`;
-    if (REORDER_CONTROL.test(label)) found = true;
+    const labels = [
+      accessibleName(node, $),
+      node.attribs?.["aria-label"] ?? "",
+    ];
+    const classes = (node.attribs?.["class"] ?? "").split(/\s+/);
+    if (
+      labels.some((label) => REORDER_LABEL.test(label)) ||
+      classes.some((token) => token !== "" && REORDER_CLASS.test(token))
+    )
+      found = true;
   });
   return found;
 }
@@ -158,7 +179,7 @@ function survey(ctx: CheckContext): Finding[] {
 
     // (b) A reorder gesture on a path where the order is the task.
     if (critical) {
-      $('[draggable="true"], [class]').each((_i, node) => {
+      $(`${DRAGGABLE_SELECTOR}, [class]`).each((_i, node) => {
         if (!isElement(node)) return;
         const attribs = node.attribs ?? {};
         const draggable = (attribs["draggable"] ?? "").toLowerCase() === "true";
@@ -300,7 +321,7 @@ export class DragAndSliderDependencyAudit extends Audit {
 
     const constructs = ctx.pages.some(
       (page) =>
-        page.$('input[type="range"], [role="slider"], [draggable="true"]')
+        page.$(`input[type="range"], [role="slider"], ${DRAGGABLE_SELECTOR}`)
           .length > 0 ||
         page.$("[class]").filter((_i, node) => {
           const cls =

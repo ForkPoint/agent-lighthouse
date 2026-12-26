@@ -333,3 +333,64 @@ describe("DragAndSliderDependencyAudit verdict shape and edge input", () => {
     ).not.toThrow();
   });
 });
+
+describe("DragAndSliderDependencyAudit — verdict fixes 2026-12-26", () => {
+  const audit = new DragAndSliderDependencyAudit();
+  const checkout = (body: string) => page(body, "https://example.com/checkout");
+
+  // `draggable` is an enumerated attribute; HTML matches its keywords ASCII
+  // case-insensitively.
+  it("flags a list whose items say draggable=TRUE", () => {
+    const result = audit.audit(
+      checkout(
+        '<ol><li draggable="TRUE">a</li><li draggable="True">b</li></ol>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["dragLists"]).toBe(1);
+  });
+
+  it("does not flag draggable=false", () => {
+    const result = audit.audit(
+      checkout('<ol><li draggable="false">a</li></ol>'),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  // A button whose label merely contains "up" or "order" is not a move
+  // control, so it must not hide the finding.
+  it.each([
+    "Sign up",
+    "Add coupon",
+    "Place order",
+    "Update",
+    "Download receipt",
+    "Top sellers",
+  ])("still flags the list beside a %j button", (label) => {
+    const result = audit.audit(
+      checkout(
+        `<ul class="items"><li draggable="true">Seat 12A <button>${label}</button></li></ul>`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.details?.["dragLists"]).toBe(1);
+  });
+
+  it.each([
+    "<button>Move up</button>",
+    "<button>Up</button>",
+    "<button>↓</button>",
+    '<button aria-label="Move item down"></button>',
+    '<button class="btn move-up"></button>',
+    '<button class="arrow-down"></button>',
+    "<button>Move to top</button>",
+    "<button>Reorder</button>",
+  ])("accepts the list once it has the move control %s", (control) => {
+    const result = audit.audit(
+      checkout(
+        `<ul class="items"><li draggable="true">Seat 12A ${control}</li></ul>`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+});

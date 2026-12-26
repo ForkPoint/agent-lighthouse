@@ -63,9 +63,15 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Path criticality is matched on `/cart|checkout|builder|configure|order/`. Wider words such as `seat` or `book` match ordinary editorial URLs.
 - The reorder finding is raised once per list, not once per item. One set of move buttons is one fix.
 - A complete `role="slider"` is then held to the same rule as a range input: it needs a discrete input in its group. A `select`, or an input of type `number`, `text` or `tel`, or any input with `inputmode`, counts as one.
-- Draggable means `draggable="true"` in lower case, or a class matching `sortable`, `draggable`, `drag-handle` or `reorder`. A drop zone is a class matching `drop zone`, `file drop` or `upload area`. A carousel is a class matching `carousel`, `swiper`, `slick`, `slideshow` or `flickity`, and is swipe-only when it carries `ontouchstart`, `ontouchmove`, `onpointerdown` or `data-swipe`.
-- A reorder control is a button, `[role="button"]` or link whose name, `aria-label` or class contains `up`, `down`, `move`, `position`, `order`, `top` or `bottom` as a substring, or any `select` in the list. A carousel control matches `next`, `prev`, `previous`, `forward`, `back` or `slide` the same way.
+- Draggable means `draggable="true"`, matched case-insensitively as HTML matches the enumerated keyword, or a class matching `sortable`, `draggable`, `drag-handle` or `reorder`. A drop zone is a class matching `drop zone`, `file drop` or `upload area`. A carousel is a class matching `carousel`, `swiper`, `slick`, `slideshow` or `flickity`, and is swipe-only when it carries `ontouchstart`, `ontouchmove`, `onpointerdown` or `data-swipe`.
+- A reorder control is any `select` in the list, or a button, `[role="button"]` or link whose name or `aria-label` has the word `move`, `reorder` or `position`, or "to top" or "to bottom", or is only "Up", "Down" or an arrow. A class token such as `move-up`, `arrow-down` or `reorder` also counts. "Sign up", "Add coupon" and "Place order" do not. A carousel control matches `next`, `prev`, `previous`, `forward`, `back` or `slide` as a substring.
 - A page set with a gesture construct but no finding passes. A draggable list off a transaction path is such a construct.
+
+## Review history
+
+- **2026-12-26:** `draggable="TRUE"` now counts as draggable. A reorder control
+  is matched on words, so a "Sign up", "Add coupon" or "Place order" button
+  in the list no longer hides the finding.
 
 ## Deferred
 
