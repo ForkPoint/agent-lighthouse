@@ -38,6 +38,8 @@ sources:
 
 On each sampled page, of any type, the `h1`–`h6` elements are read in document order. A heading more than one level deeper than the heading before it, such as `h2` then `h4`, is a skip. No page with a skip passes. Half the pages or fewer with a skip warns; more than half fails.
 
+**Grade C.** No consumer documents treating a skipped level differently, and the search-consumer policy does not change that. Google Search says the opposite of a strict rule: "While it's not required to have perfectly semantic HTML (the web in general is not valid HTML, and Google can understand it), it's generally a good idea to try to use semantic HTML when possible, as it helps other types of users, such as screen readers" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26).
+
 Accessibility snapshots and heading-aware splitters record each heading's level [playwright-mcp-snapshots] [langchain-html-splitters]. No cited source documents a consumer that misreads a page's structure because a level was skipped; see the counter-evidence below.
 
 ## Evidence
@@ -71,3 +73,4 @@ Informative, weight 0. The verdict is shown in the report and never moves a scor
 ## Review history
 
 - 2026-12-26 — grade B to C, tier scored to informative. The dossier's own counter-evidence already said no consumer uses the no-skip rule. Re-fetched LangChain's HTML splitter page and Playwright MCP's snapshot page: neither states a rule about skipped levels. Removed `readability-src` (Readability's visibility test, unrelated to headings) and `google-ai-features-trust` (a duplicate record of the Google page the text cites as `google-ai-features-docs`).
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google says perfectly semantic HTML is "not required" and that "Google can understand" invalid HTML (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-12-26). No search engine documents reading heading-level order.
