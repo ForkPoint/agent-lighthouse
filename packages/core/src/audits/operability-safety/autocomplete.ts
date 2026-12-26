@@ -11,7 +11,10 @@ export const AutocompleteAudit = defineA11yAudit({
   rules: ["autocomplete-valid"],
   meta: {
     ...base,
-    ...graded(EvidenceGrade.A, "autocomplete"),
+    // C since 2026-12-26: no agent tool documents reading autocomplete
+    // tokens. The one agent-adjacent path, password managers on credential
+    // fields, is graded B in form-autofill-token-coverage.
+    ...graded(EvidenceGrade.C, "autocomplete"),
     id: "operability-safety/autocomplete",
     title: "Form fields use valid autocomplete tokens",
     failureTitle: "Invalid autocomplete tokens on form fields",
