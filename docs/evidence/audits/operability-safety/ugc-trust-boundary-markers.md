@@ -56,9 +56,18 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - A hosted comment system (Disqus, Commento, giscus, utterances) is detected from its embed script and reported as a region. Its thread renders after load.
 - JSON-LD `Comment`, `UserComments`, `Review`, `Question`, `Answer` and `DiscussionForumPosting` nodes form a region only when the page has no DOM region.
 - That JSON-LD fallback skips an FAQPage's `mainEntity` questions and their answers. An FAQPage is editorial. A `Question` or `Answer` elsewhere, such as under a QAPage, still counts.
-- The sanitizer check reads the whole region, theme markup included. A comment template's own avatar from another origin, such as a Gravatar image, reads as "a cross-origin image survived" and fails the region. Found 2026-12-24 and reported.
-- Any form with a `textarea` whose name contains `comment`, `review`, `message`, `feedback` or `testimonial` is a region, so a private contact form warns although its submissions are never rendered.
-- `found` joins every region line with no overall cap. On a scan with about 100 open regions it passes the result schema's 10,000-character limit (found 2026-12-24, reported).
+- The sanitizer check reads the whole region but skips `img.avatar`, the commenter avatar a theme renders beside each comment. WordPress's default template emits it from a remote avatar service. Any other cross-origin image in the region still fails it.
+- A form posting to `wp-comments-post.php` is always a region. A form with a `textarea` whose name contains `comment`, `review`, `message`, `feedback` or `testimonial` is a region only on a page that already renders a comment, review or testimonial region. A contact form on its own renders no visitor text, so it is not judged.
+- `found` lists the first 20 region lines, each cut at 400 characters, and counts the rest. `details.regions` keeps up to 100.
+
+## Review history
+
+- **2026-12-26:** three fixes. A theme-rendered `img.avatar` no longer fails
+  a comment region as a surviving cross-origin image, so the default
+  WordPress comment template is judged on its boundary only. A contact form
+  with a `message` or `comments` textarea, on a page with no rendered thread,
+  is no longer a region. `found` is capped, so about 100 open regions no
+  longer break the result schema and surface as an audit error.
 
 ## Deferred
 
