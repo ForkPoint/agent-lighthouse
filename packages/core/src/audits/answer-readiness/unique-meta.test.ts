@@ -152,6 +152,19 @@ describe("UniqueMetaAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
+  it('groups variants that share a <link rel="canonical">', () => {
+    const variant = (path: string, i: number) =>
+      mockPageContext(
+        `https://example.com/${path}`,
+        `<html lang="en"><head><title>Shoe</title><meta name="description" content="A shoe"><link rel="canonical" href="/shoe"></head><body></body></html>`,
+        i,
+      );
+    const result = audit.audit(
+      mockCheckContext([variant("shoe-red", 0), variant("shoe-blue", 1)]),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
   it("names every duplicate pair against the first page", () => {
     const result = audit.audit(
       mockCheckContext(

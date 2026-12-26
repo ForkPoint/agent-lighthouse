@@ -45,7 +45,19 @@ export class UniqueMetaAudit extends Audit {
     // Group pages by canonical URL so variant query parameters (e.g. ?variant=123) are not counted as duplicate distinct pages
     const canonicalGroups = new Map<string, (typeof ctx.pages)[0]>();
     for (const page of ctx.pages) {
-      let canon = (page.meta?.["canonical"] || page.url).trim();
+      // `<link rel="canonical">` is the standard declaration; the meta form
+      // is kept as a fallback. A relative href resolves against the page.
+      const declared =
+        page.$('link[rel~="canonical"]').first().attr("href")?.trim() ||
+        page.meta?.["canonical"]?.trim();
+      let canon = page.url.trim();
+      if (declared) {
+        try {
+          canon = new URL(declared, page.url).href;
+        } catch {
+          // An unparseable href leaves the page's own URL as its key.
+        }
+      }
       try {
         const u = new URL(canon);
         u.search = "";

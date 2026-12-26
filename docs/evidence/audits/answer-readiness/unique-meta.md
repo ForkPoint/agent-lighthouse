@@ -30,7 +30,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 ## Implementation deviations
 
-- Pages are grouped by URL with the query string and fragment removed, so query-parameter variants count once. The grouping key reads `page.meta["canonical"]`, which the parser fills only from a `<meta name="canonical">` tag. A `<link rel="canonical">` is not read, so two different paths that both name one canonical URL are compared as two pages.
+- Pages are grouped by URL with the query string and fragment removed, so query-parameter variants count once. Since 2026-12-26 the grouping key is the page's `<link rel="canonical">`, resolved against the page URL, with a `<meta name="canonical">` tag as a fallback. Two paths that name one canonical URL count once.
 - Fewer than two distinct canonical pages returns `notApplicable`. A JS-shell scan often holds one page.
 
 ## Evidence (2026-08-21)
@@ -46,3 +46,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - Both signals are real inputs to a named consumer: `description` is on Google's supported-meta-tags list — https://developers.google.com/search/docs/crawling-indexing/special-tags (verified 2026-08-21)
 
 **Counter-evidence:** The documented Google effect is presentational (a less useful snippet, a rewritten title link), not exclusionary — nothing in the cited sources says a duplicate-meta page is merged, skipped, or dropped from the index. Google's own duplicate handling is documented as canonicalization over page _content_ and explicit canonical signals, not over meta pairs. No AI vendor documents any retrieval-time dedup keyed on meta tags. OpenAI's crawler documentation mentions no HTML metadata — https://developers.openai.com/api/docs/bots (verified 2026-08-21). Google's AI-features page describes query fan-out and snippet controls with no reference to meta uniqueness — https://developers.google.com/search/docs/appearance/ai-features (verified 2026-08-21). Legitimate duplicates also exist by design (paginated archives, faceted listings), so the current hard fail at priority `high` overstates a C-grade signal.
+
+## Review history
+
+- 2026-12-26: the grouping key read only `page.meta["canonical"]`, filled from a `<meta name="canonical">` tag, never `<link rel="canonical">`. Variants such as `/shoe-red` and `/shoe-blue` that both point at `/shoe` were compared as two pages and failed. The key now reads the link element first.
