@@ -23,10 +23,13 @@ export class NoBrokenAiEndpointsAudit extends Audit {
     failureTitle: "No broken AI endpoints",
     description:
       "AI agents follow URLs in your ai-catalog.json, llms.txt, and navigation.json to build a map of your site's AI-consumable resources. Broken links cause agents to lose trust in your manifest files entirely, potentially ignoring all listed endpoints. Fix or remove broken URLs.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.A,
-    tier: AuditTier.Scored,
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    // Informative: no source documents an agent that reads these manifests
+    // and is worse off for a broken URL in them. The grade-A material in the
+    // dossier is about soft 404s and WAF blocking, not manifest links.
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/machine-discovery/no-broken-ai-endpoints.md",
     requires: [
       EvidenceKey.OriginReachable,
@@ -37,7 +40,7 @@ export class NoBrokenAiEndpointsAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "Broken URLs in your AI manifest files (ai-catalog.json, llms.txt, navigation.json) cause agents to lose trust in your entire manifest. After encountering broken links, AI systems may stop following any of your listed endpoints, effectively making all your AI-facing resources undiscoverable.",
+        "A URL listed in ai-catalog.json, llms.txt or navigation.json that answers with an error points any reader of the file at nothing. No AI vendor documents reading these files or reacting to a broken entry, so this is housekeeping rather than a documented cost.",
       fix: "Audit all URLs referenced in your ai-catalog.json, llms.txt, and navigation.json files. Fix or remove any that return 404, 500, or connection errors. Set up monitoring to catch broken endpoints before AI agents do.",
       code: "# Verify your AI endpoint URLs:\ncurl -sI https://yoursite.com/llms.txt | head -1\ncurl -sI https://yoursite.com/.well-known/ai-catalog.json | head -1\ncurl -sI https://yoursite.com/openapi.json | head -1",
       effort: FixEffort.Easy,

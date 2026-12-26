@@ -69,6 +69,7 @@ na   0   machine-discovery/llms-txt-exists
 na   0   machine-discovery/llms-txt-link-descriptions
 na   0   machine-discovery/llms-txt-links-valid
 na   0   machine-discovery/llms-txt-structure
+na   0   machine-discovery/no-broken-ai-endpoints
 na   0   machine-discovery/rss-feed-content
 na   0   operability-safety/change-password-url
 na   0   operability-safety/first-contact-consent-gate-operability
@@ -170,7 +171,6 @@ na   1   content-extraction/hydration-payload-share
 na   1   content-extraction/image-alt-text
 na   1   content-extraction/markdown-alternate
 na   1   machine-discovery/ai-crawler-surface-reachability
-na   1   machine-discovery/no-broken-ai-endpoints
 na   1   machine-discovery/sitemap-lastmod
 na   1   machine-discovery/sitemap-lastmod-verifiability
 na   1   operability-safety/accessible-names
