@@ -4292,8 +4292,8 @@
       "id": "content-extraction/markdown-alternate",
       "category": "content-extraction",
       "slug": "markdown-alternate",
-      "title": "Markdown alternate: resolvable, faithful, cheaper",
-      "purpose": "Where a site serves a markdown alternate of a page — by a declared `alternate` link, by `url + \".md\"`, or by `Accept: text/markdown` — checks that it resolves as `text/markdown`, still carries the page's headings and prose, and costs fewer tokens than the HTML. A site that serves no markdown alternate at all is reported as not applicable: the documented consumers are interactive coding agents, and no cited source measures a cost to a site that serves none.",
+      "title": "Markdown alternate: resolvable and faithful",
+      "purpose": "Where a site serves a markdown alternate of a page — by a declared `alternate` link, by `url + \".md\"`, or by `Accept: text/markdown` — checks that it resolves as `text/markdown`, still carries the page's headings and prose, and reports its token count against the HTML. A site that serves no markdown alternate at all is reported as not applicable: the documented consumers are interactive coding agents, and no cited source measures a cost to a site that serves none.",
       "features": [
         "content",
         "llms-txt",

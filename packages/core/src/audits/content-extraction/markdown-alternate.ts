@@ -144,14 +144,20 @@ const RANK_DRIFTED = 1;
 const RANK_COMPONENTS = 2;
 const RANK_FAITHFUL = 3;
 
+/** The token saving as words, so a negative saving reads as "more", not "-N% fewer". */
+function tokenDelta(saving: number): string {
+  const percent = Math.round(Math.abs(saving) * 100);
+  return saving < 0 ? `${percent}% more tokens` : `${percent}% fewer tokens`;
+}
+
 export class MarkdownAlternateAudit extends Audit {
   static override meta: AuditMeta = {
     id: "content-extraction/markdown-alternate",
     category: "content-extraction",
-    title: "Markdown alternate: resolvable, faithful, cheaper",
+    title: "Markdown alternate: resolvable and faithful",
     failureTitle: "The markdown alternate this site serves is not usable",
     description:
-      'Where a site serves a markdown alternate of a page — by a declared `alternate` link, by `url + ".md"`, or by `Accept: text/markdown` — checks that it resolves as `text/markdown`, still carries the page\'s headings and prose, and costs fewer tokens than the HTML. A site that serves no markdown alternate at all is reported as not applicable: the documented consumers are interactive coding agents, and no cited source measures a cost to a site that serves none.',
+      'Where a site serves a markdown alternate of a page — by a declared `alternate` link, by `url + ".md"`, or by `Accept: text/markdown` — checks that it resolves as `text/markdown`, still carries the page\'s headings and prose, and reports its token count against the HTML. A site that serves no markdown alternate at all is reported as not applicable: the documented consumers are interactive coding agents, and no cited source measures a cost to a site that serves none.',
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     tier: AuditTier.Scored,
     evidenceGrade: EvidenceGrade.A,
@@ -379,7 +385,9 @@ export class MarkdownAlternateAudit extends Audit {
         .map((heading) => heading.slice(0, 1000)),
       ...(declared ? { declared } : {}),
     };
-    const savingNote = `${best.markdownTokens} tokens against ${best.htmlTokens} for the HTML — ${Math.round(best.saving * 100)}% fewer tokens`;
+    // The saving is reported, never scored (see the dossier), and it can be
+    // negative: a faithful alternate may cost more than the HTML.
+    const savingNote = `${best.markdownTokens} tokens against ${best.htmlTokens} for the HTML — ${tokenDelta(best.saving)}`;
     const expected = `An alternate served as text/markdown, carrying at least ${RECALL_FLOOR * 100}% of the page's prose and headings`;
 
     if (best.rank === RANK_WRONG_TYPE) {
@@ -423,12 +431,12 @@ export class MarkdownAlternateAudit extends Audit {
 
     return {
       ...this.pass(
-        `A faithful markdown alternate is served as text/markdown and costs ${Math.round(best.saving * 100)}% fewer tokens.`,
+        `A faithful markdown alternate is served as text/markdown (${tokenDelta(best.saving)} than the HTML).`,
         expected,
         `Found via ${best.route}. ${savingNote}.`,
         page.url,
       ),
-      displayValue: `${Math.round(best.saving * 100)}% fewer tokens`,
+      displayValue: tokenDelta(best.saving),
       details,
     };
   }
