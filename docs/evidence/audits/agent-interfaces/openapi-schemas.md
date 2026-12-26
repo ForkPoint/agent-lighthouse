@@ -70,10 +70,14 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - `x-` keys are skipped. Inside a path item only the eight method keys are judged.
 - A media type's `schema` counts when present, including a `{"$ref": ...}` schema. The reference is not resolved.
 - Pass needs every operation to carry a response schema and every write to carry a request schema. Warn needs at least half of each. Anything less fails.
-- The response walk stops at the first response object that has a `content` object, whether or not that content holds a schema. An operation whose first such response (in key order, numeric codes first) is schema-less counts as having no response schema, even if a later response has one.
+- An operation counts as having a response schema when any of its responses has a media type with a `schema`. A schema-less response does not hide a schema on a later one.
 
 ## Deferred
 
 - A response object that is itself a `$ref` (to `components/responses`) is counted as schema-less.
 - 204, `HEAD` and `OPTIONS` operations stay in the denominator. Bodyless `POST`s count against `writeMethods`.
 - The read is JSON-only.
+
+## Review history
+
+- 2026-12-26: the response walk no longer stops at the first response with a `content` object. A schema-less `200` had hidden a schema on `201`, so the operation counted as having no response schema. The dossier already counts a media type's `schema` when present; grade, tier and sources are unchanged.

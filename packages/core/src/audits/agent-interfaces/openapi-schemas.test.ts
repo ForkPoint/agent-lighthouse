@@ -41,6 +41,36 @@ describe("OpenApiSchemasAudit", () => {
     expect(result.message).toContain("response schemas");
   });
 
+  // A schema-less media type on the first status code must not hide a
+  // schema declared on a later one. Numeric keys iterate first, so a bare
+  // 200 is read before the 201 that carries the schema.
+  it("counts a response schema on 201 when the 200 has content but no schema", () => {
+    const spec = JSON.stringify({
+      paths: {
+        "/a": {
+          get: {
+            operationId: "a",
+            responses: {
+              "200": { description: "ok", content: { "text/html": {} } },
+              "201": {
+                description: "created",
+                content: {
+                  "application/json": { schema: { type: "object" } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    const ctx = mockCheckContext([], {
+      "/openapi.json": mockFetchResult(spec, 200),
+    });
+    const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found ?? "").toContain("1/1 response");
+  });
+
   it("warns on partial schema coverage", () => {
     const spec = JSON.stringify({
       paths: {
