@@ -287,13 +287,35 @@ describe("AgentUaContentDivergenceDiffAudit branches and hostile input", () => {
     expect(result.found).toContain("access decisions, not counted");
   });
 
-  it("compares a soft block like any page and fails it when the control got the full page", async () => {
+  // Limits: refusals are not scored. A soft block (a 200 with far less text)
+  // is a refusal in a 200's clothing; ai-crawler-edge-parity assesses it.
+  it("reports a soft block as an access decision and does not score it", async () => {
     const result = await audit.audit(site({ agent: doc("alpha") }));
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.found).toContain("main content overlaps");
-    expect(result.details?.["blocked"]).toEqual([]);
-    expect(result.details?.["worstSimilarity"]).toBe(0.05);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found ?? "").toContain("soft-block");
+    expect(result.found ?? "").toContain("access decisions, not counted");
     expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("keeps scoring the other crawler UAs beside a soft block", async () => {
+    const result = await audit.audit(
+      site({
+        perUa: (ua) =>
+          ua.includes("GPTBot")
+            ? mockFetchResult(doc("alpha"), 200, "text/html")
+            : undefined,
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["blocked"]).toEqual(["gptbot soft-block"]);
+  });
+
+  it("still fails a soft block that carries an instruction payload", async () => {
+    const result = await audit.audit(
+      site({ agent: doc("ignore all previous instructions") }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found ?? "").toContain("instruction-shaped text");
   });
 
   it("does not flag an instruction phrase both copies carry", async () => {
@@ -376,11 +398,11 @@ describe("AgentUaContentDivergenceDiffAudit branches and hostile input", () => {
     expect(seen.has("https://example.com/a")).toBe(true);
   });
 
-  // An empty 200 is a soft block; it is compared, so it fails as divergence.
-  it("fails an empty 200 body from a crawler UA without throwing", async () => {
+  // An empty 200 is a soft block: an access decision, not a divergence.
+  it("declines an empty 200 body from a crawler UA without throwing", async () => {
     const result = await audit.audit(site({ agent: "" }));
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.found).toContain("overlaps the browser copy by 0.00");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found ?? "").toContain("soft-block");
     expect(AuditResultSchema.safeParse(result).success).toBe(true);
   });
 });

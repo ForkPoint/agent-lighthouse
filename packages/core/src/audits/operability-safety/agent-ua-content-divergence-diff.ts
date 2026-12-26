@@ -4,6 +4,7 @@ import type { CheckContext } from "#core/check-context";
 import { weightForGrade } from "#core/scorer";
 import {
   AI_CRAWLER_UAS,
+  BlockClass,
   sharedUaProbes,
   sharedControlProbe,
   type UaProbe,
@@ -41,6 +42,14 @@ const ACCESS_DECISIONS = new Set([
   "rate-limited",
   "transport-error",
 ]);
+
+/** Instruction-shaped text in the crawler copy that the browser copy lacks. */
+function instructionOnly(probe: UaProbe): boolean {
+  return (
+    INSTRUCTION_LEXICON.some((re) => re.test(probe.probeText)) &&
+    !INSTRUCTION_LEXICON.some((re) => re.test(probe.baselineText))
+  );
+}
 
 /**
  * Content words, lowercased, with digits and short tokens dropped.
@@ -170,11 +179,17 @@ Disallow: /members/`,
       probe.baselineStatus >= 200 &&
       probe.baselineStatus < 300 &&
       probe.baselineText.trim() !== "";
-    const blocked = probes.filter((probe) =>
-      ACCESS_DECISIONS.has(probe.blockClass),
-    );
+    // A soft block (a 200 carrying far less text than the browser copy) is a
+    // refusal, and the dossier's Limits say refusals are not scored here;
+    // ai-crawler-edge-parity assesses it. The one exception is a short page
+    // that carries instruction-shaped text the browser copy lacks: that is
+    // content served only to the crawler, whatever its length.
+    const refused = (probe: UaProbe) =>
+      ACCESS_DECISIONS.has(probe.blockClass) ||
+      (probe.blockClass === BlockClass.SoftBlock && !instructionOnly(probe));
+    const blocked = probes.filter(refused);
     const comparable = probes.filter(
-      (probe) => readable(probe) && !ACCESS_DECISIONS.has(probe.blockClass),
+      (probe) => readable(probe) && !refused(probe),
     );
 
     const blockedNote =
@@ -224,10 +239,7 @@ Disallow: /members/`,
       const probeWords = words(probe.probeText);
       const similarity = jaccard(baselineWords, probeWords);
 
-      const payload =
-        INSTRUCTION_LEXICON.some((re) => re.test(probe.probeText)) &&
-        !INSTRUCTION_LEXICON.some((re) => re.test(probe.baselineText));
-      if (payload) {
+      if (instructionOnly(probe)) {
         divergences.push({
           token: probe.token,
           url: probe.url,
