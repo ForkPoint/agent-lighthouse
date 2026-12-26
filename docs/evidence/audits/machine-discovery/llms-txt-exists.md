@@ -86,6 +86,8 @@ No AI vendor documents reading llms.txt or llms-full.txt from a website at runti
 
 Informative, weight 0. Every result carries an `unconsumed` notice: no AI vendor documents reading this file. The audit never warns or fails. An absent file is not applicable. A file that is present passes, and a file that does not start with a # heading is named in the pass message, with the note that it does not affect AI agents.
 
+Google Search is not a consumer either, so the 14.0.0 search-consumer policy does not raise the grade. Google says site owners do not need "AI text files" to appear in Search, and that publishing an llms.txt file "will neither harm nor help your site's visibility or rankings in Google Search, as Google Search ignores them" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26). This review found no Bing documentation that names the file. The grade stays C: the file is a live community convention, and no search engine or AI vendor documents reading it.
+
 ## Evidence
 
 ### Signal: /llms.txt existence at domain root (llmstxt.org proposal) — grade C (llms-txt)
@@ -144,3 +146,7 @@ Informative, weight 0. Every result carries an `unconsumed` notice: no AI vendor
   only the conformance rules (H1, one markdown link, over 50 characters) have a
   shipping checker. That signal would be conditional on the file existing.
 - **Report only, from 2026-10-18.** The 2026-10-18 consumer review (policy.md, "Informative or obsolete") keeps this audit informative with an `unconsumed` notice and removes every warn and fail. A file with no # heading now passes with the gap named. A page that links to a missing llms.txt was briefly not applicable; independent review the same day restored the pass with the dead link named (see Outcomes above).
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). Google documents ignoring llms.txt and no Bing documentation names it, so the grade holds at C, informative.
