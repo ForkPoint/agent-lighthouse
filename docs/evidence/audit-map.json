@@ -17,7 +17,7 @@
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 122.6,
+    "registryMass": 122.2,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -5155,8 +5155,8 @@
       "source": "packages/core/src/audits/machine-discovery/no-broken-links.ts",
       "test": "packages/core/src/audits/machine-discovery/no-broken-links.test.ts",
       "tier": "scored",
-      "evidenceGrade": "A",
-      "weight": 1,
+      "evidenceGrade": "B",
+      "weight": 0.6,
       "scoreDisplayMode": "ternary",
       "dossier": "docs/evidence/audits/machine-discovery/no-broken-links.md",
       "requires": [

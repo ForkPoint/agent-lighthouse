@@ -75,7 +75,7 @@ Each category in the JSON report carries `registryMass` and `assessedMass` for t
 
 <!-- scoring-table:start -->
 
-The current registry has 223 audits: 151 scored, 63 informative, 2 experimental, 7 obsolete, with a total registry mass of 122.6:
+The current registry has 223 audits: 151 scored, 63 informative, 2 experimental, 7 obsolete, with a total registry mass of 122.2:
 
 | Category                   | Audits | Scored | Registry mass |
 | :------------------------- | -----: | -----: | ------------: |
@@ -83,8 +83,8 @@ The current registry has 223 audits: 151 scored, 63 informative, 2 experimental,
 | Access & Crawl Control     |     38 |     28 |          25.2 |
 | Content Extraction         |     27 |     20 |          15.2 |
 | Agent Interfaces           |     27 |     17 |          12.6 |
-| Machine Discovery          |     24 |     14 |          10.8 |
 | Answer Readiness           |     33 |     15 |          10.6 |
+| Machine Discovery          |     24 |     14 |          10.4 |
 | Structured Data            |     14 |      9 |           8.6 |
 | Agentic Commerce           |     12 |     10 |           8.4 |
 
