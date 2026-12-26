@@ -100,3 +100,15 @@ Informative, weight 0. The verdicts are unchanged: `pass` when every observed lo
   blocking of low-value URL spaces, is about Googlebot on sites of 10,000 to
   1,000,000+ pages. Added `google-crawl-budget-audience-and-robots-blocking`.
   Verdict logic unchanged.
+- 2026-12-26: re-read under the policy change that counts a documented
+  Google Search or Bing consumer toward a grade. Grade C holds. Google's
+  crawl-budget guide is now a countable consumer source, but it does not
+  cover this audit. It is written for "Large sites (1 million+ unique
+  pages)" and medium sites with daily changes, and tells the rest "you
+  don't need to read this guide". Its only robots.txt examples are
+  "infinite scrolling pages that duplicate information on linked pages" and
+  "differently sorted versions of the same page". It names no cart, site
+  search, login or account URL
+  (https://developers.google.com/crawling/docs/crawl-budget, verified
+  2026-12-26). The C rested on that population and on the missing cost,
+  not on the source being a search engine.
