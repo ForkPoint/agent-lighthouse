@@ -1,7 +1,8 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
-import type { CheckContext } from "#core/check-context";
+import type { CheckContext, PageContext } from "#core/check-context";
+import { GENERIC_ROBOTS_NAME, parseXRobotsTag } from "#core/robots-meta-names";
 import {
   AuditTier,
   CheckPriority,
@@ -11,6 +12,31 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
+/** Robots names whose noindex keeps a page out of Google Search. */
+const GOOGLE_ROBOTS_NAMES = new Set([GENERIC_ROBOTS_NAME, "googlebot"]);
+const NOINDEX_TOKENS = new Set(["noindex", "none"]);
+
+/**
+ * A page Google is told not to index never shows a title link or snippet, so
+ * its title and description cost the site nothing in Search. Reads the
+ * robots and googlebot meta tags and the X-Robots-Tag header.
+ */
+function isNoindexForGoogle(page: PageContext): boolean {
+  let noindex = false;
+  page.$("meta[name]").each((_i, el) => {
+    const name = (page.$(el).attr("name") ?? "").toLowerCase().trim();
+    if (!GOOGLE_ROBOTS_NAMES.has(name)) return;
+    const content = (page.$(el).attr("content") ?? "").toLowerCase();
+    if (content.split(",").some((token) => NOINDEX_TOKENS.has(token.trim())))
+      noindex = true;
+  });
+  if (noindex) return true;
+  return parseXRobotsTag(page.fetchResult.headers["x-robots-tag"]).some(
+    ({ name, token }) =>
+      GOOGLE_ROBOTS_NAMES.has(name) && NOINDEX_TOKENS.has(token),
+  );
+}
+
 export class UniqueMetaAudit extends Audit {
   static override meta: AuditMeta = {
     id: "answer-readiness/unique-meta",
@@ -18,11 +44,15 @@ export class UniqueMetaAudit extends Audit {
     title: "Unique meta per page",
     failureTitle: "Unique meta per page",
     description:
-      "AI crawlers use title and description pairs to distinguish between pages. Duplicate meta across pages causes agents to merge or skip content, meaning some of your pages will be invisible in AI-generated answers. Give each page a unique title and description.",
-    scoreDisplayMode: ScoreDisplayMode.Informative,
-    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
-    evidenceGrade: EvidenceGrade.C,
-    tier: AuditTier.Informative,
+      "Google Search builds title links from the <title> element and may use the meta description as the snippet. It asks for distinct text on each page, because repeated titles make it impossible for users to tell pages apart, and it may rewrite the title links of pages that share one. Give each page a unique title and description.",
+    // Grade A: Google Search documents reading <title> for title links and
+    // asks for distinct title text on each page ("Avoid repeated or
+    // boilerplate text in <title> elements"). A duplicate pair always
+    // includes a duplicate title. See the dossier for the quotes.
+    scoreDisplayMode: ScoreDisplayMode.Binary,
+    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
+    evidenceGrade: EvidenceGrade.A,
+    tier: AuditTier.Scored,
     dossier: "docs/evidence/audits/answer-readiness/unique-meta.md",
     requires: [
       EvidenceKey.OriginReachable,
@@ -33,7 +63,7 @@ export class UniqueMetaAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "AI crawlers use title and description pairs to distinguish between pages. Duplicate meta across pages causes agents to merge or skip content, meaning some pages become invisible in AI-generated answers.",
+        "Google Search builds title links from the <title> element and may use the meta description as the snippet. Pages that share both are hard to tell apart in search results, and Google may rewrite their title links from other text on the page.",
       fix: 'Give each page a unique <title> and <meta name="description"> that specifically describes that page\'s content. Avoid template descriptions that repeat across pages.',
       code: '<title>Unique Page Title - Your Site</title>\n<meta name="description" content="Unique description for this specific page.">',
       effort: FixEffort.Easy,
@@ -54,9 +84,12 @@ export class UniqueMetaAudit extends Audit {
         return url;
       }
     };
-    const group = (keyOf: (page: (typeof ctx.pages)[0]) => string) => {
+    const group = (
+      keyOf: (page: (typeof ctx.pages)[0]) => string,
+      pages: typeof ctx.pages,
+    ) => {
       const groups = new Map<string, (typeof ctx.pages)[0]>();
-      for (const page of ctx.pages) {
+      for (const page of pages) {
         const key = keyOf(page);
         if (!groups.has(key)) groups.set(key, page);
       }
@@ -87,7 +120,10 @@ export class UniqueMetaAudit extends Audit {
         return ownUrl(page);
       }
     };
-    const canonicalGroups = group(declaredUrl);
+    // Only pages Google may index can show a title link, so a noindex page is
+    // left out of the comparison.
+    const indexable = ctx.pages.filter((page) => !isNoindexForGoogle(page));
+    const canonicalGroups = group(declaredUrl, indexable);
 
     const uniquePages = Array.from(canonicalGroups.values());
     if (uniquePages.length < 2) {
@@ -135,7 +171,7 @@ export class UniqueMetaAudit extends Audit {
       {
         priority: CheckPriority.High,
         description:
-          "AI crawlers use title and description pairs to distinguish between pages. Duplicate meta across pages causes agents to merge or skip content, meaning some of your pages will be invisible in AI-generated answers. Give each page a unique title and description.",
+          "Google Search builds title links from the <title> element and may use the meta description as the snippet. It asks for distinct text on each page, because repeated titles make it impossible for users to tell pages apart, and it may rewrite the title links of pages that share one. Give each page a unique title and description.",
         code: '<title>Unique Page Title</title>\n<meta name="description" content="Unique description for this specific page.">',
       },
     );

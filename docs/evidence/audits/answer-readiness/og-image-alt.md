@@ -22,6 +22,7 @@ sources:
   - ogp-me-spec
   - google-title-link-docs
   - google-site-names-docs
+  - google-image-seo-docs
   - applebot-doc
   - openai-crawlers-user-agents
   - anthropic-crawlers
@@ -48,6 +49,12 @@ The Open Graph protocol defines `og:image:alt` as a description of the image. Li
 
 **Counter-evidence:** Plausible is all it is. Google names only og:title and og:site_name in its documentation — og:description is conspicuously absent from the snippet-sources doc, and og:image is absent from image-appearance docs. Apple's Applebot page describes "a representative image" for snippet-enabled pages without attributing it to og:image. OpenAI, Anthropic and Perplexity say nothing about Open Graph at all. Treat these as social-sharing hygiene reported for completeness, not as AI-readiness scoring inputs.
 
+## How it scores
+
+This check is informative and has zero score weight. A page with no `og:image` is not applicable.
+
+Grade C holds under the search-consumer policy. Google Search reads `og:image` itself: a site can influence which preview image Google shows by providing "the og:image meta tag" ([Image SEO best practices](https://developers.google.com/search/docs/appearance/google-images), verified 2026-12-26). The same page never mentions `og:image:alt`. Its alt-text guidance is about the `alt` attribute on `<img>`. No Google Search or Bing page found documents reading `og:image:alt`, which is the property this check tests.
+
 ## Implementation deviations
 
 - Fixed 2026-12-26: a page with no `og:image` warned. See Review history.
@@ -55,3 +62,4 @@ The Open Graph protocol defines `og:image:alt` as a description of the image. Li
 ## Review history
 
 - 2026-12-26: a page with no `og:image` now returns `notApplicable` instead of `warn`. The alt text describes an artifact the page does not publish, so the absent-artifact rule applies.
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google reads `og:image` to pick a preview image (https://developers.google.com/search/docs/appearance/google-images, verified 2026-12-26) but documents nothing about `og:image:alt`. Added `google-image-seo-docs` to the sources, since the grade reasoning now cites it.

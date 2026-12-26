@@ -56,7 +56,6 @@ na   0   answer-readiness/meta-author
 na   0   answer-readiness/og-image-alt
 na   0   answer-readiness/publication-date
 na   0   answer-readiness/unique-data
-na   0   answer-readiness/unique-meta
 na   0   content-extraction/boilerplate-tax
 na   0   content-extraction/code-language
 na   0   content-extraction/figure-figcaption
@@ -171,6 +170,7 @@ na   1   agentic-commerce/landed-cost-and-returns
 na   1   agentic-commerce/offer-schema
 na   1   agentic-commerce/product-identifiers
 na   1   answer-readiness/text-fragment-addressability
+na   1   answer-readiness/unique-meta
 na   1   content-extraction/image-alt-text
 na   1   content-extraction/markdown-alternate
 na   1   machine-discovery/ai-crawler-surface-reachability

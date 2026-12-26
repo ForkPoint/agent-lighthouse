@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 138,
-      "informative": 76,
+      "scored": 139,
+      "informative": 75,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 111.2,
+    "registryMass": 112.2,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -3604,7 +3604,7 @@
       "category": "answer-readiness",
       "slug": "text-fragment-addressability",
       "title": "Text-fragment citation addressability",
-      "purpose": "Determines whether a citing surface can construct a working `#:~:text=` deep link to the page's actual answer sentences. Hard-fails on the documented `Document-Policy: force-load-at-top` opt-out header, then simulates the spec's matching algorithm over the parsed DOM to prove each candidate answer span is (a) contained in a single block-level element, (b) unambiguous or disambiguable with a same-block prefix/suffix, and (c) free of characters that break normalization. Outputs the working fragment URLs as a fix artifact.",
+      "purpose": "Determines whether a citing surface can construct a working `#:~:text=` deep link to the page's actual answer sentences. Warns on the documented `Document-Policy: force-load-at-top` opt-out header, then simulates the spec's matching algorithm over the parsed DOM: each candidate answer span must be in rendered text, either inside one block-level element or reachable as a `start,end` range across blocks. Outputs the working fragment URLs as a fix artifact.",
       "features": [
         "answer-selection",
         "citation",
@@ -3708,7 +3708,7 @@
       "category": "answer-readiness",
       "slug": "unique-meta",
       "title": "Unique meta per page",
-      "purpose": "AI crawlers use title and description pairs to distinguish between pages. Duplicate meta across pages causes agents to merge or skip content, meaning some of your pages will be invisible in AI-generated answers. Give each page a unique title and description.",
+      "purpose": "Google Search builds title links from the <title> element and may use the meta description as the snippet. It asks for distinct text on each page, because repeated titles make it impossible for users to tell pages apart, and it may rewrite the title links of pages that share one. Give each page a unique title and description.",
       "features": [
         "deduplication",
         "meta-tags",
@@ -3722,10 +3722,10 @@
       },
       "source": "packages/core/src/audits/answer-readiness/unique-meta.ts",
       "test": "packages/core/src/audits/answer-readiness/unique-meta.test.ts",
-      "tier": "informative",
-      "evidenceGrade": "C",
-      "weight": 0,
-      "scoreDisplayMode": "informative",
+      "tier": "scored",
+      "evidenceGrade": "A",
+      "weight": 1,
+      "scoreDisplayMode": "binary",
       "dossier": "docs/evidence/audits/answer-readiness/unique-meta.md",
       "requires": [
         "origin-reachable",
@@ -5310,7 +5310,7 @@
         "seo",
         "sitemap"
       ],
-      "priority": "critical",
+      "priority": "high",
       "enabledByDefault": true,
       "applicability": {
         "pageTypeGate": "unrestricted",

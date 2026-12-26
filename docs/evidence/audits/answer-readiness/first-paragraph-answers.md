@@ -42,6 +42,12 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 **Counter-evidence:** The same Indig dataset cuts against the audit's framing at sentence granularity. "53% of citations come from the middle of paragraphs", against only "24.5% come from first sentences" and 22.5% from last sentences. The lead sentence is the _least_ cited position within a paragraph (https://searchengineland.com/chatgpt-citations-content-study-469483). Google states plainly "You don't need to write in a specific way just for generative AI search" and "There's no requirement to break your content into tiny pieces for AI to better understand it" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide). C-SEO Bench found "Most current C-SEO methods are not only largely ineffective but also frequently have a negative impact on document ranking" (https://arxiv.org/abs/2506.11097). Neither GEO-SFE nor the GEO benchmark ever tested opener phrasing. The weak-opener regex list is a copywriting convention, not a documented consumer input. Nothing establishes that a page whose lead reads "In this article…" is cited less than the same page with the preamble removed. All URLs verified 2026-08-21.
 
+## How it scores
+
+This check is informative and has zero score weight. Pages with no article purpose are not applicable.
+
+Grade C holds under the search-consumer policy. Google is the search engine that comes closest to this signal, and it documents the opposite: "You don't need to write in a specific way just for generative AI search" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26). No Google Search or Bing page found documents reading the opening paragraph or penalising a preamble phrase.
+
 ## Implementation deviations
 
 - Fixed 2026-12-26: the sentence-end test needed an ASCII lowercase letter and words were split on whitespace only. See Review history.
@@ -56,3 +62,4 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
   test now accepts a letter or digit in any script, and script-specific
   terminators. Text in a script written without spaces is counted with a
   word segmenter.
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google's AI optimization guide says "You don't need to write in a specific way just for generative AI search" (verified 2026-12-26). No search engine documents reading the first paragraph.

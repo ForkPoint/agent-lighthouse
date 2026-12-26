@@ -21,6 +21,7 @@ sources:
   - rankability-adoption-tracker
   - lighthouse-llms-txt-gatherer-source
   - ahrefs-llmstxt-study
+  - google-ai-optimization-mythbusting
 ---
 
 # llms-full-txt (`1.6`)
@@ -38,6 +39,8 @@ No AI vendor documents reading llms.txt or llms-full.txt from a website at runti
 ## How it scores
 
 Informative, weight 0. Every result carries an `unconsumed` notice: no AI vendor documents reading this file. The audit never warns or fails. An absent file is not applicable. A file that is present passes, and nothing further is checked; presence is named in the pass message, with the note that it does not affect AI agents.
+
+Grade C holds under the search-consumer policy, because the one search engine that addresses such files documents ignoring them: "It's completely fine if you decide to create and maintain LLMS.txt files (or other similar files) for other services or systems that use these files. Doing so will neither harm nor help your site's visibility or rankings in Google Search, as Google Search ignores them" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26).
 
 ## Evidence
 
@@ -58,3 +61,7 @@ Informative, weight 0. Every result carries an `unconsumed` notice: no AI vendor
 - **An absent file is not applicable.** A 200 whose body opens as an HTML
   document counts as absent (`isRootArtifact` in `gatherers/root-files.ts`).
 - **Report only, from 2026-10-18.** The 2026-10-18 consumer review (policy.md, "Informative or obsolete") keeps this audit informative with an `unconsumed` notice and removes every warn and fail. Verdicts did not change: the audit never warned or failed. The description, impact and fix text no longer claim that AI agents read the file, and the default priority moved from high to low.
+
+## Review history
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds; no upgrade. Google documents ignoring LLMS.txt "(or other similar files)": "Google Search ignores them" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-12-26). Added `google-ai-optimization-mythbusting` to the sources. The policy puts a signal an engine documents ignoring at grade D in the obsolete tier; that downgrade is left to a separate decision, because this review only considers upgrades.

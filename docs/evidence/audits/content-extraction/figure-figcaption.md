@@ -22,7 +22,6 @@ sources:
   - google-image-seo-docs
   - playwright-mcp-snapshots
   - chrome-devtools-mcp-tool-reference
-  - readability-src
   - trafilatura-corefunctions
   - mozilla-readability-source
 ---
@@ -55,6 +54,12 @@ context.
 
 **Counter-evidence:** Weak and largely inferential. No AI vendor names figcaption anywhere. Mozilla Readability does not preserve or prioritise figcaption — figures are touched only by the pass that recovers lazy-loaded image sources [mozilla-readability-source] — and trafilatura's documented options keep tables and formatting without singling out figcaption [trafilatura-corefunctions]. Google's caption statement does not distinguish <figcaption> from a nearby <p>, so the specific claim that the ELEMENT (rather than mere text proximity) is what helps is unproven. Adoption is not measured in the Web Almanac accessibility chapter. This is a plausible mechanism with no demonstrated consumer of the binding itself — informative, never scored.
 
+## How it scores
+
+This check is informative and has zero score weight. A sample with no `<figure>` is not applicable.
+
+Grade C holds under the search-consumer policy. Google Search does read captions: "Google extracts information about the subject matter of the image from the content of the page, including captions and image titles. Wherever possible, make sure images are placed near relevant text" ([Image SEO best practices](https://developers.google.com/search/docs/appearance/google-images), verified 2026-12-26). That statement covers caption text wherever it sits. It does not name `<figcaption>`, and it does not say a figure without one costs the site anything. A figure captioned by a nearby paragraph would fail this check while Google reads its caption all the same, so the check cannot be scored on this source.
+
 ## Implementation deviations
 
 - An empty `<figcaption>` counts as a caption. Hidden figures are counted.
@@ -69,3 +74,5 @@ convention is optional and no consumer is documented. The description and
 guidance no longer say AI agents use `<figcaption>`, which the dossier's
 counter-evidence contradicts; they now name the HTML-AAM accessible-name
 mapping and say no vendor documents reading it.
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google reads "captions and image titles" (https://developers.google.com/search/docs/appearance/google-images, verified 2026-12-26) but not the `<figcaption>` element as such, so the check tests something narrower than the source. Removed `readability-src` from the sources: it records Readability's visibility test and the text cites `mozilla-readability-source` instead.

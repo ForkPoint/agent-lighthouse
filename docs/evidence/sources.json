@@ -2314,7 +2314,7 @@
       "url": "https://support.google.com/merchants/answer/3246284",
       "type": "vendor-doc",
       "publisher": "Google Merchant Center",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Google repairs feed/landing-page discrepancies 'using the structured data markup the crawlers find on your website'. Required markup: price + priceCurrency (or priceSpecification), availability with valid ItemAvailability values, itemCondition mapped to NewCondition/RefurbishedCondition/UsedCondition. When markup is missing, ML 'advanced data extractors' run instead, and 'if the extractors are unable to determine price availability, or condition information, your products will be subject to item-level disapprovals.' This makes PDP structured data an auditable proxy for feed eligibility."
     },
     {
@@ -2525,7 +2525,7 @@
       "type": "vendor-doc",
       "publisher": "Google",
       "verified": "2026-12-26",
-      "keyFindings": "The single strongest vendor statement in this domain: 'Google uses alt text along with computer vision algorithms and the contents of the page to understand the subject matter of the image.' Also documents that Google draws image context from 'captions and image titles', and advises placing images 'near relevant text and on pages that are relevant to the image subject matter', plus descriptive filenames."
+      "keyFindings": "The single strongest vendor statement in this domain: 'Google uses alt text along with computer vision algorithms and the contents of the page to understand the subject matter of the image.' Also documents that Google draws image context from 'captions and image titles', and advises placing images 'near relevant text and on pages that are relevant to the image subject matter', plus descriptive filenames. The 'Specify a preferred image with metadata' section says Google's image preview selection 'takes into account a number of different sources', and a site can influence it through schema.org primaryImageOfPage, an image on the main entity, or 'the og:image meta tag'. The page does not mention og:image:alt; its alt-text guidance is about the img alt attribute."
     },
     {
       "id": "google-intro-structured-data",
@@ -2927,7 +2927,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "Verbatim: 'Don't mark up content that is not visible to readers of the page.' and 'Your structured data must be a true representation of the page content.' This is the documented-consumer-behaviour basis for auditing markup↔DOM value agreement rather than markup syntax."
     },
     {
@@ -3029,7 +3029,7 @@
       "url": "https://developers.google.com/search/docs/appearance/snippet",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "'Snippets are automatically created from page content. Snippets are designed to emphasize and preview the page content that best relates to a user's specific search.' On meta descriptions: 'Google sometimes uses the meta description HTML element if it might give users a more accurate description of the page than content taken directly from the page.' Best practices: 'Create unique descriptions for each page on your site. Identical or similar descriptions on every page of a site aren't helpful'; descriptions should be human-readable, not 'long strings of keywords'. Documents nosnippet, max-snippet:[number], data-nosnippet. Note: all of this is scoped to Search snippets — no claim is made that meta description drives AI answer selection."
     },
     {
@@ -3066,7 +3066,7 @@
       "type": "vendor-doc",
       "publisher": "Google Search Central",
       "verified": "2026-12-26",
-      "keyFindings": "Explicitly lists the sources Google uses to generate a title link: \"Content in <title> elements\", \"Main visual title shown on the page\", \"Heading elements, such as <h1> elements\", \"Content in og:title meta tags\", anchor text, text within links pointing to the page, and WebSite structured data. This is the only major-vendor documentation that names an Open Graph property as an input to a Google Search surface."
+      "keyFindings": "Explicitly lists the sources Google uses to generate a title link: \"Content in <title> elements\", \"Main visual title shown on the page\", \"Heading elements, such as <h1> elements\", \"Content in og:title meta tags\", anchor text, text within links pointing to the page, and WebSite structured data. This is the only major-vendor documentation that names an Open Graph property as an input to a Google Search surface. On duplicates: \"Avoid repeated or boilerplate text in <title> elements. It's important to have distinct text that describes the content of the page in the <title> element for each page on your site.\" A shared title \"makes it impossible for users to distinguish between two pages\", and for micro-boilerplate titles Google \"can detect\" distinguishing text on the page and insert it in the title link."
     },
     {
       "id": "google-url-structure",

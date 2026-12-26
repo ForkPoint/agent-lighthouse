@@ -80,3 +80,4 @@ Informative, weight 0. The verdict is shown in the report and never moves a scor
 ## Review history
 
 - 2026-12-26 — grade A to C, tier scored to informative. Re-fetched the Next.js Large Page Data page and Vercel's AI crawler study. Next.js documents a page-performance warning, not a consumer; Vercel says inline JSON "may still be indexed". Neither documents an agent that reads inline state or is harmed by its size. Removed `tiktoken`: the audit estimates tokens as characters / 4 and uses no tokenizer.
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. No Google Search or Bing page found documents reading inline framework state, or a cost for its size; the 128 kB and 30% numbers still come only from a Next.js performance warning.
