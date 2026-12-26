@@ -56,3 +56,4 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 ## Review history
 
 - 2026-12-26: a `-32022` rejection sent with HTTP 200 is no longer reported as "accepted". The code checked the status before the body, so a server that sent the correct error and `supported` list failed at critical as validating no version. It now warns about the status, as a `-32022` on any other non-400 status already did. Grade, tier and sources are unchanged.
+- **2026-12-26 (review):** Review of the combined fix: probe B reads the body first too, so a -32020 HeaderMismatch on HTTP 200 is a status review, not a high finding.

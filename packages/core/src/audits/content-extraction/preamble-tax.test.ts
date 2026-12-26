@@ -339,3 +339,23 @@ describe("PreambleTaxTokensBeforeTheFirstContentTokenAudit", () => {
     ).toBe(CheckStatus.NotApplicable);
   });
 });
+
+describe("PreambleTaxTokensBeforeTheFirstContentTokenAudit entity decoding across scans", () => {
+  const audit = new PreambleTaxTokensBeforeTheFirstContentTokenAudit();
+
+  // The decoded-name cache is shared by the process. A page full of invented
+  // names must not stop a later scan from decoding real ones.
+  it("still decodes real names after a page of invented ones", () => {
+    const invented = Array.from({ length: 5000 }, (_, i) => `&zz${i};`).join(
+      " ",
+    );
+    audit.audit(page("", `<main><p>${invented} ${prose(30)}</p></main>`));
+    const result = audit.audit(
+      page(
+        "",
+        `<main><p>Caf&eacute; &lsaquo;x&rsaquo; &hellip; ${prose(30)}</p></main>`,
+      ),
+    );
+    expect(result.status).not.toBe(CheckStatus.NotApplicable);
+  });
+});

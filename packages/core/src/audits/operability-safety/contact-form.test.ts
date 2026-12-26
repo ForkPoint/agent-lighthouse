@@ -280,6 +280,15 @@ describe("ContactFormAudit — verdict fixes 2026-12-26", () => {
     await expectNotApplicableOnEmpty(audit);
   });
 
+  // Field names are often camelCase; the indicator is still a word there.
+  it.each([
+    '<form action="/send" method="post"><input name="contactName"><input name="email"></form>',
+    '<form action="/send" method="post"><textarea name="messageBody"></textarea></form>',
+    '<form action="/send" method="post"><select name="inquiryType"></select></form>',
+  ])("counts a camelCase field name holding an indicator: %s", (html) => {
+    expect(audit.audit(at(html)).status).toBe(CheckStatus.Pass);
+  });
+
   // The indicator is a word, not a substring: `/leaderboard` is not a lead
   // form and `supportive` is not a support form.
   it.each([

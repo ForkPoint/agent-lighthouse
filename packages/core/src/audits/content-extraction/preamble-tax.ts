@@ -35,9 +35,22 @@ const FAIL_TOKENS = 10_000;
 const CHAR_REF =
   /^&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/;
 
-/** Named references decoded so far; a page repeats the same few names. */
+/**
+ * Real named references decoded so far. Only names the parser knows are
+ * stored, so the cache is bounded by HTML's own table (about 2,200 names)
+ * and one page's invented names cannot crowd out another scan's real ones.
+ */
 const namedRefCache = new Map<string, string>();
-const NAMED_REF_CACHE_MAX = 4096;
+
+/**
+ * Unknown names one projection may try to decode. Each try parses a tiny
+ * document; past this budget a page is inventing names, and the rest stay
+ * literal text.
+ */
+const UNKNOWN_REF_BUDGET = 256;
+
+/** Unknown-name tries left in the current projection. */
+let unknownRefBudget = UNKNOWN_REF_BUDGET;
 
 /** The decoded text of a reference, or undefined when it is not one. */
 function decodeCharRef(ref: string): string | undefined {
@@ -52,17 +65,18 @@ function decodeCharRef(ref: string): string | undefined {
     return String.fromCodePoint(code);
   }
   const cached = namedRefCache.get(ref);
-  if (cached !== undefined) return cached || undefined;
-  // HTML defines about 2,200 names. Past that many distinct names the page is
-  // inventing them, and parsing each one would let it stall the scan.
-  if (namedRefCache.size >= NAMED_REF_CACHE_MAX) return undefined;
+  if (cached !== undefined) return cached;
+  if (unknownRefBudget <= 0) return undefined;
   // Let the same HTML parser that built the page decode the name, so the
   // full named-reference table applies. An unknown name stays literal text.
   const literal = `&${ref};`;
   const decoded = cheerio.load(`<p>${literal}</p>`)("p").text();
-  const result = decoded === literal ? "" : decoded;
-  namedRefCache.set(ref, result);
-  return result || undefined;
+  if (decoded === literal) {
+    unknownRefBudget -= 1;
+    return undefined;
+  }
+  namedRefCache.set(ref, decoded);
+  return decoded;
 }
 
 /** Blocks whose whole text is invisible to a reader but streamed to an agent. */
@@ -91,6 +105,7 @@ interface Projection {
  * any rule about spaces would match one extractor and miss another.
  */
 function project(body: string): Projection {
+  unknownRefBudget = UNKNOWN_REF_BUDGET;
   const text: string[] = [];
   const offsets: number[] = [];
   let i = 0;

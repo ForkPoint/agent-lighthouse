@@ -83,3 +83,5 @@ references. Every numeric and named reference is now decoded, and a bare
 2000 passes; it now says "At most". The grade concern (scored B on an
 inference about raw-HTML ingestion that no cited source makes) is open and
 would be a major change.
+
+- **2026-12-26 (review):** Review of the combined fix: the decoded-name cache stores only names the parser knows, and each projection gets a budget of 256 unknown-name tries. A page of invented names can no longer stop later scans from decoding real ones.

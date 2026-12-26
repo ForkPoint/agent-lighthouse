@@ -158,15 +158,21 @@ function boundaryFor(
 }
 
 /**
- * Where a comment's visitor-written text sits: WordPress's `.comment-content`,
- * and the paragraph, quote and preformatted elements a sanitizer lets through.
+ * The theme blocks that hold a commenter's avatar: WordPress's
+ * `.comment-author` and `.comment-meta`, and the hCard `.vcard` most themes
+ * wrap them in. Visitor text never renders there.
  */
-const VISITOR_TEXT = ".comment-content, p, blockquote, pre";
+const THEME_AUTHOR_BLOCK = ".comment-author, .comment-meta, .vcard";
 
-/** An avatar the theme rendered beside the comment, not inside its text. */
+/**
+ * An avatar the theme rendered beside the comment. The class alone is
+ * visitor-settable, so the image must also sit in a theme author block.
+ */
 function isThemeAvatar($: CheerioAPI, img: Element): boolean {
   const image = $(img);
-  return image.hasClass("avatar") && image.closest(VISITOR_TEXT).length === 0;
+  return (
+    image.hasClass("avatar") && image.closest(THEME_AUTHOR_BLOCK).length > 0
+  );
 }
 
 /** Visitor markup that a sanitizer should have removed before rendering. */

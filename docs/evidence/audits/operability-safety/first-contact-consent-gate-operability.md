@@ -62,6 +62,7 @@ Tier per evidence policy: **informative (weight 0)** — grade C does not meet t
   is `notApplicable` instead of a pass that claimed "0 click(s)". A layer
   with no refusal control warns. Platform detection no longer reads body
   text.
+- **2026-12-26 (review):** Review of the combined fix: a bare `consent` name marks the layer only on a container outside any form, so a newsletter consent checkbox is not a layer. A consent iframe found by its src or title counts as the layer, so the cross-origin case is reported.
 
 ## Deferred
 

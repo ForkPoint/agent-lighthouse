@@ -42,34 +42,52 @@ export class UniqueMetaAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
-    // Group pages by canonical URL so variant query parameters (e.g. ?variant=123) are not counted as duplicate distinct pages
-    const canonicalGroups = new Map<string, (typeof ctx.pages)[0]>();
-    for (const page of ctx.pages) {
-      // `<link rel="canonical">` is the standard declaration; the meta form
-      // is kept as a fallback. A relative href resolves against the page.
+    // Group pages by canonical URL so variant query parameters (e.g.
+    // ?variant=123) are not counted as duplicate distinct pages.
+    const strip = (url: string): string => {
+      try {
+        const u = new URL(url);
+        u.search = "";
+        u.hash = "";
+        return u.href;
+      } catch {
+        return url;
+      }
+    };
+    const group = (keyOf: (page: (typeof ctx.pages)[0]) => string) => {
+      const groups = new Map<string, (typeof ctx.pages)[0]>();
+      for (const page of ctx.pages) {
+        const key = keyOf(page);
+        if (!groups.has(key)) groups.set(key, page);
+      }
+      return groups;
+    };
+    const ownUrl = (page: (typeof ctx.pages)[0]) => strip(page.url.trim());
+    // `<link rel="canonical">` is the standard declaration; the meta form
+    // is kept as a fallback. A relative href resolves against the page.
+    const declaredUrl = (page: (typeof ctx.pages)[0]) => {
       const declared =
         page.$('link[rel~="canonical"]').first().attr("href")?.trim() ||
         page.meta?.["canonical"]?.trim();
-      let canon = page.url.trim();
-      if (declared) {
-        try {
-          canon = new URL(declared, page.url).href;
-        } catch {
-          // An unparseable href leaves the page's own URL as its key.
-        }
-      }
+      if (!declared) return ownUrl(page);
       try {
-        const u = new URL(canon);
-        u.search = "";
-        u.hash = "";
-        canon = u.href;
+        const target = new URL(declared, page.url);
+        // A template that sets every page's canonical to the homepage would
+        // collapse distinct pages into one and hide the very duplicates this
+        // audit reports. A deeper page naming the root is that mistake, not
+        // a variant relation, so the page keeps its own URL.
+        if (
+          (target.pathname === "/" || target.pathname === "") &&
+          new URL(page.url).pathname.replace(/\/+$/, "") !== ""
+        )
+          return ownUrl(page);
+        return strip(target.href);
       } catch {
-        // ignore
+        // An unparseable href leaves the page's own URL as its key.
+        return ownUrl(page);
       }
-      if (!canonicalGroups.has(canon)) {
-        canonicalGroups.set(canon, page);
-      }
-    }
+    };
+    const canonicalGroups = group(declaredUrl);
 
     const uniquePages = Array.from(canonicalGroups.values());
     if (uniquePages.length < 2) {

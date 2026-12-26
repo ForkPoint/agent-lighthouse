@@ -95,3 +95,5 @@ consumers and that a tag-only audit gives false positives. Such a list now
 counts as semantic, and list, table, grid, row and listbox roles exempt a
 container from the pseudo-list rules. The repeated card-grid limit is
 unchanged.
+
+- **2026-12-26 (review):** Review of the combined fix: a structural role exempts a container only when a child carries a role it must own (`list` owns `listitem`, `table` and `grid` own `row`). `role="list"` around plain divs is still a pseudo-list.

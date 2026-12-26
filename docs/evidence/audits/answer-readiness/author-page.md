@@ -67,3 +67,4 @@ The audit probes the first author link it finds. A probe that got no HTTP respon
   answered 301 to a working bio page failed with "returned HTTP 301". The
   cited Google Article doc does not ask for a URL that never redirects. The
   probe now follows redirects and judges the final status.
+- **2026-12-26 (review):** Review of the combined fix: an author link that redirects to the site root or a sign-in page fails, because that is a disabled author archive, not a bio page.

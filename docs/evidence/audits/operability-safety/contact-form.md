@@ -58,6 +58,7 @@ AI agents increasingly handle tasks like "contact this company for a quote" on b
 - **2026-12-26:** indicators match as words, not substrings, so a form posting
   to `/leaderboard` no longer counts as a lead form. An empty scan returns
   `notApplicable` instead of `fail`, per the na-contract.
+- **2026-12-26 (review):** Review of the combined fix: camelCase field names are split before the word match, so `contactName`, `messageBody` and `inquiryType` count again.
 
 ## Deferred
 

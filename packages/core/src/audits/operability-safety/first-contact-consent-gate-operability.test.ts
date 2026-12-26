@@ -268,3 +268,28 @@ describe("FirstContactConsentGateOperabilityAudit — verdict fixes 2026-12-26",
     expect(result.details?.["platform"]).toBe("Sourcepoint");
   });
 });
+
+describe("FirstContactConsentGateOperabilityAudit layer detection", () => {
+  const audit = new FirstContactConsentGateOperabilityAudit();
+
+  // The frame's src names the consent service; no element id or class does.
+  it("reports a consent iframe named only by its src as a cross-origin layer", () => {
+    const result = audit.audit(
+      page(
+        `<iframe src="https://consent.example.net/gate"></iframe>${ARTICLE}`,
+      ),
+    );
+    expect(result.status).not.toBe(CheckStatus.NotApplicable);
+    expect(result.details?.["crossOriginDialog"]).toBe(true);
+  });
+
+  // A newsletter consent checkbox is not a consent layer.
+  it("does not read a newsletter consent checkbox as the layer", () => {
+    const result = audit.audit(
+      page(
+        `<form class="newsletter"><label class="consent"><input type="checkbox" class="consent-check"> I agree</label></form>${ARTICLE}`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+});

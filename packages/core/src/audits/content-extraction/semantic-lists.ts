@@ -60,14 +60,17 @@ const SKIP_CONTAINER = new Set([
  * nodes as <ul>/<li>, and table or grid rows are rows. The dossier's
  * counter-evidence says a div grid with correct roles is not div soup.
  */
-const STRUCTURED_ROLE = new Set([
-  "list",
-  "table",
-  "grid",
-  "treegrid",
-  "rowgroup",
-  "row",
-  "listbox",
+const STRUCTURED_ROLE = new Map<string, ReadonlySet<string>>([
+  // Each role with the child roles WAI-ARIA requires it to own. A container
+  // carries the structure only when one of its children has one of them:
+  // `role="list"` around plain divs is still a stack of divs to an agent.
+  ["list", new Set(["listitem"])],
+  ["table", new Set(["row", "rowgroup"])],
+  ["grid", new Set(["row", "rowgroup"])],
+  ["treegrid", new Set(["row", "rowgroup"])],
+  ["rowgroup", new Set(["row"])],
+  ["row", new Set(["cell", "gridcell", "columnheader", "rowheader"])],
+  ["listbox", new Set(["option", "group"])],
 ]);
 
 /** The element's ARIA role: the first token of its role attribute. */
@@ -123,7 +126,15 @@ function countPseudoLists(page: PageContext): number {
   $("body *").each((_, parent) => {
     const tag = (parent as { tagName?: string }).tagName?.toLowerCase() ?? "";
     if (SKIP_CONTAINER.has(tag)) return;
-    if (STRUCTURED_ROLE.has(roleOf(page, parent))) return;
+    const owned = STRUCTURED_ROLE.get(roleOf(page, parent));
+    if (
+      owned &&
+      $(parent)
+        .children()
+        .toArray()
+        .some((child) => owned.has(roleOf(page, child)))
+    )
+      return;
     if (isChrome(page, parent)) return;
     if (
       $(parent)

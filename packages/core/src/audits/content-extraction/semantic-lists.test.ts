@@ -86,6 +86,15 @@ describe("SemanticListsAudit", () => {
       );
     });
 
+    // A structural role carries structure only through the child roles it
+    // must own. role="list" around plain divs is still a div stack.
+    it("counts a role=list container of plain divs as a pseudo-list", () => {
+      const result = run(
+        `<main><div role="list"><div class="i">Item one</div><div class="i">Item two</div><div class="i">Item three</div></div></main>`,
+      );
+      expect(result.found ?? "").toContain("vs 1 pseudo-list(s)");
+    });
+
     it("does not count ARIA table rows as a pseudo-list", () => {
       const result = run(
         `<main><ul><li>One</li><li>Two</li></ul><div role="table"><div role="row" class="r">A 1</div><div role="row" class="r">B 2</div><div role="row" class="r">C 3</div></div></main>`,

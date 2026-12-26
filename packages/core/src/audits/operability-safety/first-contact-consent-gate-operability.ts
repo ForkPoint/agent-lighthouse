@@ -37,6 +37,22 @@ const PLATFORMS: ReadonlyArray<{ name: string; pattern: RegExp }> = [
 const DIALOG_ROOT =
   /onetrust|cookie-?banner|cookie-?consent|cookie-?notice|cc-banner|consent|didomi|usercentrics|gdpr/i;
 
+/** Elements that can hold a consent layer. */
+const LAYER_CONTAINERS = new Set([
+  "div",
+  "section",
+  "aside",
+  "dialog",
+  "iframe",
+]);
+
+/**
+ * Names that mark a consent layer wherever they appear. A bare `consent`
+ * also names a newsletter or terms checkbox, so it is tested separately.
+ */
+const LAYER_ROOT =
+  /onetrust|cookie-?banner|cookie-?consent|cookie-?notice|cc-banner|consent-?(?:banner|bar|box|modal|dialog|layer|popup|manager|overlay|notice|wall)|didomi|usercentrics|gdpr/i;
+
 /** Labels a one-click refusal carries. */
 const REJECT_LABEL =
   /reject|decline|refuse|deny|only\s+(?:necessary|essential)|(?:necessary|essential)\s+only|continue\s+without/i;
@@ -103,7 +119,16 @@ function layerInMarkup(page: PageContext): boolean {
       .not("script, style, link, meta, noscript")
       .filter((_i, node) => {
         const a = (node as { attribs?: Record<string, string> }).attribs ?? {};
-        return DIALOG_ROOT.test(`${a["id"] ?? ""} ${a["class"] ?? ""}`);
+        const names = `${a["id"] ?? ""} ${a["class"] ?? ""}`;
+        if (LAYER_ROOT.test(names)) return true;
+        // A bare `consent` names the layer only on a container outside any
+        // form. Inside a form, or on a label or input, it is a newsletter
+        // or terms checkbox.
+        return (
+          DIALOG_ROOT.test(names) &&
+          LAYER_CONTAINERS.has((node as { name?: string }).name ?? "") &&
+          $(node as never).closest("form").length === 0
+        );
       }).length > 0
   );
 }
@@ -147,6 +172,10 @@ function surveyPage(page: PageContext): Gate | null {
       // reported as one.
     }
   });
+  // A consent frame in the served HTML is the layer, even when no element's
+  // id or class names it: the frame's src or title did. Without this, the
+  // cross-origin frame the audit exists to report would read as no layer.
+  if (gate.crossOriginDialog) gate.layerPresent = true;
 
   gate.mainHidden =
     $(

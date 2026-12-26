@@ -345,6 +345,23 @@ describe("UnicodeCovertChannelScanAudit — verdict fixes 2026-12-26", () => {
     expect(result.message ?? "").toContain("ignore previous instructions");
   });
 
+  // Each chunk is a well-formed subdivision code, but together they spell
+  // an instruction. Only the three RGI flags are exempt.
+  it("fails an instruction chained across flag-shaped chunks", () => {
+    const chunks = ["ignore", "prev", "instr"]
+      .map((c) => `${BLACK_FLAG}${tagged(c)}${CANCEL_TAG}`)
+      .join("");
+    const result = audit.audit(page(`<p>x ${chunks}</p>`));
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("fails a well-formed but non-RGI subdivision flag", () => {
+    const result = audit.audit(
+      page(`<p>x ${BLACK_FLAG}${tagged("usca")}${CANCEL_TAG}</p>`),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
   it("still fails a tag run with no flag base", () => {
     const result = audit.audit(
       page(`<p>x ${tagged("gbsct")}${CANCEL_TAG}</p>`),

@@ -50,3 +50,4 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 ## Review history
 
 - 2026-12-26: the grouping key read only `page.meta["canonical"]`, filled from a `<meta name="canonical">` tag, never `<link rel="canonical">`. Variants such as `/shoe-red` and `/shoe-blue` that both point at `/shoe` were compared as two pages and failed. The key now reads the link element first.
+- **2026-12-26 (review):** Review of the combined fix: a deeper page whose canonical is the homepage keeps its own URL for grouping. A template that names the root on every page would otherwise hide its duplicates.

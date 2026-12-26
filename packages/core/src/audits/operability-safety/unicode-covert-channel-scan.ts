@@ -41,14 +41,16 @@ const ROOT_FILES = ["/robots.txt", "/llms.txt", "/sitemap.xml"];
 const TAG_BLOCK = /[\u{E0000}-\u{E007F}]+/gu;
 
 /**
- * A valid flag emoji tag sequence (UTS #51 ED-14a, Annex C): U+1F3F4 WAVING
- * BLACK FLAG, a tag_spec of lowercase tag letters and digits naming a CLDR
- * subdivision (region code plus a 1-4 character suffix), then U+E007F CANCEL
- * TAG. This is how the England, Scotland and Wales flags are written. The
- * length bound keeps the exemption too short to carry an instruction.
+ * The three recommended-for-general-interchange (RGI) flag emoji tag
+ * sequences (UTS #51 ED-14a, emoji-sequences.txt): England, Scotland and
+ * Wales. Each is U+1F3F4 WAVING BLACK FLAG, the subdivision code in tag
+ * letters, then U+E007F CANCEL TAG. Only these three are exempt. Accepting
+ * any well-formed subdivision would let a page split an instruction into
+ * six-letter chunks and wrap each one as a "flag", so a payload of any
+ * length would pass.
  */
-const FLAG_TAG_SEQUENCE =
-  /^[\u{E0061}-\u{E007A}]{2}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,4}\u{E007F}$/u;
+const RGI_FLAG_TAGS = new Set(["gbeng", "gbsct", "gbwls"]);
+const CANCEL_TAG = "\u{E007F}";
 const FLAG_BASE = 0x1f3f4;
 
 /** Bidi controls that open a scope, and the ones that close it. */
@@ -136,7 +138,12 @@ function scan(text: string, source: string): Hit[] {
     const run = match[0];
     // U+1F3F4 is a surrogate pair, so its code point starts two units back.
     const base = text.codePointAt((match.index ?? 0) - 2);
-    if (base === FLAG_BASE && FLAG_TAG_SEQUENCE.test(run)) continue;
+    if (
+      base === FLAG_BASE &&
+      run.endsWith(CANCEL_TAG) &&
+      RGI_FLAG_TAGS.has(decodeTags(run.slice(0, -CANCEL_TAG.length)))
+    )
+      continue;
     hits.push({
       kind: Kind.TagBlock,
       source,

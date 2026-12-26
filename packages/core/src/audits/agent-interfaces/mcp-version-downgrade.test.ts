@@ -305,6 +305,17 @@ describe("McpVersionDowngradeAudit", () => {
     expect(result.message).not.toContain("accepted");
   });
 
+  // The same reading for probe B: a -32020 body on HTTP 200 rejected the
+  // header/body disagreement, so it is a status review, not a high finding.
+  it("warns, not fails, on a -32020 that arrives with HTTP 200", async () => {
+    const result = await run({ b: rpcError(-32020, undefined, 200) });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain(
+      "the -32020 header/body rejection arrived as HTTP 200 rather than 400",
+    );
+    expect(result.message).not.toContain("never validates the header");
+  });
+
   it("warns on supported entries that are not YYYY-MM-DD revisions", async () => {
     const result = await run({
       a: rpcError(-32022, {

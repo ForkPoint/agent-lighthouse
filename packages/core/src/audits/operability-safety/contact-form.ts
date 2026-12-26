@@ -40,7 +40,10 @@ const INDICATOR_WORD = new Map(
 
 /** The first indicator that appears as a word in `text`, lowercased. */
 function indicatorIn(text: string): string | undefined {
-  const lower = text.toLowerCase();
+  // Split camelCase first: field names such as `contactName` or
+  // `messageBody` hold the indicator as a word, but lowercasing alone would
+  // join it to the next word and the boundary check would miss it.
+  const lower = text.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
   return CONTACT_INDICATORS.find((ind) => INDICATOR_WORD.get(ind)!.test(lower));
 }
 

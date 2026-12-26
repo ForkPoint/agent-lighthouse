@@ -165,6 +165,20 @@ describe("UniqueMetaAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
+  // A template bug: every page names the homepage as canonical.
+  it("still reports duplicates when every page's canonical is the homepage", () => {
+    const templated = (path: string, i: number) =>
+      mockPageContext(
+        `https://example.com/${path}`,
+        `<html lang="en"><head><title>Store</title><meta name="description" content="Our store"><link rel="canonical" href="/"></head><body></body></html>`,
+        i,
+      );
+    const result = audit.audit(
+      mockCheckContext([templated("shoes", 0), templated("hats", 1)]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
   it("names every duplicate pair against the first page", () => {
     const result = audit.audit(
       mockCheckContext(

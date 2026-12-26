@@ -319,11 +319,21 @@ describe("UgcTrustBoundaryMarkersAudit — verdict fixes 2026-12-26", () => {
   it("does not fail a theme-rendered cross-origin avatar", () => {
     const result = audit.audit(
       page(
-        '<div id="comments"><ol><li id="comment-1" class="comment"><img alt="" src="https://avatars.example.net/avatar/abc?s=56" class="avatar avatar-56 photo" height="56" width="56"><p>Nice post.</p></li></ol></div>',
+        '<div id="comments"><ol><li id="comment-1" class="comment"><article class="comment-body"><footer class="comment-meta"><div class="comment-author vcard"><img alt="" src="https://avatars.example.net/avatar/abc?s=56" class="avatar avatar-56 photo" height="56" width="56"><b class="fn">Ann</b></div></footer><div class="comment-content"><p>Nice post.</p></div></article></li></ol></div>',
       ),
     );
     expect(result.status).toBe(CheckStatus.Warn);
     expect(result.found ?? "").not.toContain("cross-origin image");
+  });
+
+  it("still fails an avatar-classed image in a review body outside any author block", () => {
+    const result = audit.audit(
+      page(
+        '<div class="reviews"><div class="review"><div itemprop="reviewBody">Great <img class="avatar" src="https://tracker.example.net/p.gif"></div></div></div>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found ?? "").toContain("cross-origin image");
   });
 
   it("still fails an avatar-classed image inside the comment's own text", () => {
