@@ -21,6 +21,15 @@
       "keyFindings": "Implementation is a filter over artifacts.Accessibility.violations against ~37 TARGET_RULES from axe (button-name, link-name, input-button-name, label, autocomplete-valid, aria-allowed-attr, aria-required-attr, aria-valid-attr-value, tabindex, table/definition-list rules). Binary score: any violation scores 0. Crucially it inherits axe's blind spots — axe cannot fail an element that has no interactive semantics at all, and autocomplete-valid only validates tokens that are already present, never their absence."
     },
     {
+      "id": "websp-eval-stateful-ui",
+      "title": "WebSP-Eval: Evaluating Web Agents on Website Security and Privacy Tasks",
+      "url": "https://arxiv.org/abs/2604.06367",
+      "type": "study",
+      "publisher": "arXiv",
+      "verified": "2026-12-26",
+      "keyFindings": "v1 7 Apr 2026, v2 16 Jun 2026. \"a manually crafted task dataset of 200 task instances across 28 websites\"; \"We evaluate a total of 8 web agent instantiations\". \"we identify stateful UI elements are a primary reason for agent failure, with toggles causing more than 45% task failure across many models\". The figure is a failure rate within toggle tasks, not a share of all failures. It does not isolate ARIA state attributes from class-only state."
+    },
+    {
       "id": "websuite-web-agent-failures",
       "title": "WebSuite: Systematically Evaluating Why Web Agents Fail",
       "url": "https://arxiv.org/html/2406.01623v1",
