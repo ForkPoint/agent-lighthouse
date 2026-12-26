@@ -115,7 +115,7 @@ export class CoreOpenGraphAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "Link-preview crawlers use Open Graph tags to build the card shown wherever your page is shared, and Google uses og:title and og:site_name as inputs to the title link and site name on a result — the same labels that carry into AI Overviews source cards. Without them the crawler falls back to guessing.",
+        "Link-preview crawlers use Open Graph tags to build the card shown wherever your page is shared, and Google Search reads og:title, og:site_name and og:image as inputs to the title link, site name and preferred image on a result. Without them the crawler falls back to guessing.",
       fix: "Add all four core OG tags to every page: og:title, og:description, og:image (with an absolute URL), and og:url. Add og:site_name with your real brand name. Twitter Card tags are optional — twitter:title, twitter:description and twitter:image all fall back to their og:* counterparts.",
       code: '<meta property="og:title" content="Page Title">\n<meta property="og:description" content="Page description">\n<meta property="og:image" content="https://yoursite.com/image.png">\n<meta property="og:url" content="https://yoursite.com/page">\n<meta property="og:site_name" content="Your Brand">',
       effort: FixEffort.Easy,

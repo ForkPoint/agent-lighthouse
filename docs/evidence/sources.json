@@ -2497,7 +2497,7 @@
       "url": "https://developers.google.com/search/docs/appearance/google-images",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "The single strongest vendor statement in this domain: 'Google uses alt text along with computer vision algorithms and the contents of the page to understand the subject matter of the image.' Also documents that Google draws image context from 'captions and image titles', and advises placing images 'near relevant text and on pages that are relevant to the image subject matter', plus descriptive filenames."
     },
     {
@@ -3038,7 +3038,7 @@
       "url": "https://developers.google.com/search/docs/appearance/title-link",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Explicitly lists the sources Google uses to generate a title link: \"Content in <title> elements\", \"Main visual title shown on the page\", \"Heading elements, such as <h1> elements\", \"Content in og:title meta tags\", anchor text, text within links pointing to the page, and WebSite structured data. This is the only major-vendor documentation that names an Open Graph property as an input to a Google Search surface."
     },
     {
