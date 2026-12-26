@@ -5,6 +5,7 @@ import {
   parseRpcResponse,
   postRpc,
   mcpFetch,
+  postRpcRaw,
   discoverProbe,
   listTools,
   MCP_PROTOCOL_VERSION,
@@ -600,6 +601,7 @@ describe("postRpc", () => {
     });
     expect(r.seen[0]!.headers).toEqual({
       "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
+      "Mcp-Method": "tools/list",
     });
   });
 
@@ -824,5 +826,60 @@ describe("listTools", () => {
     const out = await listTools(r.ctx, "http://127.0.0.1/mcp", 3);
     expect(out).toEqual({ tools: [], truncated: false, pages: 0 });
     expect(r.seen).toEqual([]);
+  });
+});
+
+describe("Mcp-Method standard header", () => {
+  function recorder() {
+    const seen: FetchOptions[] = [];
+    const ctx = mockCheckContext([]);
+    ctx.fetch = async (o: FetchOptions) => {
+      seen.push(o);
+      return mockFetchResult('{"jsonrpc":"2.0","id":1,"result":{}}', 200);
+    };
+    return { seen, ctx };
+  }
+
+  it("sends Mcp-Method from the body's method on every JSON-RPC POST", async () => {
+    const r = recorder();
+    await postRpc(r.ctx, "https://a.test/mcp", 1, "tools/list");
+    await postRpcRaw(
+      r.ctx,
+      "https://a.test/mcp",
+      2,
+      "server/discover",
+      {},
+      {
+        "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
+      },
+    );
+    expect(r.seen[0]!.headers).toEqual({ "Mcp-Method": "tools/list" });
+    expect(r.seen[1]!.headers).toEqual({
+      "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
+      "Mcp-Method": "server/discover",
+    });
+  });
+
+  it("keeps a Mcp-Method the caller set, in any case", async () => {
+    const r = recorder();
+    await postRpcRaw(
+      r.ctx,
+      "https://a.test/mcp",
+      1,
+      "tools/list",
+      {},
+      {
+        "mcp-method": "resources/list",
+      },
+    );
+    expect(r.seen[0]!.headers).toEqual({ "mcp-method": "resources/list" });
+  });
+
+  it("adds nothing to a GET, an empty body or a body that is not JSON-RPC", async () => {
+    const r = recorder();
+    await mcpFetch(r.ctx, "https://a.test/mcp", { method: HttpMethod.Get });
+    await mcpFetch(r.ctx, "https://a.test/mcp", { body: "not json" });
+    await mcpFetch(r.ctx, "https://a.test/mcp", { body: "[1,2]" });
+    for (const request of r.seen) expect(request.headers).toBeUndefined();
   });
 });

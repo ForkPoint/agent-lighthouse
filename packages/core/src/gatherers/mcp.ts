@@ -265,6 +265,34 @@ export function parseRpcResponse(result: FetchResult): RpcOutcome {
 }
 
 /**
+ * Add the `Mcp-Method` header that revision 2026-07-28 requires on every
+ * request ("Standard Request Headers": `Mcp-Method`, from the body's
+ * `method`, "REQUIRED for compliance"). A server that enforces it answers a
+ * request without it with 400 and `-32020` HeaderMismatch, which an audit
+ * would otherwise misread as an unusable endpoint. A header the caller set,
+ * in any case, wins, so a probe can still send a deliberate mismatch.
+ */
+function withStandardHeaders(
+  body: string | undefined,
+  headers: Record<string, string> | undefined,
+): Record<string, string> | undefined {
+  if (body === undefined) return headers;
+  if (
+    headers &&
+    Object.keys(headers).some((name) => name.toLowerCase() === "mcp-method")
+  )
+    return headers;
+  let method: unknown;
+  try {
+    method = (JSON.parse(body) as { method?: unknown } | null)?.method;
+  } catch {
+    return headers;
+  }
+  if (typeof method !== "string") return headers;
+  return { ...headers, "Mcp-Method": method };
+}
+
+/**
  * POST one JSON-RPC call to a declared MCP endpoint.
  */
 export async function postRpc(
@@ -282,14 +310,16 @@ export async function postRpc(
     };
   }
   let response: FetchResult;
+  const body = rpcRequest(id, method, params);
+  const sent = withStandardHeaders(body, headers);
   try {
     response = await ctx.fetch({
       url,
       method: HttpMethod.Post,
       acceptHeader: MCP_ACCEPT,
       contentType: "application/json",
-      body: rpcRequest(id, method, params),
-      ...(headers ? { headers } : {}),
+      body,
+      ...(sent ? { headers: sent } : {}),
     });
   } catch {
     return { ok: false, reason: "unreachable" };
@@ -314,16 +344,18 @@ export async function mcpFetch(
   } = {},
 ): Promise<FetchResult | undefined> {
   if (!(await isSafeUrl(url))) return undefined;
+  const isPost = init.method === undefined || init.method === HttpMethod.Post;
+  const headers = isPost
+    ? withStandardHeaders(init.body, init.headers)
+    : init.headers;
   try {
     return await ctx.fetch({
       url,
       method: init.method ?? HttpMethod.Post,
       acceptHeader: MCP_ACCEPT,
-      ...(init.method === undefined || init.method === HttpMethod.Post
-        ? { contentType: "application/json" }
-        : {}),
+      ...(isPost ? { contentType: "application/json" } : {}),
       ...(init.body !== undefined ? { body: init.body } : {}),
-      ...(init.headers ? { headers: init.headers } : {}),
+      ...(headers ? { headers } : {}),
       ...(init.signal ? { signal: init.signal } : {}),
     });
   } catch {
