@@ -48,3 +48,7 @@ No vendor documents an AI system that reads an About page or scores its keywords
 ## Limits
 
 The audit reads the common about-page paths from the scan's root files first and probes only paths those reads did not answer. A path with no HTTP response, because the request was not sent, timed out or failed in transport, is not assessed. When no about page is found and some path was not assessed, the audit returns not applicable with the causes instead of reporting the page as missing.
+
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds. Google's helpful-content page names "background about the author or the site that publishes it, such as through links to an author page or a site's About page" in a self-assessment list, but says "E-E-A-T itself isn't a specific ranking factor" and "Rater data is not used directly in our ranking algorithms" (https://developers.google.com/search/docs/fundamentals/creating-helpful-content, verified 2026-12-26). That is a recommendation with no documented use, which the policy does not count. The second ground also stands: the audit counts credential words, which the rater guidelines tell raters to discount.

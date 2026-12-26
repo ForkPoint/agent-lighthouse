@@ -50,6 +50,12 @@ The check remains C/informative with weight 0. It reports time markup, not AI fr
 
 Date detection is deliberately limited, not a multilingual date parser. It reads dates in time, paragraph, span, link, list, table-cell, heading, caption, address and blockquote elements, and in a `<div>` with no block children. The verdict counts pages, not every date on a page. Explicit datetime values receive a nonempty-presence check, not full syntax/calendar validation. Text-only time values recognize a limited set of machine forms; additional HTML time syntaxes remain deferred.
 
+## How it scores
+
+This check is informative and has zero score weight.
+
+Grade C holds under the search-consumer policy. Google Search is a documented consumer of page dates, but it names two inputs: a visible date and the structured-data fields. It asks sites to "specify the `datePublished` and/or `dateModified` fields" ([Byline dates](https://developers.google.com/search/docs/appearance/publication-dates), verified 2026-12-26). The page never mentions the `<time>` element or its `datetime` attribute. No Google Search or Bing page found documents reading `<time>`.
+
 ## Implementation deviations
 
 - Any `<time>` element selects its page, even with no visible date text. A `<time>` with neither a nonempty `datetime` nor machine-readable text then counts as unmarked.
@@ -65,3 +71,7 @@ Date detection is deliberately limited, not a multilingual date parser. It reads
 ## Deferred
 
 - Broader language and layout recognition requires new fixtures. Do not infer missing obligations from page type alone.
+
+## Review history
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google's byline-date page (https://developers.google.com/search/docs/appearance/publication-dates, verified 2026-12-26) names a visible date and `datePublished`/`dateModified`, and never mentions `<time>`.

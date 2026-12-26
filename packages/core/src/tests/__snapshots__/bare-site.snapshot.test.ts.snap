@@ -29,7 +29,6 @@ na   0   access-crawl-control/bot-content-delta-declared
 na   0   access-crawl-control/bravebot
 na   0   access-crawl-control/chatgpt-user
 na   0   access-crawl-control/content-signals
-na   0   access-crawl-control/crawl-delay
 na   0   access-crawl-control/meta-external-fetcher
 na   0   access-crawl-control/sensitive-paths
 na   0   access-crawl-control/tdm-rep
@@ -57,7 +56,6 @@ na   0   answer-readiness/meta-author
 na   0   answer-readiness/og-image-alt
 na   0   answer-readiness/publication-date
 na   0   answer-readiness/unique-data
-na   0   answer-readiness/unique-meta
 na   0   content-extraction/boilerplate-tax
 na   0   content-extraction/code-language
 na   0   content-extraction/figure-figcaption
@@ -96,6 +94,7 @@ na   0   structured-data/howto-schema
 na   0   structured-data/service-schema
 na   0.6 access-crawl-control/ai-bot-directives
 na   0.6 access-crawl-control/ai-usage-signal-coherence-across-channels
+na   0.6 access-crawl-control/crawl-delay
 na   0.6 access-crawl-control/machine-actionable-402-paid-access
 na   0.6 access-crawl-control/no-blanket-block
 na   0.6 access-crawl-control/rsl-licensing-terms-conformance
@@ -171,6 +170,7 @@ na   1   agentic-commerce/landed-cost-and-returns
 na   1   agentic-commerce/offer-schema
 na   1   agentic-commerce/product-identifiers
 na   1   answer-readiness/text-fragment-addressability
+na   1   answer-readiness/unique-meta
 na   1   content-extraction/image-alt-text
 na   1   content-extraction/markdown-alternate
 na   1   machine-discovery/ai-crawler-surface-reachability

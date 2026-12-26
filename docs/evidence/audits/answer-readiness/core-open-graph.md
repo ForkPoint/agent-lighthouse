@@ -13,6 +13,9 @@ sources:
   - openai-crawlers-user-agents
   - google-ai-features-docs
   - google-special-tags
+  - google-title-link-docs
+  - google-site-names-docs
+  - google-image-seo-docs
 ---
 
 # core-open-graph (`4.6`, `4.8`, `4.10`)
@@ -44,21 +47,24 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 **Mechanism claim:** Named link-preview crawlers — `facebookexternalhit` and Slack's unfurler — fetch a shared URL and read `og:title`, `og:description`, `og:image` and `og:url` to build the preview card. When those tags are absent, the crawler falls back to heuristic guesses at the title, text and image.
 
-**Grade: A** — two vendors document, by crawler name, that they read these properties, and the fallback when they are missing is stated in the vendor doc itself. The A covers the link-preview path: a page shared in Facebook, Slack or another unfurling client. Every site can be shared, so the population is every site. The grade does not cover AI answer generation; see the counter-evidence.
+**Grade: A** — Google Search documents reading three of the tags, and two link-preview vendors document reading all four by crawler name. Google uses `og:title` as an input to title links, `og:site_name` as an input to the site name on a result, and `og:image` as a way to state the preferred image for a page. Under the evidence policy a documented search-engine consumer counts, and AI Overviews and AI Mode draw on the same index. The link-preview path adds `og:description` and `og:url`, which only Meta and Slack document reading. Every site can appear in Search and be shared, so the population is every site.
 
 **Evidence:**
 
+- Google lists "Content in og:title meta tags" among the sources it uses to "automatically determine title links" — https://developers.google.com/search/docs/appearance/title-link (verified 2026-12-26)
+- Google's site name system "will also consider content in og:site_name", ranked below `WebSite` structured data — https://developers.google.com/search/docs/appearance/site-names (verified 2026-12-26)
+- Google's image guide says to "Specify the og:image meta tag" to state the preferred image for a page — https://developers.google.com/search/docs/appearance/google-images (verified 2026-12-26)
 - Meta's webmaster guide lists `og:url` ("The canonical URL for your page"), `og:title`, `og:description` and `og:image` among "the most basic meta tags that you should use for all content types", and names the crawler user agent `facebookexternalhit/1.1`. Without the tags, "the Facebook Crawler uses internal heuristics to make a best guess about the title, description, and preview image" — https://developers.facebook.com/docs/sharing/webmasters/ (verified 2026-12-26)
 - Slack documents the same consumption for message unfurls: "Slack crawls the URL, looks for common OpenGraph and X (formerly known as Twitter) Card metadata, and renders some micro-approximation of the content." This is Slack's classic unfurl, used when no Slack app handles the domain — https://docs.slack.dev/messaging/unfurling-links-in-messages/ (verified 2026-12-26)
 - The Open Graph protocol itself defines `og:title`, `og:type`, `og:image`, `og:url` as "The four required properties for every page", and states the protocol "was originally created at Facebook" — https://ogp.me/ (verified 2026-12-26)
 
-**Counter-evidence:** The proven consumer path is social/messaging link previews, not AI answer generation — the audit's framing ("agents cannot display proper titles… in AI-generated responses") has no source. OpenAI's crawler documentation covers only robots.txt and user agents, and mentions no Open Graph tags — https://developers.openai.com/api/docs/bots (verified 2026-12-26). Google's AI-features page likewise never mentions Open Graph — https://developers.google.com/search/docs/appearance/ai-features (verified 2026-12-26). And Google's supported-meta-tags list includes no `og:*` property at all, with the note that "Google will ignore `meta` tags that it doesn't support" — https://developers.google.com/search/docs/crawling-indexing/special-tags (verified 2026-12-26). Note also that the grade attaches to _resolvable_ values: the vendor doc's `og:image` contract is a URL the crawler can fetch, which the current non-emptiness check does not enforce.
+**Counter-evidence:** The proven consumer path is social/messaging link previews, not AI answer generation — the audit's framing ("agents cannot display proper titles… in AI-generated responses") has no source. OpenAI's crawler documentation covers only robots.txt and user agents, and mentions no Open Graph tags — https://developers.openai.com/api/docs/bots (verified 2026-12-26). Google's AI-features page likewise never mentions Open Graph — https://developers.google.com/search/docs/appearance/ai-features (verified 2026-12-26). Google's supported-meta-tags list includes no `og:*` property, with the note that "Google will ignore `meta` tags that it doesn't support" — https://developers.google.com/search/docs/crawling-indexing/special-tags (verified 2026-12-26). The title-link, site-name and image pages above are the narrower statements: Google reads those three tags for those three uses. No Google page documents reading `og:description` or `og:url`. Note also that the grade attaches to _resolvable_ values: the vendor doc's `og:image` contract is a URL the crawler can fetch, which the current non-emptiness check does not enforce.
 
 ## How it scores
 
 Scored, grade A, weight 1.0, on the first sampled page. All four core tags pass, or warn at low priority when `og:site_name` is missing. One to three missing tags warn at high priority. All four missing fails. The Twitter Card rows never move the score.
 
-The weight rests on Meta's and Slack's documented link-preview crawlers, which read these tags by name. No AI vendor documents reading Open Graph for answers, so the finding claims a broken share card, not a lost AI citation.
+The weight rests on Google Search reading `og:title`, `og:site_name` and `og:image`, and on Meta's and Slack's link-preview crawlers reading all four core tags. No AI vendor documents reading Open Graph directly, so the finding claims a weaker title, site name or image input in Search and a broken share card, not a lost AI citation.
 
 ## Implementation deviations
 
@@ -78,3 +84,4 @@ The weight rests on Meta's and Slack's documented link-preview crawlers, which r
 ## Review history
 
 - 2026-12-26 — grade A held. Re-fetched Meta's sharing guide, Slack's unfurling page, OpenAI's bots page and Google's special-tags and AI features pages. Meta and Slack still document reading the core tags by crawler name; no AI vendor documents reading them. The grade is kept for the link-preview population, and How it scores now says so. `google-ai-features-trust` replaced by `google-ai-features-docs`, the record for the same Google page.
+- 2026-12-26 — grade A held on a new basis after the policy counted search-engine consumers. Google's title-link, site-name and image pages, re-fetched, document reading `og:title`, `og:site_name` and `og:image`. The counter-evidence no longer says Google reads no `og:*` property. The guidance no longer claims the tags carry into AI Overviews source cards, which no source documents.

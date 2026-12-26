@@ -45,7 +45,17 @@ Google recommends clear headings and describes query fan-out into related sub-qu
 
 **Counter-evidence:** No vendor documents question-form headings, and Google explicitly says 'You don't need to write in a specific way just for generative AI search.' The 78.4% figure is a conditional proportion: of the citations that involved questions, most came from headings. It does not establish that converting a label heading to a question heading raises the citation rate, and the base rate is unstated. GEO-SFE tested heading depth and architecture, never question phrasing, so the controlled evidence does not cover this signal. C-SEO Bench found most authored content edits ineffective or actively harmful to ranking, and the GEO critical survey warns that 'generic heuristics transfer poorly' and 'citation-oriented rewrites can impair retrieval.' The vendor claims circulating in SEO blogs ('question headings improve citation within 4–8 weeks') trace to no measurable methodology. Distinguish two audits: 'has a sane heading hierarchy' is scorable; 'headings are phrased as questions' is not yet.
 
+## How it scores
+
+This check is informative and has zero score weight.
+
+Grade C holds under the search-consumer policy. Google Search documents headings in general, for readers: "People generally appreciate it when web pages are organized by paragraphs and sections, along with headings that provide a clear structure to navigate content." The same guide says "You don't need to write in a specific way just for generative AI search" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26). No Google Search or Bing page found documents reading a heading's question form, which is what this check counts.
+
 ## Implementation deviations
 
 - Only the ASCII `?` counts. A heading ending in the full-width `？` or the Arabic `؟` is not a question here, although `faq-sections` accepts both.
 - A site with no H2 or H3 headings fails rather than returning not applicable.
+
+## Review history
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google recommends clear headings for readers and says "You don't need to write in a specific way just for generative AI search" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-12-26). Question phrasing has no documented search consumer.

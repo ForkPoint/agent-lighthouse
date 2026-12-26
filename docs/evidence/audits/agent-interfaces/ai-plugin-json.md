@@ -60,6 +60,10 @@ The check never asks a site to publish the file. It exists to tell an owner who 
 - The v1 audit failed every site without the file. This one is `notApplicable` on absence and only warns on a recognised manifest.
 - An unrelated JSON object at the path is not called a manifest. It needs `name_for_model` or `description_for_model`, which only this manifest uses, or two of the four manifest keys together. `schema_version` or `name_for_human` alone is too generic.
 
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade D and the obsolete tier hold. Microsoft's May 2023 announcement adopted the plugin standard for Bing's chat and copilots, not for Bing Search indexing, and no current Bing Webmaster or Google Search Central page reads `ai-plugin.json`. The only documented consumer, ChatGPT plugins, was shut down by its operator.
+
 ## Record before the obsolete tier
 
 The dossier as it stood before the move on 2026-10-18. Kept as the research record; withheld from the public page.

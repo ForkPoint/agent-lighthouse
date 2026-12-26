@@ -9,7 +9,8 @@ import {
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
 import { AuditResultSchema } from "#core/schemas";
-import { CheckStatus } from "#core/types";
+import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import { weightForGrade } from "#core/scorer";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 
 describe("CrawlDelayAudit", () => {
@@ -70,15 +71,18 @@ describe("CrawlDelayAudit", () => {
     });
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.NotApplicable);
-    expect(result.message).toContain("ignore");
+    expect(result.message).toContain("Bingbot does not read");
   });
 
-  it("judges only groups for crawlers that honour the directive", () => {
+  it("judges only the groups Bingbot reads", () => {
     const robots = [
       "User-agent: Googlebot",
       "Crawl-delay: 30",
       "",
       "User-agent: ClaudeBot",
+      "Crawl-delay: 60",
+      "",
+      "User-agent: bingbot",
       "Crawl-delay: 2",
     ].join("\n");
     const ctx = mockCheckContext([], {
@@ -86,13 +90,47 @@ describe("CrawlDelayAudit", () => {
     });
     const result = audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("ClaudeBot: 2s");
+    expect(result.message).toContain("bingbot: 2s");
     expect(result.message).not.toContain("Googlebot");
+    expect(result.message).not.toContain("ClaudeBot");
   });
 
-  // Google's crawler tokens start with "Google" (Googlebot-Image, GoogleOther,
-  // Google-Extended) or end with "-Google" (AdsBot-Google, Storebot-Google).
-  // A token that merely contains the word is another crawler.
+  // Scored at grade B on Bing's documented cost. Anthropic's crawlers, CCBot
+  // and YouBot honour Crawl-delay, but no source says a long delay costs the
+  // site anything with them, so a long delay in their groups is not judged.
+  it.each(["ClaudeBot", "CCBot", "YouBot", "notgoogle"])(
+    "does not judge a long delay in a %s group",
+    (token) => {
+      const robots = [`User-agent: ${token}`, "Crawl-delay: 60"].join("\n");
+      const result = audit.audit(
+        mockCheckContext([], { "/robots.txt": mockFetchResult(robots, 200) }),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.found).toContain(`${token}: 60s`);
+    },
+  );
+
+  it.each(["bingbot", "msnbot", "Bingbot/2.0"])(
+    "fails a long delay in a %s group",
+    (token) => {
+      const robots = [`User-agent: ${token}`, "Crawl-delay: 30"].join("\n");
+      const result = audit.audit(
+        mockCheckContext([], { "/robots.txt": mockFetchResult(robots, 200) }),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+    },
+  );
+
+  it("is scored at grade B", () => {
+    expect(CrawlDelayAudit.meta.evidenceGrade).toBe(EvidenceGrade.B);
+    expect(CrawlDelayAudit.meta.tier).toBe(AuditTier.Scored);
+    expect(CrawlDelayAudit.meta.weight).toBe(
+      weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    );
+  });
+
+  // Google's crawlers document that they ignore Crawl-delay, and Bingbot does
+  // not read their groups.
   it.each([
     "AdsBot-Google",
     "AdsBot-Google-Mobile",
@@ -107,17 +145,6 @@ describe("CrawlDelayAudit", () => {
     );
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
-
-  it.each(["notgoogle", "MyGoogleScraper"])(
-    "judges %s, a token that only contains the word google",
-    (token) => {
-      const robots = [`User-agent: ${token}`, "Crawl-delay: 30"].join("\n");
-      const result = audit.audit(
-        mockCheckContext([], { "/robots.txt": mockFetchResult(robots, 200) }),
-      );
-      expect(result.status).toBe(CheckStatus.Fail);
-    },
-  );
 
   it("states no unsourced indexing-delay claim", () => {
     const robots = "User-agent: *\nCrawl-delay: 30";
@@ -193,12 +220,12 @@ describe("CrawlDelayAudit edge cases", () => {
   it("names every excessive group in the fail", () => {
     const result = audit.audit(
       ctxFor(
-        "User-agent: ClaudeBot\nCrawl-delay: 60\n\nUser-agent: CCBot\nCrawl-delay: 20\n",
+        "User-agent: bingbot\nCrawl-delay: 60\n\nUser-agent: *\nCrawl-delay: 20\n",
       ),
     );
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.found).toContain("ClaudeBot: 60s");
-    expect(result.found).toContain("CCBot: 20s");
+    expect(result.found).toContain("bingbot: 60s");
+    expect(result.found).toContain("*: 20s");
   });
 
   it("passes when the only excessive delay is for an ignoring crawler", () => {

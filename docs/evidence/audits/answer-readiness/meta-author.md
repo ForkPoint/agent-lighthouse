@@ -37,14 +37,16 @@ The pass message says that no AI vendor documents reading the tag and that Googl
 
 ## Evidence
 
-- Google lists the meta tags it supports; `author` is not among them. Google: "Google will ignore meta tags that it doesn't support." — [Meta tags and attributes that Google supports](https://developers.google.com/search/docs/crawling-indexing/special-tags) (verified 2026-10-18)
+- Google lists the meta tags it supports; `author` is not among them. Google: "Google will ignore meta tags that it doesn't support." — [Meta tags and attributes that Google supports](https://developers.google.com/search/docs/crawling-indexing/special-tags) (verified 2026-12-26)
 - No AI vendor documents reading the tag. Google documents reading `author` in Article structured data instead.
 
 **Counter-evidence:** HTML defines `author` as a standard metadata name, so the tag is valid, live markup. It is harmless, and the message says so.
 
-## Scoring
+## How it scores
 
 **Grade: C** — `author` is a live HTML standard with no documented consumer. Google never supported the tag, so no consumer withdrew it; that makes it informative, not obsolete (`docs/evidence/policy.md`, "Informative or obsolete"). The audit carries weight 0 and an `unconsumed` notice, never warns or fails, and does not move any score.
+
+The search-consumer policy does not change this. Google Search documents which meta tags it reads, and `author` is not one of them: "Google will ignore meta tags that it doesn't support" ([special tags](https://developers.google.com/search/docs/crawling-indexing/special-tags), verified 2026-12-26). Google reads authorship from schema.org `author` instead, which other audits check.
 
 ## Example finding
 
@@ -82,3 +84,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - Convention is real but consumer-less: the tag predates and is superseded by schema.org `author`, which is the form Google documents for authorship — https://developers.google.com/search/docs/appearance/structured-data/article (verified 2026-08-21)
 
 **Counter-evidence:** Google's list of meta tags Google Search supports does not include `author`, and the same page states "Google will ignore `meta` tags that it doesn't support" — https://developers.google.com/search/docs/crawling-indexing/special-tags (verified 2026-08-21). Google's Article structured-data guidance handles authorship exclusively through schema.org (`author.name`, `author.url`, `Person`/`Organization`) and never mentions the meta tag — https://developers.google.com/search/docs/appearance/structured-data/article (verified 2026-08-21). OpenAI's crawler documentation mentions no HTML metadata of any kind — https://developers.openai.com/api/docs/bots (verified 2026-08-21). The audit's "E-E-A-T scoring" framing is therefore D-grade on its own terms. No shipping AI system is documented to derive a trust signal from this tag. And the page it is currently measured on — the homepage, per the wrong-page bug above — would not carry a byline even on a site that marks up authorship correctly.
+
+## Review history
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google's supported-tags list still omits `author` and the page says "Google will ignore meta tags that it doesn't support" (verified 2026-12-26). The policy puts a signal an engine documents ignoring at grade D; this review does not move it there, because the 2026-10-18 review found that obsolete needs a withdrawal or a refusal specific to the signal, and Google's statement is a general one.

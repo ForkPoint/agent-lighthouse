@@ -57,3 +57,11 @@ The audit reads JSON-LD on scanned pages. It passes when an article's `author`, 
 - Any `Person` node with an http(s) `sameAs` passes, even one that is not an article's author, such as a founder on an about page.
 - An article whose `author` is a plain string, or which has no `author` at all, fails. The missing byline is not split out as not applicable.
 - `sameAs` values are matched by prefix and are not resolved or validated.
+
+## Deferred
+
+- **Re-scope to what Google reads (2026-12-26).** A scored version would judge the Article `author` node only, not any `Person` on the page. An `author.url` or `sameAs` that is a valid URL would pass, because Google treats the two as alternatives. An author node with neither would warn. An article with no author markup would be not applicable, because Google requires no property. That version could earn grade B. It overlaps `structured-data/author-schema` and `answer-readiness/author-page`; one audit should own it. The `description` and guidance copy ("AI RAG systems cross-reference author identity") has no source and should go with it.
+
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds, and this is the closest call. Google's Article documentation reads the author link: `author.url` is "A link to a web page that uniquely identifies the author of the article", "You can use the sameAs property as an alternative", and "Google can understand both sameAs and url when disambiguating authors". It also says "There are no required properties" (https://developers.google.com/search/docs/appearance/structured-data/article, verified 2026-12-26). The search-only reason for C is gone. The verdicts still sit outside the source. The audit passes on any `Person` node with `sameAs`, author or not. It fails an author that carries `url` but no `sameAs`, which Google accepts. It fails an article with no author markup, which Google does not require. Scoring it would charge weight for things no source says cost anything. Moving it needs a rewrite of the gate, recorded under Deferred, not a verdict fix.

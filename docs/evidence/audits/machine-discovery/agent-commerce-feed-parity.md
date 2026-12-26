@@ -27,10 +27,12 @@ Merchants can use these observations to investigate their landing pages and reco
 
 ## Evidence
 
-- Google Merchant Center uses website data to update submitted price, sale price, availability and condition. Its product data specification requires price and availability to agree with the landing page. [Automatic item updates](https://support.google.com/merchants/answer/3246284?hl=en) (verified 2026-12-15) and [Product data specification](https://support.google.com/merchants/answer/7052112).
+- Google Merchant Center uses website data to update submitted price, sale price, availability and condition. Its product data specification requires price and availability to agree with the landing page. [Automatic item updates](https://support.google.com/merchants/answer/3246284?hl=en) (verified 2026-12-26) and [Product data specification](https://support.google.com/merchants/answer/7052112).
 - OpenAI specifies nine basic fields plus `target_countries` for submitted product discovery data; the page no longer names `store_country` (checked 2026-12-24). Ads and checkout have separate requirements. JPEG and PNG are examples of direct image URLs. [OpenAI Product Feed Spec](https://developers.openai.com/commerce/specs/feed/) (verified 2026-12-15).
 
 **Grade C.** These sources document submitted feed fields and Google's updates for specific landing-page values. No documented consumer uses this set of page observations as a feed or as a test of submitted feed conformance.
+
+The search-consumer policy does not change this. Google's automations use "the structured data markup and other sources of product data the crawlers find on your website" to update a submitted feed "on Shopping ads and free listings" ([Automatic item updates](https://support.google.com/merchants/answer/3246284?hl=en), verified 2026-12-26). That consumer compares the page with the merchant's own feed. This scan cannot see the feed, and no Google page documents a use for the page-field set reported here.
 
 ## Limits
 
@@ -68,3 +70,7 @@ A sampled product page lacks a named offer seller and displays its price only af
 
 - Country names are not mapped to alpha-2 codes.
 - Sitemap pages loaded for this audit are not rendered. JavaScript-only variant controls and prices may be unavailable.
+
+## Review history
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google Merchant Center reads landing-page structured data to update a submitted feed (https://support.google.com/merchants/answer/3246284?hl=en, now redirecting to answer 12157888, verified 2026-12-26), but the check cannot see the feed, so it does not test what that consumer does. The 13.0.0 reason for C was not search-only.

@@ -8,7 +8,7 @@ import {
   mockPageContext,
   unreachedSiteContext,
 } from "#core/__tests__/test-utils";
-import { CheckStatus } from "#core/types";
+import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 
 const doc = (title: string, desc: string) =>
   `<html lang="en"><head><title>${title}</title><meta name="description" content="${desc}"></head><body></body></html>`;
@@ -198,6 +198,54 @@ describe("UniqueMetaAudit", () => {
       mockCheckContext([
         mockPageContext("https://example.com/a", doc("  Same ", "D"), 0),
         mockPageContext("https://example.com/b", doc("Same", " D "), 1),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("registers as a scored grade-A audit", () => {
+    expect(UniqueMetaAudit.meta.evidenceGrade).toBe(EvidenceGrade.A);
+    expect(UniqueMetaAudit.meta.tier).toBe(AuditTier.Scored);
+    expect(UniqueMetaAudit.meta.weight).toBe(1);
+  });
+
+  // A noindex page never shows a title link or snippet in Google Search, so
+  // a duplicate there costs the site nothing.
+  it("leaves a noindex page out of the comparison", () => {
+    const noindex = `<html lang="en"><head><title>Same</title><meta name="description" content="Same"><meta name="robots" content="noindex, follow"></head><body></body></html>`;
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext("https://example.com/a", doc("Same", "Same"), 0),
+        mockPageContext("https://example.com/b", noindex, 1),
+        mockPageContext("https://example.com/c", doc("Other", "Other"), 2),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("leaves a page with a googlebot noindex header out of the comparison", () => {
+    const hidden = mockPageContext(
+      "https://example.com/b",
+      doc("Same", "Same"),
+      1,
+    );
+    hidden.fetchResult.headers["x-robots-tag"] = "googlebot: noindex";
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext("https://example.com/a", doc("Same", "Same"), 0),
+        hidden,
+        mockPageContext("https://example.com/c", doc("Other", "Other"), 2),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("still compares a page whose noindex names another crawler", () => {
+    const other = `<html lang="en"><head><title>Same</title><meta name="description" content="Same"><meta name="bingbot" content="noindex"></head><body></body></html>`;
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext("https://example.com/a", doc("Same", "Same"), 0),
+        mockPageContext("https://example.com/b", other, 1),
       ]),
     );
     expect(result.status).toBe(CheckStatus.Fail);

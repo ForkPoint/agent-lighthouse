@@ -31,6 +31,8 @@ No search engine, platform or AI company documents reading trust.txt. The [Journ
 
 Informative, weight 0. Every result carries an `unconsumed` notice. The audit never warns or fails. No trust.txt is not applicable. A trust.txt passes; each unreciprocated association, unknown attribute or datatrainingallowed= conflict with robots.txt is counted in the message and listed in `details.observations`, with the note that it does not affect AI agents.
 
+Counting search engines as consumers does not raise the grade. This review found no Google Search Central or Bing Webmaster documentation that reads `trust.txt`. The file is a publisher-association convention with no documented machine consumer.
+
 ## Claimed mechanism (record before 2026-10-18)
 
 This audit reads trust.txt's association attributes as reciprocal: belongto=<association> is only meaningful if that association's own trust.txt lists member=<this domain>. The JournalList document pairs the two attributes in its examples but does not state that rule, and says nothing comparable for controlledby= and control=; the reciprocity reading is this project's. That reciprocity is mechanically checkable across two HTTP fetches, which makes the association claim falsifiable rather than self-asserted. Independently, datatrainingallowed= and robots.txt AI-bot directives express the same policy through two channels. A site declaring datatrainingallowed=no, while leaving GPTBot, ClaudeBot and PerplexityBot unrestricted in robots.txt, is therefore stating contradictory policy. The machine-readable channel that actually gates crawlers says the opposite of the human-facing declaration. One limitation, stated plainly: no evidence was found that any AI engine, answer engine or crawler consumes trust.txt, and the JournalList reference document itself publishes no adoption statistics and names no consumer. The mechanism is internally sound; the consumer does not demonstrably exist.
@@ -65,3 +67,7 @@ Tier per evidence policy: **informative (weight 0)** — grade C does not meet t
 
 - `social=` verification. It needs a third-party social profile fetched, which needs a headless browser.
 - Cross-scan caching of association documents. The cache is per scan.
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). No search engine documents reading `trust.txt`, and the C grade did not rest on search engines being excluded, so it holds at C, informative.

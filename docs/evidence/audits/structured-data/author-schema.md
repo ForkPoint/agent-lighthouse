@@ -24,6 +24,14 @@ The v7 runner selects article-purpose pages for this check. A `general` declarat
 
 The audit looks for `Person` nodes, and for object-valued `author` entries on Article, NewsArticle or BlogPosting nodes, on those pages. It passes when one of them carries `name`, `jobTitle`, `sameAs` and `affiliation`, warns when the most complete one lacks any of the four, and fails when none is found. Google reads `author.name` with `url` or `sameAs` to disambiguate authors. No source documents a consumer for `jobTitle` or `affiliation`, or any trust or ranking effect, so the result is informative.
 
+## How it scores
+
+**Grade: C.** Google Search reads author markup, and under the search-consumer policy that now counts. Article markup can help Google "show better title text, images, and date information", and "Google can understand both `sameAs` and `url` when disambiguating authors". Google asks for the `Person` or `Organization` type and a name with nothing else in it ([Article structured data](https://developers.google.com/search/docs/appearance/structured-data/article), verified 2026-12-26). The same page says "There are no required properties".
+
+The audit tests something else. It passes only when one `Person` node carries `name`, `jobTitle`, `sameAs` and `affiliation`. Google mentions `jobTitle` only as the place for a job title that does not belong in `name`, and never mentions `affiliation`. The four-property gate has no source, and a page without author markup has done nothing a source says costs it. The grade stays C until the gate tests what Google documents.
+
+The tier is informative, weight 0. No `Person` node fails, a node missing any of the four properties warns, and a complete one passes, all at weight 0.
+
 ## Evidence
 
 _No dedicated evidence signal was researched for this audit in the 2026-08-20 pass. Its tier assignment falls to the taxonomy design; unproven mechanisms default to informative per the [evidence policy](../../policy.md)._
@@ -51,3 +59,11 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
   author. A string-valued `author` is not read.
 - The fix text the audit emits still says author markup boosts "RAG trust
   scoring". No source supports that wording. Verified 2026-12-24.
+
+## Deferred
+
+- Re-scope the gate to what Google documents: an `author` on the Article node, of type `Person` or `Organization`, whose `name` holds only the name, with a `url` or `sameAs`. Absence would be `notApplicable`. That audit could earn a search-consumer grade; the current four-property gate cannot.
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). Google reads `author` name with `url` or `sameAs` on Article markup, but the audit's pass gate requires `jobTitle` and `affiliation`, which no source documents reading. The grade holds at C, informative. Added a published How it scores section and the re-scope under Deferred.

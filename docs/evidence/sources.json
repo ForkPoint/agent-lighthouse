@@ -1279,6 +1279,33 @@
       "keyFindings": "The strongest CURRENT vendor statement tying sitemaps to AI answers: 'freshness signals directly influence how quickly updates are reflected in search results and AI generated answers'; 'The lastmod field in your sitemap remains a key signal, helping Bing prioritize URLs for recrawling and reindexing'; sitemaps deliver 'comprehensive URL coverage' so 'all your relevant URLs are discoverable — even at enterprise scale'; recommends pairing with IndexNow for real-time submission; ties accurate sitemap signals to 'both traditional search and AI-powered experiences like Copilot'. Re-checked 2026-12-26: 'Bing recommends submitting XML sitemaps following the Sitemap specification' 'to help ensure full site discovery and indexing coverage', 'both for traditional search and AI-powered experiences like Copilot'. Not scoped by site size; large sites are named only for the protocol limits. Also: 'no tool can guarantee when or how your content will appear in AI-generated results'."
     },
     {
+      "id": "bing-crawl-delay-msnbot-2009",
+      "title": "Crawl delay and the Bing crawler, MSNBot (Bing Webmaster Blog, August 2009)",
+      "url": "https://blogs.bing.com/webmaster/2009/08/10/crawl-delay-and-the-bing-crawler-msnbot",
+      "type": "vendor-doc",
+      "publisher": "Microsoft Bing",
+      "verified": "2026-12-26",
+      "keyFindings": "robots.txt is \"the only valid place to set a crawl-delay directive for MSNBot\". \"The higher the value, the more throttled down the crawl rate will be.\" Table: 1 = Slow, 5 = Very slow, 10 = Extremely slow. \"We recommend against using any value higher than 10\", which would \"severely affect the ability of the bot to effectively crawl your site for index freshness\". Any delay \"will only reduce the amount and the freshness of the content placed into the index on a daily basis.\" Describes the value as relative throttling, not seconds."
+    },
+    {
+      "id": "bing-crawl-delay-bingbot-2012",
+      "title": "To crawl or not to crawl, that is BingBot's question (Bing Webmaster Blog, May 2012)",
+      "url": "https://blogs.bing.com/webmaster/May-2012/To-crawl-or-not-to-crawl,-that-is-BingBot-s-questi",
+      "type": "vendor-doc",
+      "publisher": "Microsoft Bing",
+      "verified": "2026-12-26",
+      "keyFindings": "BingBot reads the bingbot group, then msnbot, then the wildcard, but honours Crawl-delay \"whether it is defined in the most specific set of directives or in the default one\". Crawl-delay \"defines the size of a time window (from 1 to 30 seconds) during which BingBot will crawl your web site only once\"; a value of 5 gives \"a maximum of around 17,280 pages during the day\". \"The higher your crawl delay is, the fewer pages BingBot will crawl\"; \"As crawling fewer pages may result in getting less content indexed, we usually do not recommend it\". A robots.txt crawl delay overrides the Webmaster Tools setting."
+    },
+    {
+      "id": "commoncrawl-faq",
+      "title": "Common Crawl - FAQ",
+      "url": "https://commoncrawl.org/faq",
+      "type": "vendor-doc",
+      "publisher": "Common Crawl Foundation",
+      "verified": "2026-12-26",
+      "keyFindings": "\"We obey the Crawl-delay parameter for robots.txt.\" \"By increasing that number, you will indicate to CCBot to slow down the rate of crawling.\" CCBot checks robots.txt first and follows up to five redirects when fetching it, in line with RFC 9309. Supports sitemaps announced in robots.txt."
+    },
+    {
       "id": "bing-snippet-controls-2020",
       "title": "Announcing new options for webmasters to control their snippets at Bing",
       "url": "https://blogs.bing.com/webmaster/april-2020/Announcing-new-options-for-webmasters-to-control-their-snippets-at-Bing",
@@ -1311,7 +1338,7 @@
       "url": "https://search.brave.com/help/brave-search-crawler",
       "type": "vendor-doc",
       "publisher": "Brave Software",
-      "verified": "2026-10-19",
+      "verified": "2026-12-26",
       "keyFindings": "MAJOR COUNTER-EVIDENCE for the 'BraveBot' token: 'The Brave Search crawler does not advertise a differentiated user agent because we must avoid discrimination from websites that allow only Google to crawl them.' Also states 'robots.txt is not used to prevent a page from being indexed. A site owner can delist a page by using the robots noindex directive.' No mention of Brave Leo / AI training controls tied to a crawler token. This directly undercuts advice to add a 'Bravebot' disallow rule. Re-checked 2026-10-18: \"The Brave Search crawler does not advertise a differentiated user agent … if a domain or page is not crawlable by Googlebot, then Brave Search's bot will not crawl it either.\" Re-checked 2026-10-19: the crawler 'does not advertise a differentiated user agent'; the page names no Bravebot token."
     },
     {
@@ -2232,7 +2259,7 @@
       "url": "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "DECISIVE VENDOR DENIAL, explicitly naming the file: \"LLMS.txt files and other 'special' markup: You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search\" and \"It's completely fine if you decide to create and maintain LLMS.txt files (or other similar files) for other services or systems that use these files. Doing so will neither harm nor help your site's visibility or rankings in Google Search, as Google Search ignores them.\""
     },
     {
@@ -2259,7 +2286,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/article#author-best-practices",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Use `Person` for people and `Organization` for organizations (\"Don't use the `Thing` type\"); \"Google can understand both `sameAs` and `url` when disambiguating authors\"."
     },
     {
@@ -2268,7 +2295,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/article",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "'There are no required properties; instead, add the properties that apply to your content' — all author and date properties are recommended, not required. author.name: specify only the author's name, no job titles, honorifics or publisher info. author.url: 'a web page that uniquely identifies the author of the article. For example, the author's social media page, an \"about me\" page, or a bio page.' sameAs is offered as an alternative to url for author disambiguation. Best practice: 'list each author in their own author field' rather than combining names; use Person or Organization type with url pointing to author profile pages. datePublished/dateModified help Google provide 'more accurate date information' and drive date display in results. This page also hosts Google's author-markup best-practices section."
     },
     {
@@ -2287,7 +2314,7 @@
       "url": "https://support.google.com/merchants/answer/3246284",
       "type": "vendor-doc",
       "publisher": "Google Merchant Center",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Google repairs feed/landing-page discrepancies 'using the structured data markup the crawlers find on your website'. Required markup: price + priceCurrency (or priceSpecification), availability with valid ItemAvailability values, itemCondition mapped to NewCondition/RefurbishedCondition/UsedCondition. When markup is missing, ML 'advanced data extractors' run instead, and 'if the extractors are unable to determine price availability, or condition information, your products will be subject to item-level disapprovals.' This makes PDP structured data an auditable proxy for feed eligibility."
     },
     {
@@ -2305,7 +2332,7 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Google supports XML sitemaps, RSS, mRSS, Atom 1.0 and text sitemaps: 'Google accepts RSS 2.0 and Atom 1.0 feeds.' This is the clearest primary evidence that a feed doubles as a URL-discovery surface. Caveat: 'submitting a sitemap is merely a hint: it doesn't guarantee that Google will download the sitemap or use the sitemap for crawling URLs on the site.' lastmod used 'if it's consistently and verifiably accurate'."
     },
     {
@@ -2433,7 +2460,7 @@
       "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "E-E-A-T status, verbatim: 'While E-E-A-T itself isn't a specific ranking factor, using a mix of factors that can identify content with good E-E-A-T is useful.' And 'Of these aspects, trust is most important. The others contribute to trust, but content doesn't necessarily have to demonstrate all of them.' Authorship ('Who'): 'Is it self-evident to your visitors who authored your content? Do pages carry a byline, where one might be expected?' and 'We strongly encourage adding accurate authorship information, such as bylines to content where readers might expect it.' Originality: 'Does the content provide original information, reporting, research, or analysis? If the content draws on other sources, does it avoid simply copying or rewriting those sources, and instead provide substantial additional value and originality?' Dates anti-pattern: 'Are you changing the date of pages to make them seem fresh when the content has not substantially changed?'"
     },
     {
@@ -2452,7 +2479,7 @@
       "publisher": "Google Search Central Blog",
       "type": "announcement",
       "keyFindings": "Posted 2023-08-08; updated 2023-09-14: 'As of September 13, Google Search no longer shows How-to rich results on desktop, which means this result type is now deprecated.' Rich Results Test support dropped in 30 days, Search Console API in 180 days. Also: 'Structured data that's not being used does not cause problems for Search, but also has no visible effects in Google Search.' The August 2023 post limited FAQ rich results to well-known authoritative government and health websites, the restriction that preceded full FAQ removal in May 2026.",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -2497,8 +2524,8 @@
       "url": "https://developers.google.com/search/docs/appearance/google-images",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
-      "keyFindings": "The single strongest vendor statement in this domain: 'Google uses alt text along with computer vision algorithms and the contents of the page to understand the subject matter of the image.' Also documents that Google draws image context from 'captions and image titles', and advises placing images 'near relevant text and on pages that are relevant to the image subject matter', plus descriptive filenames."
+      "verified": "2026-12-26",
+      "keyFindings": "The single strongest vendor statement in this domain: 'Google uses alt text along with computer vision algorithms and the contents of the page to understand the subject matter of the image.' Also documents that Google draws image context from 'captions and image titles', and advises placing images 'near relevant text and on pages that are relevant to the image subject matter', plus descriptive filenames. The 'Specify a preferred image with metadata' section says Google's image preview selection 'takes into account a number of different sources', and a site can influence it through schema.org primaryImageOfPage, an image on the main entity, or 'the og:image meta tag'. The page does not mention og:image:alt; its alt-text guidance is about the img alt attribute."
     },
     {
       "id": "google-intro-structured-data",
@@ -2710,7 +2737,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/organization",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Organization markup helps \"disambiguate your organization in search results\" and can \"influence visual elements in Search results (such as which logo is shown in Search results and your knowledge panel)\". Recommends name/alternateName plus real-world presence (address, telephone) and online presence (url, logo). No AI-specific claims anywhere on the page."
     },
     {
@@ -2900,7 +2927,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "Verbatim: 'Don't mark up content that is not visible to readers of the page.' and 'Your structured data must be a true representation of the page content.' This is the documented-consumer-behaviour basis for auditing markup↔DOM value agreement rather than markup syntax."
     },
     {
@@ -2910,7 +2937,7 @@
       "publisher": "Google Search Central",
       "type": "vendor-doc",
       "keyFindings": "Speakable is still listed among supported features: 'Allow search engines and other applications to identify news content to read aloud on Google Assistant-enabled devices.' HowTo and sitelinks searchbox / SearchAction are NOT in the list.",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -2965,7 +2992,7 @@
       "url": "https://developers.google.com/search/blog/2024/10/sitelinks-search-box",
       "type": "vendor-doc",
       "publisher": "Google Search Central Blog",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Posted Monday, October 21, 2024: usage dropped, so 'we'll be removing this visual element starting on November 21, 2024.' Search Console report and Rich Results Test highlighting stop. 'While you can remove sitelinks search box structured data from your site, there's no need to do so. Unsupported structured data like this won't cause issues in Search, and won't trigger errors in Search Console reports.' It was the only mainstream consumer of WebSite/SearchAction potentialAction markup."
     },
     {
@@ -3002,7 +3029,7 @@
       "url": "https://developers.google.com/search/docs/appearance/snippet",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "'Snippets are automatically created from page content. Snippets are designed to emphasize and preview the page content that best relates to a user's specific search.' On meta descriptions: 'Google sometimes uses the meta description HTML element if it might give users a more accurate description of the page than content taken directly from the page.' Best practices: 'Create unique descriptions for each page on your site. Identical or similar descriptions on every page of a site aren't helpful'; descriptions should be human-readable, not 'long strings of keywords'. Documents nosnippet, max-snippet:[number], data-nosnippet. Note: all of this is scoped to Search snippets — no claim is made that meta description drives AI answer selection."
     },
     {
@@ -3038,8 +3065,8 @@
       "url": "https://developers.google.com/search/docs/appearance/title-link",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
-      "keyFindings": "Explicitly lists the sources Google uses to generate a title link: \"Content in <title> elements\", \"Main visual title shown on the page\", \"Heading elements, such as <h1> elements\", \"Content in og:title meta tags\", anchor text, text within links pointing to the page, and WebSite structured data. This is the only major-vendor documentation that names an Open Graph property as an input to a Google Search surface."
+      "verified": "2026-12-26",
+      "keyFindings": "Explicitly lists the sources Google uses to generate a title link: \"Content in <title> elements\", \"Main visual title shown on the page\", \"Heading elements, such as <h1> elements\", \"Content in og:title meta tags\", anchor text, text within links pointing to the page, and WebSite structured data. This is the only major-vendor documentation that names an Open Graph property as an input to a Google Search surface. On duplicates: \"Avoid repeated or boilerplate text in <title> elements. It's important to have distinct text that describes the content of the page in the <title> element for each page on your site.\" A shared title \"makes it impossible for users to distinguish between two pages\", and for micro-boilerplate titles Google \"can detect\" distinguishing text on the page and insert it in the title link."
     },
     {
       "id": "google-url-structure",
@@ -3047,7 +3074,7 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/url-structure",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "'When possible, use readable words rather than long ID numbers in your URLs.' 'Use words in your audience's language in the URL (and, if applicable, transliterated words).' 'We recommend using hyphens (-) instead of underscores (_) to separate words in your URLs.' Crucially, the page frames these as best practices for crawlability and human/machine understanding — it makes NO claim that descriptive URLs are a ranking factor, only that they help 'Google Search (and your users) better understand your site'."
     },
     {
@@ -4128,7 +4155,7 @@
       "url": "https://about.ads.microsoft.com/en/blog/post/october-2025/optimizing-your-content-for-inclusion-in-ai-search-answers",
       "type": "vendor-doc",
       "publisher": "Microsoft Advertising",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "\"Schema is a type of code that helps search engines and AI systems understand your content\", usually added in JSON-LD. Names four types: product, review, FAQ, event. Notably hedged — it says schema turns \"plain text into structured data that machines can interpret with confidence\" but never claims a Microsoft AI system parses the markup as a ranking or citation input. Weakest form of vendor endorsement: recommendation without a stated consumption mechanism."
     },
     {
@@ -6941,7 +6968,7 @@
       "url": "https://developer.chrome.com/docs/identity/automated-password-change",
       "type": "vendor-doc",
       "publisher": "Google (Chrome)",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Marked \"Preview: This page provides information about an upcoming feature.\" Automated Password Change navigates the site and completes the password update for the user. \"The URL /.well-known/change-password must redirect to your password change form.\" The autocomplete attribute \"is required for features like Automated Password Change to work reliably\". The page does not say the feature is AI-driven. The page adds: 'We are expanding feature coverage through testing across selected websites', and was last updated 2025-07-30, so the feature has been in preview since at least that date. The page does not state a country limit."
     },
     {
@@ -7031,7 +7058,7 @@
       "url": "https://developers.google.com/search/updates",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Changelog entry dated May 8 (2026): \"Deprecating the FAQ rich result feature. What: Added a deprecation notice to the FAQ rich result documentation. Why: This feature will no longer appear in Google Search starting May 7, 2026.\" Together with the 2023 restriction to government and health sites, this retires Google's only documented consumer of FAQPage markup."
     },
     {

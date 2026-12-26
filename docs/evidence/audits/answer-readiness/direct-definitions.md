@@ -80,3 +80,7 @@ it does not strengthen the grade or establish a new consumer.
 - Heading patterns and substantive-text thresholds remain heuristics. The
   audit does not prove that a definition is accurate or that each term has
   the correct adjacent definition. This scope change does not add a semantic judge.
+
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds. No Google Search Central or Bing Webmaster page documents reading `<dfn>` or `<dl>` term-definition markup. Google's AI optimization guide says "optimizing for generative AI search is optimizing for the search experience, and thus still SEO" and "You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-12-26). It adds that "it's not required to have perfectly semantic HTML".

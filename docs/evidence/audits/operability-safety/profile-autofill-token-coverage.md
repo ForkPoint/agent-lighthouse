@@ -72,6 +72,8 @@ Informative (weight 0). It reports coverage and never moves a score.
 
 **Grade: C** — the tokens are a ratified WHATWG standard, and browsers and password managers document filling by them for people. No AI agent documents filling profile, address or payment data, and ChatGPT Atlas is reported to exclude it. The agent path is plausible but unproven, which the evidence policy grades C.
 
+Counting search engines as consumers does not raise the grade. This review found no Google Search Central or Bing Webmaster documentation that reads `autocomplete` tokens on forms. The documented consumers are browsers and password managers filling forms for people.
+
 ## Implementation deviations
 
 - **Split from `form-autofill-token-coverage` on 2026-10-18.** The survey is
@@ -104,3 +106,7 @@ Informative (weight 0). It reports coverage and never moves a score.
 - A per-field expected-vs-actual table. The result reports the coverage ratio
   and the first uncovered field.
 - Re-grade if an agent vendor documents filling profile or payment data.
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). No search engine documents reading `autocomplete` tokens on forms, and the C grade did not rest on search engines being excluded, so it holds at C, informative.

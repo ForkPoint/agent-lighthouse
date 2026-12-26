@@ -8,7 +8,6 @@ disposition: "keep — grade confirmed 2026-12-26"
 reviewed: 2026-12-26
 recommended_tier: scored
 consumers:
-  - "Applebot (Siri, Spotlight, Safari, Apple Intelligence grounding)"
   - Bingbot → Microsoft Copilot and Bing AI answers
   - Googlebot → AI Overviews / AI Mode / Gemini grounding
 signals:
@@ -59,7 +58,7 @@ The [Sitemaps protocol](https://www.sitemaps.org/protocol.html#location) permits
 
 **Mechanism:** Publishing a valid XML sitemap and declaring it via the robots.txt Sitemap: directive causes AI-serving crawlers to discover and re-crawl a larger, fresher set of URLs than link-graph traversal alone would reach; accurate <lastmod> raises recrawl priority. Falsifiable: if AI crawlers never fetch /sitemap.xml and coverage/freshness of AI-cited URLs is unchanged when a sitemap is added or removed, the claim fails.
 
-**Grade: A** — Three independent vendor confirmations name the file. Apple's Applebot documentation stated verbatim that "Applebot accesses many kinds of resources from web servers, including but not limited to robots.txt, sitemaps, RSS feeds, HTML…". Bing documents sitemap consumption for the index behind Copilot. Google recommends the `Sitemap:` directive and `<lastmod>`. Named consumers stating they read the file is the grade-A bar. The counter-evidence is published with it rather than buried. OpenAI, Anthropic and Perplexity document no URL-discovery mechanism at all, and Apple's June 2026 revision quietly dropped the sentence. The A therefore covers crawlers backed by a search index, not pure-LLM fetchers.
+**Grade: A** — Two search-index vendors document reading the file. Bing documents sitemap consumption for the index behind Copilot. Google reads sitemaps for Search and recommends the `Sitemap:` directive and `<lastmod>`. Apple's Applebot page once named sitemaps too, but its June 2026 revision dropped the sentence, so Applebot is no longer counted as a consumer. Named consumers stating they read the file is the grade-A bar. The counter-evidence is published with it rather than buried. OpenAI, Anthropic and Perplexity document no URL-discovery mechanism at all, and Apple's June 2026 revision quietly dropped the sentence. The A therefore covers crawlers backed by a search index, not pure-LLM fetchers.
 
 **Evidence:** Three independent vendor confirmations. (1) Apple's own Applebot documentation stated verbatim that 'Applebot accesses many kinds of resources from web servers, including but not limited to robots.txt, sitemaps, RSS feeds, HTML…' — a direct, named-consumer statement for a crawler that feeds Siri and Apple Intelligence. (2) Bing's July 2025 webmaster post is explicitly framed around AI. Sitemap freshness signals 'directly influence how quickly updates are reflected in search results and AI generated answers'. lastmod 'remains a key signal, helping Bing prioritize URLs for recrawling and reindexing'. And accurate sitemap signals help 'AI-powered experiences like Copilot'. (3) Google's chain is transitive but airtight: AI Overviews/AI Mode eligibility requires that 'a page must be indexed and eligible to be shown in Google Search with a snippet', and Google supports the sitemaps protocol for discovering exactly those URLs. The sitemaps.org protocol further notes the robots.txt Sitemap: directive 'is independent of the user-agent line', so it is visible to every crawler that parses robots.txt — which includes GPTBot, ClaudeBot and PerplexityBot by their own documented robots.txt compliance.
 
@@ -69,7 +68,7 @@ The [Sitemaps protocol](https://www.sitemaps.org/protocol.html#location) permits
 
 **Grade: A** — Two search-index vendors document reading the file for the indexes behind their AI answers. Bing "recommends submitting XML sitemaps following the Sitemap specification" "to help ensure full site discovery and indexing coverage", "both for traditional search and AI-powered experiences like Copilot" ([Bing Webmaster Blog, July 2025](https://blogs.bing.com/webmaster/July-2025/Keeping-Content-Discoverable-with-Sitemaps-in-AI-Powered-Search), verified 2026-12-26). That recommendation is not scoped by site size. Google reads sitemaps for Search, and AI Overviews and AI Mode draw on the Search index. A named consumer that documents reading the file is the grade-A bar. The grade covers search-index crawlers. OpenAI, Anthropic and Perplexity document no sitemap use.
 
-Google narrows the cost of absence for its own crawler. A sitemap may be unnecessary for a site of "about 500 pages or fewer" whose important pages Googlebot can reach by links from the home page ([Google: Do I need a sitemap?](https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview), verified 2026-12-26). That limits how loudly absence should fail. It does not lower the grade, because Bing's recommendation has no such limit. Whether the `critical` absence fail should be scoped is a verdict question, recorded under Deferred.
+Google narrows the cost of absence for its own crawler. A sitemap may be unnecessary for a site of "about 500 pages or fewer" whose important pages Googlebot can reach by links from the home page ([Google: Do I need a sitemap?](https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview), verified 2026-12-26). That limits how loudly absence should fail, so absence fails at `high` priority, not `critical`. It does not lower the grade, because Bing's recommendation has no such limit.
 
 ## Implementation deviations
 
@@ -85,15 +84,13 @@ Google narrows the cost of absence for its own crawler. A sitemap may be unneces
 
 ## Limits
 
-A content-page scan does not infer a subpath site root. Declare the mount's homepage when automatic detection cannot identify it. The walk reads at most ten child sitemaps and collects at most 500 retained entries. If the child limit or unreadable children in a shared index prevent a verdict on sitemap presence, this audit returns not applicable rather than failing absence. Origin robots.txt remains authoritative for crawler rules.
+A content-page scan does not infer a subpath site root. Declare the mount's homepage when automatic detection cannot identify it. The walk reads at most ten child sitemaps and collects at most 500 retained entries. If the child limit or unreadable children in a shared index prevent a verdict on sitemap presence, this audit returns not applicable rather than failing absence. The same holds when every location tried answers a server error or no response: a 5xx is not evidence that no sitemap exists. A sitemap submitted only in Google Search Console or Bing Webmaster Tools, and not declared in robots.txt or served at a conventional path, is invisible to the scan; the failure text says so. Origin robots.txt remains authoritative for crawler rules.
 
 ## Deferred
 
-- Absence fails at `critical` priority on every site. Google's sitemap
-  overview (`google-sitemaps-overview-small-sites`, verified 2026-12-26) says
-  a site of about 500 pages or fewer that is well linked internally may not
-  need one. Bing's recommendation has no size limit, so the grade holds, but
-  the fail priority is not scoped to large or poorly linked sites.
+- Absence fails at `high` priority on every site, small or large. Google's
+  small-site exception depends on internal linking, which this audit does not
+  measure, so the priority is not scoped by site size.
 - An empty `<urlset>` passes as "valid structure"; entries are not required.
 - Gzip sitemap decoding.
 - Index traversal deeper than one level.
@@ -111,3 +108,10 @@ A content-page scan does not infer a subpath site root. Declare the mount's home
   either one reading sitemaps. The text now names the Bing index behind
   Copilot and the Google Search index behind AI Overviews and AI Mode.
   Verdict unchanged.
+- 2026-12-26 (14.0.0): absence now fails at `high`, not `critical`, priority,
+  after Google's small-site line. A walk where every location answered a
+  server error or no response is not applicable instead of absent. The
+  failure text names console-submitted sitemaps the scan cannot see. Applebot
+  dropped from the consumers: Apple's current page no longer names sitemaps.
+  Grade A held under the policy's search-consumer rule, which this audit
+  already relied on.

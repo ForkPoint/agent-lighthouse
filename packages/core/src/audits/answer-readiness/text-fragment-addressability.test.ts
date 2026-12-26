@@ -63,10 +63,11 @@ describe("TextFragmentAddressabilityAudit", () => {
     );
   });
 
-  // Document Policy is a header-only mechanism.
-  it("fails on a Document-Policy: force-load-at-top response header", () => {
+  // Document Policy is a header-only mechanism. The site sets it on purpose,
+  // and no source documents a cost, so it warns rather than fails.
+  it("warns on a Document-Policy: force-load-at-top response header", () => {
     const result = run(SIMPLE, "", { "document-policy": "force-load-at-top" });
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("http-equiv");
   });
 
@@ -84,38 +85,59 @@ describe("TextFragmentAddressabilityAudit", () => {
     expect(result.found).toContain("#:~:text=");
   });
 
-  it("reports a span that crosses a block boundary as unaddressable", () => {
+  // Each term must match inside one block, but a start,end range may cross
+  // blocks. Headless Chromium lands on this range (checked 2026-12-26).
+  it("addresses a span that crosses a block boundary as a start,end range", () => {
     const result = run(
       `<main><h2>What is resoling?</h2><div><p>Resoling replaces the outsole</p><p>and midsole of a welted boot.</p></div></main>`,
     );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain(
+      "#:~:text=Resoling%20replaces%20the%20outsole,midsole%20of%20a%20welted%20boot.",
+    );
+  });
+
+  it("fails an answer that is only in a hidden subtree", () => {
+    const result = run(
+      `<main><h2>What is resoling?</h2><div hidden><p>${ANSWER}</p></div></main>`,
+      faqJsonLd(ANSWER),
+    );
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("block");
+    expect(result.message).toContain("does not render");
   });
 
-  it("flags a soft hyphen in an answer span as a normalization hazard", () => {
+  // Chromium's matcher ignores soft hyphens and zero-width characters and
+  // matches straight quotes against curly ones (checked 2026-12-26), so
+  // none of these is a finding.
+  it.each([
+    "Resoling replaces the out\u00adsole and midsole.",
+    "Resoling replaces the out\u200bsole and midsole.",
+    "Resoling replaces the boot\u2019s outsole and midsole.",
+  ])("passes an answer span holding %j", (answer) => {
     const result = run(
-      `<main><h2>What is resoling?</h2><p>Resoling replaces the out­sole and midsole.</p></main>`,
+      `<main><h2>What is resoling?</h2><p>${answer}</p></main>`,
     );
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toMatch(/soft hyphen|zero-width/);
+    expect(result.status).toBe(CheckStatus.Pass);
   });
 
-  it("flags a zero-width space in an answer span as a normalization hazard", () => {
+  // CSS-in-JS libraries emit a <style> beside the element they style. Its
+  // text is never rendered, so it is neither the answer nor a finding.
+  it("ignores inline <style> text when building the answer span", () => {
     const result = run(
-      `<main><h2>What is resoling?</h2><p>Resoling replaces the out​sole and midsole.</p></main>`,
+      `<main><h2><style>.css-a{display:inline}</style>What is resoling?</h2><p><style>.css-b{text-align:center;font-size:1rem}</style>${ANSWER}</p></main>`,
     );
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toMatch(/soft hyphen|zero-width/);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).not.toContain("css");
   });
 
-  // A repeated span with nothing around it inside its block cannot be pinned.
-  it("reports a duplicated span with no same-block prefix or suffix as unaddressable", () => {
+  // The browser scrolls to the first match, which carries the same text.
+  it("addresses a duplicated span with no same-block prefix or suffix", () => {
     const result = run(
       `<main><dl><dt>Shipping</dt><dd>Prices vary by region.</dd></dl><p>Prices vary by region.</p></main>`,
       faqJsonLd("Prices vary by region."),
     );
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("more than once");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain("#:~:text=Prices%20vary%20by%20region.");
   });
 
   it("addresses a duplicated span through a same-block prefix and emits it", () => {
@@ -233,21 +255,23 @@ describe("TextFragmentAddressabilityAudit", () => {
 
   // True positive: a sentence split across sibling blocks inside a wrapper is
   // still an answer, and still unaddressable.
-  it("still fails a sentence split across three sibling blocks in a wrapper", () => {
+  it("addresses a sentence split across three sibling blocks as a range", () => {
     const result = run(
       `<main><h2>What is resoling?</h2><div class="answer"><p>Resoling replaces the outsole</p><p>and midsole</p><p>of a welted boot.</p></div></main>`,
     );
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("block boundary");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toContain(
+      "#:~:text=Resoling%20replaces%20the%20outsole,of%20a%20welted%20boot.",
+    );
   });
 });
 
 describe("TextFragmentAddressabilityAudit — added cases", () => {
-  it("fails on force-load-at-top among other Document-Policy directives, in any case", () => {
+  it("warns on force-load-at-top among other Document-Policy directives, in any case", () => {
     const result = run(SIMPLE, "", {
       "document-policy": "oversized-images=2.0, Force-Load-At-Top",
     });
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("force-load-at-top");
   });
 

@@ -37,6 +37,8 @@ This lexical heuristic does not prove originality, truth, sampling quality or ca
 
 This check carries weight 0 and informative display. Pass means an observation exists, not that the site meets a proven quality threshold. No observation returns not applicable. It emits no fail or warning for absent sources or statistics.
 
+Grade C holds under the search-consumer policy. Google Search asks site owners to self-assess: "Does the content provide original information, reporting, research, or analysis?" ([Creating helpful content](https://developers.google.com/search/docs/fundamentals/creating-helpful-content), verified 2026-12-26). That question is about originality. Google does not say it reads figures in a research context, and this check cannot establish originality. The signal tested here has no documented search consumer.
+
 ## Implementation deviations
 
 - The 2026-10-21 correction changes B/scored to C/informative, removes the broad type list and the unsupported count threshold, and corrects the display title. This is a major contract change.
@@ -62,3 +64,7 @@ This check carries weight 0 and informative display. Pass means an observation e
 - Google's content guidance asks directly for the originality half of the audit's title: "Does the content provide original information, reporting, research, or analysis?" — https://developers.google.com/search/docs/fundamentals/creating-helpful-content (verified 2026-08-21)
 
 **Counter-evidence:** The survey's integrity warning applies squarely to a presence-counting check: "adding a fabricated statistic may increase reuse while degrading epistemic quality", and it finds the gains conditional on "time-sensitive or commercial queries" while lacking universal applicability (https://arxiv.org/html/2607.14035v1, verified 2026-08-21). The GEO measurements are taken inside a fixed retrieval context and share an add-content confound across all three winning methods, so length is not separated from the statistic itself. Critically, nothing in the evidence supports the _unique/original_ framing the audit's title and guidance promise — no source distinguishes primary research from a re-quoted third-party figure, and none supports counting product prices or comma-grouped numbers as statistics.
+
+## Review history
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google's helpful-content self-assessment asks whether content provides "original information, reporting, research, or analysis" (verified 2026-12-26); it documents no reading of numeric figures, and the lexical detector does not measure originality.

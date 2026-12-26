@@ -14,8 +14,6 @@ sources:
   - trafilatura-eval
   - tiktoken
   - almanac-markup-2024
-  - openai-crawlers-user-agents
-  - openai-searchbot-ips
 ---
 
 # Boilerplate tax across the crawl (unique tokens per fetch)
@@ -44,8 +42,6 @@ An agent answering a question rarely fetches one page; it fetches several and pa
   - Fast BPE tokenizer with cl100k_base and o200k_base encodings and encoding_for_model(); counts tokens fully offline, 3-6x faster than comparable tokenizers. Makes every token metric in this domain deterministic, reproducible and CI-friendly with no network or model call.
 - **[Web Almanac 2024 — Markup](https://almanac.httparchive.org/en/2024/markup)** — HTTP Archive (dataset, URL verified 2026-08-20)
   - The median mobile page carries 594 elements, and the 90th percentile 1,716. Median HTML transfer size is 33 kB on desktop and 32 kB on mobile, and 10.5% of mobile pages serve HTML uncompressed. 86% of mobile pages contain at least one HTML comment, and 26% still ship IE conditional comments. SVG is present on 51.6% of pages. Population baseline for calibrating per-page token budgets and for the claim that dead markup ships at scale.
-- **[OpenAI Bots / Crawler documentation](https://developers.openai.com/api/docs/bots)** — OpenAI (vendor-doc, URL verified 2026-08-20)
-  - Four distinct user agents, with separate robots.txt tokens and separate published IP-range files. OAI-SearchBot surfaces sites in ChatGPT search — https://openai.com/searchbot.json. OAI-AdsBot validates ad landing pages — https://openai.com/adsbot.json. GPTBot handles model training — https://openai.com/gptbot.json, ChatGPT-User (user-initiated actions: web visits and GPT Actions — https://openai.com/chatgpt-user.json). ChatGPT-User is the agent that fetches on a shopper's behalf. Crucially these are separately controllable: blocking GPTBot does not block OAI-SearchBot or ChatGPT-User, and vice versa.
 
 ## Example finding
 
@@ -54,6 +50,8 @@ Five sampled pages deliver 26,000 HTML tokens. The audit estimates that 5,500 of
 ## How it scores
 
 **Grade C, informative.** The sources document crawler fetch patterns, extractor performance and token counting. They do not establish that a specific distinct-token share or token count predicts an outcome for a named consumer. The measurement carries zero score weight.
+
+Grade C holds under the search-consumer policy. Google Search asks for pages that make it "easy for people to distinguish your main content from other elements on the page" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26). That is advice for readers. No Google Search or Bing page found documents measuring repeated boilerplate per fetch or a distinct-token share.
 
 ## Implementation deviations
 
@@ -71,3 +69,7 @@ Five sampled pages deliver 26,000 HTML tokens. The audit estimates that 5,500 of
 - A dollar figure at a user-supplied per-million rate. `ScanOptions` carries no such rate.
 - Template detection by structural fingerprint.
 - Cross-run trending. The scanner reports one run.
+
+## Review history
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google's page-experience advice to make it "easy for people to distinguish your main content from other elements on the page" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-12-26) is about readers, not a per-fetch token share. Removed `openai-crawlers-user-agents` and `openai-searchbot-ips` and the OpenAI bots bullet: user-agent and IP lists say nothing about boilerplate.

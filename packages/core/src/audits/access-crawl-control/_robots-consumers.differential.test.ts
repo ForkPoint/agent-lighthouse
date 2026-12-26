@@ -740,7 +740,7 @@ const BASELINE: Record<string, Record<string, Row>> = {
       status: CheckStatus.Fail,
       score: 0,
       message:
-        "Excessive Crawl-delay values found: *: 30s. Crawlers that honour the directive wait that long between requests.",
+        "Excessive Crawl-delay values found: *: 30s. Bingbot crawls at most one page per window of that length.",
       found: "Excessive delays: *: 30s",
       priority: CheckPriority.High,
       details: "{}",
