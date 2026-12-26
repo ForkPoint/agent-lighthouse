@@ -32,14 +32,13 @@ sources:
 
 ## What it checks
 
-Measures two kinds of inline payload across the sampled pages. The first is inline `<svg>` markup: bytes per SVG, total bytes and the token cost of path geometry (`d` and `points`). An SVG marked `aria-hidden="true"` or `role="presentation"` is left out of those counts. The second is base64 `data:` URIs anywhere in the raw response body, priced in `o200k_base` tokens. A page whose raw markup is read by an LLM pays for both.
+Measures two kinds of inline payload across the sampled pages. The first is inline `<svg>` markup: bytes per SVG, total bytes and the token cost of path geometry (`d` and `points`). Only an outermost `<svg>` is measured; an `<svg>` nested inside another is part of its parent's markup. An SVG marked `aria-hidden="true"` or `role="presentation"`, with everything nested in it, is left out of those counts. The second is base64 `data:` URIs anywhere in the raw response body, priced in `o200k_base` tokens. A page whose raw markup is read by an LLM pays for both.
 
 ## Limits
 
 - No vendor document, specification or study cited here singles out inline SVG as an agent problem. The grade rests on the general DOM-size and truncation evidence below.
 - The accessibility-tree readers cited (Anthropic `read_page`, Playwright MCP) see an unnamed SVG as one node, so its path data costs them little. Raw-HTML pipelines read an `aria-hidden` SVG's markup in full. The exemption for hidden SVGs therefore matches no cited consumer's cost; it reflects the recommended fix.
-- An SVG nested inside another SVG is counted twice: once inside its parent's markup and once on its own.
-- Only `data:<type>;base64,` URIs are matched. A base64 URI with a parameter before `;base64`, such as `;charset=utf-8`, and a URL-encoded SVG data URI are not counted.
+- Only base64 `data:` URIs are matched, with or without parameters such as `;charset=utf-8` before `;base64`. A URL-encoded SVG data URI is not counted.
 
 ## Evidence
 
@@ -62,3 +61,14 @@ Measures two kinds of inline payload across the sampled pages. The first is inli
 - SVG bytes are measured on the parsed page's serialized markup. Data URIs are matched in the raw body, so one inside a hidden SVG still counts.
 - `details` reports the two buckets separately, because the fixes differ.
 - The audit is `notApplicable` only when both buckets are empty.
+
+## Review history
+
+2026-12-26: Two counting corrections, no grade, tier or source change. A
+nested `<svg>` was measured both inside its parent's markup and on its own,
+so three nested 7KB levels read as 21KB and failed. Only the outermost
+`<svg>` is now measured, and an SVG inside an `aria-hidden` one is hidden
+with it. A base64 data URI with a parameter before `;base64`, such as
+`;charset=utf-8`, was missed; RFC 2397 allows it, and it is now counted.
+The grade concern (scored B, while the dossier's counter-evidence says the
+SVG half should be C) is open and would be a major change.

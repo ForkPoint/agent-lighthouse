@@ -171,6 +171,75 @@ describe("SvgBloatAudit", () => {
     expect(result.details?.["dataUriCount"]).toBe(0);
   });
 
+  // A data URI may carry parameters before ;base64 (RFC 2397). The payload
+  // costs the same tokens either way.
+  it("counts a base64 data URI that carries a charset parameter", () => {
+    const html = `<html><body><img src="data:image/svg+xml;charset=utf-8;base64,${base64(2000)}"></body></html>`;
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com/", html, 0)]),
+    );
+    expect(result.status).not.toBe(CheckStatus.NotApplicable);
+    expect(result.details?.["dataUriCount"]).toBe(1);
+    expect(result.found ?? "").toContain("image/svg+xml");
+  });
+
+  // The outer <svg>'s markup already contains the nested one, so counting
+  // both would bill the same path data twice.
+  it("counts a nested SVG once, inside its outermost <svg>", () => {
+    const flat = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com/",
+          `<html><body><svg>${pathData(6400)}</svg></body></html>`,
+          0,
+        ),
+      ]),
+    );
+    const nested = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com/",
+          `<html><body><svg><svg>${pathData(6400)}</svg></svg></body></html>`,
+          0,
+        ),
+      ]),
+    );
+    expect(nested.details?.["svgCount"]).toBe(1);
+    expect(Number(nested.details?.["svgPathTokens"])).toBe(
+      Number(flat.details?.["svgPathTokens"]),
+    );
+    expect(Number(nested.details?.["unhiddenSvgBytes"])).toBeLessThan(
+      Number(flat.details?.["unhiddenSvgBytes"]) + 20,
+    );
+  });
+
+  it("does not fail three nested 7KB levels as 21KB", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com/",
+          `<html><body><svg><svg><svg>${pathData(7000)}</svg></svg></svg></body></html>`,
+          0,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
+  it("treats an SVG nested in an aria-hidden SVG as hidden", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com/",
+          `<html><body><svg aria-hidden="true"><svg>${pathData(12000)}</svg></svg></body></html>`,
+          0,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["unhiddenSvgCount"]).toBe(0);
+  });
+
   it("fails on inlined base64 alone once it costs 5000 tokens", () => {
     const html = `<html><body><img src="data:image/png;base64,${base64(40000)}"></body></html>`;
     const result = audit.audit(
