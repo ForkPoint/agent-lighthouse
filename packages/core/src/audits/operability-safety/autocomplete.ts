@@ -19,11 +19,11 @@ export const AutocompleteAudit = defineA11yAudit({
     title: "Form fields use valid autocomplete tokens",
     failureTitle: "Invalid autocomplete tokens on form fields",
     description:
-      "Form-filling agents map fields to known data (name, email, address, payment) via autocomplete tokens. Invalid tokens break that mapping.",
+      "Checks that autocomplete attributes on form fields use valid HTML tokens (name, email, address, payment). Browsers and password managers read these tokens to fill forms for people. No agent tool documents reading them.",
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "Without valid autocomplete, an agent must guess each field’s meaning, so automated checkout/sign-up flows fail or misfill.",
+        "An invalid token stops browser autofill and password managers from recognising the field, so people fill it by hand. Agents have no documented use of these tokens, so the verdict does not describe an agent cost.",
       fix: "Use valid HTML autocomplete tokens on inputs (e.g. email, given-name, postal-code, cc-number).",
       code: '<input name="email" autocomplete="email">',
       effort: FixEffort.Easy,

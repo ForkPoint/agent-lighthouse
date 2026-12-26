@@ -19,7 +19,7 @@ export class SequentialHeadingsAudit extends Audit {
     title: "Sequential heading hierarchy",
     failureTitle: "Sequential heading hierarchy",
     description:
-      "AI systems build content outlines from headings to understand document structure. Skipped levels (e.g., h1 to h3 without h2) break the hierarchy, causing agents to misinterpret section nesting and produce inaccurate content summaries. Fix heading levels to follow a sequential order.",
+      "Checks that heading levels do not skip (e.g., h1 to h3 without h2). This is structure hygiene: heading-aware text splitters and accessibility snapshots record whatever level they find, and no consumer is documented to read a skipped level differently. Sequential levels keep the outline clean for any tool that does build one.",
     // Grade C: heading-aware splitters and accessibility snapshots record
     // whatever level they find; no source documents a cost for a skipped level.
     scoreDisplayMode: ScoreDisplayMode.Informative,
@@ -36,7 +36,7 @@ export class SequentialHeadingsAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "AI systems build content outlines from heading levels to understand document hierarchy. Skipped levels (e.g., h1 directly to h3) break this hierarchy, causing agents to misinterpret section nesting and produce inaccurate content summaries with wrong parent-child relationships.",
+        "A skipped level (e.g., h1 directly to h3) leaves a gap in the document outline. Heading-aware splitters and accessibility snapshots record the level as written, and no AI consumer is documented to treat a skipped level as a defect, so this is structure hygiene rather than a documented cost.",
       fix: "Ensure headings follow a sequential order without skipping levels. After an h1, use h2 for major sections, h3 for subsections within h2, and so on. Never jump from h1 to h3 or h2 to h4 without the intermediate level.",
       code: "<h1>Page Title</h1>\n  <h2>Major Section</h2>\n    <h3>Subsection</h3>\n    <h3>Another Subsection</h3>\n  <h2>Another Major Section</h2>",
       effort: FixEffort.Easy,
@@ -109,7 +109,7 @@ export class SequentialHeadingsAudit extends Audit {
         {
           priority: CheckPriority.High,
           description:
-            "AI systems build content outlines from headings to understand document structure. Skipped levels (e.g., h1 to h3 without h2) break the hierarchy, causing agents to misinterpret section nesting and produce inaccurate content summaries. Fix heading levels to follow a sequential order.",
+            "Checks that heading levels do not skip (e.g., h1 to h3 without h2). This is structure hygiene: heading-aware text splitters and accessibility snapshots record whatever level they find, and no consumer is documented to read a skipped level differently. Sequential levels keep the outline clean for any tool that does build one.",
           code: "<h1>Page Title</h1>\n<h2>Section</h2>\n<h3>Subsection</h3>",
         },
       );
@@ -122,7 +122,7 @@ export class SequentialHeadingsAudit extends Audit {
       {
         priority: CheckPriority.High,
         description:
-          "AI systems build content outlines from headings to understand document structure. Skipped levels (e.g., h1 to h3 without h2) break the hierarchy, causing agents to misinterpret section nesting and produce inaccurate content summaries. Fix heading levels to follow a sequential order.",
+          "Checks that heading levels do not skip (e.g., h1 to h3 without h2). This is structure hygiene: heading-aware text splitters and accessibility snapshots record whatever level they find, and no consumer is documented to read a skipped level differently. Sequential levels keep the outline clean for any tool that does build one.",
         code: "<h1>Page Title</h1>\n<h2>Section</h2>\n<h3>Subsection</h3>",
       },
     );

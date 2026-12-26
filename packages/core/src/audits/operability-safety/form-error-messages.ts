@@ -117,7 +117,7 @@ export class FormErrorMessagesAudit extends Audit {
     title: "Form fields wired to their validation messages",
     failureTitle: "Form fields wired to their validation messages",
     description:
-      "An agent filling a form reads the accessibility tree, where a message is attached to a field by aria-errormessage or aria-describedby. Fields the server rendered as aria-invalid are checked directly; where a page carries no invalid state — the normal case on a GET, since error markup is injected after a failed submit — the required fields are checked instead, because those are the ones that can fail.",
+      "Checks that form fields are wired to their validation messages by aria-errormessage or aria-describedby, the ARIA practice screen readers rely on. No agent tool documents reading the referenced message. Fields the server rendered as aria-invalid are checked directly; where a page carries no invalid state — the normal case on a GET, since error markup is injected after a failed submit — the required fields are checked instead, because those are the ones that can fail.",
     scoreDisplayMode: ScoreDisplayMode.Informative,
     weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     evidenceGrade: EvidenceGrade.C,
@@ -136,7 +136,7 @@ export class FormErrorMessagesAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "A field with no aria-errormessage or aria-describedby reference has no message attached to it in the accessibility tree, so an agent that submits a form and gets it back rejected cannot tell which field was wrong or why. It retries the same values or abandons the form.",
+        "A field with no aria-errormessage or aria-describedby reference has no message attached to it in the accessibility tree, so a screen reader cannot announce why the field was rejected. This is ARIA practice for people; no agent tool documents reading the message, so the verdict does not describe an agent cost.",
       fix: 'Give each required field an aria-errormessage (ARIA 1.2) or aria-describedby pointing at the element that holds its message, and set aria-invalid="true" on the field when validation fails. Keep the referenced element in the DOM so the reference always resolves.',
       code: SAMPLE,
       effort: FixEffort.Easy,
@@ -192,7 +192,7 @@ export class FormErrorMessagesAudit extends Audit {
 
     if (linked === 0) {
       return this.fail(
-        `None of the ${fields.length} ${label} carry a resolvable aria-errormessage or aria-describedby, so an agent has no way to read why a submission was rejected.`,
+        `None of the ${fields.length} ${label} carry a resolvable aria-errormessage or aria-describedby, so assistive technology cannot announce why a submission was rejected.`,
         EXPECTED,
         found,
         this.recommendation(),

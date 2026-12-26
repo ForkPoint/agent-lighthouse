@@ -154,7 +154,7 @@ export class OrganizationIdentifierRegistryResolutionAudit extends Audit {
     ],
     guidance: {
       impact:
-        "A shopping or payment agent transacting with an unfamiliar merchant needs one thing no amount of markup can self-assert: a legal identity it can check against an authority. The LEI is the only schema.org organization identifier backed by a free, queryable, authoritative registry, which makes it the only one whose truth an outside party can establish. An identifier that resolves to nothing, or to a lapsed registration, or to a different legal name, is worse than none: it looks like verification and is not.",
+        "Google documents reading the organization identifier to disambiguate an organization. No agent vendor documents resolving it against GLEIF, so this check reports what an outside party could verify, not a documented agent step. The LEI is the only schema.org organization identifier backed by a free, queryable, authoritative registry, which makes it the only one whose truth an outside party can establish. An identifier that resolves to nothing, or to a lapsed registration, or to a different legal name, is worse than none: it looks like verification and is not.",
       fix: 'Publish the LEI as `iso6523Code: "0199:<LEI>"` — Google documents a preference for the prefixed form over bare `leiCode` — keep the GLEIF registration renewed so its status stays ISSUED, and make sure the `legalName` in your markup is the name GLEIF has on record, not the trading name.',
       effort: FixEffort.Moderate,
       docsUrl:

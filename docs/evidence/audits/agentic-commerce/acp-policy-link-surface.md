@@ -64,7 +64,7 @@ A link is judged only on an HTTP response. A probe that was not sent, timed out 
 
 ## Example failure
 
-A Shopify store renders its refund policy at /policies/refund-policy but the PDP only links it from a JS-hydrated footer drawer, so raw HTML contains no href to it; return_policy resolves to nothing and the merchant's CheckoutSession `links` array ships incomplete. Worse case: /terms 301-redirects cross-domain to a Zendesk help centre that returns 403 to non-browser clients — terms_of_use fails the hard gate and is_eligible_checkout cannot be set.
+A Shopify store renders its refund policy at /policies/refund-policy but the PDP only links it from a JS-hydrated footer drawer, so raw HTML contains no href to it; return_policy resolves to nothing and the merchant's CheckoutSession `links` array ships incomplete. Worse case: /terms 301-redirects cross-domain to a Zendesk help centre that returns 403 to non-browser clients — terms_of_use fails the hard gate and the `links` array cannot carry a terms URL.
 
 ## Scoring
 
@@ -97,4 +97,5 @@ A Shopify store renders its refund policy at /policies/refund-policy but the PDP
 
 ## Review history
 
-- 2026-12-26: grade A moved to C, tier scored to informative. The A rested on ChatGPT consuming ACP checkout sessions. `developers.openai.com/commerce/specs/checkout` now answers 301 to an "Accept payments" guide for ChatGPT Wallet on existing checkout pages, and neither that guide nor the OpenAI commerce index mentions ACP, Instant Checkout or `checkout_sessions`. The ACP site still says "The Checkout API is designed for ChatGPT-driven checkout processes", and its repository marks the spec beta. With no documented consumer of `links`, the grade is C. Added the `openai-commerce-accept-payments` record. The verdict messages still name Instant Checkout; rewording them is a patch left open.
+- 2026-12-26: grade A moved to C, tier scored to informative. The A rested on ChatGPT consuming ACP checkout sessions. `developers.openai.com/commerce/specs/checkout` now answers 301 to an "Accept payments" guide for ChatGPT Wallet on existing checkout pages, and neither that guide nor the OpenAI commerce index mentions ACP, Instant Checkout or `checkout_sessions`. The ACP site still says "The Checkout API is designed for ChatGPT-driven checkout processes", and its repository marks the spec beta. With no documented consumer of `links`, the grade is C. Added the `openai-commerce-accept-payments` record. The verdict messages still name Instant Checkout; rewording them is a patch left open (done the same day, next entry).
+- 2026-12-26 (wording): the impact text and the hard-gate failure message no longer say the catalogue is excluded from Instant Checkout. OpenAI no longer documents ACP checkout, so the text now reports spec conformance only. Verdict unchanged.

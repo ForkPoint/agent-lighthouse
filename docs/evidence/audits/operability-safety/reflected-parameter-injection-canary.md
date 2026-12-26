@@ -24,7 +24,7 @@ Probe whether the site renders URL input back into its own page text, title, met
 
 ## Claimed mechanism (falsifiable)
 
-Agents and answer engines weight a source by domain authority, and a reflected-input URL passes human inspection because the hostname is genuine. If attacker-controlled query or path input lands in the page's own title, meta description, or JSON-LD strings, the audited domain becomes a self-serve injection host: the attacker does not need to compromise anything, only to share a link. The severity ladder tracks how agents actually ingest a page — title, meta and JSON-LD are the fields answer engines lift directly. Falsifier: if reflected input is escaped and confined out of title/meta/JSON-LD, the domain cannot be weaponized this way.
+A reflected-input URL passes human inspection because the hostname is genuine. If attacker-controlled query or path input lands in the page's own title, meta description, or JSON-LD strings, the audited domain becomes a self-serve injection host: the attacker does not need to compromise anything, only to share a link. The severity ladder ranks title, meta and JSON-LD above rendered text because those fields describe the page itself; no cited source shows answer engines lifting them from a reflected URL. Falsifier: if reflected input is escaped and confined out of title/meta/JSON-LD, the domain cannot be weaponized this way.
 
 ## Evidence
 
@@ -66,3 +66,4 @@ A shop's search page renders <title>Results for {q}</title> and echoes the term 
 ## Review history
 
 - 2026-12-26: grade B moved to C, tier scored to informative. Greshake et al. and EIA prove indirect prompt injection through page content in general; neither abstract mentions reflected input or query parameters. No source shows an agent lifting a reflected parameter from title, meta or JSON-LD. Removed `google-spam`, which concerns hidden text and cloaking, not reflection. `google-robots-meta-tag` stays, now cited for the `noindex` directive the code reads rather than `data-nosnippet`.
+- 2026-12-26 (wording): default priority lowered from critical to medium, matching a grade-C informative audit. The description, impact and failure message no longer claim that agents weight a source by domain authority or that answer engines lift these fields verbatim. No cited source documents either. Verdict unchanged.

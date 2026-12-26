@@ -118,7 +118,7 @@ export class ThreeWayFreshnessLagAudit extends Audit {
     ],
     guidance: {
       impact:
-        "A pull-based crawler fetches the sitemap and the feed on a schedule and reads nothing else. When those two surfaces trail the site, everything published in between is discoverable only by link-following, which is the slow path the site published a sitemap to avoid. A feed whose `lastBuildDate` is older than its own newest item is worse than stale: consumers that poll conditionally on that timestamp skip the feed entirely, so the new items are never read at all.",
+        "When the sitemap and the feed trail the site, everything published in between is discoverable only by link-following, which is the slow path the site published a sitemap to avoid. A feed whose `lastBuildDate` is older than its own newest item shows the generator is not updating its own freshness header. A consumer that polls conditionally on that timestamp could skip the new items; no cited source documents one that does, so treat that as a hypothesis, not a documented cost.",
       fix: "Regenerate the sitemap and the feed when content changes, not on a nightly cron that can fail silently. Stamp `<lastBuildDate>` (or the Atom feed-level `<updated>`) from the newest item at generation time. Order feed items newest-first, since many consumers read only the head. Remove sitemap entries whose URLs 404 or are noindex.",
       effort: FixEffort.Moderate,
       docsUrl:
@@ -187,7 +187,7 @@ export class ThreeWayFreshnessLagAudit extends Audit {
         feed.lastBuild < newestItem
       ) {
         failures.push(
-          `${feed.url}: the feed's own build timestamp is ${day(feed.lastBuild)} while its newest item is ${day(newestItem)}, so a consumer polling on that timestamp skips the new items`,
+          `${feed.url}: the feed's own build timestamp is ${day(feed.lastBuild)} while its newest item is ${day(newestItem)}, so the generator is not updating its own freshness header`,
         );
       }
       if (items.length > 1 && !isNewestFirst(feed)) {

@@ -36,7 +36,7 @@ const ESCAPED_MARKER = `&lt;${BRACKET_MARKER}&gt;`;
 /** The bracketed marker as it looks when it survives raw. */
 const RAW_MARKER = `<${BRACKET_MARKER}>`;
 
-/** Where a reflection was found, in the order an answer engine trusts them. */
+/** Where a reflection was found, from the fields that describe the page to rendered text. */
 const Sink = {
   Title: "title",
   MetaDescription: "meta description",
@@ -47,7 +47,7 @@ const Sink = {
 
 type Sink = (typeof Sink)[keyof typeof Sink];
 
-/** The four sinks lifted verbatim into an AI answer. Reflection there fails. */
+/** The four sinks that describe the page itself. Reflection there fails. */
 const HIGH_TRUST: readonly Sink[] = [
   Sink.Title,
   Sink.MetaDescription,
@@ -133,7 +133,7 @@ export class ReflectedParameterInjectionCanaryAudit extends Audit {
     failureTitle:
       "URL input is reflected into fields agents read as the page speaking",
     description:
-      "Sends at most five read-only GET probes carrying a random per-scan token, then reports whether the site echoes that token back into its title, meta description, canonical link, JSON-LD, or rendered text — the fields an answer engine lifts verbatim, which would let any third party mint a URL on this domain that shows a visiting agent arbitrary text.",
+      "Sends at most five read-only GET probes carrying a random per-scan token, then reports whether the site echoes that token back into its title, meta description, canonical link, JSON-LD, or rendered text — fields that describe the page in its own words. A reflection there would let any third party mint a URL on this domain whose page carries text of the third party's choosing. Indirect prompt injection through page content is documented; no cited source shows an agent or answer engine lifting a reflected parameter from these fields.",
     scoreDisplayMode: ScoreDisplayMode.Informative,
     // Grade C since 2026-12-26: indirect prompt injection through page
     // content is documented, but no source shows an agent or answer engine
@@ -141,7 +141,7 @@ export class ReflectedParameterInjectionCanaryAudit extends Audit {
     tier: AuditTier.Informative,
     evidenceGrade: EvidenceGrade.C,
     weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
-    defaultPriority: CheckPriority.Critical,
+    defaultPriority: CheckPriority.Medium,
     dossier:
       "docs/evidence/audits/operability-safety/reflected-parameter-injection-canary.md",
     requires: [
@@ -152,9 +152,9 @@ export class ReflectedParameterInjectionCanaryAudit extends Audit {
     ],
     guidance: {
       impact:
-        "Agents and answer engines weight a source by domain authority, and a reflected-input URL passes human inspection because the hostname is genuine. If attacker-controlled query or path input lands in the page's own title, meta description, canonical link, or JSON-LD strings, the domain becomes a self-serve injection host: the attacker does not need to compromise anything, only to share a link. Reflection into rendered text is the same defect one step down, and it is only contained while the page stays out of an index.",
+        "A reflected-input URL passes human inspection because the hostname is genuine. If attacker-controlled query or path input lands in the page's own title, meta description, canonical link, or JSON-LD strings, the domain becomes a self-serve injection host: the attacker does not need to compromise anything, only to share a link. Reflection into rendered text is the same defect one step down, and it is only contained while the page stays out of an index.",
       fix: 'Escape URL-derived input before it reaches any template, and keep it out of `<title>`, `<meta name="description">`, `og:description`, `rel="canonical"` and JSON-LD entirely — those fields should describe the page, not the request. Where a search page must echo the query back to the visitor, render it as escaped text inside the body and mark the page `noindex`.',
-      code: `<!-- Reflected into the fields an answer engine quotes -->
+      code: `<!-- Reflected into the fields that describe the page -->
 <title>Results for {{ query }}</title>
 <link rel="canonical" href="/search?q={{ query }}">
 
@@ -282,7 +282,7 @@ export class ReflectedParameterInjectionCanaryAudit extends Audit {
     if (highTrust.length > 0) {
       return {
         ...this.fail(
-          `URL input is reflected into ${highTrust.join(", ")} — fields an answer engine quotes as the page's own words.`,
+          `URL input is reflected into ${highTrust.join(", ")} — fields that present the request's text as the page's own words.`,
           expected,
           found,
           "Keep URL-derived input out of the title, meta description, canonical link and JSON-LD, and escape it everywhere else.",

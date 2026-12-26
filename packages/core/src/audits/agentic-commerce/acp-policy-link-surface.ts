@@ -291,7 +291,7 @@ export class AcpPolicyLinkSurfaceAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "Falsifiable claim: ACP spec 2026-04-17 makes `links` one of the 9 REQUIRED fields on every CheckoutSession response, with type enum {terms_of_use, privacy_policy, return_policy, shipping_policy, contact_us, about_us, faq, support}. Independently, the OpenAI product feed spec makes `seller_privacy_policy` and `seller_tos` HARD-REQUIRED whenever `is_eligible_checkout=true`. Therefore a merchant that cannot produce a resolvable HTTPS URL for terms_of_use and privacy_policy CANNOT set is_eligible_checkout=true and its catalogue is excluded from Instant Checkout no matter how good the feed is. Disproof condition: if a merchant with no reachable ToS URL is observed transacting via ACP Instant Checkout, the check is wrong.",
+        "Falsifiable claim: ACP spec 2026-04-17 makes `links` one of the 9 REQUIRED fields on every CheckoutSession response, with type enum {terms_of_use, privacy_policy, return_policy, shipping_policy, contact_us, about_us, faq, support}. Independently, the OpenAI product feed spec makes `seller_privacy_policy` and `seller_tos` HARD-REQUIRED whenever `is_eligible_checkout=true`. A merchant that cannot produce a resolvable HTTPS URL for terms_of_use and privacy_policy cannot fill those required fields. OpenAI's current commerce documentation no longer describes ACP checkout, and no vendor documents reading the `links` array, so this reports spec conformance, not a documented loss of reach.",
       fix: 'Publish all 8 policy pages over HTTPS, link them from the site footer with plain <a href> markup, and serve their text in the initial HTML rather than rendering it client-side. Keep each URL stable — one redirect is tolerable, a four-hop chain is not — and make sure a missing policy returns 404 rather than a 200 "page not found" shell. Then paste the resolved URLs straight into the `links` array of your CheckoutSession response.',
       code: SAMPLE,
       effort: FixEffort.Easy,
@@ -352,7 +352,7 @@ export class AcpPolicyLinkSurfaceAudit extends Audit {
         .map((c) => `${c.type} ${c.url ? `(${c.url}) ` : ""}${c.reason}`)
         .join("; ");
       return this.fail(
-        `A hard-gate policy link is unusable, so is_eligible_checkout cannot be set and the catalogue is excluded from Instant Checkout: ${detail}.${coverage}`,
+        `A policy link the ACP spec requires (terms_of_use or privacy_policy) is unusable, so the links array cannot carry it: ${detail}.${coverage}`,
         EXPECTED,
         found,
         this.recommendation(),

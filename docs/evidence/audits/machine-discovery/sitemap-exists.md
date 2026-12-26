@@ -93,8 +93,7 @@ A content-page scan does not infer a subpath site root. Declare the mount's home
   overview (`google-sitemaps-overview-small-sites`, verified 2026-12-26) says
   a site of about 500 pages or fewer that is well linked internally may not
   need one. Bing's recommendation has no size limit, so the grade holds, but
-  the fail priority is not scoped to large or poorly linked sites. The failure description also names Perplexity and
-  ChatGPT search, which no cited source documents reading sitemaps.
+  the fail priority is not scoped to large or poorly linked sites.
 - An empty `<urlset>` passes as "valid structure"; entries are not required.
 - Gzip sitemap decoding.
 - Index traversal deeper than one level.
@@ -107,3 +106,8 @@ A content-page scan does not infer a subpath site root. Declare the mount's home
   of absence for Googlebot only. Added `google-sitemaps-overview-small-sites`.
   Removed `nlweb-repo-howto`, a HowTo-markup source that says nothing about
   sitemaps, and the NLWeb consumer it stood for.
+- 2026-12-26 (wording): the description and failure text no longer name
+  Perplexity or ChatGPT search as sitemap readers. No cited source documents
+  either one reading sitemaps. The text now names the Bing index behind
+  Copilot and the Google Search index behind AI Overviews and AI Mode.
+  Verdict unchanged.
