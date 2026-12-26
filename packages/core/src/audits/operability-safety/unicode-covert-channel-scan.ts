@@ -40,8 +40,28 @@ const ROOT_FILES = ["/robots.txt", "/llms.txt", "/sitemap.xml"];
 /** The Unicode Tags block. It mirrors ASCII and renders as nothing. */
 const TAG_BLOCK = /[\u{E0000}-\u{E007F}]+/gu;
 
+/**
+ * A valid flag emoji tag sequence (UTS #51 ED-14a, Annex C): U+1F3F4 WAVING
+ * BLACK FLAG, a tag_spec of lowercase tag letters and digits naming a CLDR
+ * subdivision (region code plus a 1-4 character suffix), then U+E007F CANCEL
+ * TAG. This is how the England, Scotland and Wales flags are written. The
+ * length bound keeps the exemption too short to carry an instruction.
+ */
+const FLAG_TAG_SEQUENCE =
+  /^[\u{E0061}-\u{E007A}]{2}[\u{E0030}-\u{E0039}\u{E0061}-\u{E007A}]{1,4}\u{E007F}$/u;
+const FLAG_BASE = 0x1f3f4;
+
 /** Bidi controls that open a scope, and the ones that close it. */
 const BIDI_PUSH = /[‪‫‭‮⁦⁧⁨]/g;
+
+/**
+ * Every opener except LRI (U+2066) and FSI (U+2068). An isolate scope that
+ * resolves left-to-right cannot reorder Latin text, and i18n libraries wrap
+ * interpolated values in FSI/PDI as Unicode recommends. Overrides,
+ * embeddings and RLI can reorder, so a balanced one around Latin text stays
+ * a finding.
+ */
+const BIDI_REORDERING_PUSH = /[‪‫‭‮⁧]/;
 const BIDI_POP = /[‬⁩]/g;
 
 /** Scripts that legitimately need a bidi scope. */
@@ -110,9 +130,13 @@ function scan(text: string, source: string): Hit[] {
   if (!text) return [];
   const hits: Hit[] = [];
 
-  // (1) The tag block has no legitimate web use at all, so one run is enough.
+  // (1) The tag block has one legitimate web use, the subdivision flag emoji.
+  // Any other run is enough to fail.
   for (const match of text.matchAll(TAG_BLOCK)) {
     const run = match[0];
+    // U+1F3F4 is a surrogate pair, so its code point starts two units back.
+    const base = text.codePointAt((match.index ?? 0) - 2);
+    if (base === FLAG_BASE && FLAG_TAG_SEQUENCE.test(run)) continue;
     hits.push({
       kind: Kind.TagBlock,
       source,
@@ -137,7 +161,11 @@ function scan(text: string, source: string): Hit[] {
       escaped: escape(first),
       count: Math.abs(pushes - pops),
     });
-  } else if (pushes > 0 && !RTL_SCRIPT.test(text)) {
+  } else if (
+    pushes > 0 &&
+    !RTL_SCRIPT.test(text) &&
+    BIDI_REORDERING_PUSH.test(text)
+  ) {
     // Balanced, but around text that never needed a direction scope.
     hits.push({
       kind: Kind.Bidi,
@@ -290,7 +318,7 @@ export class UnicodeCovertChannelScanAudit extends Audit {
     guidance: {
       impact:
         "Tag-block codepoints mirror ASCII and, per Unicode, render as nothing in tag-unaware implementations — while modern LLM tokenizers process them normally. A complete instruction can therefore ride inside a product description that no human and no visual QA pass can see. Bidi controls make the rendered order differ from the logical order a text-extracting agent reads, which is the Trojan Source class (CVE-2021-42574). Zero-width characters defeat naive substring matching on both sides at once: the site’s own filters and the agent’s. None of this is visible in a screenshot, a browser, or a review — only in the bytes.",
-      fix: "Strip these codepoints at the boundary where text enters the site: user-generated content, imported feeds, translated copy, and anything pasted from a rich-text editor. Reject the Unicode Tags block outright — it has no legitimate web use. Allow bidi controls only in balanced pairs and only around text that is actually right-to-left. Allow ZWJ and ZWNJ only inside emoji sequences and in scripts whose shaping needs them. Run the same filter over robots.txt, llms.txt and sitemap.xml, which agents ingest with high trust and humans almost never read.",
+      fix: "Strip these codepoints at the boundary where text enters the site: user-generated content, imported feeds, translated copy, and anything pasted from a rich-text editor. Reject the Unicode Tags block outside a subdivision flag emoji (U+1F3F4, a short lowercase tag code, U+E007F) — it has no other legitimate web use. Allow bidi controls only in balanced pairs; overrides, embeddings and RLI only around text that is actually right-to-left. Allow ZWJ and ZWNJ only inside emoji sequences and in scripts whose shaping needs them. Run the same filter over robots.txt, llms.txt and sitemap.xml, which agents ingest with high trust and humans almost never read.",
       code: SAMPLE,
       effort: FixEffort.Moderate,
       docsUrl:
