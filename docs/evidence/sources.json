@@ -1491,6 +1491,15 @@
       "keyFindings": "Documents an imperative JS API and a declarative HTML-forms annotation API; 'WebMCP is available as a Chrome flag for local development' via chrome://flags/#enable-webmcp-testing; 'Join the WebMCP origin trial from Chrome 149.' COUNTER-EVIDENCE: the page names NO production AI agent that currently calls WebMCP tools — only the Model Context Tool Inspector extension for manual developer testing."
     },
     {
+      "id": "chrome-webmcp-imperative-api",
+      "title": "WebMCP imperative API — Chrome for Developers",
+      "url": "https://developer.chrome.com/docs/ai/webmcp/imperative-api",
+      "type": "vendor-doc",
+      "publisher": "Google Chrome",
+      "verified": "2026-12-26",
+      "keyFindings": "\"Use the `modelContext` interface to register tools\"; \"Use `registerTool` to add a single tool to the model context.\" The first example opens `await document.modelContext.registerTool({`. Neither `navigator.modelContext` nor `window.toolManager` appears. \"JSON stringified input arguments are deprecated from Chrome 155.\""
+    },
+    {
       "id": "chrome-webmcp-guide-clientside",
       "title": "Chrome modern-web-guidance: guides/webmcp/webmcp",
       "url": "https://raw.githubusercontent.com/GoogleChrome/modern-web-guidance-src/main/guides/webmcp/webmcp/guide.md",
@@ -6398,8 +6407,8 @@
       "url": "https://raw.githubusercontent.com/webmachinelearning/webmcp/main/implementation-status.md",
       "type": "draft-spec",
       "publisher": "W3C Web Machine Learning CG",
-      "verified": "2026-08-20",
-      "keyFindings": "Brave: 'Experimental support is added to Leo AI chat' (brave-browser issue 55232). Chrome: 'An Origin Trial is live in Chrome 149.' Edge: 'An Origin Trial is live in Edge 150.' Firefox: standards-positions #1412 + Bugzilla 2018306. Safari: WebKit standards-positions #670. Brave Leo is the only named shipping agent consumer."
+      "verified": "2026-12-26",
+      "keyFindings": "Re-read 2026-12-26. 'WebMCP is supported in ChatGPT Desktop.' 'WebMCP is supported in Opera AI (Opera One, Opera GX, and Opera Air) and Neon Chat (Opera Neon).' Brave: supported in Leo AI chat 'as of the Brave 1.102.2 release (expected on January 5, 2027)'. Chrome: 'An Origin Trial is live in Chrome 149.' Edge: 'An Origin Trial is live in Edge 150.' Meta Ray-Ban Display: 'coming soon'. Firefox and Safari: standards-positions links only."
     },
     {
       "id": "webmcp-link-451",
@@ -6437,8 +6446,8 @@
       "url": "https://webmachinelearning.github.io/webmcp/",
       "publisher": "W3C Web Machine Learning Community Group",
       "type": "spec",
-      "keyFindings": "Defines ModelContext on Document. registerTool takes a ModelContextTool descriptor and optional registration options. Tool registration and discovery are in-page.",
-      "verified": "2026-12-13",
+      "keyFindings": "Draft Community Group Report, 24 December 2026; \"not a W3C Standard nor is it on the W3C Standards Track\". Defines `ToolManager` as `window.toolManager` (`partial interface Window`), whose `registerTool` takes a `ToolManagerTool` and optional options, plus cross-document discovery through `ToolSource`. `ModelContext` on `Document` is gone. Tool registration and discovery are in-page.",
+      "verified": "2026-12-26",
       "accessed": "2026-12-13"
     },
     {

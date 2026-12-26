@@ -5,31 +5,27 @@ source_file: packages/core/src/audits/agent-interfaces/webmcp-registered-tools.t
 slug: webmcp-registered-tools
 evidence_grade: B
 disposition: "kept — manifest check replaced by runtime registered-tools detection 2026-08-22 (Plan 4, Task 16)"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 recommended_tier: scored
 tier_rationale: "Recommended scored before the Plan 4 rewrite. Ships experimental: WebMCP is an origin-trial feature, and the rewrite left one signal whose consumer is still behind that trial (contradiction sweep Task 10, 2026-08-24)."
 consumers:
-  - all clients following RFC 8615 well-known conventions
+  - browser agents that read tools a page registers (ChatGPT Desktop, Opera AI, Brave Leo, Chrome extensions), per the WebMCP implementation-status page
 signals:
+  - name: webmcp-registered-tools-consumed
+    grade: B
+    domain: agent-action-surfaces
   - name: webmcp-well-known-manifest
     grade: D
     domain: agent-action-surfaces
-  - name: agent-surface-soft-404-validation
-    grade: A
-    domain: agent-action-surfaces
 sources:
-  - iana-well-known-uris
   - webmcp-spec-no-nav
   - webmcp-legacy-navigator-draft
+  - chrome-webmcp-imperative-api
+  - webmcp-implementation-status
+  - iana-well-known-uris
   - probe-zapier-webmcp-manifest
   - probe-cloudflare-mcp-json
   - freecodecamp-webmcp-zero-adoption
-  - apievangelist-api-catalog-adoption
-  - rfc-9727
-  - mcp-ext-server-card-discovery
-  - probe-vercel-api-catalog
-  - probe-vercel-ai-catalog
-  - probe-zapier-api-catalog
 ---
 
 # webmcp-registered-tools (`5.20`)
@@ -38,37 +34,44 @@ sources:
 
 ## What it checks
 
-The current WebMCP draft exposes `document.modelContext`. An earlier draft used `navigator.modelContext`. The scanner parses served inline JavaScript to find literal names in tool descriptors passed to those interfaces.
+Chrome's WebMCP API registers tools through `document.modelContext`. An earlier draft used `navigator.modelContext`. The scanner parses served inline JavaScript to find literal names in tool descriptors passed to those interfaces.
 
 A literal name found in a supported inline call passes. A reference to either surface with no readable tool name warns. Without either kind of evidence, the audit is not applicable. The audit never fails.
+
+The 24 December 2026 Community Group draft renames the surface to `window.toolManager`. The audit does not read it yet, so a page that follows only that draft reads as `na`.
 
 The audit does not read a `/.well-known/webmcp` manifest. The WebMCP specification defines no manifest, so an earlier version's demand for one was dropped. The grade-D evidence below is the record of why.
 
 ## Evidence
 
-The [WebMCP draft specification](https://webmachinelearning.github.io/webmcp/) (verified 2026-12-13) defines `ModelContext` on `Document`. Its `registerTool` method takes a tool descriptor. The [February 2026 draft](https://github.com/webmachinelearning/webmcp/blob/41dd8292ac19db6a43ea58aefc8fcb4662742411/index.bs) (verified 2026-12-13) shows the older `Navigator` surface, including `registerTool` and `provideContext`. Re-checked 2026-12-24, the live draft no longer defines `ModelContext` on `Document`. It defines a `ToolManager` exposed as `window.toolManager`, whose `registerTool` takes a `ToolManagerTool`, and adds cross-document discovery through `ToolSource`. The audit does not yet recognise that surface.
+### Signal: webmcp-registered-tools-consumed — grade B (agent-action-surfaces)
+
+**Mechanism:** A page registers a tool with a name, a description and an input schema. A browser agent visiting the page reads the registered tools and calls one instead of driving the page's UI.
+
+**Grade: B** — WebMCP is a draft Community Group report with several shipped or announced browser-agent consumers. The project's implementation-status page names them, and Chrome documents the API behind an origin trial. It is not A: the specification is "not a W3C Standard nor is it on the W3C Standards Track", the consumer list comes from the spec project rather than from each vendor, and Chrome has not shipped the API to stable. Google Lighthouse reports registered tools, but an auditor is not a consumer, so it does not carry the grade.
+
+**Evidence:**
+
+- The WebMCP draft, "Draft Community Group Report, 24 December 2026", defines `partial interface Window { [SecureContext] readonly attribute ToolManager toolManager; }` with `registerTool(ToolManagerTool tool, …)`, and cross-document discovery through `ToolSource`. It no longer defines `ModelContext` — https://webmachinelearning.github.io/webmcp/ (verified 2026-12-26)
+- Chrome's imperative API guide still registers on the older name: "Use the `modelContext` interface to register tools", with `await document.modelContext.registerTool({` as its first example. WebMCP is in an origin trial "from Chrome 149" — https://developer.chrome.com/docs/ai/webmcp/imperative-api (verified 2026-12-26)
+- The implementation-status page lists consumers: "WebMCP is supported in ChatGPT Desktop."; "WebMCP is supported in Opera AI (Opera One, Opera GX, and Opera Air) and Neon Chat (Opera Neon)."; Brave Leo support "as of the Brave 1.102.2 release (expected on January 5, 2027)"; origin trials in Chrome 149 and Edge 150 — https://raw.githubusercontent.com/webmachinelearning/webmcp/main/implementation-status.md (verified 2026-12-26)
+- The February 2026 draft shows the older `Navigator` surface, including `registerTool` and `provideContext` — https://github.com/webmachinelearning/webmcp/blob/41dd8292ac19db6a43ea58aefc8fcb4662742411/index.bs (verified 2026-12-13)
+
+**Counter-evidence:** A May 2026 crawl of about 111,000 top websites found no WebMCP in production, and its author recorded zero external agent calls to tools shipped on two live sites. Firefox and Safari list no implementation. The API name moved twice in 2026, so a check written against one draft can miss a page written against the next.
 
 ### Signal: webmcp-well-known-manifest — grade D (agent-action-surfaces)
 
 **Mechanism:** Publishing a manifest at /.well-known/webmcp (or /.well-known/webmcp.json) listing a site's WebMCP tools lets an agent discover those tools before navigating to the page.
 
-**Evidence:** The idea is intuitively appealing — WebMCP tools are only visible after page load, so a pre-navigation index would help — and two real deployments exist: zapier.com/.well-known/webmcp (verified 2026-08-20) and cloudflare.com's mcp.json points at a /.well-known/webmcp.json. So the practice is being invented in the wild.
+**Evidence:** The idea is intuitively appealing — WebMCP tools are only visible after page load, so a pre-navigation index would help — and two real deployments were observed on 2026-08-20: one vendor serves a document at /.well-known/webmcp, and another's mcp.json points at a /.well-known/webmcp.json. So the practice is being invented in the wild.
 
-**Counter-evidence:** There is no standard for it and every deployment is a different private schema. The WebMCP spec defines no manifest format at all — tools are registered imperatively in JavaScript, and the declarative HTML-form path in §4.3 was marked 'entirely a TODO' at the August review. `webmcp` is not in the IANA Well-Known URIs registry. Zapier's document self-identifies as `"spec": "zapier-webmcp-discovery/1"` — a vendor-versioned format of one — and its own description concedes the tools 'are not HTTP endpoints', so the manifest cannot be acted on remotely; an agent must still navigate to the page. The freeCodeCamp author shipped exactly this manifest on citability.dev and recorded zero agent calls five days later. Auditing for an undefined file with no schema and no consumer would generate advice no one can act on correctly.
-
-### Signal: agent-surface-soft-404-validation — grade A (agent-action-surfaces)
-
-**Mechanism:** A well-known or conventional agent-discovery path that returns HTTP 200 with an HTML body is worse than a 404 — that body is an SPA catch-all rather than a real document. A conforming client follows the standard, fails to parse, and has no recourse. Any audit must therefore validate content-type and parseability, not status code.
-
-**Evidence:** This is a meta-signal about how the other audits must be implemented, and it is the best-evidenced claim in the whole domain. The May 2026 API Evangelist study covered 74 providers. Of the roughly 72 that served no valid catalog, only two returned a clean 404; sixty-eight returned HTTP 200 with an HTML body. The study concluded: 'an agent following the standard would get a 200, try to parse a LinkSet out of the body, fail, and have no useful recourse — an HTML 200 at a well-known path lies, which is worse than a 404.' A probe on 2026-08-20 reproduced that result across a different path set. linear.app returned 200 text/html for /openapi.json; github.com, linear.app, vercel.com and zapier.com returned 200 text/html for /mcp; zapier.com returned 200 text/html for /.well-known/ai-plugin.json. A status-code-only scanner would have reported all of these as adoption. The correct rule is to require a JSON, YAML or linkset content-type, and to require the body to parse. Where a spec names a media type, prefer it: application/ai-catalog+json for AI catalogs, application/linkset+json with the RFC 9727 profile for api-catalog, and application/mcp-server-card+json for card entries. Vercel demonstrates that all of this is achievable in production.
-
-**Counter-evidence:** None found — this is a validation-correctness requirement, not a contested adoption claim. The only nuance is that content negotiation is legitimate. RFC 9727 permits additional formats beyond the mandatory Linkset, so an audit should send an explicit Accept header before concluding a publisher is non-conformant. It should also not penalise a clean 404, which is honest, the way it penalises an HTML 200, which is a lie.
+**Counter-evidence:** There is no standard for it and every deployment is a different private schema. The WebMCP spec defines no manifest format at all — tools are registered imperatively in JavaScript, and the declarative HTML-form path in §4.3 was marked 'entirely a TODO' at the August review. `webmcp` is not in the IANA Well-Known URIs registry. One observed document self-identifies with a vendor-versioned `"spec"` value — a format of one — and its own description concedes the tools 'are not HTTP endpoints', so the manifest cannot be acted on remotely; an agent must still navigate to the page. The freeCodeCamp author shipped exactly this manifest on a live site and recorded zero agent calls five days later. Auditing for an undefined file with no schema and no consumer would generate advice no one can act on correctly.
 
 ## Implementation deviations
 
 - The audit does not read `/.well-known/webmcp`. The manifest has no spec, and the path is not in the orchestrator's `rootFilePaths`.
-- Neither signal in `## Evidence` grades this mechanism. The grade-D manifest signal was dropped with the manifest check. The grade-A soft-404 rule has no well-known path to apply to here; `openapi-exists` applies it.
-- The B rests on Google Lighthouse 13.3+, which reports "Registered WebMCP tools" from a live browser. The tier is `experimental` because this scanner has no JavaScript runtime.
+- The grade-D manifest signal does not grade this mechanism; it was dropped with the manifest check.
+- The B rests on the browser-agent consumers named in Evidence, not on Google Lighthouse, which only audits. The tier is `experimental` because this scanner has no JavaScript runtime.
 - The parser recognizes direct calls, including the `window`, `globalThis` and `self` forms, optional chaining and literal bracket notation.
 - Names come from the descriptor passed as the first argument of `registerTool` or from direct entries in the `tools` array passed to legacy `navigator.modelContext.provideContext`. Names are deduplicated across pages. Comments, strings containing sample code, nested properties and additional call arguments supply no names.
 - Classic and module scripts are parsed without execution. JSON and other script data blocks are skipped. The parser reads up to 128 Ki UTF-16 code units per candidate script and up to 512 Ki per page. Scripts that do not parse supply no evidence.
@@ -85,4 +88,8 @@ The audit observes source syntax. It cannot confirm which branch runs, whether a
 ## Deferred
 
 - With a headless-browser gatherer, read the browser's supported `modelContext.getTools()` after load, collapse the `warn` and `na` branches, and re-examine the tier.
-- Recognise the current draft's `window.toolManager.registerTool()` surface (re-checked 2026-12-24). Until then a site that follows the live draft reads as `na`.
+- Recognise the current draft's `window.toolManager.registerTool()` surface (re-checked 2026-12-26). Chrome's guide still documents `document.modelContext`, which the audit reads. Until then a site that follows only the live draft reads as `na`. Adding it is a minor change: a new surface detected.
+
+## Review history
+
+- 2026-12-26: grade B held, on a new basis. It rested on Google Lighthouse, an auditor with no source in the list. It now rests on the consumers the WebMCP implementation-status page names (ChatGPT Desktop, Opera AI, Brave Leo) and on Chrome's origin-trial API. The live draft renamed the surface to `window.toolManager`; Chrome's guide still uses `document.modelContext`, which is what the audit reads, so the verdicts stay and the rename is recorded under Deferred. Removed the soft-404 signal and its six sources (`apievangelist-api-catalog-adoption`, `rfc-9727`, `mcp-ext-server-card-discovery`, `probe-vercel-api-catalog`, `probe-vercel-ai-catalog`, `probe-zapier-api-catalog`): they concern api-catalog and AI Catalog paths, not WebMCP. Added `webmcp-implementation-status` and a new `chrome-webmcp-imperative-api` record. Scanned-site names dropped from the manifest signal.

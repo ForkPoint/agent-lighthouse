@@ -155,7 +155,7 @@ describe("publicDossier", () => {
       );
       expect(result.markdown).toContain("**webmcp-well-known-manifest** —");
       expect(result.markdown).toContain(
-        "**agent-surface-soft-404-validation** —",
+        "**webmcp-registered-tools-consumed** —",
       );
     });
 
@@ -679,7 +679,9 @@ describe("publicDossier", () => {
         // unconsumed rewrites, each state how they score.
         // 203: dossiers that write `## How it scores` directly now publish it.
         // 204 since 2026-10-19: `mcp-tool-annotation-coverage`.
-        "How it scores": 207,
+        // 208 since 2026-12-26: experimental `webmcp-registered-tools` states
+        // the consumers its grade rests on.
+        "How it scores": 208,
         // 70 since 2026-08-29: the four `openapi-*` content audits gained one,
         // to publish that an absent OpenAPI document is not a failure. 83 since
         // 2026-10-18 (9.0.0): five new audits and eight obsolete-tier rewrites
