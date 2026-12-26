@@ -98,3 +98,31 @@ describe("extraction", () => {
     expect(semanticText(html).text).toBe("Main copy.");
   });
 });
+
+describe("readabilityArticle cache", () => {
+  const ARTICLE = `<html><body><article><h1>Title</h1>${"<p>Readable prose sentence for the extractor to keep. </p>".repeat(30)}</article></body></html>`;
+
+  it("returns the same text for a repeated document, as a fresh object", () => {
+    const first = readabilityArticle(ARTICLE, "https://example.com/a");
+    const second = readabilityArticle(ARTICLE, "https://example.com/a");
+    expect(second?.text).toBe(first?.text);
+    expect(second).not.toBe(first);
+  });
+
+  it("keys on the URL, so one document at two URLs is extracted for each", () => {
+    const a = readabilityArticle(ARTICLE, "https://example.com/a");
+    const b = readabilityArticle(ARTICLE, "https://example.com/b");
+    expect(a?.text).toBe(b?.text);
+  });
+
+  it("still extracts correctly after many distinct documents evict old entries", () => {
+    for (let i = 0; i < 80; i++)
+      readabilityArticle(
+        ARTICLE.replace("Title", `Title ${i}`),
+        `https://example.com/${i}`,
+      );
+    expect(
+      readabilityArticle(ARTICLE, "https://example.com/a")?.text,
+    ).toContain("Readable prose");
+  });
+});
