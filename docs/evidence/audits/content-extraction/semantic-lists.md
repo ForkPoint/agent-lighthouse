@@ -46,7 +46,7 @@ One audit over every list-shaped block of content: is it marked up as a list, or
 | at least half of the content lists are semantic                       | `warn`, priority `medium` |
 | most content lists are div stacks or numbered prose                   | `fail`, priority `medium` |
 
-Navigation, breadcrumb, pagination, tab, carousel and table-of-contents lists are excluded from both sides of the ratio — by region (`nav`/`header`/`footer`/`aside`, the matching ARIA roles), by class name, and by `BreadcrumbList`/`SiteNavigationElement` microdata. `<dl>` counts as a semantic list only with a paired `<dt>`/`<dd>`; `<ol>` with ≥3 items is additionally reported as a step list; `<dfn>` is reported as a definition element.
+Navigation, breadcrumb, pagination, tab, carousel and table-of-contents lists are excluded from both sides of the ratio — by region (`nav`/`header`/`footer`/`aside`, the matching ARIA roles), by class name, and by `BreadcrumbList`/`SiteNavigationElement` microdata. `<dl>` counts as a semantic list only with a paired `<dt>`/`<dd>`; `<ol>` with ≥3 items is additionally reported as a step list; `<dfn>` is reported as a definition element. A `role="list"` element with 2 or more `role="listitem"` children counts as a semantic list, and an element with a list, table, grid, row or listbox role is never read as a pseudo-list container.
 
 ## Evidence
 
@@ -71,7 +71,7 @@ Navigation, breadcrumb, pagination, tab, carousel and table-of-contents lists ar
 - A `<dl>` counts as semantic only when it pairs `<dt>` with `<dd>`. `<dfn>` is reported, not scored. Definition subject matter is not judged.
 - An `<ol>` outside chrome with 3 or more items is reported as a step list. Absence of step content is not a failure.
 - `applicablePageTypes` is unset. A div-soup product page is as much a defect as a div-soup article.
-- ARIA `role="list"`/`role="listitem"` is not credited, and a `div` list carrying those roles can still count as a pseudo-list. Markdown converters read tags. The counter-evidence above notes that a11y-tree consumers treat the roles as equal.
+- ARIA `role="list"` with 2 or more `role="listitem"` children is credited as a semantic list, following the counter-evidence above: a11y-tree consumers treat the roles as equal. Containers whose first role token is `list`, `table`, `grid`, `treegrid`, `rowgroup`, `row` or `listbox` are not read as pseudo-lists. Markdown converters read tags, so a raw-HTML or markdown pipeline still sees `div`s there.
 - A `<ul>` or `<ol>` with fewer than 2 direct `<li>` children is not counted on either side.
 - One container can add more than one pseudo-list: each class shared by 3 or more children counts once.
 - A repeated short-text card layout that is not a list still counts once against the ratio. On a page with no semantic list, that can fail it.
@@ -84,3 +84,14 @@ Playwright MCP "uses accessibility snapshots instead of screenshots", and its sn
 The snapshot path reuses this audit on each complete, unredacted, non-loading DOM capture that carries readable text. It reports the original static verdict as an unscored browser finding. It does not prove HTTP delivery, computed appearance, a complete accessibility tree, live form state, or action success. The source and page URL accompany every finding. Existing implementation limits still apply.
 
 The individual evidence review and limits appear in [Browser-rendered snapshot assessment](../../../architecture/browser-snapshots.md#supported-audit-inventory). The explicit eligibility record lives in `packages/core/src/snapshot-eligibility.ts`. Original crawler grades, tiers, and weights stay unchanged.
+
+## Review history
+
+2026-12-26: ARIA lists credited, no grade, tier or source change. A
+`<div role="list">` of three `role="listitem"` children sharing a class was
+counted as a pseudo-list, and so were ARIA table rows. The counter-evidence
+says a div structure with correct roles is not penalised by a11y-tree
+consumers and that a tag-only audit gives false positives. Such a list now
+counts as semantic, and list, table, grid, row and listbox roles exempt a
+container from the pseudo-list rules. The repeated card-grid limit is
+unchanged.
