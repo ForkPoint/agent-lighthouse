@@ -12,22 +12,26 @@ fail 0.6 answer-readiness/meta-description
 fail 0.6 answer-readiness/og-type
 fail 0.6 answer-readiness/specific-numbers
 fail 0.6 answer-readiness/trust-signals
+fail 0.6 machine-discovery/in-content-links
 fail 1   answer-readiness/core-open-graph
 fail 1   answer-readiness/dates-on-content
 fail 1   content-extraction/article-element
 fail 1   content-extraction/header-footer
 fail 1   content-extraction/main-element
-fail 1   machine-discovery/in-content-links
 fail 1   machine-discovery/sitemap-exists
 fail 1   operability-safety/aria-landmarks
 fail 1   structured-data/article-schema
 fail 1   structured-data/json-ld-present
 fail 1   structured-data/organization-schema
 na   0   access-crawl-control/ai-content-declaration
+na   0   access-crawl-control/aipref-content-usage-declaration-validity
+na   0   access-crawl-control/bot-content-delta-declared
 na   0   access-crawl-control/bravebot
 na   0   access-crawl-control/chatgpt-user
 na   0   access-crawl-control/content-signals
 na   0   access-crawl-control/crawl-delay
+na   0   access-crawl-control/meta-external-fetcher
+na   0   access-crawl-control/sensitive-paths
 na   0   access-crawl-control/tdm-rep
 na   0   agent-interfaces/agents-json
 na   0   agent-interfaces/ai-catalog-exists
@@ -68,7 +72,9 @@ na   0   machine-discovery/llms-txt-exists
 na   0   machine-discovery/llms-txt-link-descriptions
 na   0   machine-discovery/llms-txt-links-valid
 na   0   machine-discovery/llms-txt-structure
+na   0   machine-discovery/no-broken-ai-endpoints
 na   0   machine-discovery/rss-feed-content
+na   0   machine-discovery/three-way-freshness-lag
 na   0   operability-safety/autocomplete
 na   0   operability-safety/change-password-url
 na   0   operability-safety/first-contact-consent-gate-operability
@@ -88,7 +94,6 @@ na   0   structured-data/howto-schema
 na   0   structured-data/service-schema
 na   0.6 access-crawl-control/ai-bot-directives
 na   0.6 access-crawl-control/ai-usage-signal-coherence-across-channels
-na   0.6 access-crawl-control/aipref-content-usage-declaration-validity
 na   0.6 access-crawl-control/machine-actionable-402-paid-access
 na   0.6 access-crawl-control/no-blanket-block
 na   0.6 access-crawl-control/rsl-licensing-terms-conformance
@@ -124,7 +129,6 @@ na   0.6 machine-discovery/feed-entry-identity-and-canonical-integrity
 na   0.6 machine-discovery/root-text-file-resolution-integrity
 na   0.6 machine-discovery/rss-feed
 na   0.6 machine-discovery/sitemap-absolute-urls
-na   0.6 machine-discovery/three-way-freshness-lag
 na   0.6 machine-discovery/websub-hub-advertisement
 na   0.6 operability-safety/agent-ua-content-divergence-diff
 na   0.6 operability-safety/aria-relationships
@@ -145,7 +149,6 @@ na   1   access-crawl-control/ai-crawler-edge-parity
 na   1   access-crawl-control/amazonbot
 na   1   access-crawl-control/anthropic-ai
 na   1   access-crawl-control/applebot-extended
-na   1   access-crawl-control/bot-content-delta-declared
 na   1   access-crawl-control/canonical
 na   1   access-crawl-control/ccbot
 na   1   access-crawl-control/claude-searchbot
@@ -154,12 +157,10 @@ na   1   access-crawl-control/duckassistbot
 na   1   access-crawl-control/google-extended
 na   1   access-crawl-control/gptbot
 na   1   access-crawl-control/meta-external-agent
-na   1   access-crawl-control/meta-external-fetcher
 na   1   access-crawl-control/mistralai-user
 na   1   access-crawl-control/oai-searchbot
 na   1   access-crawl-control/perplexitybot
 na   1   access-crawl-control/robots-ai-group-shadowing
-na   1   access-crawl-control/sensitive-paths
 na   1   agent-interfaces/mcp-modern-era-reachability
 na   1   agent-interfaces/mcp-oauth-discovery-chain
 na   1   agent-interfaces/mcp-tool-contract-validity
@@ -173,7 +174,6 @@ na   1   answer-readiness/text-fragment-addressability
 na   1   content-extraction/image-alt-text
 na   1   content-extraction/markdown-alternate
 na   1   machine-discovery/ai-crawler-surface-reachability
-na   1   machine-discovery/no-broken-ai-endpoints
 na   1   machine-discovery/sitemap-lastmod
 na   1   machine-discovery/sitemap-lastmod-verifiability
 na   1   operability-safety/accessible-names
@@ -223,5 +223,5 @@ pass 1   operability-safety/no-blocking-captcha
 warn 0   answer-readiness/brand-name
 warn 0   content-extraction/sequential-headings
 warn 0.6 agentic-commerce/offer-truth-consistency
-warn 1   machine-discovery/no-broken-links"
+warn 0.6 machine-discovery/no-broken-links"
 `;
