@@ -15,7 +15,10 @@ export const AriaRelationshipsAudit = defineA11yAudit({
   ],
   meta: {
     ...base,
-    ...graded(EvidenceGrade.A, "aria-relationships"),
+    // B since 2026-12-26: Playwright documents surfacing the states that
+    // `aria-required-attr` demands; no source documents an agent reading the
+    // required child or parent roles.
+    ...graded(EvidenceGrade.B, "aria-relationships"),
     id: "operability-safety/aria-relationships",
     title: "Complete ARIA relationships",
     failureTitle: "Incomplete ARIA role relationships",

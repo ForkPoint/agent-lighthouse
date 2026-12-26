@@ -3,9 +3,9 @@ audit: operability-safety/aria-relationships
 category: operability-safety
 source_file: packages/core/src/audits/operability-safety/aria-relationships.ts
 slug: aria-relationships
-evidence_grade: A
+evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 recommended_tier: scored
 consumers:
   - Anthropic browser use form_input / find
@@ -14,6 +14,9 @@ consumers:
   - browser-use
   - Chrome/Firefox autofill and screen readers (accname consumers)
 signals:
+  - name: Widget state and structure in the agent's accessibility snapshot
+    grade: B
+    domain: semantic-dom-a11y
   - name: Form labels and ARIA naming for agent form-filling
     grade: A
     domain: semantic-dom-a11y
@@ -21,6 +24,7 @@ sources:
   - anthropic-browser-use-tool
   - playwright-mcp-snapshots
   - playwright-mcp-repo
+  - playwright-aria-snapshots
   - w3c-accname
   - w3c-html-aam
   - browser-use-clickable-elements
@@ -35,13 +39,26 @@ public_extra:
 
 # Complete ARIA relationships (`7.13`)
 
-> operability-safety · source `aria-relationships.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
+> operability-safety · source `aria-relationships.ts` · review verdict **fix** · evidence grade **B** · disposition: **keep — fix required**
 
 ## What it checks
 
 Composite widgets (menus, listboxes, tabs, grids) require specific child/parent roles and attributes. Missing pieces break the structure agents traverse.
 
 ## Evidence
+
+### Signal: Widget state and structure in the agent's accessibility snapshot — grade B (semantic-dom-a11y)
+
+**Mechanism:** An agent reads a widget's role, state and children from an accessibility snapshot. A `checkbox` without `aria-checked`, a `combobox` without `aria-expanded` or a `heading` without `aria-level` shows no state, so the agent cannot tell what the control is set to. A `listbox` without `option` children, or an `option` outside a `listbox`, breaks the nesting the snapshot shows.
+
+**Grade: B** — half of the chain is documented. Playwright's ARIA snapshot, which Playwright MCP gives the model, surfaces exactly the states `aria-required-attr` demands: "Commonly used ARIA attributes, like `checked`, `disabled`, `expanded`, `invalid`, `level`, `pressed`, `required`, and `selected`". A widget missing a required state attribute therefore reaches the agent without it. The other half is not documented: no source shows an agent misreading a widget because a required child or parent role is missing. The audit fails on any of the three rules, so the grade cannot be A. The accessible-name signal below proves that agents read the tree; it does not cover these rules.
+
+**Evidence:**
+
+- Playwright ARIA snapshots "provide a YAML representation of the accessibility tree of a page", one node per element in the form `- role "name" [attribute=value]`, with checked, disabled, expanded, invalid, level, pressed, required and selected as the surfaced attributes — https://playwright.dev/docs/aria-snapshots (verified 2026-12-26)
+- Playwright MCP "enables LLMs to interact with web pages through structured accessibility snapshots", and its snapshot shows children nested under parents, as `list` above `listitem` — https://github.com/microsoft/playwright-mcp and https://playwright.dev/mcp/snapshots (both verified 2026-12-26)
+
+**Counter-evidence:** browser-use keys on individual roles such as `option`, `row` and `gridcell`, whatever their parent, so a missing required parent does not hide the control from it [browser-use-clickable-elements]. No benchmark measures agent failure on incomplete composite widgets.
 
 ### Signal: Form labels and ARIA naming for agent form-filling — grade A (semantic-dom-a11y)
 
@@ -60,3 +77,7 @@ Anthropic's `read_page` returns "the page's accessibility tree as text with each
 The browser view runs on each complete, unredacted, non-loading capture that carries readable text and whose accessibility rule pass completed. The pass runs the audit's rules over the capture HTML with page scripts off and no resource loading. A pass with no results records missing evidence instead of a verdict. The finding is informative with weight 0. It does not prove HTTP delivery, computed appearance, a complete accessibility tree, live form state, or action success. A truncated, redacted or still-loading capture records missing evidence. Existing implementation limits still apply.
 
 The review appears in [Browser-rendered snapshot assessment](../../../architecture/browser-snapshots.md#supported-audit-inventory). The eligibility record lives in `packages/core/src/snapshot-eligibility.ts`. The crawler grade, tier and weight stay unchanged.
+
+## Review history
+
+- 2026-12-26: grade A moved to B. The A was borrowed from the accessible-name signal, which says nothing about required states or child and parent roles. Playwright documents surfacing the states `aria-required-attr` checks (`checked`, `expanded`, `level`, `pressed`, `selected`); no source documents agents depending on `aria-required-children` or `aria-required-parent`. Added a signal of its own and the `playwright-aria-snapshots` record. Tier stays scored; weight moves from 1.0 to 0.6.
