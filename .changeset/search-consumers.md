@@ -1,5 +1,5 @@
 ---
-"@forkpoint/agent-lighthouse-core": major
+"@forkpoint/agent-lighthouse-core": minor
 ---
 
 Count documented search-engine consumers toward an audit's grade. A Google Search or Bing page that documents reading a signal now counts, the same as an AI vendor's page, because AI Overviews, AI Mode and Copilot draw on those indexes. The rule is written into `docs/evidence/policy.md`. Social link-preview crawlers alone still do not count, and a signal an engine retired or documents ignoring stays where it is.
