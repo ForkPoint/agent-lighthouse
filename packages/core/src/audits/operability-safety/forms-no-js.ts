@@ -59,7 +59,10 @@ export class FormsNoJsAudit extends Audit {
       totalForms += forms.length;
 
       for (const form of forms) {
-        if (form.action && form.action !== "") formsWithAction++;
+        // A `javascript:` URL is a submission path only script can follow,
+        // so it is no more a no-JS action than a missing one.
+        if (form.action && !/^\s*javascript:/i.test(form.action))
+          formsWithAction++;
         /* v8 ignore start */
         if (form.method && form.method !== "") formsWithMethod++;
         if (!firstPageUrl && forms.length > 0) firstPageUrl = page.url;

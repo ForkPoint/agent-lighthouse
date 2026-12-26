@@ -48,7 +48,12 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - `server/discover` comes from the shared per-scan cache.
 - An unreachable endpoint is `notApplicable`. `mcp-modern-era-reachability` scores reachability.
 - The audit does not retry with a revision from `data.supported`. Being told how to recover is the MUST it checks.
-- Probe A on HTTP 200 fails as "accepted" whatever the body says. A `-32022` error with a full `supported` list, sent on HTTP 200, is reported as validating no protocol version at all. A `-32022` on any other non-400 status only warns. Open: see the 2026-12-24 review.
+- Probe A reads the body before the status. Only a 200 with no JSON-RPC error counts as "accepted". A `-32022` on HTTP 200, like one on any other non-400 status, is judged as a rejection and warns about the status. Another JSON-RPC error on 200 fails as the wrong code.
 - The 2025-03-26 default for a headerless request comes from the 2025-06-18 transport page. Neither cited 2026-07-28 page states it.
 - Probe C reads `result.protocolVersion` to see which revision answered. A `DiscoverResult` carries `supportedVersions`, not `protocolVersion`, so a headerless 200 answered with a `DiscoverResult` is always the "modern result" warning.
 - 2026-10-18: an unauthenticated probe answered with HTTP 401 or 403 is not applicable. The server requires sign-in, so its version negotiation cannot be judged without credentials. It used to fail at critical. Reachability and the 401 challenge are judged by `mcp-modern-era-reachability` and `mcp-oauth-discovery-chain`.
+
+## Review history
+
+- 2026-12-26: a `-32022` rejection sent with HTTP 200 is no longer reported as "accepted". The code checked the status before the body, so a server that sent the correct error and `supported` list failed at critical as validating no version. It now warns about the status, as a `-32022` on any other non-400 status already did. Grade, tier and sources are unchanged.
+- **2026-12-26 (review):** Review of the combined fix: probe B reads the body first too, so a -32020 HeaderMismatch on HTTP 200 is a status review, not a high finding.

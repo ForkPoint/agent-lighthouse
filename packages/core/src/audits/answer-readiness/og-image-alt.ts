@@ -47,17 +47,13 @@ export class OgImageAltAudit extends Audit {
     const ogImage = (page?.meta?.["og:image"] ?? "").trim();
     const ogImageAlt = (page?.meta?.["og:image:alt"] ?? "").trim();
 
+    // Absent artifact, absent verdict: alt text describes an og:image, so a
+    // page that publishes none has nothing to describe.
     if (!ogImage) {
-      return this.warn(
+      return this.notApplicable(
         "No og:image found, so og:image:alt is not applicable.",
         "og:image:alt with descriptive alt text when og:image is set",
         "No og:image",
-        {
-          priority: CheckPriority.Medium,
-          description:
-            "AI agents cannot process images directly and rely on og:image:alt text to understand visual content. Without an og:image and alt text, agents have no visual context to reference when generating answers about your page.",
-          code: '<meta property="og:image" content="https://yoursite.com/image.png">\n<meta property="og:image:alt" content="Description of the image">',
-        },
         page?.url,
       );
     }

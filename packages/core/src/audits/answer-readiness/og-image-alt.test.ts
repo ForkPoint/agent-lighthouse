@@ -35,18 +35,18 @@ describe("OgImageAltAudit", () => {
     expect(result.message).toContain("og:image:alt is missing");
   });
 
-  it("warns when there is no og:image (alt not applicable)", () => {
+  it("is not applicable when there is no og:image (absent artifact)", () => {
     const ctx = mockCheckContext([
       mockPageContext("https://example.com/", doc("")),
     ]);
     const result = audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.message).toContain("No og:image");
   });
 
-  it("warns when there are no pages", () => {
+  it("is not applicable when there are no pages", () => {
     const result = audit.audit(mockCheckContext([]));
-    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
   });
   it("treats a whitespace-only og:image:alt as missing", () => {
     const ctx = mockCheckContext([

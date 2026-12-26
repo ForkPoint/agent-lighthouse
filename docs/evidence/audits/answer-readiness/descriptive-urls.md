@@ -28,7 +28,7 @@ sources:
 
 ## What it checks
 
-The audit tests each scanned page URL against eight opaque-ID patterns: a UUID, `/post-N`, `/page-N`, `/p/N`, a trailing number, an `id`, `p` or `page_id` query number, two or more percent-encoded bytes, and a word followed by a trailing number. No match on any page passes. Some pages matching warns. Every page matching fails.
+The audit tests each scanned page URL against eight opaque-ID patterns: a UUID, `/post-N`, `/page-N`, `/p/N`, a trailing number of five or more digits, an `id`, `p` or `page_id` query number, two or more percent-encoded bytes, and a word followed by a trailing ID of three or more digits that is not a year. Percent-encoded runs that decode to letters or digits, such as a Cyrillic or CJK slug, are read as words first. No match on any page passes. Some pages matching warns. Every page matching fails.
 
 Google recommends readable words over long ID numbers in URLs. No AI vendor documents URL wording as an input to source selection.
 
@@ -46,5 +46,15 @@ Google recommends readable words over long ID numbers in URLs. No AI vendor docu
 
 - `requires` is only `origin-reachable` and `unblocked-fetches`. The audit judges URL strings, which are readable whether or not the page rendered text. The exemption is recorded in `scripts/lib/requires-analysis.ts`.
 - A shell scan yields fewer URLs to judge, because link discovery finds less.
-- Two percent-encoded bytes anywhere in the URL count as opaque. A slug in a non-Latin script, which Google's own guidance tells sites to write in the audience's language, is percent-encoded on the wire and is flagged.
-- The word-plus-number pattern allows an empty word, so any URL whose last segment is a number matches, including a year archive such as `/blog/2024` or a pagination step such as `/news/2`.
+- Fixed 2026-12-26: a percent-encoded non-Latin slug was flagged as opaque. See Review history.
+- Fixed 2026-12-26: the word-plus-number pattern flagged a year archive or a pagination step. See Review history.
+
+## Review history
+
+- 2026-12-26: percent-encoded runs that decode to letters, marks or digits
+  are decoded before the patterns run, so a Cyrillic or CJK slug is no
+  longer flagged. Google asks for words in the audience's language. Escapes
+  that hide other bytes, such as `%2F%3D`, still count as opaque.
+- 2026-12-26: the word-plus-number pattern now needs an ID of three or more
+  digits that is not a year. `/blog/2024` and `/news/2` pass; `/article/789`
+  is still flagged.

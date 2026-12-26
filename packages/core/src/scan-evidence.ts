@@ -258,7 +258,7 @@ function unblockedFetches(
 /**
  * Whether the served HTML carries text a non-JS consumer can read.
  *
- * The `||` is load-bearing. `getWordCount` splits on whitespace, so a full
+ * The `||` is load-bearing. The word branch splits on whitespace, so a full
  * Chinese or Japanese page counts a handful of words; the character branch is
  * what stops the gate silencing every CJK site.
  */

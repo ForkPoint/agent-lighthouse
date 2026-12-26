@@ -422,6 +422,23 @@ describe("MarkdownAlternateAudit boundaries and hostile responses", () => {
     expect(Number(result.details?.["tokenSaving"])).toBeLessThan(0);
   });
 
+  // The saving is reported, never scored. A costlier alternate must not be
+  // reported as "-N% fewer tokens".
+  it("reports a costlier alternate as more tokens, not negative fewer", async () => {
+    const padded = `${markdownKeeping(10)}\n${"extra padding words ".repeat(3000)}`;
+    const result = await audit.audit(onMd(padded).ctx);
+    const text = `${result.message ?? ""} ${result.found ?? ""} ${result.displayValue ?? ""}`;
+    expect(text).not.toMatch(/-\d+% fewer/);
+    expect(text).toMatch(/\d+% more tokens/);
+    expect(result.message ?? "").not.toContain("costs");
+  });
+
+  it("does not promise a cheaper alternate in its title or description", () => {
+    const { meta } = MarkdownAlternateAudit;
+    expect(meta.title).not.toMatch(/cheaper/i);
+    expect(meta.description).not.toContain("costs fewer tokens");
+  });
+
   it("warns on unresolved component tags and parses through the schema", async () => {
     const result = await audit.audit(
       onMd(`${markdownKeeping(10)}\n<Callout type="info" />\n<Tabs>x</Tabs>\n`)

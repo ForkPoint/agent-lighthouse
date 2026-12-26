@@ -422,6 +422,18 @@ describe("discoverMcpEndpoint", () => {
     expect(found).toEqual({ url: "", source: "no-array" });
   });
 
+  // No client reads servers.json, so its malformation must not mask a valid
+  // declaration in another source.
+  it("falls through a malformed servers.json to the UCP service", async () => {
+    const found = await discoverMcpEndpoint(
+      ctxWith({
+        "/.well-known/mcp/servers.json": JSON.stringify({ mcp: [] }),
+        "/.well-known/ucp": UCP,
+      }),
+    );
+    expect(found).toEqual({ url: "https://a.test/ucp-mcp", source: "ucp" });
+  });
+
   it("reports a servers array with no usable url", async () => {
     const found = await discoverMcpEndpoint(
       ctxWith({

@@ -94,6 +94,10 @@ const UGC_FIELD_RE = /comment|review|message|feedback|testimonial/i;
 /** The only elements Google honours `data-nosnippet` on. */
 const NOSNIPPET_TAGS = new Set(["span", "div", "section"]);
 
+/** Region lines printed in `found`; the result schema caps it at 10,000. */
+const MAX_FOUND_LINES = 20;
+const MAX_FOUND_LINE = 400;
+
 /** What the audit reports about one region. */
 interface Region {
   /** A selector-shaped label, so the finding maps to one template. */
@@ -153,6 +157,24 @@ function boundaryFor(
   return { bounded, issues };
 }
 
+/**
+ * The theme blocks that hold a commenter's avatar: WordPress's
+ * `.comment-author` and `.comment-meta`, and the hCard `.vcard` most themes
+ * wrap them in. Visitor text never renders there.
+ */
+const THEME_AUTHOR_BLOCK = ".comment-author, .comment-meta, .vcard";
+
+/**
+ * An avatar the theme rendered beside the comment. The class alone is
+ * visitor-settable, so the image must also sit in a theme author block.
+ */
+function isThemeAvatar($: CheerioAPI, img: Element): boolean {
+  const image = $(img);
+  return (
+    image.hasClass("avatar") && image.closest(THEME_AUTHOR_BLOCK).length > 0
+  );
+}
+
 /** Visitor markup that a sanitizer should have removed before rendering. */
 function survivingMarkup(
   $: CheerioAPI,
@@ -174,8 +196,15 @@ function survivingMarkup(
       return "";
     }
   })();
+  // `img.avatar` is the commenter avatar a theme renders beside each comment
+  // (WordPress's get_avatar emits `class="avatar avatar-N photo"`, usually
+  // from a remote avatar service). The template wrote it, not the visitor,
+  // so it is no evidence that visitor markup survived a sanitizer. The class
+  // alone is visitor-settable, so the exemption holds only outside the text
+  // a visitor writes: an avatar inside the comment's own content still counts.
   const foreignImage = scope
     .find("img[src]")
+    .filter((_, img) => !isThemeAvatar($, img))
     .toArray()
     .some((img) => {
       const src = img.attribs?.["src"] ?? "";
@@ -195,12 +224,17 @@ function survivingMarkup(
 function regionsOf(page: PageContext): Region[] {
   const $ = page.$;
   const elements = new Set<Element>($(REGION_SELECTORS).toArray() as Element[]);
+  const rendersThread = elements.size > 0;
 
   const forms = $("form")
     .toArray()
     .filter((form) => {
       if (/wp-comments-post\.php/i.test(form.attribs?.["action"] ?? ""))
         return true;
+      // A textarea name alone cannot tell a comment form from a contact
+      // form, whose message is delivered privately and never rendered. Only
+      // a page that already renders visitor text has a boundary to judge.
+      if (!rendersThread) return false;
       return $(form)
         .find("textarea[name]")
         .toArray()
@@ -333,6 +367,12 @@ export class UgcTrustBoundaryMarkersAudit extends Audit {
     const describe = (r: Region) =>
       `${r.label} on ${r.pageUrl}${r.issues.length > 0 ? ` — ${r.issues.join("; ")}` : ' — no data-nosnippet containment and no rel="ugc" link'}`;
     const lines = [...failing, ...open].map(describe);
+    const found = [
+      ...lines.slice(0, MAX_FOUND_LINES).map((l) => l.slice(0, MAX_FOUND_LINE)),
+      ...(lines.length > MAX_FOUND_LINES
+        ? [`+${lines.length - MAX_FOUND_LINES} more in details.regions`]
+        : []),
+    ].join(" | ");
     const details = {
       regionCount: regions.length,
       failingCount: failing.length,
@@ -345,7 +385,7 @@ export class UgcTrustBoundaryMarkersAudit extends Audit {
         ...this.fail(
           `${failing.length} of ${regions.length} visitor-written regions render markup the sanitizer should have stripped, or carry an instruction payload with no boundary.`,
           expected,
-          lines.join(" | "),
+          found,
           "Strip inline style, iframe, script and remote images from visitor markup at render time, then wrap the region in a data-nosnippet div.",
         ),
         details,
@@ -357,7 +397,7 @@ export class UgcTrustBoundaryMarkersAudit extends Audit {
         ...this.warn(
           `${open.length} of ${regions.length} visitor-written regions carry no trust boundary.`,
           expected,
-          lines.join(" | "),
+          found,
           'Wrap each region in a `<div data-nosnippet>` and add `rel="ugc"` to the links inside it.',
         ),
         details,

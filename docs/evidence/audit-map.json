@@ -3883,7 +3883,7 @@
       "category": "content-extraction",
       "slug": "content-depth",
       "title": "Sufficient content depth",
-      "purpose": "AI RAG systems need sufficient content depth to generate accurate, detailed answers. Pages with fewer than 300 words provide too little context for meaningful vector embeddings, causing your content to rank poorly in retrieval and be excluded from AI-generated responses.",
+      "purpose": "Counts the words in each page's main content and flags pages with 300 words or fewer. No cited source sets a word floor, so treat the number as a prompt to review thin pages, not as a documented cutoff.",
       "features": [
         "content",
         "depth",
@@ -3950,7 +3950,7 @@
       "category": "content-extraction",
       "slug": "data-tables",
       "title": "Data tables properly structured",
-      "purpose": "AI agents use <thead> and <th> elements to understand column headers and interpret table data correctly. Without proper structure, agents cannot map cell values to their column meanings, leading to garbled data extraction in AI-generated comparisons and summaries.",
+      "purpose": "Content extractors such as Mozilla Readability treat a table with <th> or <thead> as a data table and keep it, while a table without them may be removed as layout. In the accessibility tree, <th> becomes a column or row header, so each cell keeps its header.",
       "features": [
         "html",
         "semantic",
@@ -4052,7 +4052,7 @@
       "category": "content-extraction",
       "slug": "figure-figcaption",
       "title": "<figure> + <figcaption> usage",
-      "purpose": "AI agents use <figcaption> to understand the purpose and context of figures beyond what alt text provides. Without captions, agents treat figures as opaque image containers with no semantic meaning, missing opportunities to cite your visual data in AI-generated answers.",
+      "purpose": "Checks that each <figure> carries a <figcaption>. HTML-AAM uses the caption as the figure's accessible name, so it reaches the accessibility tree. No AI vendor documents reading <figcaption>.",
       "features": [
         "captions",
         "figures",
@@ -4292,8 +4292,8 @@
       "id": "content-extraction/markdown-alternate",
       "category": "content-extraction",
       "slug": "markdown-alternate",
-      "title": "Markdown alternate: resolvable, faithful, cheaper",
-      "purpose": "Where a site serves a markdown alternate of a page — by a declared `alternate` link, by `url + \".md\"`, or by `Accept: text/markdown` — checks that it resolves as `text/markdown`, still carries the page's headings and prose, and costs fewer tokens than the HTML. A site that serves no markdown alternate at all is reported as not applicable: the documented consumers are interactive coding agents, and no cited source measures a cost to a site that serves none.",
+      "title": "Markdown alternate: resolvable and faithful",
+      "purpose": "Where a site serves a markdown alternate of a page — by a declared `alternate` link, by `url + \".md\"`, or by `Accept: text/markdown` — checks that it resolves as `text/markdown`, still carries the page's headings and prose, and reports its token count against the HTML. A site that serves no markdown alternate at all is reported as not applicable: the documented consumers are interactive coding agents, and no cited source measures a cost to a site that serves none.",
       "features": [
         "content",
         "llms-txt",
@@ -5433,8 +5433,8 @@
       "id": "machine-discovery/websub-hub-advertisement",
       "category": "machine-discovery",
       "slug": "websub-hub-advertisement",
-      "title": "Feeds that advertise a WebSub hub carry exactly one absolute self link",
-      "purpose": "Reads the WebSub discovery links on each feed — the `Link:` response headers first, as the specification requires, then the document — and, on each feed that advertises a hub, checks the shape the W3C Recommendation asks for: exactly one absolute `rel=self`, and every `rel=hub` an absolute URL whose server answers a HEAD. HTTP hubs are allowed, and a hub that refuses the scanner (401, 403, 429) counts as present. The self URL may differ from the URL the feed was fetched from; the Recommendation allows it. A feed with no hub is not judged. Google Search documents receiving WebSub notifications from Atom and RSS feeds; no LLM vendor documents subscribing.",
+      "title": "Feeds that advertise a WebSub hub carry exactly one self link",
+      "purpose": "Reads the WebSub discovery links on each feed — the `Link:` response headers first, as the specification requires, then the document — and, on each feed that advertises a hub, checks the shape the W3C Recommendation asks for: exactly one `rel=self`, and every `rel=hub` a URL whose server answers a HEAD. A relative href resolves against the feed URL, as the Recommendation's own examples do. HTTP hubs are allowed, and a hub that refuses the scanner (401, 403, 429) counts as present. The self URL may differ from the URL the feed was fetched from; the Recommendation allows it. A feed with no hub is not judged. Google Search documents receiving WebSub notifications from Atom and RSS feeds; no LLM vendor documents subscribing.",
       "features": [
         "feeds",
         "push",
@@ -6069,7 +6069,7 @@
       "category": "operability-safety",
       "slug": "form-actionability",
       "title": "Form backend actionability",
-      "purpose": "Autonomous agents fill forms by reading the DOM directly — they cannot see placeholders rendered visually or guess what a custom div-based widget expects. Fields without a native element, a name attribute, an explicit label (label[for], wrapping label, aria-label, or aria-labelledby), or a standard autocomplete attribute for identity data (email, phone, name, address) force agents to guess, producing failed or incorrect submissions. Keep every fillable field a native input/select/textarea with a name, an explicit label and standard autocomplete tokens.",
+      "purpose": "Autonomous agents fill forms by reading the DOM directly — they cannot see placeholders rendered visually or guess what a custom div-based widget expects. Fields without a native element, a name attribute, or an explicit label (label[for], wrapping label, aria-label, or aria-labelledby) force agents to guess, producing failed or incorrect submissions. Keep every fillable field a native input/select/textarea with a name and an explicit label. Identity fields (email, phone, name, address) without a standard autocomplete token are reported but not scored.",
       "features": [
         "agent-fillable",
         "autocomplete",

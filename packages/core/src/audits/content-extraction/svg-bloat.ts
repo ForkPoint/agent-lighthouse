@@ -20,8 +20,10 @@ import {
  * block or inside a `srcset` as it is in an `src`, and the raw body catches all
  * of them with one pattern.
  */
+// RFC 2397 allows parameters between the media type and ";base64", as in
+// `data:image/svg+xml;charset=utf-8;base64,...`. The payload costs the same.
 const DATA_URI_RE =
-  /data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{200,}/gi;
+  /data:[a-z0-9.+-]+\/[a-z0-9.+-]+(?:;[a-z0-9.+-]+=[^;,"'\s)]*)*;base64,[A-Za-z0-9+/=]{200,}/gi;
 
 /** Below this the payload is a tracking pixel or a tiny mask, not a token problem. */
 const DATA_URI_MIN_CHARS = 200;
@@ -126,8 +128,12 @@ export class SvgBloatAudit extends Audit {
     for (const page of ctx.pages) {
       dataUris.push(...dataUrisOf(page.fetchResult.body ?? "", page.url));
       page.$("svg").each((_, el) => {
-        totalCount++;
         const $el = page.$(el);
+        // A nested <svg> is already inside its outermost <svg>'s markup, and
+        // an aria-hidden ancestor hides it too. Measuring it again would bill
+        // the same path data twice.
+        if ($el.parents("svg").length > 0) return;
+        totalCount++;
         if (
           $el.attr("aria-hidden") === "true" ||
           $el.attr("role") === "presentation"

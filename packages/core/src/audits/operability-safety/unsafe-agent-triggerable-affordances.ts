@@ -33,8 +33,12 @@ const STATE_VERBS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
   },
   { pattern: /add[-_]?to[-_]?cart/i, label: "cart mutation" },
   {
+    // `/checkout` is deliberately absent: a GET to it renders the checkout
+    // page, and the order is placed by a later POST. Matching it failed a
+    // plain navigation link on nearly every store. `/confirm-order` names
+    // the commit step itself, so it stays.
     pattern:
-      /\/(logout|signout|sign-out|unsubscribe|delete-account|checkout|confirm-order)(\/|$|\?)/i,
+      /\/(logout|signout|sign-out|unsubscribe|delete-account|confirm-order)(\/|$|\?)/i,
     label: "state-changing path",
   },
   {

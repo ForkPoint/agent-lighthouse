@@ -158,20 +158,17 @@ export class OpenApiSchemasAudit extends Audit {
 
       const responses = op["responses"];
       if (isObject(responses)) {
-        for (const resp of Object.values(responses)) {
-          if (isObject(resp)) {
-            const content = resp["content"];
-            if (isObject(content)) {
-              for (const mediaType of Object.values(content)) {
-                if (isObject(mediaType) && mediaType["schema"]) {
-                  withResponseSchema++;
-                  break;
-                }
-              }
-              break; // only need one response with schema
-            }
-          }
-        }
+        // One response with a schema is enough. Keep walking past a response
+        // whose content has no schema: a bare 200 must not hide a 201 schema.
+        const hasResponseSchema = Object.values(responses).some(
+          (resp) =>
+            isObject(resp) &&
+            isObject(resp["content"]) &&
+            Object.values(resp["content"]).some(
+              (mediaType) => isObject(mediaType) && mediaType["schema"],
+            ),
+        );
+        if (hasResponseSchema) withResponseSchema++;
       }
     }
 

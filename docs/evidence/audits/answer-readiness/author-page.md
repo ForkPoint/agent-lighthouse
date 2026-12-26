@@ -35,7 +35,7 @@ sources:
 
 The v7 runner selects article-purpose pages for this check. A `general` declaration does not establish article purpose. Detection can use Open Graph article metadata or primary article prose without author, date, or Article schema fields. Schema-only evidence remains a hint. Detected matches remain informative; a precise `article` declaration uses the existing audit tier.
 
-The audit collects author URLs from the JSON-LD `author.url` of article nodes, then from `a[rel=author]` links and links inside elements whose class contains `author`. It probes the first URL found. HTTP 200 passes. Any other status fails, and so does an article page with no author link. Google's Article documentation describes `author.url` as a page that identifies the author. No AI vendor documents following author links.
+The audit collects author URLs from the JSON-LD `author.url` of article nodes, then from `a[rel=author]` links and links inside elements whose class contains `author`. It probes the first URL found and follows redirects. A final HTTP 200 passes. Any other status fails, and so does an article page with no author link. Google's Article documentation describes `author.url` as a page that identifies the author. No AI vendor documents following author links.
 
 ## Evidence
 
@@ -58,5 +58,13 @@ The audit probes the first author link it finds. A probe that got no HTTP respon
 
 ## Implementation deviations
 
-- Only the first author URL is probed, and redirects are not followed. An author URL that answers 301 to a working bio page fails with "returned HTTP 301".
+- Only the first author URL is probed. Since 2026-12-26 redirects are followed, so an author URL that answers 301 to a working bio page passes; the final status is judged.
 - A JSON-LD `author.url` must be absolute (`http` prefix). A relative one is ignored.
+
+## Review history
+
+- 2026-12-26: the author URL probe did not follow redirects, so a URL that
+  answered 301 to a working bio page failed with "returned HTTP 301". The
+  cited Google Article doc does not ask for a URL that never redirects. The
+  probe now follows redirects and judges the final status.
+- **2026-12-26 (review):** Review of the combined fix: an author link that redirects to the site root or a sign-in page fails, because that is a disabled author archive, not a bio page.

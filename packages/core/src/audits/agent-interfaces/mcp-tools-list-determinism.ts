@@ -144,7 +144,7 @@ const TIMING_NOTE =
   "the three calls are issued back to back rather than seconds apart on separate connections, so connection reuse is not controlled and this is reported as a review item rather than the per-connection MUST violation a timed probe would prove";
 
 const EXPECTED =
-  'Every complete tools/list result carries `ttlMs` above zero and a `cacheScope` of "public" or "private", and three identical calls return the same tools, in the same order, serialized the same way';
+  'Every complete tools/list result carries a non-negative integer `ttlMs` and a `cacheScope` of "public" or "private", and three identical calls return the same tools, in the same order, serialized the same way';
 
 const SAMPLE = `{"jsonrpc":"2.0","id":2,"result":{
   "tools":[ /* stable order, stable key order, every call */ ],
@@ -178,7 +178,7 @@ export class McpToolsListDeterminismAudit extends Audit {
     guidance: {
       impact:
         "The spec states its own causal rationale verbatim: deterministic ordering 'enables clients to reliably cache the tool list and improves LLM prompt cache hit rates when tools are included in model context.' Tool definitions sit near the front of the model's prompt; if their serialized bytes change between turns, the provider-side prefix cache misses and the full tool block is re-billed at uncached rates on every single turn. Separately, servers MUST include caching hints on complete results, and when ttlMs is absent clients SHOULD assume 0 — immediately stale — so an omitted hint converts one cheap cached read into a network round-trip on every access. Both defects are invisible in functional testing and both are measurable with three identical requests.",
-      fix: 'Return `ttlMs` and `cacheScope` on every complete tools/list result, on every page of a paginated one, with the same `cacheScope` across all pages of a request. Set `ttlMs` to a real refetch cadence — zero, or omitting it, tells clients the list is stale on arrival. Use `cacheScope: "private"` whenever the tool list depends on who is asking; `"public"` allows the result to be shared across access tokens. Then make the serialization deterministic: build the array in a fixed order rather than from a map or a database scan without ORDER BY, keep object key order stable, and keep timestamps, request ids and counters out of tool definitions.',
+      fix: 'Return `ttlMs` and `cacheScope` on every complete tools/list result, on every page of a paginated one, with the same `cacheScope` across all pages of a request. Set `ttlMs` to a real refetch cadence — omitting it, or sending zero, tells clients the list is stale on arrival. Use `cacheScope: "private"` whenever the tool list depends on who is asking; `"public"` allows the result to be shared across access tokens. Then make the serialization deterministic: build the array in a fixed order rather than from a map or a database scan without ORDER BY, keep object key order stable, and keep timestamps, request ids and counters out of tool definitions.',
       code: SAMPLE,
       effort: FixEffort.Moderate,
       docsUrl:
@@ -247,12 +247,10 @@ export class McpToolsListDeterminismAudit extends Audit {
           `no \`ttlMs\`${where}, and a client told nothing assumes 0 — every access becomes a round-trip`,
         );
       } else if (typeof ttl !== "number" || !Number.isInteger(ttl) || ttl < 0) {
+        // The caching page requires `ttlMs >= 0`. Zero is valid: a server whose
+        // list changes often may tell clients to refetch, so it is not judged.
         musts.push(
           `\`ttlMs\`${where} is ${JSON.stringify(ttl)} rather than a non-negative integer`,
-        );
-      } else if (ttl === 0) {
-        musts.push(
-          `\`ttlMs: 0\`${where} declares the list stale on arrival, so no client can cache it`,
         );
       }
 

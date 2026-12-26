@@ -60,6 +60,7 @@ Earlier versions of this audit demanded `<meta name="ai-content-declaration">` a
 - The audit does not judge the value of the invented meta name. No specification defines a valid value. A test pins that a URL value and a prose value get the same verdict.
 - `tdm-reservation` and `tdm-policy` are not read here. `access-crawl-control/tdm-rep` owns them, and a test pins a `tdm-reservation`-only site as not applicable.
 - The audit copy names no AI vendor as a consumer. A test asserts `GPTBot` and `ClaudeBot` appear nowhere in its meta.
+- An empty robots.txt `Content-Usage:` rule declares nothing. The rule's value is read from its own line only, so an empty rule is skipped and a later non-empty rule is read.
 - `defaultPriority` is `low`. Grade D, tier `experimental`, weight 0.
 - The evidence gate (`requires`) declines the audit when the scan read no response from the site. A bot wall's site-wide headers are not reported as the site's declaration.
 - Re-check trigger: if `Content-Usage` is ratified and a named crawler documents honoring it, re-examine the grade. The pass branch already targets the ratified form.
@@ -67,3 +68,7 @@ Earlier versions of this audit demanded `<meta name="ai-content-declaration">` a
 ## Deferred
 
 - The `guidance.code` sample writes `Content-Usage: ai-train=n`. The AIPREF vocabulary key is `train-ai`; `ai-train` is the Content Signals key. The sample should read `train-ai=n` (checked against draft-ietf-aipref-vocab and draft-ietf-aipref-attach, 2026-12-24).
+
+## Review history
+
+- 2026-12-26: an empty robots.txt `Content-Usage:` rule passed. The pattern let whitespace cross the line break, so the next line (`Allow: /`) was read as the preference. The value is now read from the rule's own line. Verdict correction, no grade or tier change.

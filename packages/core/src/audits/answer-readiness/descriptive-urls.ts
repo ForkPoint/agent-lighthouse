@@ -19,8 +19,28 @@ const BAD_SLUG_PATTERNS = [
   /\/\d{5,}\/?$/i, // just a long numeric ID
   /[?&](?:id|p|page_id)=\d+/i, // ?id=123 or ?p=123
   /%[0-9A-Fa-f]{2}.*%[0-9A-Fa-f]{2}/, // heavily encoded URLs
-  /\/[a-z]*\/\d+\/?$/i, // /post/12345 or /article/789 — short word + numeric ID
+  // /post/12345 or /article/789 — word + numeric ID. The ID needs three or
+  // more digits and is not a year, so a year archive (/blog/2024) or a
+  // pagination step (/news/2) is not read as an opaque record ID.
+  /\/\p{L}+\/(?!(?:19|20)\d{2}\/?$)\d{3,}\/?$/iu,
 ];
+
+/**
+ * The URL with every percent-encoded run that decodes to letters, marks or
+ * digits replaced by its decoded text. A Cyrillic or CJK slug travels
+ * percent-encoded, and Google asks for words in the audience's language, so
+ * only escapes that hide non-word bytes stay encoded for the patterns.
+ */
+function readableUrl(url: string): string {
+  return url.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => {
+    try {
+      const decoded = decodeURIComponent(run);
+      return /^[\p{L}\p{M}\p{N}]+$/u.test(decoded) ? decoded : run;
+    } catch {
+      return run;
+    }
+  });
+}
 
 export class DescriptiveUrlsAudit extends Audit {
   static override meta: AuditMeta = {
@@ -67,8 +87,9 @@ export class DescriptiveUrlsAudit extends Audit {
     const badUrls: string[] = [];
 
     for (const p of ctx.pages) {
+      const url = readableUrl(p.url);
       for (const pattern of BAD_SLUG_PATTERNS) {
-        if (pattern.test(p.url)) {
+        if (pattern.test(url)) {
           badUrls.push(p.url);
           break;
         }

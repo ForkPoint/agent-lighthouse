@@ -258,3 +258,27 @@ describe("UnsafeAgentTriggerableAffordancesAudit — evidence pass 2026-12-24", 
     }
   });
 });
+
+describe("UnsafeAgentTriggerableAffordancesAudit — verdict fixes 2026-12-26", () => {
+  const audit = new UnsafeAgentTriggerableAffordancesAudit();
+
+  it.each(["/checkout", "/checkout/", "/checkout?step=shipping"])(
+    "does not flag a plain navigation link to %s",
+    (href) => {
+      const result = audit.audit(
+        page(`<p>x</p><a href="${href}">Checkout</a>`),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    },
+  );
+
+  it("still fails a GET link that confirms the order", () => {
+    const result = audit.audit(
+      page('<p>x</p><a href="/confirm-order">Place order</a>'),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found ?? "").toContain(
+      "/confirm-order (state-changing path)",
+    );
+  });
+});

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   McpRegistryListingOwnershipAudit,
+  Namespace,
   namespaceKind,
   parseListings,
 } from "./mcp-registry-listing-ownership";
@@ -519,6 +520,35 @@ describe("McpRegistryListingOwnershipAudit", () => {
     const r = AuditResultSchema.parse(await result);
     expect(r.details?.["ownershipProof"]).toBe("malformed");
     expect(strings(r, "warnings").join(" ")).not.toContain("mcp-registry-auth");
+  });
+
+  // The authentication guide binds a domain to `com.example.*/*`, so a
+  // subdomain namespace is the domain owner's own, not an aggregator's.
+  it("reads a subdomain namespace as first-party", () => {
+    expect(namespaceKind("com.example.mcp/server", "example.com")).toBe(
+      Namespace.FirstParty,
+    );
+    expect(namespaceKind("com.example.api.eu/server", "example.com")).toBe(
+      Namespace.FirstParty,
+    );
+    // A dotted lookalike of another domain is still not this one.
+    expect(namespaceKind("com.examplex.mcp/server", "example.com")).toBe(
+      Namespace.Aggregator,
+    );
+  });
+
+  it("does not fail a site listed only under a subdomain namespace", async () => {
+    const { result } = run({
+      servers: [
+        entry("com.example.mcp/analytics", [
+          { type: "streamable-http", url: ENDPOINT },
+        ]),
+      ],
+      proof: VALID_PROOF,
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.found ?? "").toContain("first-party");
   });
 
   it("reads the namespace prefix case-insensitively", () => {

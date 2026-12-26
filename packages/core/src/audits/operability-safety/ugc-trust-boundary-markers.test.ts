@@ -309,3 +309,88 @@ describe("UgcTrustBoundaryMarkersAudit — evidence pass 2026-12-24", () => {
     }
   });
 });
+
+describe("UgcTrustBoundaryMarkersAudit — verdict fixes 2026-12-26", () => {
+  const audit = new UgcTrustBoundaryMarkersAudit();
+
+  // The default WordPress comment template renders a remote avatar per
+  // comment. The theme emits it, not the visitor, so it is not markup that
+  // survived a sanitizer.
+  it("does not fail a theme-rendered cross-origin avatar", () => {
+    const result = audit.audit(
+      page(
+        '<div id="comments"><ol><li id="comment-1" class="comment"><article class="comment-body"><footer class="comment-meta"><div class="comment-author vcard"><img alt="" src="https://avatars.example.net/avatar/abc?s=56" class="avatar avatar-56 photo" height="56" width="56"><b class="fn">Ann</b></div></footer><div class="comment-content"><p>Nice post.</p></div></article></li></ol></div>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found ?? "").not.toContain("cross-origin image");
+  });
+
+  it("still fails an avatar-classed image in a review body outside any author block", () => {
+    const result = audit.audit(
+      page(
+        '<div class="reviews"><div class="review"><div itemprop="reviewBody">Great <img class="avatar" src="https://tracker.example.net/p.gif"></div></div></div>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found ?? "").toContain("cross-origin image");
+  });
+
+  it("still fails an avatar-classed image inside the comment's own text", () => {
+    const result = audit.audit(
+      page(
+        '<div id="comments"><article class="comment"><footer class="comment-meta"><img class="avatar" src="https://avatars.example.net/a"></footer><div class="comment-content"><p>Hi <img class="avatar" src="https://tracker.example.net/p.gif"></p></div></article></div>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found ?? "").toContain("cross-origin image");
+  });
+
+  it("still fails a cross-origin image inside the comment body", () => {
+    const result = audit.audit(
+      page(
+        '<div id="comments"><div class="comment"><img class="avatar" src="https://avatars.example.net/a"><p>Nice <img src="https://tracker.example.net/p.gif"></p></div></div>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found ?? "").toContain("cross-origin image");
+  });
+
+  // A contact form's message is delivered privately and never rendered, so
+  // the page carries no visitor text an agent could misattribute.
+  it.each(["message", "comments", "feedback"])(
+    "is notApplicable on a contact form with a %s textarea and no thread",
+    (name) => {
+      const result = audit.audit(
+        page(
+          `<form action="/contact" method="post"><input name="email"><textarea name="${name}"></textarea></form>`,
+        ),
+      );
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+    },
+  );
+
+  it("still counts a textarea form beside a rendered review thread", () => {
+    const result = audit.audit(
+      page(
+        '<div data-nosnippet><div class="reviews"><p>Good.</p></div></div><form action="/reviews" method="post"><textarea name="review"></textarea></form>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found ?? "").toContain("form");
+  });
+
+  it("caps found below the result schema limit on a large scan", () => {
+    const pages = Array.from({ length: 100 }, (_v, i) =>
+      mockPageContext(
+        `https://example.com/posts/${i}`,
+        '<html><body><div class="reviews"><p>Good.</p></div></body></html>',
+        i + 1,
+      ),
+    );
+    const result = audit.audit(mockCheckContext(pages));
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.found ?? "").toContain("more");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+});

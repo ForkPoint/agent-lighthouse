@@ -102,10 +102,17 @@ function signedJpeg(payload: string): Uint8Array {
   ]);
 }
 
-/** A store carrying a DER certificate, and optionally a timestamp assertion. */
+/**
+ * The COSE unprotected-header entry C2PA uses for a time-stamp: the CBOR
+ * text key "sigTst" (0x66 + 6 bytes) whose value is a one-entry
+ * tstContainer map (0xA1) keyed "tstTokens" (0x69 + 9 bytes).
+ */
+const SIG_TST_HEADER = "\x66sigTst\xa1\x69tstTokens";
+
+/** A store carrying a DER certificate, and optionally a timestamp header. */
 function store(certBase64: string, timestamped = true): string {
   const der = Buffer.from(certBase64, "base64").toString("latin1");
-  return `${timestamped ? "sigTst" : ""}${der}`;
+  return `${timestamped ? SIG_TST_HEADER : ""}${der}`;
 }
 
 function run(
@@ -340,7 +347,8 @@ describe("C2paSignerTrustStatusAudit clock boundaries and mixed results", () => 
     expect(r.status).toBe(CheckStatus.Fail);
     expect(r.message).toContain("self-signed");
     expect(r.details?.["manifestsRead"]).toBe(3);
-    expect(r.displayValue).toBe("2/3 signers usable");
+    // The unreadable manifest is not a usable signer either.
+    expect(r.displayValue).toBe("1/3 signers usable");
     expect(r.found).toBe(
       "3 manifest(s) read, 1 carrying a timestamp; 1 unusable signer(s), 1 unreadable.",
     );
@@ -388,5 +396,48 @@ describe("C2paSignerTrustStatusAudit clock boundaries and mixed results", () => 
     const der = Buffer.from(CA_ISSUED, "base64").toString("latin1");
     const { result } = run(hero(`sigTst${der.slice(0, der.length / 2)}`));
     expect((await result).status).toBe(CheckStatus.Warn);
+  });
+});
+
+describe("C2paSignerTrustStatusAudit — verdict fixes 2026-12-26", () => {
+  const at = (iso: string) => ({ now: () => Date.parse(iso) });
+  const der = (b64: string) => Buffer.from(b64, "base64").toString("latin1");
+
+  // The label alone, as text inside some assertion, is not a time-stamp.
+  it("fails an expired signer whose store only mentions sigTst in text", async () => {
+    const r = await withScanEnvironment(
+      at("2046-08-18T18:37:17Z"),
+      () =>
+        run({
+          "https://example.com/hero.jpg": signedJpeg(
+            `{"note":"sigTst is the time-stamp header"}${der(CA_ISSUED)}`,
+          ),
+        }).result,
+    );
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.message).toContain("no time-stamp");
+    expect(r.details?.["timestamped"]).toBe(0);
+  });
+
+  it("still reads a sigTst2 time-stamp header", async () => {
+    const r = await withScanEnvironment(
+      at("2046-08-18T18:37:17Z"),
+      () =>
+        run({
+          "https://example.com/hero.jpg": signedJpeg(
+            `\x67sigTst2\xa1\x69tstTokens${der(CA_ISSUED)}`,
+          ),
+        }).result,
+    );
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(r.details?.["timestamped"]).toBe(1);
+  });
+
+  it("does not count an unreadable certificate as a usable signer", async () => {
+    const r = await run({
+      "https://example.com/hero.jpg": signedJpeg("no cert"),
+    }).result;
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(r.displayValue).toBe("0/1 signers usable");
   });
 });

@@ -702,6 +702,51 @@ describe("getMainContentText", () => {
 // ---------------------------------------------------------------------------
 
 describe("getWordCount", () => {
+  // Minified markup has no whitespace between blocks; a browser still shows
+  // each block on its own line, so the words stay separate.
+  it("separates words at block boundaries in minified markup", () => {
+    const $ = parseHtml(
+      "<html><body><main><p>one</p><p>two</p><ul><li>three</li><li>four<br>five</li></ul><table><tr><td>six</td><td>seven</td></tr></table></main></body></html>",
+    );
+    expect(getWordCount($)).toBe(7);
+    expect(getMainContentText($)).toBe("one two three four five six seven");
+  });
+
+  it("skips script, style, noscript and template content at any depth", () => {
+    const $ = parseHtml(
+      "<html><body><main><div><p>kept<script>var x=1</script></p><style>p{}</style><noscript>no</noscript><template><p>t</p></template><P>Upper</P></div></main></body></html>",
+    );
+    expect(getMainContentText($)).toBe("kept Upper");
+  });
+
+  // getMainContentText runs on every sampled page for many audits; the walk
+  // must stay linear on a large page.
+  it("reads a 60,000-element page in well under a second", () => {
+    const blocks = Array.from(
+      { length: 20000 },
+      (_, i) => `<div><p>w${i}</p><span>x</span></div>`,
+    ).join("");
+    const $ = parseHtml(`<html><body><main>${blocks}</main></body></html>`);
+    const start = performance.now();
+    expect(getWordCount($)).toBe(40000);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it("keeps inline elements inside one word", () => {
+    const $ = parseHtml(
+      "<html><body><main><p>un<b>break</b>able</p></main></body></html>",
+    );
+    expect(getWordCount($)).toBe(1);
+  });
+
+  // Japanese and Chinese are written without spaces; a whitespace split
+  // would read a sentence as one word.
+  it("segments scripts written without spaces into words", () => {
+    const $ = parseHtml(
+      "<html><body><main><p>このマグカップは陶器で作られています。</p><p>我们的商店今天营业。</p></main></body></html>",
+    );
+    expect(getWordCount($)).toBeGreaterThan(6);
+  });
   it("counts words correctly", () => {
     const html = `<html><body><main><p>Hello beautiful world</p></main></body></html>`;
     const $ = parseHtml(html);

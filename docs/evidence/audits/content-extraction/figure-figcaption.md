@@ -37,9 +37,9 @@ Counts `<figure>` elements across the sampled pages, and how many of them hold
 a `<figcaption>`. Every figure captioned passes. More than half captioned
 warns. Half or fewer fails. This check is informative and carries no weight.
 
-With no figure at all, the result depends on images. Any image in the sample
-warns, suggesting `<figure>`. No image and readable text passes. No readable
-text is not applicable.
+With no figure at all, the audit is not applicable, whether or not the sample
+has images. `<figure>` is an optional convention, and a site that never
+adopted it has done nothing wrong.
 
 No AI vendor documents reading `<figcaption>`. The evidence below is the
 accessibility mapping and Google's statement that captions give images
@@ -57,6 +57,15 @@ context.
 
 ## Implementation deviations
 
-- When no `<figure>` is found but the sample has images, the audit warns. That suggests an optional convention to a page that never adopted it.
 - An empty `<figcaption>` counts as a caption. Hidden figures are counted.
-- When no image or figure is found, the audit consults `scanReadPageText()`. A page that served no readable text returns `notApplicable`, not a pass.
+- When no figure is found, the audit consults `scanReadPageText()` only to choose the reason: a page that served no readable text says so. Both paths return `notApplicable`.
+
+## Review history
+
+2026-12-26: Absence corrected, no grade, tier or source change. A sample
+with images and no `<figure>` warned, and a sample with neither passed with
+the message "check not applicable". Both now return `notApplicable`: the
+convention is optional and no consumer is documented. The description and
+guidance no longer say AI agents use `<figcaption>`, which the dossier's
+counter-evidence contradicts; they now name the HTML-AAM accessible-name
+mapping and say no vendor documents reading it.

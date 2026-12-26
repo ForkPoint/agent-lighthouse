@@ -161,7 +161,9 @@ export class McpVersionDowngradeAudit extends Audit {
 
     let supported: string[] = [];
     const errorA = errorOf(probeA);
-    if (probeA.status === 200) {
+    // Read the body before the status: a 200 carrying a JSON-RPC error is a
+    // rejection with the wrong status, not an acceptance.
+    if (probeA.status === 200 && !errorA) {
       critical.push(
         `it accepted \`${IMPOSSIBLE}\` with HTTP 200, so it validates no protocol version at all and a client can never learn which revisions it speaks`,
       );
@@ -221,7 +223,13 @@ export class McpVersionDowngradeAudit extends Audit {
     );
     if (probeB) {
       const errorB = errorOf(probeB);
-      if (probeB.status === 200) {
+      // As with probe A, read the body first: a 200 that carries the
+      // HeaderMismatch error did reject the request, with the wrong status.
+      if (probeB.status === 200 && errorB?.code === HEADER_MISMATCH) {
+        reviews.push(
+          `the ${HEADER_MISMATCH} header/body rejection arrived as HTTP 200 rather than 400`,
+        );
+      } else if (probeB.status === 200 && !errorB) {
         high.push(
           `it answered a request whose header said ${MCP_PROTOCOL_VERSION} and whose \`_meta\` said ${MISMATCH_BODY} with HTTP 200, so it never validates the header against the body and is trusting whichever of the two its proxy layer did not`,
         );

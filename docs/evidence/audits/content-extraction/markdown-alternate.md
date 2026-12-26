@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/content-extraction/markdown-alternate.ts
 slug: markdown-alternate
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 recommended_tier: scored
 consumers:
   - "OpenAI Codex CLI (rel=alternate type=text/markdown only; single-sourced, uncorroborated)"
@@ -91,6 +91,10 @@ A site that serves no markdown version is reported as not applicable rather than
 - A response whose body is the HTML document is a catch-all route, not an alternate, whatever its content type. A 200 that is neither typed nor shaped as markdown is a soft 404.
 - Resolvability follows RFC 7763: the response must be `text/markdown`, parameters allowed. `llms.txt` states no `Content-Type` requirement.
 - Fidelity is heading recall and five-word shingle recall against the page, both floored at 0.9.
-- Token counts use `o200k_base` and are reported with the saving. The saving never changes the verdict: a faithful alternate that costs more tokens than the HTML still passes.
+- Token counts use `o200k_base` and are reported with the saving. The saving never changes the verdict: a faithful alternate that costs more tokens than the HTML still passes, and the finding reports it as "N% more tokens". The title does not promise a cheaper alternate.
 - Unresolved MDX/JSX component tags warn. Fenced blocks and inline code spans are removed before the scan; indented code blocks are kept, because list continuations share that indentation.
 - Page selection prefers a page that declares an alternate, then any non-homepage, then the first page.
+
+## Review history
+
+- 2026-12-26: the reports said the audit never checks token cost. The dossier says the saving is reported, not scored, so the verdict is unchanged. Two texts disagreed with that: the title read "Markdown alternate: resolvable, faithful, cheaper" and the description said the audit checks that the alternate "costs fewer tokens". A costlier alternate was also reported as "-N% fewer tokens". The title is now "Markdown alternate: resolvable and faithful", the description says the token count is reported, and a negative saving reads "N% more tokens".

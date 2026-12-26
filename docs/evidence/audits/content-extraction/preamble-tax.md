@@ -46,7 +46,7 @@ Non-rendering agents ingest the document as a linear byte stream, so DOM order e
 
 - No cited source documents that a named agent places the raw HTML, inline `<style>` and `<script>` included, in its model context. An agent that converts HTML to text first drops those blocks, and for it the measured offset overstates the cost.
 - No cited source documents a fetch truncation cap for a named agent. The truncation case in the example is illustrative.
-- Content is located by its first 200 non-whitespace characters. Only seven entities are decoded (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#39;`, `&apos;`, `&nbsp;`). Any other entity in those characters, such as `&#8217;` or `&mdash;`, or a bare `<` in text, stops the match and the audit returns `notApplicable`.
+- Content is located by its first 200 non-whitespace characters. Numeric and named character references (`&#8217;`, `&#x201C;`, `&mdash;`) are decoded, and a `<` not followed by a tag name is read as text, as the HTML tokenizer does. A named reference without its closing `;` is not decoded, and a mismatch between the extractor's text and the served text still returns `notApplicable`.
 
 ## Example failure
 
@@ -71,3 +71,17 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 - Mid-document content islands. Content interrupted later by a state blob belongs in its own check.
 - Per-page sampling. Only the entry page is measured.
+
+## Review history
+
+2026-12-26: Location corrected, no grade, tier or source change. The body
+projection decoded only seven entities, so a page whose first 200 content
+characters held `&#8217;`, `&mdash;` or a bare `<` returned a false
+`notApplicable`. That covers most pages that render curly quotes as
+references. Every numeric and named reference is now decoded, and a bare
+`<` is text. The `expected` text said "Fewer than 2000 tokens" while exactly
+2000 passes; it now says "At most". The grade concern (scored B on an
+inference about raw-HTML ingestion that no cited source makes) is open and
+would be a major change.
+
+- **2026-12-26 (review):** Review of the combined fix: the decoded-name cache stores only names the parser knows, and each projection gets a budget of 256 unknown-name tries. A page of invented names can no longer stop later scans from decoding real ones.

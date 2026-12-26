@@ -338,6 +338,28 @@ describe("ReviewSchemaAudit — branch coverage", () => {
     expect(zero.status).toBe(CheckStatus.Fail);
   });
 
+  it("accepts a positive ratingCount when reviewCount is 0", () => {
+    // Google needs one of the two counts; a zero reviewCount (no written
+    // reviews) does not erase a valid ratingCount.
+    const result = run(
+      productPage(
+        "",
+        product({ ratingValue: 4.5, reviewCount: 0, ratingCount: 12 }),
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("accepts a positive reviewCount when ratingCount is 0", () => {
+    const result = run(
+      productPage(
+        "",
+        product({ ratingValue: 4.5, reviewCount: "3", ratingCount: "0" }),
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
   it("accepts ratingCount when reviewCount is absent", () => {
     const result = run(
       productPage("", product({ ratingValue: "4.2", ratingCount: "9" })),

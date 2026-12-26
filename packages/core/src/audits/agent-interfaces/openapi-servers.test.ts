@@ -56,7 +56,9 @@ describe("OpenApiServersAudit", () => {
     expect(result.message).toContain("HTTP 503");
   });
 
-  it("does not pass when the server URL returns a 4xx status", async () => {
+  // 401, 403, 404 and 405 are ordinary answers at an API root; no consumer
+  // treats a bare GET on the base URL as a validity test.
+  it("passes when the server URL answers with a 4xx status", async () => {
     const ctx = mockCheckContext([], {
       "/openapi.json": mockFetchResult(
         specWithServers([{ url: "https://example.com/api" }]),
@@ -65,8 +67,7 @@ describe("OpenApiServersAudit", () => {
     });
     ctx.fetch = async () => mockFetchResult("", 404);
     const result = await audit.audit(ctx);
-    expect(result.status).not.toBe(CheckStatus.Pass);
-    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.message).toContain("HTTP 404");
   });
 
@@ -167,13 +168,15 @@ describe("OpenApiServersAudit", () => {
     return { ctx, seen };
   }
 
-  it("passes on 399 and warns on 400 (status boundary)", async () => {
-    const ok = ctxWithServers([{ url: "https://example.test/api" }], 399);
-    expect((await audit.audit(ok.ctx)).status).toBe(CheckStatus.Pass);
-    const bad = ctxWithServers([{ url: "https://example.test/api" }], 400);
+  it("passes on 499 and warns on 500 (status boundary)", async () => {
+    for (const status of [400, 401, 403, 405, 499]) {
+      const ok = ctxWithServers([{ url: "https://example.test/api" }], status);
+      expect((await audit.audit(ok.ctx)).status).toBe(CheckStatus.Pass);
+    }
+    const bad = ctxWithServers([{ url: "https://example.test/api" }], 500);
     const result = await audit.audit(bad.ctx);
     expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.found).toBe("https://example.test/api -> HTTP 400");
+    expect(result.found).toBe("https://example.test/api -> HTTP 500");
   });
 
   it("passes on a 2xx at the lower boundary and on a redirect", async () => {
@@ -219,13 +222,27 @@ describe("OpenApiServersAudit", () => {
     expect(result.found).toBe("No url in servers entries");
   });
 
-  // A relative url is legal OpenAPI but is not resolved or fetched; the
-  // dossier records skipping it as deferred work, so today it warns.
-  it("warns without fetching on a relative server url", async () => {
+  // A relative url is legal OpenAPI: it resolves against the document's
+  // location, which was just read. It cannot be fetched literally.
+  it("passes without fetching on a relative server url", async () => {
     const { ctx, seen } = ctxWithServers([{ url: "/api" }]);
     const result = await audit.audit(ctx);
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.found).toBe("/api -> unreachable");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("/api -> relative, not probed");
+    expect(seen).toEqual([]);
+  });
+
+  // A templated url needs its `variables` defaults filled in first; probing
+  // the braces literally tests nothing.
+  it("passes without fetching on a templated server url", async () => {
+    const { ctx, seen } = ctxWithServers([
+      { url: "https://{region}.api.example.com/v1" },
+    ]);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(
+      "https://{region}.api.example.com/v1 -> templated, not probed",
+    );
     expect(seen).toEqual([]);
   });
 

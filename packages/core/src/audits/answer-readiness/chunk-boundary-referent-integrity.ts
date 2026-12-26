@@ -292,7 +292,11 @@ export class ChunkBoundaryReferentIntegrityAudit extends Audit {
 
     return {
       ...this.pass(
-        `All ${chunks.length} sections stand on their own when retrieved.`,
+        // A pass can still carry flagged chunks above the 0.95 bar; the
+        // message must not claim every section is clean when `found` lists one.
+        failing.length === 0
+          ? `All ${chunks.length} sections stand on their own when retrieved.`
+          : `${chunks.length - failing.length} of ${chunks.length} sections stand on their own when retrieved; ${failing.length} flagged below.`,
         expected,
         found,
         page.url,

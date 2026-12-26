@@ -310,3 +310,50 @@ describe("AuthorPageAudit", () => {
     expect(result.status).toBe(CheckStatus.Fail);
   });
 });
+
+describe("AuthorPageAudit — redirects", () => {
+  it("follows a redirect to a working author page", async () => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body><a rel="author" href="/authors/jane">Jane Smith</a></body></html>`,
+    );
+    const ctx = mockCheckContext([page]);
+    // The author URL answers 301 unless the redirect is followed, as a
+    // canonicalising server would.
+    ctx.fetch = async (request) =>
+      request.followRedirects
+        ? {
+            ...mockFetchResult("bio", 200, "text/html"),
+            url: "https://example.com/authors/jane",
+            finalUrl: "https://example.com/team/jane/",
+          }
+        : mockFetchResult("", 301);
+    const result = await new AuthorPageAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found ?? "").toContain("HTTP 200");
+  });
+
+  // WordPress sends a disabled author archive to the homepage; other CMSs
+  // send it to a sign-in page. Neither is a bio page.
+  it.each([
+    "https://example.com/",
+    "https://example.com/wp-login.php?redirect_to=x",
+  ])("fails an author link that redirects to %s", async (finalUrl) => {
+    const page = mockPageContext(
+      "https://example.com/blog/post",
+      `<html><body><a rel="author" href="/authors/jane">Jane Smith</a></body></html>`,
+    );
+    const ctx = mockCheckContext([page]);
+    ctx.fetch = async (request) =>
+      request.followRedirects
+        ? {
+            ...mockFetchResult("home", 200, "text/html"),
+            url: "https://example.com/authors/jane",
+            finalUrl,
+          }
+        : mockFetchResult("", 301);
+    const result = await new AuthorPageAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message ?? "").toContain("not an author page");
+  });
+});

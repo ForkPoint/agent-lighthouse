@@ -218,7 +218,15 @@ export class CartHandoffReachabilityAudit extends Audit {
       }
 
       const document = agent && agent.status === 200 ? agent : browser;
-      if (!document || document.status === 404) continue;
+      // A 404, a 5xx or a transport failure (status 0) is not a cart that
+      // answered: an empty 500 body must not read as a JavaScript-only cart.
+      if (
+        !document ||
+        document.status === 404 ||
+        document.status === 0 ||
+        document.status >= 500
+      )
+        continue;
       answered += 1;
       // The checks below read the ChatGPT-User response whenever it is a 200,
       // so each finding names whose response it read.

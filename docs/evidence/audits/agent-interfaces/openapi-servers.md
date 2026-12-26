@@ -24,8 +24,13 @@ The audit reads the `servers` member of the OpenAPI document at `/openapi.json`.
   one server with url `/`, resolved against the document's own location.
 - A `servers` value that is not an array fails.
 - An array whose entries carry no `url` fails. The Server Object requires one.
-- Otherwise the first entry with a `url` is fetched with a GET. A 2xx or 3xx
-  answer passes. Any other status, or no answer, warns.
+- Otherwise the first entry with a `url` is read. A templated url
+  (`https://{region}.api.example.com`) or a relative one (`/api`) passes
+  without a request, since both are legal forms that cannot be fetched
+  literally.
+- An absolute url is fetched with a GET. A 2xx, 3xx or 4xx answer passes:
+  401, 403, 404 and 405 are ordinary answers at an API root. A 5xx, or no
+  answer, warns.
 
 ## Example failure
 
@@ -60,11 +65,17 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 - No OpenAPI document, or a 200 whose body does not parse, is `notApplicable`. `openapi-exists` reports an unreadable spec.
 - An absent or empty `servers` array passes without a probe, since OpenAPI defaults it to `/` (2026-10-17; it used to fail). A non-array `servers` value fails.
-- Only the first server with a `url` is probed, with a GET on the base URL. 2xx and 3xx pass; any other status or no answer warns.
-- A relative `url` such as `/api` is not resolved against the document. It fails the `isSafeUrl()` gate, no request is sent, and the result is the unreachable warning. A templated `url` is passed to the gate literally.
+- Only the first server with a `url` is probed, with a GET on the base URL. 2xx, 3xx and 4xx pass; a 5xx or no answer warns.
+- A relative `url` such as `/api` is not resolved against the document and not fetched; it passes. A `url` containing `{` is treated as templated and passes without a request. Its `variables` defaults are not substituted.
+- A url without a scheme, including a protocol-relative `//host/path`, counts as relative.
 - `servers: null` is treated as not an array and fails.
 
 ## Deferred
 
 - The shared read is JSON-only, so a YAML-only spec is invisible here.
-- The rest of the dossier's required fix: probe a concrete path rather than the base URL, accept 401, 403 and 405, and skip templated and relative URLs.
+- Probe a concrete operation path rather than the base URL.
+- Substitute `variables` defaults into a templated url and probe the result.
+
+## Review history
+
+- 2026-12-26: the reachability leg now follows the Counter-evidence. A 4xx answer passes instead of warning, and relative and templated urls pass without a request instead of warning as unreachable. The dossier already called that leg unsupported and listed this as required. A 5xx or no answer still warns. Grade, tier and sources are unchanged.

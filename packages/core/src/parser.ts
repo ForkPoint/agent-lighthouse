@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
 import type { CheerioAPI } from "cheerio";
 import type { AnyNode, Element } from "domhandler";
+import { hasChildren, isTag, isText } from "domhandler";
 import type { PageClassification } from "./types";
 import { hiddenFromReaders } from "./dom-visibility";
 import { flattenStrings } from "./dom-work";
@@ -149,9 +150,15 @@ const BULLET_SEPARATORS = new Set("-—:");
  * indented/nested items. Returns `{ url, label, description }`, trimming the
  * trailing punctuation/markup (backticks, brackets, periods) that otherwise
  * corrupts the URL.
+ *
+ * By default only absolute `http(s)` targets are returned, for callers that
+ * fetch them. `includeRelative` also keeps an inline link whose target is
+ * relative (`[Home](/)`), for callers that read the link list itself; the
+ * target is returned as written, unresolved.
  */
 export function extractMarkdownLinks(
   body: string,
+  options: { includeRelative?: boolean } = {},
 ): Array<{ url: string; label: string; description: string }> {
   const out: Array<{ url: string; label: string; description: string }> = [];
   const seen = new Set<string>();
@@ -164,7 +171,13 @@ export function extractMarkdownLinks(
   };
   const push = (url: string, label: string, description: string) => {
     const c = clean(url.trim());
-    if (!/^https?:\/\//i.test(c) || seen.has(c)) return;
+    const absolute = /^https?:\/\//i.test(c);
+    // A relative target has no scheme; `mailto:` and the like stay excluded.
+    const relative =
+      options.includeRelative === true &&
+      c !== "" &&
+      !/^[a-z][a-z0-9+.-]*:/i.test(c);
+    if ((!absolute && !relative) || seen.has(c)) return;
     seen.add(c);
     out.push({ url: c, label: label.trim(), description: description.trim() });
   };
@@ -427,10 +440,79 @@ export function extractHeadings(
  * audits read) and drop non-content nodes before extracting text.
  */
 function readableText(root: ReturnType<CheerioAPI>): string {
-  const clone = root.clone();
-  clone.find("script, style, noscript, template").remove();
-  return clone.text().replace(/\s+/g, " ").trim();
+  // One walk over the tree, without cloning or editing it. A browser renders
+  // block boundaries as line breaks, but `.text()` joins text nodes with
+  // nothing between them, so minified markup such as `<p>one</p><p>two</p>`
+  // would read as "onetwo". A space after each block keeps the words apart;
+  // the collapse below removes any excess.
+  const parts: string[] = [];
+  const walk = (nodes: readonly AnyNode[]): void => {
+    for (const node of nodes) {
+      if (isText(node)) {
+        parts.push(node.data);
+      } else if (isTag(node)) {
+        const name = node.name.toLowerCase();
+        if (SKIPPED_TEXT_ELEMENTS.has(name)) continue;
+        walk(node.children);
+        if (BLOCK_BOUNDARY_ELEMENTS.has(name)) parts.push(" ");
+      } else if (hasChildren(node)) {
+        walk(node.children);
+      }
+    }
+  };
+  walk(root.toArray());
+  return parts.join("").replace(/\s+/g, " ").trim();
 }
+
+/** Elements whose content is never rendered as text. */
+const SKIPPED_TEXT_ELEMENTS = new Set([
+  "script",
+  "style",
+  "noscript",
+  "template",
+]);
+
+/** Elements a browser lays out as separate lines or cells. */
+const BLOCK_BOUNDARY_ELEMENTS = new Set([
+  "address",
+  "article",
+  "aside",
+  "blockquote",
+  "br",
+  "caption",
+  "dd",
+  "details",
+  "dialog",
+  "div",
+  "dl",
+  "dt",
+  "fieldset",
+  "figcaption",
+  "figure",
+  "footer",
+  "form",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "hr",
+  "li",
+  "main",
+  "nav",
+  "ol",
+  "p",
+  "pre",
+  "section",
+  "summary",
+  "table",
+  "td",
+  "th",
+  "tr",
+  "ul",
+]);
 
 /**
  * The text of the page's main content region.
@@ -473,9 +555,42 @@ export function getRenderedText($: CheerioAPI): string {
   return readableText($("body"));
 }
 
+/**
+ * Scripts written without spaces between words. A whitespace split reads a
+ * whole paragraph in one of them as a single word, so runs containing these
+ * characters are segmented with `Intl.Segmenter` instead.
+ */
+const SPACELESS_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+let wordSegmenter: Intl.Segmenter | undefined;
+
+/**
+ * Count words in plain text. Whitespace-separated runs count once each, which
+ * keeps the count for spaced scripts unchanged. A run that holds a spaceless
+ * script is split by ICU's dictionary-based word segmentation, counting only
+ * word-like segments, so punctuation is not a word.
+ */
+function countWords(text: string): number {
+  let count = 0;
+  for (const token of text.split(/\s+/)) {
+    if (!token) continue;
+    if (!SPACELESS_SCRIPT.test(token)) {
+      count++;
+      continue;
+    }
+    wordSegmenter ??= new Intl.Segmenter("und", { granularity: "word" });
+    let words = 0;
+    for (const segment of wordSegmenter.segment(token)) {
+      if (segment.isWordLike) words++;
+    }
+    count += Math.max(words, 1);
+  }
+  return count;
+}
+
 export function getWordCount($: CheerioAPI): number {
-  const text = getMainContentText($);
-  return text.split(/\s+/).filter(Boolean).length;
+  return countWords(getMainContentText($));
 }
 
 /** `{ [key]: value }` when the attribute is present, `{}` when it is absent. */

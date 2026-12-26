@@ -53,7 +53,7 @@ AI fetchers identify themselves (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot,
 - Every probe leaves the scanner's own address with an AI crawler's name in the User-Agent. It shows how the site answers a request that names the AI crawler. It does not show what the real crawler receives.
 - Real bots are told apart by network or signature, not by the string. Cloudflare grants verified status to a bot that "declares who it is deterministically, through a cryptographic Web Bot Auth signature, a published IP list with a stable user-agent, or reverse DNS" ([Cloudflare verified bots policy](https://developers.cloudflare.com/bots/concepts/bot/verified-bots/policy/) (verified 2026-10-19)). OpenAI publishes one IP-range file per bot, for example https://openai.com/gptbot.json and https://openai.com/chatgpt-user.json ([OpenAI crawlers and user agents](https://developers.openai.com/api/docs/bots) (verified 2026-10-19)). Google, whose crawlers this audit does not probe, illustrates the same rule: it documents a reverse-DNS check, or a match against its published IP ranges ([Verifying Google crawlers and fetchers](https://developers.google.com/crawling/docs/crawlers-fetchers/verify-google-requests) (verified 2026-10-19)). The scanner can present none of these.
 - The divergence this audit reports is UA-keyed: same address, same headers, a different User-Agent string. That proves the site branches on the string. A site that branches on verified identity instead can serve the real crawler a different page that this audit never sees.
-- Refusals are not scored here, so the ambiguity of a CDN block does not reach the verdict. A reduced page the control User-Agent also gets is reported as bot management.
+- Refusals are not scored here, so the ambiguity of a CDN block does not reach the verdict. A soft block, a 200 with far less text than the browser copy, counts as a refusal. A crawler copy cut to under 40% of the text is therefore not reported as divergence unless it carries an instruction payload. A reduced page the control User-Agent also gets is reported as bot management.
 
 ## Example failure
 
@@ -70,7 +70,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Similarity is Jaccard overlap of content-word sets, floor 0.85. Digits are stripped and tokens under three letters dropped.
 - JSON-LD is compared as a key-sorted, digit-blind fingerprint of every block.
 - A `403`, a challenge, a `402`, an Anubis interstitial, a `429` and a transport error are access decisions. They are listed in `found` and `details.blocked` and never lower the score. `access-crawl-control/ai-crawler-edge-parity` assesses them.
-- A soft block, an HTTP 200 whose main text is far shorter than the browser copy, is not an access decision here. It is compared like any other page, so it fails as a content divergence unless the control User-Agent got the same reduced page.
+- A soft block, an HTTP 200 whose main text is under 40% of the browser copy, is an access decision too. It is listed in `details.blocked` and never lowers the score. The exception is a soft block that carries instruction-shaped text the browser copy lacks: it is compared and fails like any other payload.
 - Only the first two sampled URLs are probed. A probe is compared only when its browser baseline answered 2xx with readable text. A control arm that did not answer 2xx counts as no bot management, so the divergence is reported.
 - An instruction-shaped phrase fails only when it is in the crawler copy and not in the browser copy. JSON-LD is compared next, then the word-set similarity.
 - The diff is a word-set diff of each divergent response, not a block-level DOM diff.
@@ -82,6 +82,12 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - The other documented user-triggered fetchers are not probed, because no literal string exists. Amazon's Amzn-User string carries a `Chrome/W.X.Y.Z` placeholder (https://developer.amazon.com/amazonbot, verified 2026-10-19). Meta says its log entries "will be similar to" `meta-externalfetcher/1.1 (+/documentation/sharing/webmasters/web-crawlers)` (https://developers.facebook.com/docs/sharing/webmasters/web-crawlers/, verified 2026-10-19). Filling in either would invent a string. DuckAssistBot is not probed: DuckDuckGo does not say its fetches are user-triggered.
 - The browser baseline is a Mac Chrome UA on major 155, the Stable major on 2026-10-19 (https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Mac&num=1). It was Chrome 140 before 2026-10-19. On 2026-12-24 Stable is 159, so the baseline is four majors behind.
 - Since 2026-10-19 messages, titles and `details` strings say how the site answers a request whose User-Agent names a bot, never that the bot itself is blocked or sees a page. The verdicts did not change.
+
+## Review history
+
+- **2026-12-26:** a soft block is now an access decision, as Limits already
+  said. An empty or near-empty 200 to a crawler User-Agent used to fail as
+  "content divergence". A soft block with an instruction payload still fails.
 
 ## Deferred
 

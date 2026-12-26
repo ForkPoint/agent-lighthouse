@@ -20,7 +20,7 @@ sources:
 
 ## What it checks
 
-Checks two things about the site's MCP server. Whether it is discoverable in the official MCP Registry. And whether it is listed under the reverse-DNS namespace of the audited domain, which the registry grants only on proof of domain control. Together they distinguish a first-party listing from a third-party aggregator's republish of the same server.
+Checks two things about the site's MCP server. Whether it is discoverable in the official MCP Registry. And whether it is listed under the reverse-DNS namespace of the audited domain, which the registry grants only on proof of domain control. The namespace covers the apex form (`com.example/*`) and any subdomain form below it (`com.example.mcp/*`), as the guide's `com.example.*/*` pattern allows. Together they distinguish a first-party listing from a third-party aggregator's republish of the same server.
 
 The namespace match is the ownership signal. The registry checks the proof when the publisher logs in, by DNS TXT record or by HTTP file, and neither has to stay published. So the audit reports whether `/.well-known/mcp-registry-auth` is served, but a missing file never fails a listing. A file that is served but malformed is a warning.
 
@@ -69,3 +69,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 - The DNS TXT leg of the proof. Audits make no DNS queries and no gatherer reads TXT records. It does not affect the verdict, since the proof file is reported but never required.
 - Verifying the registry's signature over the entry.
+
+## Review history
+
+- 2026-12-26: a subdomain namespace such as `com.example.mcp/server` now reads as first-party. The authentication guide binds domain authentication to `com.example.*/*`, and the code had accepted only the `com.example/` prefix, so a site listed only under a subdomain namespace failed as aggregator-only. Grade, tier and sources are unchanged.

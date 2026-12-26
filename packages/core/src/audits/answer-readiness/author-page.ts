@@ -16,6 +16,28 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
+/**
+ * Did following the author link end somewhere that cannot be a bio page: the
+ * site root, or a login or sign-in path? Only a redirect counts; an author
+ * link that is itself `/` is judged as written.
+ */
+function landsOffBio(requested: string, finalUrl: string | undefined): boolean {
+  if (!finalUrl) return false;
+  let from: URL;
+  let to: URL;
+  try {
+    from = new URL(requested);
+    to = new URL(finalUrl);
+  } catch {
+    return false;
+  }
+  if (from.href === to.href) return false;
+  if (to.pathname === "/" || to.pathname === "") return true;
+  return /(^|\/)(log-?in|sign-?in|wp-login\.php|account\/login)(\/|$|\?)/i.test(
+    to.pathname,
+  );
+}
+
 export class AuthorPageAudit extends Audit {
   static override meta: AuditMeta = {
     id: "answer-readiness/author-page",
@@ -114,7 +136,13 @@ export class AuthorPageAudit extends Audit {
     }
 
     const urlToCheck = authorUrls[0]!;
-    const result = await probeAuthorUrl(ctx, urlToCheck);
+    // Follow redirects: an author URL that canonicalises (a trailing slash, a
+    // moved /team/ path) still reaches a bio page, and the cited Article doc
+    // does not ask for an author URL that never redirects. The
+    // fetcher re-applies the URL safety gate on every hop.
+    const result = await probeAuthorUrl(ctx, urlToCheck, {
+      followRedirects: true,
+    });
     // A probe with no HTTP response was held back by the scheduler, timed
     // out, failed in transport or was refused by the URL safety gate. None of
     // these says what the author URL serves, so the link is not judged.
@@ -124,6 +152,23 @@ export class AuthorPageAudit extends Audit {
         `An author link points to "${urlToCheck}", but the request ${cause}, so whether it resolves is unknown.`,
         "Author links in content resolve to 200",
         `${urlToCheck} (not assessed: ${cause})`,
+        page.url,
+      );
+    }
+
+    // A redirect that lands on the site root or a sign-in page is the CMS
+    // turning author archives off, not a bio page. WordPress sends a
+    // disabled author archive to `/`.
+    if (result.status === 200 && landsOffBio(urlToCheck, result.finalUrl)) {
+      return this.fail(
+        `Author link "${urlToCheck}" redirects to ${result.finalUrl}, which is not an author page.`,
+        "Author links in content resolve to an author page",
+        `${urlToCheck} -> ${result.finalUrl} (HTTP ${result.status})`,
+        {
+          priority: CheckPriority.Medium,
+          description:
+            "The author link redirects to the homepage or a sign-in page, so there is no author page for an agent to read.",
+        },
         page.url,
       );
     }

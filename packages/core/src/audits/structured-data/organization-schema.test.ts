@@ -194,3 +194,54 @@ describe("OrganizationSchemaAudit — branch coverage", () => {
     expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
   });
 });
+
+describe("OrganizationSchemaAudit — node selection", () => {
+  const audit = new OrganizationSchemaAudit();
+  const ld = (obj: unknown) =>
+    `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
+
+  it("judges the complete Organization, not a nested publisher stub that comes first", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          ld([
+            {
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              url: "https://example.com/",
+              publisher: { "@type": "Organization", name: "Example" },
+            },
+            {
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              name: "Example",
+              url: "https://example.com/",
+              logo: "https://example.com/logo.png",
+            },
+          ]),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("names what the best-covered node lacks when none is complete", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        page(
+          ld([
+            { "@context": "https://schema.org", "@type": "Organization" },
+            {
+              "@context": "https://schema.org",
+              "@type": "Organization",
+              name: "Example",
+              url: "https://example.com/",
+            },
+          ]),
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message ?? "").toContain("missing: logo.");
+  });
+});

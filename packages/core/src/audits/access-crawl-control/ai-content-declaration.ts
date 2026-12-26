@@ -39,7 +39,10 @@ import {
  * scope, which is why it ranks above everything else here.
  */
 const CONTENT_USAGE_HEADER = "content-usage";
-const ROBOTS_CONTENT_USAGE_RE = /^\s*content-usage\s*:\s*(.+)$/im;
+// Horizontal whitespace only: `\s` crosses a line break, so an empty rule
+// would capture the next line ("Allow: /") as its value. `\S` makes an empty
+// rule match nothing, and the search moves on to a later non-empty one.
+const ROBOTS_CONTENT_USAGE_RE = /^[ \t]*content-usage[ \t]*:[ \t]*(\S.*)$/im;
 
 /** The DeviantArt-origin convention, by far the most adopted of the head-level names. */
 const OPT_OUT_NAMES = ["noai", "noimageai"] as const;

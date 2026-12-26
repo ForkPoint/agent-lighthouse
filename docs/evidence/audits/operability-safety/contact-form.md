@@ -46,12 +46,19 @@ AI agents increasingly handle tasks like "contact this company for a quote" on b
 ## Implementation deviations
 
 - Only sampled pages are scanned, so a contact form on an unsampled page is not observed.
-- A form counts as a contact form when its serialised action, method, input names, types or labels contain any of `contact`, `inquiry`, `enquiry`, `lead`, `get-in-touch`, `getintouch`, `reach-out`, `message`, `feedback` or `support` as a substring. The match is not word-bounded, so a form posting to `/leaderboard` counts.
-- An OpenAPI document counts when a POST path contains one of the same substrings.
-- A scan with no sampled page fails rather than returning `notApplicable`.
+- A form counts as a contact form when its action, method, input names, types or labels contain any of `contact`, `inquiry`, `enquiry`, `lead`, `get-in-touch`, `getintouch`, `reach-out`, `message`, `feedback` or `support` as a word. No letter may precede it, and only `s`, `us` or `form` may follow before the next non-letter. `/contact-us`, `/contactus` and `/api/leads` count; `/leaderboard` does not.
+- An OpenAPI document counts when a POST path contains one of the same words.
+- A scan with no sampled page is `notApplicable`.
 - When no sampled page has a contact form and no OpenAPI path matches, the audit reads same-origin links.
 - A link whose path or text names a contact page (`contact`, `kontakt`, `support`, `inquiry`, `enquiry`, `get in touch`, `reach out`) and that the scan did not fetch makes the verdict `notApplicable`.
 - The finding names up to three such links. A site with no form and no such link still fails.
+
+## Review history
+
+- **2026-12-26:** indicators match as words, not substrings, so a form posting
+  to `/leaderboard` no longer counts as a lead form. An empty scan returns
+  `notApplicable` instead of `fail`, per the na-contract.
+- **2026-12-26 (review):** Review of the combined fix: camelCase field names are split before the word match, so `contactName`, `messageBody` and `inquiryType` count again.
 
 ## Deferred
 

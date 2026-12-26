@@ -133,3 +133,26 @@ describe("LlmsTxtLinkDescriptionsAudit", () => {
     });
   });
 });
+
+describe("LlmsTxtLinkDescriptionsAudit — relative links", () => {
+  const audit = new LlmsTxtLinkDescriptionsAudit();
+  const run = (body: string) =>
+    audit.audit(
+      mockCheckContext([], { "/llms.txt": mockFetchResult(body, 200) }),
+    );
+
+  it("counts relative links and their descriptions", () => {
+    const result = run(
+      "# Site\n\n## Pages\n- [Home](/): Main page\n- [Docs](/docs.md): Guides",
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toBe("All 2 links include descriptions.");
+  });
+
+  it("counts a relative link without a description", () => {
+    const result = run(
+      "# Site\n\n- [Home](/): Main page\n- [Docs](docs/index.md)",
+    );
+    expect(result.found).toBe("1/2 have descriptions");
+  });
+});

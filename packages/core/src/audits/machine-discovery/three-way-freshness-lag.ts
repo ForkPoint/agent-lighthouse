@@ -48,7 +48,7 @@ const NOINDEX =
   /<meta[^>]+name=["']?robots["']?[^>]+content=["'][^"']*noindex/i;
 
 /**
- * Every modification time a page publishes, in UTC.
+ * Every modification time a page's content publishes, in UTC.
  *
  * `parseFeedDate` rather than `Date.parse`: a timestamp carrying no timezone
  * is dropped rather than read in the scanner's own offset, because a lag
@@ -62,7 +62,10 @@ function pageTimes(page: PageContext): number[] {
     if (time !== undefined) out.push(time);
   };
 
-  add(page.fetchResult.headers["last-modified"]);
+  // The `Last-Modified` header is not read. Many servers stamp it with the
+  // response time, so it would always be the newest date and make every older
+  // sitemap lastmod or feed entry look like a lag. The page side of this
+  // comparison is the dates the content itself publishes.
   for (const node of allJsonLdNodes(page.jsonLd)) {
     if (!isObject(node)) continue;
     add(node["dateModified"]);

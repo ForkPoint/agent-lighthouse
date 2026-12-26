@@ -133,10 +133,12 @@ describe("McpToolsListDeterminismAudit", () => {
     expect(result.message).toContain("ttlMs");
   });
 
-  it("fails ttlMs: 0 because no caching is possible", async () => {
+  // The caching page requires `ttlMs >= 0`, so 0 is a valid hint: it tells
+  // clients to refetch, which is correct for a list that changes often.
+  it("passes ttlMs: 0, which the caching page allows", async () => {
     const result = await run(() => healthy({ ttlMs: 0 }));
-    expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("stale on arrival");
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found ?? "").toContain("ttlMs 0");
   });
 
   it("fails when cacheScope is absent", async () => {
@@ -381,12 +383,12 @@ describe("McpToolsListDeterminismAudit", () => {
   it("reports a non-determinism finding alongside a caching-hint failure", async () => {
     const result = await run((call) =>
       healthy({
-        ttlMs: 0,
+        ttlMs: -1,
         tools: call === 1 ? [TOOL_B, TOOL_A] : [TOOL_A, TOOL_B],
       }),
     );
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("`ttlMs: 0`");
+    expect(result.message).toContain("`ttlMs` is -1");
     expect(result.message).toContain(
       "Also: call 2 returned the same tools in a different order",
     );

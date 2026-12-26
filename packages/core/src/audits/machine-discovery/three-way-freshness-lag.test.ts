@@ -43,6 +43,8 @@ interface Site {
   urlStatus?: Record<string, number>;
   /** Sitemap URLs whose page declares noindex. */
   noindex?: string[];
+  /** The homepage's `Last-Modified` response header. */
+  lastModified?: string;
 }
 
 function run(site: Site) {
@@ -84,16 +86,16 @@ function run(site: Site) {
     build === "" ? "" : `<lastBuildDate>${build}</lastBuildDate>`
   }${items}</channel></rss>`;
 
-  const ctx = mockCheckContext(
-    [mockPageContext("https://example.com/", html)],
-    {
-      "/robots.txt": mockFetchResult(
-        "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n",
-        200,
-        "text/plain",
-      ),
-    },
-  );
+  const home = mockPageContext("https://example.com/", html);
+  if (site.lastModified !== undefined)
+    home.fetchResult.headers["last-modified"] = site.lastModified;
+  const ctx = mockCheckContext([home], {
+    "/robots.txt": mockFetchResult(
+      "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n",
+      200,
+      "text/plain",
+    ),
+  });
   const requests: FetchOptions[] = [];
 
   ctx.fetch = async (o: FetchOptions): Promise<FetchResult> => {
@@ -146,6 +148,31 @@ describe("ThreeWayFreshnessLagAudit", () => {
     const { result } = run({ pageDate: iso(0) });
     const r = await result;
     expect(r.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  // Many servers stamp Last-Modified with the response time. Read as a page
+  // date, it makes every older sitemap lastmod look like a lag.
+  it("does not read a response-time Last-Modified header as a page date", async () => {
+    const { result } = run({
+      lastModified: rfc(0),
+      lastmods: [iso(30)],
+      itemDates: [rfc(30)],
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(strings(r, "failures")).toEqual([]);
+  });
+
+  it("measures the lag from content dates when Last-Modified is newer", async () => {
+    const { result } = run({
+      lastModified: rfc(0),
+      pageDate: iso(2),
+      lastmods: [iso(3)],
+      itemDates: [rfc(3)],
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["sitemapLagDays"]).toBe(1);
   });
 
   it("passes when the sitemap and the feed keep up with the pages", async () => {

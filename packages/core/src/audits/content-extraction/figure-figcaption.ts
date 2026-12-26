@@ -1,7 +1,6 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
-import { extractImages } from "#core/parser";
 import { weightForGrade } from "#core/scorer";
 import { scanReadPageText, unreadPageTextReason } from "#core/scan-evidence";
 import {
@@ -13,14 +12,18 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
+// Worded to the dossier: the accessibility mapping is documented, a consumer
+// of it is not. The old text claimed AI agents read <figcaption>.
+const FIGURE_DESCRIPTION =
+  "Checks that each <figure> carries a <figcaption>. HTML-AAM uses the caption as the figure's accessible name, so it reaches the accessibility tree. No AI vendor documents reading <figcaption>.";
+
 export class FigureFigcaptionAudit extends Audit {
   static override meta: AuditMeta = {
     id: "content-extraction/figure-figcaption",
     category: "content-extraction",
     title: "<figure> + <figcaption> usage",
     failureTitle: "<figure> + <figcaption> usage",
-    description:
-      "AI agents use <figcaption> to understand the purpose and context of figures beyond what alt text provides. Without captions, agents treat figures as opaque image containers with no semantic meaning, missing opportunities to cite your visual data in AI-generated answers.",
+    description: FIGURE_DESCRIPTION,
     scoreDisplayMode: ScoreDisplayMode.Informative,
     weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     evidenceGrade: EvidenceGrade.C,
@@ -35,7 +38,7 @@ export class FigureFigcaptionAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "AI agents use <figcaption> to understand the purpose and context of visual content beyond what alt text provides. Without captions, figures are treated as opaque image containers, and your charts, diagrams, and illustrations cannot be meaningfully cited in AI-generated answers.",
+        "HTML-AAM uses a figure's <figcaption> as its accessible name, so the caption reaches the accessibility tree beside the image. No AI vendor documents reading <figcaption>, so this check is informative.",
       fix: "Wrap images, charts, diagrams, and code examples in <figure> elements. Add a descriptive <figcaption> that explains the significance of the visual content -- not just what it shows, but why it matters in context.",
       code: '<figure>\n  <img src="sales-chart.png" alt="Bar chart showing quarterly sales">\n  <figcaption>Figure 1: Sales increased 40% year-over-year in Q4 2024, driven by the new product launch.</figcaption>\n</figure>',
       effort: FixEffort.Easy,
@@ -60,39 +63,20 @@ export class FigureFigcaptionAudit extends Audit {
     }
 
     if (totalFigures === 0) {
-      // Check if there are images that could benefit from figure/figcaption
-      let totalImages = 0;
-      for (const page of ctx.pages) {
-        totalImages += extractImages(page.$).length;
-      }
-
-      if (totalImages > 0) {
-        return this.warn(
-          `No <figure> elements found, but ${totalImages} image(s) exist that could benefit from <figure>/<figcaption>.`,
-          "Images with context wrapped in <figure> with <figcaption>",
-          "No <figure> elements",
-          {
-            priority: CheckPriority.Low,
-            description:
-              "AI agents use <figcaption> to understand the context and purpose of images beyond what alt text provides. Wrapping images in <figure> with <figcaption> gives agents a richer description that can be cited in AI-generated explanations.",
-            code: '<figure>\n  <img src="chart.png" alt="Sales growth chart">\n  <figcaption>Figure 1: Sales grew 40% year-over-year in Q4 2024.</figcaption>\n</figure>',
-          },
-        );
-      }
-
       // No images and no figures on a page that served no text means the
       // markup never arrived, not that the site publishes uncaptioned nothing.
       if (!scanReadPageText(ctx.evidence)) {
         return this.notApplicable(
           "The scanned page served no readable text, so it held no images or figures to judge.",
-          "Images with context wrapped in <figure> with <figcaption>",
+          "All <figure> elements have a <figcaption>",
           unreadPageTextReason(ctx.evidence),
         );
       }
-
-      return this.pass(
-        "No images or <figure> elements found — check not applicable.",
-        "Images with context wrapped in <figure> with <figcaption>",
+      // <figure> is an optional convention with no documented consumer. A
+      // site that never adopted it has done nothing wrong, images or not.
+      return this.notApplicable(
+        "No <figure> elements found on the sampled pages.",
+        "All <figure> elements have a <figcaption>",
         "No <figure> elements",
       );
     }
@@ -115,8 +99,7 @@ export class FigureFigcaptionAudit extends Audit {
         `${figuresWithCaption}/${totalFigures} figures with captions`,
         {
           priority: CheckPriority.Medium,
-          description:
-            "AI agents use <figcaption> to understand the purpose and context of figures beyond what alt text provides. Without captions, agents treat figures as opaque image containers with no semantic meaning, missing opportunities to cite your visual data in AI-generated answers.",
+          description: FIGURE_DESCRIPTION,
           code: '<figure>\n  <img src="diagram.png" alt="Architecture diagram">\n  <figcaption>System architecture showing the three main components.</figcaption>\n</figure>',
         },
       );
@@ -128,8 +111,7 @@ export class FigureFigcaptionAudit extends Audit {
       `${figuresWithCaption}/${totalFigures} figures with captions`,
       {
         priority: CheckPriority.Medium,
-        description:
-          "AI agents use <figcaption> to understand the purpose and context of figures beyond what alt text provides. Without captions, agents treat figures as opaque image containers with no semantic meaning, missing opportunities to cite your visual data in AI-generated answers.",
+        description: FIGURE_DESCRIPTION,
         code: '<figure>\n  <img src="diagram.png" alt="Architecture diagram">\n  <figcaption>System architecture showing the three main components.</figcaption>\n</figure>',
       },
     );

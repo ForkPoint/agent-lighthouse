@@ -280,8 +280,13 @@ export class McpEndpointAudit extends Audit {
       );
     }
 
+    // An empty list is vacuously complete; say so instead of claiming coverage.
+    const toolsClause =
+      tools.length === 0
+        ? "but lists no tools, so no annotation could be checked"
+        : "and annotates every listed tool";
     return this.pass(
-      `MCP endpoint at ${url} responded with valid JSON-RPC initialize result, negotiated ${capabilities.join(", ")}, and annotates every listed tool.`,
+      `MCP endpoint at ${url} responded with valid JSON-RPC initialize result, negotiated ${capabilities.join(", ")}, ${toolsClause}.`,
       EXPECTED,
       `${base}; ${coverage}`,
     );

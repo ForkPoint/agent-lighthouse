@@ -6,7 +6,6 @@ import {
   summarizeMalformedJsonLd,
 } from "#core/json-ld-diagnostics";
 import { weightForGrade } from "#core/scorer";
-import { flattenJsonLd } from "#core/parser";
 import {
   AuditTier,
   CheckPriority,
@@ -57,14 +56,17 @@ export class SchemaValidationAudit extends Audit {
   audit(ctx: CheckContext): AuditResult {
     // Keep each block tied to the page it came from, so a failure can name
     // *which* blocks (by @type) and *where* they are — not just a count.
-    // `@graph` containers are JSON-LD document wrappers, not schema entities:
-    // they legitimately carry only @context + @graph and no @type, so they must
-    // not be validated as blocks (their children are flattened out separately).
-    const flat: Array<{ obj: Record<string, unknown>; pageUrl: string }> = [];
+    // Only top-level entities and `@graph` members are judged: the graded
+    // mechanism (a block with no active context yields no statements) holds
+    // for those, while JSON-LD 1.1 makes `@type` optional on nested property
+    // values such as an `offers` map. See the dossier's Counter-evidence.
+    const flat: Array<{
+      obj: Record<string, unknown>;
+      pageUrl: string;
+      hasContext: boolean;
+    }> = [];
     for (const p of ctx.pages) {
-      for (const b of flattenJsonLd(p.jsonLd)) {
-        const obj = b as Record<string, unknown>;
-        if ("@graph" in obj) continue;
+      for (const { obj, hasContext } of topLevelEntities(p.jsonLd)) {
         // Pure node references (e.g. `{ "@id": "..." }`) are references, not entity blocks
         const keys = Object.keys(obj);
         if (
@@ -73,11 +75,13 @@ export class SchemaValidationAudit extends Audit {
         ) {
           continue;
         }
-        flat.push({ obj, pageUrl: p.url });
+        flat.push({ obj, pageUrl: p.url, hasContext });
       }
     }
 
-    const invalid = flat.filter(({ obj }) => !obj["@context"] || !obj["@type"]);
+    const invalid = flat.filter(
+      ({ obj, hasContext }) => !hasContext || !obj["@type"],
+    );
     const malformed = summarizeMalformedJsonLd(ctx.pages);
     if (malformed.count > 0) {
       const validEntities = flat.length - invalid.length;
@@ -135,6 +139,37 @@ export class SchemaValidationAudit extends Audit {
       },
     );
   }
+}
+
+/**
+ * Top-level JSON-LD entities with their active-context state: array members
+ * and `@graph` members, never nested property values. Unlike `topLevelJsonLd`
+ * in the parser, this does not write the inherited `@context` into the
+ * objects, because the page's parsed JSON-LD is shared with later audits.
+ * `@graph` wrappers are document containers, not entities, and value objects
+ * (`@value`) are literals, so neither is returned.
+ */
+function topLevelEntities(
+  blocks: object[],
+): Array<{ obj: Record<string, unknown>; hasContext: boolean }> {
+  const out: Array<{ obj: Record<string, unknown>; hasContext: boolean }> = [];
+  const visit = (node: unknown, inherited: boolean): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, inherited);
+      return;
+    }
+    if (!node || typeof node !== "object") return;
+    const obj = node as Record<string, unknown>;
+    const hasContext = Boolean(obj["@context"]) || inherited;
+    if ("@graph" in obj) {
+      visit(obj["@graph"], hasContext);
+      return;
+    }
+    if ("@value" in obj) return;
+    out.push({ obj, hasContext });
+  };
+  for (const block of blocks) visit(block, false);
+  return out;
 }
 
 /** Short label for a JSON-LD `@type` (first of an array; last path segment). */

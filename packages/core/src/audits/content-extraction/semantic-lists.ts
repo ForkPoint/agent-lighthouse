@@ -54,6 +54,35 @@ const SKIP_CONTAINER = new Set([
   "datalist",
 ]);
 
+/**
+ * ARIA roles that already give repeated children structure in the
+ * accessibility tree: a role="list" of role="listitem" maps to the same
+ * nodes as <ul>/<li>, and table or grid rows are rows. The dossier's
+ * counter-evidence says a div grid with correct roles is not div soup.
+ */
+const STRUCTURED_ROLE = new Map<string, ReadonlySet<string>>([
+  // Each role with the child roles WAI-ARIA requires it to own. A container
+  // carries the structure only when one of its children has one of them:
+  // `role="list"` around plain divs is still a stack of divs to an agent.
+  ["list", new Set(["listitem"])],
+  ["table", new Set(["row", "rowgroup"])],
+  ["grid", new Set(["row", "rowgroup"])],
+  ["treegrid", new Set(["row", "rowgroup"])],
+  ["rowgroup", new Set(["row"])],
+  ["row", new Set(["cell", "gridcell", "columnheader", "rowheader"])],
+  ["listbox", new Set(["option", "group"])],
+]);
+
+/** The element's ARIA role: the first token of its role attribute. */
+function roleOf(page: PageContext, el: unknown): string {
+  return (
+    (page.$(el as never).attr("role") ?? "")
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)[0] ?? ""
+  );
+}
+
 interface PageTally {
   /** Content lists correctly marked up as <ul>/<ol>/<dl>. */
   semantic: number;
@@ -97,6 +126,15 @@ function countPseudoLists(page: PageContext): number {
   $("body *").each((_, parent) => {
     const tag = (parent as { tagName?: string }).tagName?.toLowerCase() ?? "";
     if (SKIP_CONTAINER.has(tag)) return;
+    const owned = STRUCTURED_ROLE.get(roleOf(page, parent));
+    if (
+      owned &&
+      $(parent)
+        .children()
+        .toArray()
+        .some((child) => owned.has(roleOf(page, child)))
+    )
+      return;
     if (isChrome(page, parent)) return;
     if (
       $(parent)
@@ -175,6 +213,18 @@ function tallyPage(page: PageContext): PageTally {
     if (tag === "ol" && items >= 3) tally.steps++;
   });
 
+  // A role="list" with at least two role="listitem" children is a list in
+  // the accessibility tree, whatever its tags. Credit it like a <ul>.
+  $('[role="list"]').each((_, el) => {
+    const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
+    if (tag === "ul" || tag === "ol" || tag === "dl") return;
+    if (isChrome(page, el)) return;
+    const items = $(el)
+      .children()
+      .toArray()
+      .filter((child) => roleOf(page, child) === "listitem").length;
+    if (items >= 2) tally.semantic++;
+  });
   tally.definitions += $("dfn").length;
   tally.pseudo += countPseudoLists(page);
   return tally;

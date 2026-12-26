@@ -257,6 +257,25 @@ describe("RslLicensingTermsConformanceAudit", () => {
     expect(errors).toContain("does not parse as a decimal");
   });
 
+  // RSL 1.0 (rslstandard.org/rsl, paymentToken) lists `training` and
+  // `contribution` beside the older six; a document using them conforms.
+  it.each(["training", "contribution"])(
+    "accepts the %s payment type the RSL 1.0 spec lists",
+    async (type) => {
+      const { ctx } = site({
+        robots: "License: https://example.com/a.xml\n",
+        files: {
+          "https://example.com/a.xml": rslFile(
+            RSL.replace('type="crawl"', `type="${type}"`),
+          ),
+        },
+      });
+      const result = await audit.audit(ctx);
+      expect(strings(result, "conformanceErrors")).toEqual([]);
+      expect(result.status).toBe(CheckStatus.Pass);
+    },
+  );
+
   it("reports a copyright with no contact and a wrong content type", async () => {
     const { ctx } = site({
       robots: "License: https://example.com/a.xml\n",

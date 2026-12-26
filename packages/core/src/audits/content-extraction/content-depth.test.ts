@@ -49,10 +49,68 @@ describe("ContentDepthAudit", () => {
     expect(result.found).toContain("0/1");
   });
 
-  it("passes when there are no pages (empty ctx.pages)", () => {
+  // A scan with no pages has nothing to judge; a pass would describe the
+  // scanner, not the site.
+  it("is not applicable when there are no pages (empty ctx.pages)", () => {
     const ctx = mockCheckContext([]);
     const result = audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  // Japanese is written without spaces, so a whitespace split reads a long
+  // page as one word. The count must segment such scripts into words.
+  it("counts words in Japanese text written without spaces", () => {
+    const sentence =
+      "このマグカップは陶器で作られていて、飲み物を長い時間温かく保ちます。";
+    const body = Array.from(
+      { length: 20 },
+      () => `<p>${sentence.repeat(10)}</p>`,
+    ).join("");
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com",
+          `<html><body><main>${body}</main></body></html>`,
+        ),
+      ]),
+    );
     expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("still finds a short Japanese page thin", () => {
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com",
+          "<html><body><main><p>お問い合わせはこちらです。</p></main></body></html>",
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  // Minified markup puts no whitespace between block elements; each block
+  // is still a separate run of text.
+  it("counts words split only by block boundaries in minified markup", () => {
+    const blocks = Array.from({ length: 301 }, (_, i) => `<p>w${i}</p>`).join(
+      "",
+    );
+    const result = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com",
+          `<html><body><main>${blocks}</main></body></html>`,
+        ),
+      ]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("states the floor as more than 300 words, matching the rule", () => {
+    expect(ContentDepthAudit.meta.guidance?.fix ?? "").not.toContain(
+      "at least 300",
+    );
+    expect(ContentDepthAudit.meta.description).not.toContain("embeddings");
   });
 
   const words = (n: number, seed = "word") =>

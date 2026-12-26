@@ -25,11 +25,15 @@ const RSL_TYPE = "application/rsl+xml";
 
 /** Enumerated attribute values the spec closes. */
 const PERMIT_TYPES: ReadonlySet<string> = new Set(["usage", "user", "geo"]);
+// RSL 1.0 `paymentToken`, in the spec's order. `training` and `contribution`
+// were missing here, so a conformant document using them failed.
 const PAYMENT_TYPES: ReadonlySet<string> = new Set([
   "purchase",
   "subscription",
+  "training",
   "crawl",
   "use",
+  "contribution",
   "attribution",
   "free",
 ]);

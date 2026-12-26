@@ -24,7 +24,7 @@ public_extra:
 
 The audit reports JSON-LD scripts that could not be read as a JSON object or array. It counts malformed scripts across the scanned pages and reports up to four locations. Script positions are counted among the JSON-LD scripts on each page. The finding tells developers to repair the existing scripts first and still counts readable entities.
 
-The audit also checks whether readable top-level entities declare an active `@context` and an `@type`. Entities in an `@graph` can inherit the context from its wrapper. The current entity traversal also reaches nested objects, a broader population than the documented evidence for requiring these fields.
+The audit also checks whether readable top-level entities declare an active `@context` and an `@type`. Entities in an `@graph` can inherit the context from its wrapper. Nested property values, such as an `offers` map or a `{ "@value": … }` literal, are not judged: JSON-LD 1.1 makes `@type` optional there.
 
 Scripts containing literal control characters get a compatibility retry that replaces those characters with spaces. A script that parses on retry remains available to the entity checks.
 
@@ -66,13 +66,13 @@ The individual evidence review and limits appear in [Browser-rendered snapshot a
   crawler scoring claim to browser task success.
 - Truncated, redacted and still-loading captures produce missing-evidence
   records, not verdicts.
-- The entity walk visits every nested object, not only top-level entities.
-  A nested node inherits the parent's `@context`, so the `@context` check
-  holds for it. The `@type` check does not match the evidence: a typeless
-  nested map (`"offers": { "price": "1" }`) or a JSON-LD value object
-  (`{ "@value": "…", "@language": "en" }`) fails the audit, though JSON-LD
-  1.1 makes `@type` optional on both. The Counter-evidence above limits the
-  graded mechanism to top-level blocks. Verified 2026-12-24.
-- The context inheritance writes the inherited `@context` into each nested
-  object of the page's parsed JSON-LD, so later readers of the same page see
-  it too.
+- Fixed 2026-12-26: the entity walk visited every nested object and failed
+  a typeless nested map or value object. It also wrote the inherited
+  `@context` into the page's parsed JSON-LD. See Review history.
+
+## Review history
+
+- 2026-12-26: the walk now judges top-level entities and `@graph` members
+  only, and skips value objects, matching the Counter-evidence above. A
+  typed Product with an untyped `offers` map now passes. The walk tracks the
+  inherited context without writing it into the shared parsed JSON-LD.

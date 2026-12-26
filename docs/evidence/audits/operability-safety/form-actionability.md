@@ -21,7 +21,9 @@ public_extra:
 
 ## What it checks
 
-Autonomous agents fill forms by reading the DOM directly — they cannot see placeholders rendered visually or guess what a custom div-based widget expects. Fields without a native element, an explicit label (label[for], wrapping label, aria-label, or aria-labelledby), or a standard autocomplete attribute for identity data (email, phone, name, address) force agents to guess, producing failed or incorrect submissions. Keep every fillable field a native input/select/textarea with an explicit label and standard autocomplete tokens.
+Autonomous agents fill forms by reading the DOM directly — they cannot see placeholders rendered visually or guess what a custom div-based widget expects. Fields without a native element, a name attribute, or an explicit label (label[for], wrapping label, aria-label, or aria-labelledby) force agents to guess, producing failed or incorrect submissions. Keep every fillable field a native input/select/textarea with a name and an explicit label.
+
+Identity fields (email, phone, name, address) are also checked for a standard `autocomplete` token. That half is graded C below, so its findings are reported in the result and never count against the verdict.
 
 ## Evidence
 
@@ -48,12 +50,12 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - A `<form toolname=…>` is evaluated by the same rules as every other form.
 - `placeholder` never counts as a label. It is not part of the accessible name computation.
 - `label[for]` lookup is document-wide, as HTML permits. Each fixed-DOM pass indexes label associations by exact field ID. The audit reads the first label. Form extraction combines all matching label text once per field ID.
-- The `autocomplete` half is a convention (C) riding on the A-grade label mechanism. No vendor documents an agent reading `autocomplete`.
+- The `autocomplete` half is a convention (C) riding on the A-grade label mechanism. No vendor documents an agent reading `autocomplete`, so it is reported and not scored. `form-autofill-token-coverage` scores tokens on its own evidence.
 - `type` is not scored. It only skips non-data inputs.
 - `toolautosubmit`, `tooldescription` and `toolparamdescription` are not evaluated.
-- The verdict is the share of actionable fields across every form on every sampled page. At least 90% passes, at least 50% warns, and less fails. A field fails on any one of the four checks, so a labelled identity field with no standard `autocomplete` counts against the share exactly like an unlabelled one.
+- The verdict is the share of actionable fields across every form on every sampled page. At least 90% passes, at least 50% warns, and less fails. A field counts against the share when it fails any of the three A-graded checks: native element, `name`, label. A labelled identity field with no standard `autocomplete` stays actionable; the token finding is listed under "Autocomplete (not scored)" in the result.
 - Only fields inside a `<form>` are counted. A `[role="textbox"]` or `[contenteditable="true"]` element in a form counts as a non-native field.
-- An `autocomplete` value passes when its last token, after `section-*` and the shipping, billing, home, work, mobile, fax and pager qualifiers, is a standard purpose token. `off` and `on` are not purpose tokens, so they fail on an identity field.
+- An `autocomplete` value is accepted when its last token, after `section-*` and the shipping, billing, home, work, mobile, fax and pager qualifiers, is a standard purpose token. `off` and `on` are not purpose tokens, so they are reported on an identity field.
 
 ## Deferred
 
@@ -61,6 +63,13 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - `IDENTITY_FIELDS` matches substrings, so `capacity` trips the `city` pattern and `company-name` is told to use `name` rather than `organization`.
 - A dangling `aria-labelledby` reference is accepted on presence.
 - A form-less SPA scan is a plain `notApplicable`.
+
+## Review history
+
+- **2026-12-26:** the verdict now rests on the A-graded half only. A labelled
+  identity field with no standard `autocomplete` used to count as
+  non-actionable, so a grade-A audit failed on its own C-graded convention.
+  Token findings are still reported, marked "not scored".
 
 ## Browser view
 

@@ -150,6 +150,45 @@ describe("PreambleTaxTokensBeforeTheFirstContentTokenAudit", () => {
     expect(result.details?.["largestNodeTokens"]).toBe(0);
   });
 
+  // WordPress writes curly quotes and dashes as numeric and named entities.
+  // Any entity the projection cannot decode breaks the match and hides the
+  // page from the measurement.
+  it("locates prose that opens with numeric and named entities", () => {
+    const result = audit.audit(
+      page(
+        "",
+        `<main><p>It&#8217;s hot &mdash; &#x201C;really&#x201D; &hellip; &#128512; ${prose(30)}</p></main>`,
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("still measures a preamble ahead of entity-laden prose", () => {
+    const result = audit.audit(
+      page(
+        `<style>${"p{color:red}".repeat(4000)}</style>`,
+        `<main><p>Caf&eacute; &copy; It&#8217;s hot ${prose(30)}</p></main>`,
+      ),
+    );
+    expect(result.status).not.toBe(CheckStatus.NotApplicable);
+    expect(Number(result.details?.["preambleTokens"])).toBeGreaterThan(2000);
+  });
+
+  it("states the pass bound as at most 2000 tokens, matching the rule", () => {
+    const result = audit.audit(page("", `<main><p>${prose(30)}</p></main>`));
+    expect(result.expected ?? "").toBe(
+      "At most 2000 tokens before the first content token",
+    );
+  });
+
+  // A "<" not followed by a tag name is text, as the HTML tokenizer reads it.
+  it("locates prose that contains a bare < character", () => {
+    const result = audit.audit(
+      page("", `<main><p>Prices &lt; 5 and 3 < 4 > 2. ${prose(30)}</p></main>`),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
   it("counts a leading comment and keeps it as the largest preamble node", () => {
     const result = audit.audit(
       page(
@@ -298,5 +337,25 @@ describe("PreambleTaxTokensBeforeTheFirstContentTokenAudit", () => {
           stub.id === PreambleTaxTokensBeforeTheFirstContentTokenAudit.meta.id,
       )?.status,
     ).toBe(CheckStatus.NotApplicable);
+  });
+});
+
+describe("PreambleTaxTokensBeforeTheFirstContentTokenAudit entity decoding across scans", () => {
+  const audit = new PreambleTaxTokensBeforeTheFirstContentTokenAudit();
+
+  // The decoded-name cache is shared by the process. A page full of invented
+  // names must not stop a later scan from decoding real ones.
+  it("still decodes real names after a page of invented ones", () => {
+    const invented = Array.from({ length: 5000 }, (_, i) => `&zz${i};`).join(
+      " ",
+    );
+    audit.audit(page("", `<main><p>${invented} ${prose(30)}</p></main>`));
+    const result = audit.audit(
+      page(
+        "",
+        `<main><p>Caf&eacute; &lsaquo;x&rsaquo; &hellip; ${prose(30)}</p></main>`,
+      ),
+    );
+    expect(result.status).not.toBe(CheckStatus.NotApplicable);
   });
 });
