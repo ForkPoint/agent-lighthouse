@@ -3140,7 +3140,7 @@
       "source": "packages/core/src/audits/answer-readiness/last-modified-schema.ts",
       "test": "packages/core/src/audits/answer-readiness/last-modified-schema.test.ts",
       "tier": "informative",
-      "evidenceGrade": "B",
+      "evidenceGrade": "C",
       "weight": 0,
       "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/answer-readiness/last-modified-schema.md",

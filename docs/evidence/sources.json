@@ -502,8 +502,8 @@
       "url": "https://ahrefs.com/blog/do-ai-assistants-prefer-to-cite-fresh-content",
       "type": "study",
       "publisher": "Ahrefs",
-      "verified": "2026-08-21",
-      "keyFindings": "16.975M cited URLs across ChatGPT, Perplexity, Gemini, Copilot, Google AI Overviews and organic Google SERPs (Brand Radar + Content Explorer). AI-cited pages average 1,064 days old (2.9 years) vs 1,432 days for organic results = 25.7% fresher. Per-platform average age since publication: ChatGPT 958 days (strongest recency bias), Copilot 1,056, Gemini 1,118, Perplexity 1,166, Google AI Overviews 1,432 — AI Overviews are NOT fresher than organic. Author caveats: the average cited page is still 2.9 years old, so AI assistants still favour established content; warns against updating without meaningful change, noting 'low-quality, irrelevant content that's updated every day will not have a magic positive effect.'"
+      "verified": "2026-12-26",
+      "keyFindings": "Method (re-read 2026-12-26): publication age is 'the date the articles were first seen by our crawler'; update age comes from Ahrefs' Content Explorer database. The study does not measure datePublished or dateModified markup. 16.975M cited URLs across ChatGPT, Perplexity, Gemini, Copilot, Google AI Overviews and organic Google SERPs (Brand Radar + Content Explorer). AI-cited pages average 1,064 days old (2.9 years) vs 1,432 days for organic results = 25.7% fresher. Per-platform average age since publication: ChatGPT 958 days (strongest recency bias), Copilot 1,056, Gemini 1,118, Perplexity 1,166, Google AI Overviews 1,432 — AI Overviews are NOT fresher than organic. Author caveats: the average cited page is still 2.9 years old, so AI assistants still favour established content; warns against updating without meaningful change, noting 'low-quality, irrelevant content that's updated every day will not have a magic positive effect.'"
     },
     {
       "id": "ahrefs-schema-ai-citations",
@@ -2756,7 +2756,7 @@
       "url": "https://developers.google.com/search/docs/appearance/publication-dates",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Documented consumer behavior for visible dates: 'Add a user-visible date to the page and feature it prominently. Label your dates appropriately with text like \"Publish\" or \"Last updated\".' Examples given include 'Published February 4, 2019' and 'Last updated: Feb 14, 2018'. 'Google doesn't depend on a single date factor because all factors can be prone to issues. That's why our systems look at several factors to determine our best estimate of when a page was published or significantly updated.' Best practices: date required / time optional; 'Make your dates and times consistent. Ensure that the date (and optional time and timezone) match between the equivalent user-visible and structured values.'; 'Don't specify future dates'; 'Minimize the presence of other dates on the page'. Also warns elsewhere against artificially freshening a page without substantive change."
     },
     {

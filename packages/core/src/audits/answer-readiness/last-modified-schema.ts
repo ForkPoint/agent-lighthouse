@@ -25,9 +25,12 @@ export class LastModifiedSchemaAudit extends Audit {
     failureTitle: "Last modified date in schema",
     description:
       "Reports declared modification dates in article structured data.",
+    // Grade C: Google reads datePublished and/or dateModified, so either field
+    // serves its byline date, which dates-on-content scores. No source documents
+    // a consumer of dateModified on its own.
     scoreDisplayMode: ScoreDisplayMode.Informative,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Informative),
-    evidenceGrade: EvidenceGrade.B,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
     tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/answer-readiness/last-modified-schema.md",
     requires: [
