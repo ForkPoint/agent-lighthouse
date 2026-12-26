@@ -118,6 +118,25 @@ describe("DescriptiveUrlsAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
+  it.each([
+    // Cyrillic and CJK words travel percent-encoded; Google asks for words
+    // in the audience's language.
+    `https://example.com/${encodeURIComponent("книги")}-${encodeURIComponent("за")}-${encodeURIComponent("деца")}`,
+    `https://example.com/blog/${encodeURIComponent("東京の観光")}`,
+    // A year archive and a pagination step are not opaque record IDs.
+    "https://example.com/blog/2024",
+    "https://example.com/news/2",
+  ])("passes %s as descriptive", (url) => {
+    const result = audit.audit(mockCheckContext([at(url)]));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("still flags percent-encoded bytes that are not words", () => {
+    const url = "https://example.com/r/%2F%2Fx%3D%26y";
+    const result = audit.audit(mockCheckContext([at(url)]));
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
   it("lists at most three offending URLs in found", () => {
     const pages = [1, 2, 3, 4].map((n) => at(`https://example.com/p/${n}`));
     const result = audit.audit(
