@@ -1,5 +1,13 @@
 # @forkpoint/agent-lighthouse-website
 
+## 0.0.50
+
+### Patch Changes
+
+- Updated dependencies [264ae4e]
+- Updated dependencies [197396e]
+  - @forkpoint/agent-lighthouse-core@13.0.0
+
 ## 0.0.49
 
 ### Patch Changes
