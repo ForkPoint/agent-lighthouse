@@ -2232,7 +2232,7 @@
       "url": "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "DECISIVE VENDOR DENIAL, explicitly naming the file: \"LLMS.txt files and other 'special' markup: You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search\" and \"It's completely fine if you decide to create and maintain LLMS.txt files (or other similar files) for other services or systems that use these files. Doing so will neither harm nor help your site's visibility or rankings in Google Search, as Google Search ignores them.\""
     },
     {
