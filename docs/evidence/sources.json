@@ -1311,7 +1311,7 @@
       "url": "https://search.brave.com/help/brave-search-crawler",
       "type": "vendor-doc",
       "publisher": "Brave Software",
-      "verified": "2026-10-19",
+      "verified": "2026-12-26",
       "keyFindings": "MAJOR COUNTER-EVIDENCE for the 'BraveBot' token: 'The Brave Search crawler does not advertise a differentiated user agent because we must avoid discrimination from websites that allow only Google to crawl them.' Also states 'robots.txt is not used to prevent a page from being indexed. A site owner can delist a page by using the robots noindex directive.' No mention of Brave Leo / AI training controls tied to a crawler token. This directly undercuts advice to add a 'Bravebot' disallow rule. Re-checked 2026-10-18: \"The Brave Search crawler does not advertise a differentiated user agent … if a domain or page is not crawlable by Googlebot, then Brave Search's bot will not crawl it either.\" Re-checked 2026-10-19: the crawler 'does not advertise a differentiated user agent'; the page names no Bravebot token."
     },
     {

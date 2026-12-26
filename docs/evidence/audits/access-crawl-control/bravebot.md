@@ -56,6 +56,10 @@ robots.txt has `User-agent: Bravebot` / `Disallow: /private`. The report says Br
 - The allow/block verdict is gone. Brave's access follows the rules that apply to Googlebot.
 - 2026-10-18, after independent review: the message no longer says the group "governs nothing Brave sends". Brave's page does not say that; it says Brave follows the Googlebot rules.
 
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade D and the obsolete tier hold. Brave Search is the only engine this group could reach, and Brave says its crawler "does not advertise a differentiated user agent" and that "if a domain or page is not crawlable by Googlebot, then Brave Search's bot will not crawl it either" ([Brave Search Crawler](https://search.brave.com/help/brave-search-crawler), verified 2026-12-26). The page names no Bravebot token. No search engine documents reading a Bravebot group.
+
 ## Record before the obsolete tier
 
 The dossier as it stood before the move on 2026-10-18. Kept as the research record; withheld from the public page.
