@@ -23,9 +23,12 @@ export class PublicationDateAudit extends Audit {
     failureTitle: "Publication date visible",
     description:
       "Reports a publication date identified by a publication label or a publication-specific structured field.",
+    // Grade C: Google reads datePublished and/or dateModified, so either field
+    // serves its byline date, which dates-on-content scores. No source documents
+    // a consumer of a publication date as distinct from an update date.
     scoreDisplayMode: ScoreDisplayMode.Informative,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Informative),
-    evidenceGrade: EvidenceGrade.B,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
     tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/answer-readiness/publication-date.md",
     requires: [

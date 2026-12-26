@@ -3349,7 +3349,7 @@
       "source": "packages/core/src/audits/answer-readiness/publication-date.ts",
       "test": "packages/core/src/audits/answer-readiness/publication-date.test.ts",
       "tier": "informative",
-      "evidenceGrade": "B",
+      "evidenceGrade": "C",
       "weight": 0,
       "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/answer-readiness/publication-date.md",
