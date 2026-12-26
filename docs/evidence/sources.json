@@ -6941,7 +6941,7 @@
       "url": "https://developer.chrome.com/docs/identity/automated-password-change",
       "type": "vendor-doc",
       "publisher": "Google (Chrome)",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Marked \"Preview: This page provides information about an upcoming feature.\" Automated Password Change navigates the site and completes the password update for the user. \"The URL /.well-known/change-password must redirect to your password change form.\" The autocomplete attribute \"is required for features like Automated Password Change to work reliably\". The page does not say the feature is AI-driven. The page adds: 'We are expanding feature coverage through testing across selected websites', and was last updated 2025-07-30, so the feature has been in preview since at least that date. The page does not state a country limit."
     },
     {
