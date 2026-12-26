@@ -3,22 +3,21 @@ audit: content-extraction/hydration-payload-share
 category: content-extraction
 source_file: packages/core/src/audits/content-extraction/hydration-payload-share.ts
 slug: hydration-payload-share
-evidence_grade: A
-tier: scored
+evidence_grade: C
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-22
 sources:
   - nextjs-large-page-data
   - vercel-rise-of-ai-crawler
-  - tiktoken
   - distracted-irrelevant
   - almanac-page-weight-2024
 ---
 
 # Inlined hydration-state payload share
 
-> Shipped in v2. Evidence grade **A** · scored tier · unique · implementation: `static-fetch`
+> Shipped in v2. Evidence grade **C** · informative tier · unique · implementation: `static-fetch`
 
 ## What it checks
 
@@ -38,12 +37,10 @@ These blobs are inlined into every HTML response by design, and the framework ve
 
 ## Evidence
 
-- **[Large Page Data (Next.js error reference)](https://nextjs.org/docs/messages/large-page-data)** — Vercel / Next.js (vendor-doc, URL verified 2026-08-20)
-  - Warns when a page ships > 128 kB of serialized **NEXT_DATA** JSON; states "The serialized data is inlined in every HTML response, increasing the document size"; threshold configurable via experimental.largePageDataBytes. Gives a vendor-sanctioned hard numeric threshold for inlined hydration state in the HTML document.
-- **[The rise of the AI crawler](https://vercel.com/blog/the-rise-of-the-ai-crawler)** — Vercel (study, URL verified 2026-08-20)
+- **[Large Page Data (Next.js error reference)](https://nextjs.org/docs/messages/large-page-data)** — Vercel / Next.js (vendor-doc, verified 2026-12-26)
+  - Warns when a Pages Router page ships more than 128 kB of `__NEXT_DATA__`: "The serialized data is inlined in every HTML response, increasing the document size and slowing down the initial page load on slow networks." The stated costs are page weight, slower hydration and client memory. It names no crawler or agent, and says that for the App Router's RSC payload "this check doesn't measure" it.
+- **[The rise of the AI crawler](https://vercel.com/blog/the-rise-of-the-ai-crawler)** — Vercel (study, verified 2026-12-26)
   - None of the major AI crawlers measured (OpenAI, Anthropic, Meta, ByteDance, Perplexity) render JavaScript, though they do fetch JS files as text (ChatGPT 11.50%, Claude 23.84% of requests). ChatGPT spends 34.82% and Claude 34.16% of fetches on 404s vs Googlebot's 8.22%. Establishes that (a) what these crawlers ingest is the HTML as served, with no JavaScript executed, and (b) per-fetch yield is already poor, so wasted tokens per fetch compound.
-- **[openai/tiktoken](https://github.com/openai/tiktoken)** — OpenAI (repo, URL verified 2026-08-20)
-  - Fast BPE tokenizer with cl100k_base and o200k_base encodings and encoding_for_model(); counts tokens fully offline, 3-6x faster than comparable tokenizers. Makes every token metric in this domain deterministic, reproducible and CI-friendly with no network or model call.
 - **[Large Language Models Can Be Easily Distracted by Irrelevant Context](https://arxiv.org/abs/2302.00093)** — Shi et al., ICML 2023 (arXiv 2302.00093) (study, URL verified 2026-08-20)
   - Introduces GSM-IC; finds "the model performance is dramatically decreased when irrelevant information is included" in the prompt, mitigated only partially by self-consistency and explicit ignore-instructions. Grounds the claim that boilerplate/duplicate/hidden text in an ingested page degrades answer quality, not just cost.
 - **[Web Almanac 2024 — Page Weight](https://almanac.httparchive.org/en/2024/page-weight)** — HTTP Archive (dataset, URL verified 2026-08-20)
@@ -53,9 +50,13 @@ These blobs are inlined into every HTML response by design, and the framework ve
 
 A Pages-Router e-commerce category page ships a 410 kB **NEXT_DATA** containing every product's full description, all image CDN variants and the whole nav tree. Tokenized: ~118k tokens of JSON against ~1.4k tokens of visible content, and the top 3 product descriptions appear twice in the agent's context — cost 80x, information gain zero.
 
-## Scoring
+## How it scores
 
-Tier per evidence policy: **scored** — grade A meets the A/B bar required for scored audits.
+Informative, weight 0. The verdict is shown in the report and never moves a score. The three fail conditions and the 15% warn in What it checks still decide the verdict.
+
+**Grade C.** The grade is the strongest proven consumer path, and no source documents one. The only numeric source is a framework's performance warning: Next.js flags more than 128 kB of `__NEXT_DATA__` because it slows "the initial page load" and hydration [nextjs-large-page-data] (verified 2026-12-26). It does not mention agents. Vercel's crawler study shows that "none of the major AI crawlers currently render JavaScript", and says only that inline JSON "may still be indexed" [vercel-rise-of-ai-crawler] (verified 2026-12-26). No source shows an agent putting inline state into model context, or a measured cost when it does. A plausible mechanism with no documented consumer is grade C.
+
+**Counter-evidence:** Vercel's same passage points the other way for client-rendered sites. It says content in the initial HTML response, "like JSON data or delayed React Server Components, may still be indexed", because "AI models can interpret non-HTML content". On a page whose visible text is rendered by JavaScript, the inline state may be the only copy a non-rendering crawler can read.
 
 ## Implementation deviations
 
@@ -75,3 +76,7 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 - Total state share and duplication aggregate across the selected pages. Per-page ratios and duplication ownership are open.
 - Per-payload duplication attribution. It needs the state parsed into a tree rather than scanned for literals.
+
+## Review history
+
+- 2026-12-26 — grade A to C, tier scored to informative. Re-fetched the Next.js Large Page Data page and Vercel's AI crawler study. Next.js documents a page-performance warning, not a consumer; Vercel says inline JSON "may still be indexed". Neither documents an agent that reads inline state or is harmed by its size. Removed `tiktoken`: the audit estimates tokens as characters / 4 and uses no tokenizer.

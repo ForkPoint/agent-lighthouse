@@ -4251,7 +4251,7 @@
       "url": "https://nextjs.org/docs/messages/large-page-data",
       "type": "vendor-doc",
       "publisher": "Vercel / Next.js",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "Warns when a page ships > 128 kB of serialized __NEXT_DATA__ JSON; states \"The serialized data is inlined in every HTML response, increasing the document size\"; threshold configurable via experimental.largePageDataBytes. Gives a vendor-sanctioned hard numeric threshold for inlined hydration state in the HTML document."
     },
     {
@@ -6068,7 +6068,7 @@
       "url": "https://vercel.com/blog/the-rise-of-the-ai-crawler",
       "type": "study",
       "publisher": "Vercel / MERJ",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Published 2024-12-17 (Zecchini, Moore, Ubl, Siddle). Measured over one month on Vercel's network: GPTBot 569M requests, Claude 370M, together ~1/5 of Googlebot's 4.5B. Core finding: none of the major AI crawlers (OpenAI, Anthropic, Meta, ByteDance, Perplexity) render JavaScript, though ChatGPT fetches JS files in 11.50% of requests and Claude 23.84% without executing them. Content mix: ChatGPT 57.70% HTML; Claude 35.17% images. Waste: ChatGPT 34.82% and Claude 34.16% of fetches hit 404s vs Googlebot's 8.22%."
     },
     {
