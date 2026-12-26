@@ -1,5 +1,26 @@
 # @forkpoint/agent-lighthouse-core
 
+## 14.0.0
+
+### Major Changes
+
+- 7c1fb68: Count documented search-engine consumers toward an audit's grade. A Google Search or Bing page that documents reading a signal now counts, the same as an AI vendor's page, because AI Overviews, AI Mode and Copilot draw on those indexes. The rule is written into `docs/evidence/policy.md`. Social link-preview crawlers alone still do not count, and a signal an engine retired or documents ignoring stays where it is.
+
+  Every grade C and D audit whose dossier cites a search engine was re-read under the rule. Two move from informative to scored, so overall and category scores move for sites they judge:
+
+  - `answer-readiness/unique-meta` moves from grade C (informative, weight 0) to grade A (scored, weight 1.0). Google asks for distinct `<title>` text on each page and builds title links from it. Two indexable pages that share a title and description now lower the Answer Readiness and overall score. Pages marked `noindex` for Google are no longer compared.
+  - `access-crawl-control/crawl-delay` moves from grade C (informative, weight 0) to grade B (scored, weight 0.6). Bing documents that Bingbot reads Crawl-delay and that crawling fewer pages may mean less content indexed, and recommends no value above 10. A Crawl-delay above 10 seconds in the wildcard, `bingbot` or `msnbot` group now lowers the score. A delay addressed only to other crawlers is no longer judged.
+
+  The other 58 audits hold their grades: no Google or Bing page documents reading the exact signal they test. Their dossiers now say so.
+
+### Patch Changes
+
+- 7c1fb68: Fix false findings in three grade-A audits. Their ids, grades and weights do not change.
+
+  - `machine-discovery/sitemap-exists`: a missing sitemap now fails at `high` priority instead of `critical`, because Google says a small, well-linked site may not need one. When every sitemap location answers a server error or no response, the audit is not applicable instead of reporting no sitemap. The failure text says a sitemap submitted only in Search Console or Bing Webmaster Tools is invisible to the scan.
+  - `answer-readiness/text-fragment-addressability`: an answer split across blocks is now addressed as a `start,end` range, which the spec allows, instead of failing. A repeated answer with no surrounding context passes, because the browser scrolls to the first match. Soft hyphens, zero-width characters and curly quotes no longer warn: Chromium's matcher handles all three. `Document-Policy: force-load-at-top` warns instead of failing. Text inside `<style>`, `<script>`, `<noscript>` and `<template>` is no longer taken as an answer span, so CSS-in-JS style tags no longer produce a false failure.
+  - `answer-readiness/core-open-graph`: the guidance names what Google Search reads (`og:title`, `og:site_name`, `og:image`) and no longer claims the tags carry into AI Overviews source cards.
+
 ## 13.0.1
 
 ### Patch Changes
