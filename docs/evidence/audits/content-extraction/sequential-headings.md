@@ -58,7 +58,7 @@ Informative, weight 0. The verdict is shown in the report and never moves a scor
 
 ## Implementation deviations
 
-- When no sampled page has two or more headings, the audit returns `warn` ("cannot evaluate"), not `notApplicable`. This is a scored warn for the absence of the thing the audit judges.
+- When no sampled page has two or more headings, the audit returns `warn` ("cannot evaluate"), not `notApplicable`. This is an informative warn for the absence of the thing the audit judges.
 - Pages with fewer than two headings still count in the denominator as pages without a skip, so they move a site from fail towards warn.
 - Only the first skip on each page is recorded, and `found` lists at most three.
 - The first heading on a page may be any level. Going back up, such as `h4` then `h2`, is never a skip.

@@ -10,7 +10,7 @@ reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
   - google-pagination-ecommerce
-  - google-ai-features-trust
+  - google-ai-features-docs
 ---
 
 # URL-Addressable State and Pagination Fallback
@@ -60,7 +60,9 @@ A jobs board renders 15 of 400 listings and appends more via an IntersectionObse
 - Tabs and modals. Clicking each and checking `location.href` needs a live browser.
 - Varying the page parameter. The audit trusts the page numbers the listing advertises rather than fetching `?page=2`.
 - Unlabelled facet links. Only links whose class, `data-filter` or parent class reads as a facet are probed.
+- The facet leg can fail a listing whose filters are client-only, while the cited Google guide advises the opposite of exposure for filter variants: "block unwanted URLs from being indexed". A verdict that contradicts its own source is a patch: stop failing on the facet leg and report it instead, leaving pagination and the declared total to decide the verdict.
 
 ## Review history
 
 - 2026-12-26: grade B held, on a new basis. All four cited sources said nothing about pagination: two MCP transport pages (`mcp-spec-2026-07-28-streamable-http`, `mcp-spec-latest-index`), Playwright actionability (`playwright-actionability`) and a general web-agent failure study (`llm-web-agent-failures-hierarchical-planning`). They are removed with their Evidence entries. The grade now rests on Google's pagination guide (`google-pagination-ecommerce`): its crawlers "don't click buttons" and follow `<a href>` page links, and AI features need an indexed page (`google-ai-features-trust`). Not A: the consumer is a crawler, the facet leg has none, and no agent vendor documents the re-navigation mechanism.
+- 2026-12-26 (review): cited `google-ai-features-docs` in place of `google-ai-features-trust`, a duplicate record of the same Google page. The facet-leg contradiction with Google's filter advice is recorded under Deferred.
