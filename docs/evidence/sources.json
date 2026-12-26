@@ -2259,7 +2259,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/article#author-best-practices",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Use `Person` for people and `Organization` for organizations (\"Don't use the `Thing` type\"); \"Google can understand both `sameAs` and `url` when disambiguating authors\"."
     },
     {
@@ -2268,7 +2268,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/article",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "'There are no required properties; instead, add the properties that apply to your content' — all author and date properties are recommended, not required. author.name: specify only the author's name, no job titles, honorifics or publisher info. author.url: 'a web page that uniquely identifies the author of the article. For example, the author's social media page, an \"about me\" page, or a bio page.' sameAs is offered as an alternative to url for author disambiguation. Best practice: 'list each author in their own author field' rather than combining names; use Person or Organization type with url pointing to author profile pages. datePublished/dateModified help Google provide 'more accurate date information' and drive date display in results. This page also hosts Google's author-markup best-practices section."
     },
     {
