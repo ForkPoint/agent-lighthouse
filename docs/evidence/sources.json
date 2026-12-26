@@ -2177,8 +2177,8 @@
       "url": "https://developers.google.com/search/docs/appearance/ai-features",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-21",
-      "keyFindings": "BROAD COUNTER-EVIDENCE. 'There are no additional requirements to appear in AI Overviews or AI Mode, nor other special optimizations necessary.' The only structural advice is 'making sure that important content is available in textual form'. No mention of semantic HTML, heading hierarchy, landmarks, or accessibility as AI-feature requirements. Any audit claiming a documented AI-search ranking effect for semantic markup is overclaiming."
+      "verified": "2026-12-26",
+      "keyFindings": "BROAD COUNTER-EVIDENCE (re-read 2026-12-26). 'You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search.' 'Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add.' On length: 'There's no ideal page length, and in the end, make pages for your audience, not just for generative AI search'; 'sometimes shorter (or longer!) pages can work well'. On markup: 'it's not required to have perfectly semantic HTML', though 'it's generally a good idea to try to use semantic HTML when possible'. No mention of Open Graph, datePublished or dateModified."
     },
     {
       "id": "google-ai-features-guidance",

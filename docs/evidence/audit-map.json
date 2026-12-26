@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 155,
-      "informative": 59,
+      "scored": 154,
+      "informative": 60,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 126.6,
+    "registryMass": 126,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -3897,10 +3897,10 @@
       },
       "source": "packages/core/src/audits/content-extraction/content-depth.ts",
       "test": "packages/core/src/audits/content-extraction/content-depth.test.ts",
-      "tier": "scored",
-      "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "ternary",
+      "tier": "informative",
+      "evidenceGrade": "C",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/content-extraction/content-depth.md",
       "requires": [
         "origin-reachable",
