@@ -45,6 +45,8 @@ A marketplace publishes leiCode on its about page. GLEIF resolves the code to a 
 
 **Grade: C** — `iso6523Code` with `0199:` is a published schema.org encoding, and Google documents reading it to disambiguate an organization. But no source documents any agent resolving the identifier in GLEIF or comparing names, which is what this audit scores. A plausible mechanism with no documented consumer is grade C. Tier per evidence policy: **informative**, weight 0. A lapsed or mismatched LEI is still reported, and still returns `fail` or `warn`, but no site's score moves on it.
 
+Counting search engines as consumers does not raise the grade. Google reads the identifier: "Some properties are used behind the scenes to disambiguate your organization from other organizations", iso6523 among them ([Organization structured data](https://developers.google.com/search/docs/appearance/structured-data/organization), verified 2026-12-26). The page never mentions GLEIF or a registry check, and the audit scores registry resolution, status and name agreement. That reason for C was not about search engines, so it holds.
+
 ## Implementation deviations
 
 - The id is shortened. The proposal's name would make a 78-character id.
@@ -65,3 +67,4 @@ A marketplace publishes leiCode on its about page. GLEIF resolves the code to a 
 ## Review history
 
 - 2026-12-26: grade B moved to C, tier scored to informative. All four cited sources were MCP and OAuth pages (`mcp-spec-2026-07-28-tools`, `mcp-spec-2026-07-28-versioning`, `rfc9728-protected-resource-metadata`, `mcp-spec-latest-index`); none mentions organization identifiers, so they were removed with their Evidence entries. The mechanism already quoted Google's Organization page, now cited as `google-organization-schema`, and the registry the audit queries is cited as the new `gleif-api` record. Neither documents an agent resolving an LEI.
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). Google reads iso6523Code to disambiguate but documents no registry check, and the C grade rested on that, so it holds at C, informative.
