@@ -2710,7 +2710,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/organization",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Organization markup helps \"disambiguate your organization in search results\" and can \"influence visual elements in Search results (such as which logo is shown in Search results and your knowledge panel)\". Recommends name/alternateName plus real-world presence (address, telephone) and online presence (url, logo). No AI-specific claims anywhere on the page."
     },
     {
