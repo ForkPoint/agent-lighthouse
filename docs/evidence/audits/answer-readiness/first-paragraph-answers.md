@@ -21,7 +21,7 @@ sources:
 
 The v7 runner selects article-purpose pages for this check. A `general` declaration does not establish article purpose. Detection can use Open Graph article metadata or primary article prose without author, date, or Article schema fields. Schema-only evidence remains a hint. Detected matches remain informative; a precise `article` declaration uses the existing audit tier.
 
-The audit takes the first article page in the scan and finds its first substantive paragraph in `<main>`, or in `<body>` when there is no `<main>`. A paragraph is substantive when it has at least 15 words and a sentence end after a lowercase letter. A paragraph that opens with "In this article", "Welcome", "Have you ever", "Did you know" or a bare question fails. Any other substantive paragraph passes. No substantive paragraph also fails.
+The audit takes the first article page in the scan and finds its first substantive paragraph in `<main>`, or in `<body>` when there is no `<main>`. A paragraph is substantive when it has at least 15 words and a sentence end after a letter or digit in any script, including full-width terminators such as `。`. Words are split on whitespace, or counted by a word segmenter for scripts written without spaces, such as Japanese or Thai. A paragraph that opens with "In this article", "Welcome", "Have you ever", "Did you know" or a bare question fails. Any other substantive paragraph passes. No substantive paragraph also fails.
 
 A third-party study of ChatGPT citations found that cited passages cluster early in a page. No AI vendor documents scoring the first paragraph.
 
@@ -44,5 +44,15 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 ## Implementation deviations
 
-- The sentence-end test requires an ASCII lowercase letter before `.`, `!` or `?`, and words are split on whitespace. A paragraph in Cyrillic, Greek or CJK script, or one whose only sentence ends on a number, is never substantive, so such an article fails with "No substantive opening paragraph".
+- Fixed 2026-12-26: the sentence-end test needed an ASCII lowercase letter and words were split on whitespace only. See Review history.
+- The weak-opener phrases are English. A non-English filler intro is not recognised and passes.
 - Only the first article page in the scan is judged.
+
+## Review history
+
+- 2026-12-26: a paragraph in Cyrillic, Greek or CJK script, or one whose
+  only sentence ends on a number, could never be substantive, so such an
+  article failed with "No substantive opening paragraph". The sentence-end
+  test now accepts a letter or digit in any script, and script-specific
+  terminators. Text in a script written without spaces is counted with a
+  word segmenter.

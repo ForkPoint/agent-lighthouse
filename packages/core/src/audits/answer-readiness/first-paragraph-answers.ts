@@ -21,6 +21,38 @@ const WEAK_OPENERS = [
   /^did you know/i,
 ];
 
+/**
+ * A sentence end in any script: a letter or digit before `.`, `!` or `?`
+ * that is followed by a space, the end or a closing quote, or a full-width
+ * or script-specific terminator (。！？ ۔ ؟ ।), which needs no space after it.
+ * The former `[a-z]` test could never pass a non-Latin paragraph, nor one
+ * whose only sentence ends on a number.
+ */
+const SENTENCE_END =
+  /[\p{L}\p{N}][.!?](?:\s|$|["'’”)»」』])|[\p{L}\p{N}][。！？؟۔।]/u;
+
+/** Scripts written without spaces between words. */
+const UNSPACED_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+const WORD_SEGMENTER = new Intl.Segmenter(undefined, { granularity: "word" });
+
+/**
+ * Words in a paragraph. Whitespace splitting is kept for spaced scripts;
+ * text in a script written without spaces is counted by the word segmenter,
+ * since splitting it on whitespace yields one "word" per sentence.
+ */
+function wordCount(text: string): number {
+  if (!UNSPACED_SCRIPT.test(text)) {
+    return text.split(/\s+/).filter(Boolean).length;
+  }
+  let count = 0;
+  for (const segment of WORD_SEGMENTER.segment(text)) {
+    if (segment.isWordLike) count += 1;
+  }
+  return count;
+}
+
 export class FirstParagraphAnswersAudit extends Audit {
   static override meta: AuditMeta = {
     id: "answer-readiness/first-paragraph-answers",
@@ -75,8 +107,7 @@ export class FirstParagraphAnswersAudit extends Audit {
     let firstP = "";
     container.find("p").each((_, el) => {
       const t = $(el).text().replace(/\s+/g, " ").trim();
-      const wordCount = t.split(/\s+/).filter(Boolean).length;
-      if (wordCount >= 15 && /[a-z][.!?](\s|$|["'’”)])/.test(t)) {
+      if (wordCount(t) >= 15 && SENTENCE_END.test(t)) {
         firstP = t;
         return false;
       }

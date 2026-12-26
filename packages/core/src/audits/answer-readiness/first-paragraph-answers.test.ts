@@ -127,6 +127,18 @@ describe("FirstParagraphAnswersAudit", () => {
     expect(result.message).toContain("weak opener");
   });
 
+  it.each([
+    // Cyrillic: the old sentence-end test needed an ASCII lowercase letter.
+    "Медната кана се почиства лесно у дома с лимонена киселина и вода, като разтворът се вари около десет минути, а след това каната се изплаква обилно с чиста студена вода.",
+    // Japanese: no spaces between words, and a full-width full stop.
+    "銅製のやかんは、内側に付いた白い水垢をクエン酸と水で煮立てることで、家庭でも安全に落とすことができます。持ち手や蓋を傷めないよう、研磨剤は使わないでください。",
+    // A sentence that ends on a number.
+    "The average copper kettle boils one litre of water on a standard gas hob in about 240 seconds, compared with 300 for steel at 2024.",
+  ])("takes %s as a substantive declarative opening", (text) => {
+    const result = audit.audit(mockCheckContext([post(text)]));
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
   it("skips a long paragraph with no sentence terminator", () => {
     const result = audit.audit(
       mockCheckContext([
