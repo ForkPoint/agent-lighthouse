@@ -257,7 +257,7 @@ function spanAcrossRuns(
   const last = runAt(stop - 1);
   if (first === last) return undefined;
   const start = joined.slice(at, offsets[first]! + runs[first]!.length).trim();
-  const end = joined.slice(offsets[last]!, stop).trim();
+  const end = joined.slice(offsets[last], stop).trim();
   return start && end ? { start, end } : undefined;
 }
 
