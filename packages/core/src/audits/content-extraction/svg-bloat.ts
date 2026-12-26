@@ -94,10 +94,13 @@ export class SvgBloatAudit extends Audit {
     failureTitle: "Large inline SVGs bloating agent context",
     description:
       'When an LLM converts your HTML to Markdown or reads raw markup, every inline SVG is inlined as thousands of path-data tokens, and every base64 data URI is inlined verbatim. Decorative icon sprites, charts, and complex illustrations can silently consume tens of thousands of tokens of agent context per page — "SVG context poisoning" — crowding out the actual content the agent should read. SVGs marked aria-hidden="true" or role="presentation" are stripped by most accessibility-tree extractors and do not count. Keep visible SVGs small, move decorative ones behind aria-hidden, and prefer raster images or CSS for complex graphics. Inlined base64 assets are priced in real `o200k_base` tokens and reported separately, because their fix differs: move the asset to a real URL with descriptive alt text.',
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.B,
-    tier: AuditTier.Scored,
+    // Grade C: the documented size cap (Anthropic read_page) applies to an
+    // accessibility tree, where path data and data URIs do not appear. No
+    // source documents a consumer that pays for inline SVG or data URI bytes.
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/content-extraction/svg-bloat.md",
     requires: [
       EvidenceKey.OriginReachable,

@@ -671,7 +671,7 @@
       "url": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-tool",
       "type": "vendor-doc",
       "publisher": "Anthropic",
-      "verified": "2026-10-20",
+      "verified": "2026-12-26",
       "keyFindings": "First-party proof that Claude's browser agent perceives pages via the accessibility tree, not raw DOM or pixels. read_page: 'Return the page's accessibility tree as text with each element tagged with a reference such as [ref_2]'; filter=interactive returns only visible interactive elements; depth default 15; output capped at 50,000 characters and truncated. find: 'Search for elements matching a natural-language description such as \"search field\" or \"add to cart button\"'. form_input sets a form element's value by ref. get_page_text: 'Return the page's visible text as plain text, prioritizing the main article content'. Security guidance: 'build page reads from what the page renders (the accessibility tree or visible text), not raw DOM source, so hidden text doesn't reach Claude.' Element references come from read_page and find. Same tool surface is exposed by Anthropic's Claude-in-Chrome MCP server (read_page = 'Get an accessibility tree representation of elements on the page')."
     },
     {
@@ -3484,7 +3484,7 @@
       "url": "https://docs.langchain.com/oss/python/integrations/splitters/split_html",
       "type": "vendor-doc",
       "publisher": "LangChain",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "Documented consumer of heading hierarchy in RAG pipelines. HTMLHeaderTextSplitter operates on <h1>,<h2>,<h3>… and 'adds metadata for each header \"relevant\" to any given chunk', preserving which headers preceded each chunk. Stated rationale: '(a) keeping related text grouped (more or less) semantically and (b) preserving context-rich information encoded in document structures.' HTMLSectionSplitter splits on sections via XSLT and — tellingly — falls back to inferring sections from FONT SIZE when header markup is absent, i.e. missing headings force a heuristic guess."
     },
     {
@@ -4888,7 +4888,7 @@
       "url": "https://playwright.dev/mcp/snapshots",
       "type": "vendor-doc",
       "publisher": "Microsoft",
-      "verified": "2026-10-20",
+      "verified": "2026-12-26",
       "keyFindings": "'Playwright MCP uses accessibility snapshots instead of screenshots.' 'Every tool that interacts with the page returns a structured tree of accessible elements with refs for interaction.' Snapshot contents explicitly include roles and landmarks, headings with levels, lists, contentinfo sections, form elements (textboxes, checkboxes) with accessible names, links and buttons, and per-element refs (e1, e15). Token comparison: ~200-400 tokens for a snapshot vs ~3,000-5,000 for a vision screenshot. Vision mode is the documented fallback for 'pages with poor accessibility markup'."
     },
     {
