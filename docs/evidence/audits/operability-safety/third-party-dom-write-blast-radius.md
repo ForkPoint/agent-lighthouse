@@ -3,10 +3,10 @@ audit: operability-safety/third-party-dom-write-blast-radius
 category: operability-safety
 source_file: packages/core/src/audits/operability-safety/third-party-dom-write-blast-radius.ts
 slug: third-party-dom-write-blast-radius
-evidence_grade: B
-tier: scored
+evidence_grade: C
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
   - mdn-sri
@@ -17,7 +17,7 @@ sources:
 
 # Third-Party DOM-Write Blast Radius
 
-> Shipped in v2. Evidence grade **B** · scored tier · partial overlap · implementation: `static-fetch`
+> Shipped in v2. Evidence grade **C** · informative tier (weight 0) · partial overlap · implementation: `static-fetch`
 
 ## What it checks
 
@@ -29,14 +29,14 @@ An agent reads the page after load, so every origin that can execute script on i
 
 ## Evidence
 
-- **[Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity)** — MDN / Mozilla (vendor-doc, URL verified 2026-08-20)
-  - integrity= pins a cryptographic hash on <script> and <link>; the browser refuses the resource on mismatch. Explicit threat model: 'if an attacker gains control of the third-party host, then they can inject arbitrary malicious content into its files.' The page says nothing about AI agents or prompt injection (checked 2026-12-24). Applying SRI to what an agent reads is this dossier's inference.
-- **[Content Security Policy guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP)** — MDN / Mozilla (vendor-doc, URL verified 2026-08-20)
-  - script-src constrains which JS may load and execute (blocking external attacker-controlled scripts, inline scripts, inline handlers, javascript: URLs, eval); strict CSP with nonces/hashes is recommended over allowlists. frame-ancestors addresses framing. The page says nothing about AI agents (checked 2026-12-24). Reading `script-src` as a bound on what an agent reads is this dossier's inference.
-- **[Comet Prompt Injection: Agentic Browser Security](https://brave.com/blog/comet-prompt-injection/)** — Brave Software (article, URL verified 2026-08-20)
+- **[Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity)** — MDN / Mozilla (vendor-doc, URL verified 2026-12-26)
+  - integrity= pins a cryptographic hash on <script> and <link>; the browser refuses the resource on mismatch. Explicit threat model: 'if an attacker gains control of the third-party host, then they can inject arbitrary malicious content into its files.' The page says nothing about AI agents or prompt injection (checked 2026-12-26). Applying SRI to what an agent reads is this dossier's inference.
+- **[Content Security Policy guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP)** — MDN / Mozilla (vendor-doc, URL verified 2026-12-26)
+  - script-src constrains which JS may load and execute (blocking external attacker-controlled scripts, inline scripts, inline handlers, javascript: URLs, eval); strict CSP with nonces/hashes is recommended over allowlists. frame-ancestors addresses framing. The page says nothing about AI agents (checked 2026-12-26). Reading `script-src` as a bound on what an agent reads is this dossier's inference.
+- **[Comet Prompt Injection: Agentic Browser Security](https://brave.com/blog/comet-prompt-injection/)** — Brave Software (article, URL verified 2026-12-26)
   - Perplexity Comet fed page content to its LLM without separating user instructions from page data. Injection was hidden in a Reddit comment behind a spoiler tag; Brave explicitly names 'white text on white backgrounds, HTML comments, or other invisible elements' as the hiding techniques. PoC chain: agent read hidden instructions from UGC, pulled the user's email from their Perplexity account, triggered an OTP, read the OTP from the already-logged-in Gmail tab, and posted both back to Reddit. Establishes UGC on a third-party site as a live injection surface.
-- **[Piloting Claude for Chrome](https://claude.com/blog/claude-for-chrome)** — Anthropic (vendor-doc, URL verified 2026-08-20)
-  - Red-team attack success rate 23.6% in autonomous browsing mode, 11.2% after mitigations; a browser-specific challenge set went 35.7% -> 0%. Names the exact vectors: 'hidden malicious form fields in a webpage's Document Object Model (DOM) invisible to humans, and other hard-to-catch injections such as through the URL text and tab title that only an agent might see.' Every mitigation it lists is on the agent side: classifiers, site permissions and action confirmations. It does not mention third-party scripts, SRI or CSP (checked 2026-12-24).
+- **[Piloting Claude for Chrome](https://claude.com/blog/claude-for-chrome)** — Anthropic (vendor-doc, URL verified 2026-12-26)
+  - Red-team attack success rate 23.6% in autonomous browsing mode, 11.2% after mitigations; a browser-specific challenge set went 35.7% -> 0%. Names the exact vectors: 'hidden malicious form fields in a webpage's Document Object Model (DOM) invisible to humans, and other hard-to-catch injections such as through the URL text and tab title that only an agent might see.' Every mitigation it lists is on the agent side: classifiers, site permissions and action confirmations. It does not mention third-party scripts, SRI or CSP, and has no advice for site operators (checked 2026-12-26).
 
 ## Example failure
 
@@ -44,7 +44,7 @@ A media site loads 14 third-party tags, no CSP, no SRI. One ad-tech vendor is co
 
 ## Scoring
 
-Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+**Grade: C** — prompt injection through page content is documented: Anthropic names "hidden malicious form fields in a webpage's Document Object Model (DOM)", and Brave documents instructions hidden in a Reddit comment. But no source ties the number of third-party script origins, SRI or CSP to what an agent reads or does. MDN's SRI and CSP pages describe supply-chain and XSS defences for people's browsers and never mention agents. Anthropic's mitigations are all on the agent's side, and Brave's vector is user-generated content, not a third-party script. The step from "more unpinned origins" to "worse for agents" is this dossier's inference. A plausible but unproven mechanism is grade C. Tier per evidence policy: **informative**, weight 0. The origin census is still reported and can still `fail`, but no site's score moves on it.
 
 ## Implementation deviations
 
@@ -64,3 +64,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Whether a script actually writes to the DOM. The count is a capability measure, which is what the finding claims.
 - `Content-Security-Policy-Report-Only` is not read. It enforces nothing.
 - First-party CDNs on another registrable domain stay counted. No cheap, documented signal ties two registrable domains to one owner.
+
+## Review history
+
+- 2026-12-26: grade B moved to C, tier scored to informative (issue #283). The 12.1.0 corpus run failed most scored sites on one unpinned vendor script. All four sources were re-read: MDN SRI and CSP never mention agents, Anthropic's Claude for Chrome post lists only agent-side mitigations and no site-operator advice, and Brave's Comet write-up documents an injection through user-generated content. None ties origin count, SRI or CSP to an agent outcome. The sources stay: they document the browser mechanisms the census reports and the injection risk it is about.

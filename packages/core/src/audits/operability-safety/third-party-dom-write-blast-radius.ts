@@ -219,10 +219,12 @@ export class ThirdPartyDomWriteBlastRadiusAudit extends Audit {
     failureTitle: "Third-party DOM-write blast radius",
     description:
       "Counts how many separate companies can write text into the DOM an agent reads: every registrable domain shipping a script or stylesheet into the page, judged against whether the Content-Security-Policy actually constrains what may run, and whether each resource is pinned with an `integrity` hash. Cross-origin frames with no `sandbox` are reported alongside. The origin list is the deliverable.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.B,
-    tier: AuditTier.Scored,
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    // Grade C since 2026-12-26 (issue #283): no source ties origin count, SRI
+    // or CSP to what an agent reads, so the census reports without scoring.
+    tier: AuditTier.Informative,
     dossier:
       "docs/evidence/audits/operability-safety/third-party-dom-write-blast-radius.md",
     // Gate exemption: every origin the served HTML names is counted whether or not the

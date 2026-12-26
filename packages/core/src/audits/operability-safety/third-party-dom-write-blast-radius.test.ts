@@ -169,11 +169,12 @@ describe("ThirdPartyDomWriteBlastRadiusAudit", () => {
     );
   });
 
-  it("registers as a scored grade-B audit", () => {
+  it("registers as an informative grade-C audit", () => {
     const { meta } = ThirdPartyDomWriteBlastRadiusAudit;
-    expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
-    expect(meta.tier).toBe(AuditTier.Scored);
-    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Ternary);
+    expect(meta.evidenceGrade).toBe(EvidenceGrade.C);
+    expect(meta.tier).toBe(AuditTier.Informative);
+    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
+    expect(meta.weight).toBe(0);
   });
 
   // The scan may hold a readable page that is not this site's — a broker's
