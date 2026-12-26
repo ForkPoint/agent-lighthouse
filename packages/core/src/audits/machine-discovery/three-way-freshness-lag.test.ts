@@ -48,6 +48,8 @@ interface Site {
   urlStatus?: Record<string, number>;
   /** Sitemap URLs whose page declares noindex. */
   noindex?: string[];
+  /** Like `noindex`, with `content` written before `name`. */
+  noindexContentFirst?: string[];
   /** The homepage's `Last-Modified` response header. */
   lastModified?: string;
 }
@@ -120,7 +122,9 @@ function run(site: Site) {
     if (status !== 200) return mockFetchResult("", status, "text/html");
     const robotsMeta = site.noindex?.includes(o.url)
       ? '<meta name="robots" content="noindex">'
-      : "";
+      : site.noindexContentFirst?.includes(o.url)
+        ? '<meta content="noindex, follow" name="robots">'
+        : "";
     return mockFetchResult(
       `<html><head>${robotsMeta}</head><body><p>Post.</p></body></html>`,
       200,
@@ -270,6 +274,18 @@ describe("ThreeWayFreshnessLagAudit", () => {
       lastmods: [iso(0)],
       itemDates: [rfc(0)],
       noindex: ["https://example.com/post-0"],
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(strings(r, "deadSitemapUrls").join(" ")).toContain("noindex");
+  });
+
+  it("counts a noindex URL whose meta writes content before name", async () => {
+    const { result } = run({
+      pageDate: iso(0),
+      lastmods: [iso(0)],
+      itemDates: [rfc(0)],
+      noindexContentFirst: ["https://example.com/post-0"],
     });
     const r = await result;
     expect(r.status).toBe(CheckStatus.Warn);

@@ -45,7 +45,7 @@ const META_KEYS = [
 
 /** A page that declares itself noindex is advertised but not indexable. */
 const NOINDEX =
-  /<meta[^>]+name=["']?robots["']?[^>]+content=["'][^"']*noindex/i;
+  /<meta(?=[^>]*\bname=["']?robots\b)[^>]*\bcontent=["'][^"']*noindex/i;
 
 /**
  * Every modification time a page's content publishes, in UTC.
