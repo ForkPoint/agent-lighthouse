@@ -130,11 +130,12 @@ describe("ConditionalRequestSupportAudit", () => {
     expect(failures).toContain("answered If-Modified-Since with 200");
   });
 
-  it("fails a surface with no validator at all, and reports what a poll costs", async () => {
+  it("warns on a surface with no validator at all, and reports what a poll costs", async () => {
     const { result } = run({});
     const r = await result;
-    expect(r.status).toBe(CheckStatus.Fail);
-    expect(strings(r, "failures")[0]).toContain(
+    expect(r.status).toBe(CheckStatus.Warn);
+    expect(strings(r, "failures")).toEqual([]);
+    expect(strings(r, "warnings")[0]).toContain(
       "neither ETag nor Last-Modified",
     );
     expect(r.details?.["bytesPerPoll"]).toBeGreaterThan(0);
@@ -218,7 +219,7 @@ describe("ConditionalRequestSupportAudit single validators and coverage", () => 
   });
 
   it("parses through the result schema on fail", async () => {
-    const r = await run({}).result;
+    const r = await run({ etag: '"v1"', ignoreConditionals: true }).result;
     expect(r.status).toBe(CheckStatus.Fail);
     expect(() => AuditResultSchema.parse(r)).not.toThrow();
   });

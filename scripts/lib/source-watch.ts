@@ -282,10 +282,26 @@ function describeFailure(snapshot: UrlSnapshot): string {
   return `HTTP ${snapshot.status ?? "no response"}`;
 }
 
-/** Compare URLs ignoring a trailing slash and the fragment. */
+/**
+ * Query parameters a host picks per request. Google's documentation redirects
+ * to the locale of whichever runner asked, and its help pages add a visit id,
+ * so either one would report the same page as moved every week.
+ */
+const VOLATILE_PARAMS = new Set(["hl", "visit_id", "rd"]);
+
+/** Compare URLs ignoring a trailing slash, the fragment and volatile parameters. */
 function sameUrl(a: string | null, b: string | null): boolean {
-  const norm = (u: string | null) =>
-    (u ?? "").replace(/#.*$/, "").replace(/\/$/, "");
+  const norm = (u: string | null) => {
+    const bare = (u ?? "").replace(/#.*$/, "");
+    const at = bare.indexOf("?");
+    if (at === -1) return bare.replace(/\/$/, "");
+    const query = bare
+      .slice(at + 1)
+      .split("&")
+      .filter((pair) => pair && !VOLATILE_PARAMS.has(pair.split("=")[0]!));
+    const path = bare.slice(0, at).replace(/\/$/, "");
+    return query.length > 0 ? `${path}?${query.join("&")}` : path;
+  };
   return norm(a) === norm(b);
 }
 

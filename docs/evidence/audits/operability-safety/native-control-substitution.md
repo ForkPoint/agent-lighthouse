@@ -6,9 +6,11 @@ slug: native-control-substitution
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-22
 sources:
+  - aria-apg-listbox
+  - aria-apg-menubar
   - playwright-locator-select-option
   - playwright-mcp-repo
   - anthropic-cu-ui-tips
@@ -28,13 +30,13 @@ Finds choice, date and file controls built as custom widgets instead of the nati
 
 A custom widget is counted in three cases:
 
-- an element with `role="combobox"`, `"listbox"` or `"menu"` that is not a `<select>` or `<input>`;
+- an element with `role="combobox"` or `"listbox"` that is not a `<select>` or `<input>`, or a `role="menu"` that holds `menuitemradio` or `menuitemcheckbox` items. A menu of links or commands navigates or acts, so it replaces no choice control and is not counted;
 - a `div`, `span`, `button` or `a` whose class reads as a picker (`select`, `dropdown`, `picker`, `calendar`, `datepicker`, `chooser`, `combobox`), with a hidden or readonly input in the same region holding its value;
 - a drop zone with no `<input type="file">` inside it or beside it.
 
 The region is the enclosing `<form>`, or the parent element when there is none. A native control in the region means the widget decorates a real element, so it is not counted.
 
-Each custom choice widget is then checked for the ARIA combobox contract: a widget role, `aria-expanded`, an `aria-controls` that resolves to a popup role holding options, and an `aria-activedescendant` that resolves when present.
+Each custom choice widget is then checked for the ARIA combobox contract: a widget role, `aria-expanded`, an `aria-controls` that resolves to a popup role holding options, and an `aria-activedescendant` that resolves when present. A listbox or menu that names no popup is the list itself. It needs only its items, because its pattern uses neither `aria-expanded` nor `aria-controls`.
 
 The result reports a weighted index, not an action count. A substitution counts 2 when the page URL or form action reads as checkout, cart, signup, register, book, order or search, and 1 elsewhere.
 
@@ -57,6 +59,8 @@ Falsifiable claim: native <select>, <input type="date">, and <input type="file">
   - "Some UI elements (such as dropdowns and scrollbars) might be tricky for Claude to manipulate using mouse movements. If you experience this, try prompting the model to use keyboard shortcuts."
 - **[Playwright: Auto-waiting / Actionability checks](https://playwright.dev/docs/actionability)** — Microsoft (vendor-doc, URL verified 2026-08-20)
   - Each click on a custom widget passes the visible, stable and receives-events checks. Opening a popup, scrolling it and clicking an option is several such actions where the native element needs one.
+- **[Listbox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/)** and **[Menu and menubar pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/)** — W3C (verified 2026-12-26)
+  - A listbox "presents a list of options and allows a user to select one or more of them". A menu "offers a list of choices to the user, such as a set of actions or functions". A menu of actions or links has no native choice control behind it.
 - **[WebSuite: Systematically Evaluating Why Web Agents Fail](https://arxiv.org/html/2406.01623v1)** — arXiv (study, URL verified 2026-10-17)
   - Counter-evidence. In WebSuite's per-interaction table a custom dropdown menu succeeded 100% for both agents tested, and a native select 100% for one and 0% for the other, over 8 trials each. The study does not show custom widgets failing more often than native ones. The grade rests on the documented tool behaviour above, not on this study.
 
@@ -75,7 +79,6 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - The id drops the proposal's `-index` suffix. The result carries the index as a weighted count.
 - The "labelled field region" is the control's enclosing `<form>`, or its parent element when there is none. A native control anywhere in that region makes the styled div decoration, and it is not counted.
 - The picker class test is a substring match, so `selected`, `selection` and `dropdown-nav` read as pickers. Any hidden input in the same form, a CSRF token included, then serves as the value carrier.
-- The combobox contract is applied to `listbox` and `menu` roles too. A standalone APG listbox, or an always-open `role="menu"` navigation list, fails for lacking `aria-expanded`, though neither pattern uses it. Found 2026-12-24 and reported for correction.
 
 ## Deferred
 
@@ -89,3 +92,7 @@ Playwright's `selectOption` states: "If the target element is not a `<select>` e
 The browser view runs on each complete, unredacted, non-loading capture that carries readable text. It reads the parsed capture DOM only. The finding is informative with weight 0. It does not prove HTTP delivery, computed appearance, a complete accessibility tree, live form state, or action success. A truncated, redacted or still-loading capture records missing evidence. Existing implementation limits still apply.
 
 The review appears in [Browser-rendered snapshot assessment](../../../architecture/browser-snapshots.md#supported-audit-inventory). The eligibility record lives in `packages/core/src/snapshot-eligibility.ts`. The crawler grade, tier and weight stay unchanged.
+
+## Review history
+
+- 2026-12-26 (13.1.1): two false findings removed. A `role="menu"` of links or commands is no longer counted as a replaced choice control. A standalone listbox, or a menu of choices, is no longer asked for `aria-expanded`. In a 40-site storefront scan, 16 of the 20 failures were false and are gone.

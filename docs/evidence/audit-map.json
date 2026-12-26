@@ -4780,7 +4780,7 @@
       "category": "machine-discovery",
       "slug": "conditional-request-support",
       "title": "Discovery surfaces answer conditional requests",
-      "purpose": "Fetches robots.txt, the sitemaps and the feeds twice identically, then once with `If-None-Match` and once with `If-Modified-Since`, and reports what came back. A surface with no validator cannot be revalidated at all; one whose `ETag` changes while its body does not is worse, because every poll looks like a change.",
+      "purpose": "Fetches robots.txt, the sitemaps and the feeds twice identically, then once with `If-None-Match` and once with `If-Modified-Since`, and reports what came back. A surface with no validator warns, because it cannot be revalidated. A validator that does not work fails: an `ETag` that changes while the body does not, or a conditional request answered with the full body.",
       "features": [
         "caching",
         "feeds",

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/answer-readiness/first-paragraph-answers.t
 slug: first-paragraph-answers
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-26
 sources:
   - indig-chatgpt-citation-study-sel
   - geo-sfe-structural-arxiv

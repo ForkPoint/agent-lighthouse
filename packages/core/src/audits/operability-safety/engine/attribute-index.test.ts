@@ -119,7 +119,7 @@ it("rebuilds the index between runs on the same edited document", () => {
   ).window.document;
   expect(
     runRules(doc, ["duplicate-id-aria"])["duplicate-id-aria"]?.status,
-  ).toBe(RuleStatus.Incomplete);
+  ).toBe(CheckStatus.Fail);
   doc.querySelectorAll("span")[1]!.id = "y";
   expect(
     runRules(doc, ["duplicate-id-aria"])["duplicate-id-aria"]?.status,
@@ -127,7 +127,7 @@ it("rebuilds the index between runs on the same edited document", () => {
   doc.querySelectorAll("span")[1]!.id = "x";
   expect(
     runRules(doc, ["duplicate-id-aria"])["duplicate-id-aria"]?.status,
-  ).toBe(RuleStatus.Incomplete);
+  ).toBe(CheckStatus.Fail);
 });
 
 it("detects repeated IDs without building unused related-node lists", () => {

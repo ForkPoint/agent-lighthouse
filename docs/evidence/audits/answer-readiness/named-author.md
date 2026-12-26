@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/answer-readiness/named-author.ts
 slug: named-author
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-26
 sources:
   - google-article-structured-data
   - google-helpful-content

@@ -6,7 +6,7 @@ slug: css-hidden-ghost-content
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-23
+reviewed: 2026-12-26
 graduated: 2026-08-22
 sources:
   - readability-src
@@ -61,6 +61,8 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - A rule that needs state the scan cannot see does not match. `.panel{display:none}` stays counted when only `.panel.open{display:block}` would show it, and `:hover` rules are ignored, so a hover menu counts as hidden.
 - `visibility`, `content-visibility` and the clip idiom are read as written, per width, with no cascade between them.
 - Inline `<style>` blocks and linked same-origin sheets keep document order. At most five sheets are read.
+- A `<template>` and everything in it is never counted. Its contents are an inert fragment in every HTML parser, whatever the stylesheet says.
+- A hidden block counts as a duplicate only from 120 characters, the same line the clip idiom uses. A repeated button label is not a second copy of the page's content.
 - Cross-origin stylesheets are never fetched. Their count is appended to the `found` string.
 - Elements with an inline hidden marker (`hidden`, `aria-hidden="true"`, a resolved inline `display:none` or `visibility:hidden`) are excluded. Readability already drops them. Inline styles use the same resolver as `dom-visibility.ts`.
 - Rules are bucketed by the rightmost id, class or type of each selector, and a selector made only of those is matched by reading attributes. This keeps a utility stylesheet of thousands of rules cheap.
@@ -71,3 +73,7 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 - Exact resolution through `getComputedStyle` in a headless browser. It would replace the scanner.
 - `operability-safety/invisible-instruction-scan` still matches `display:none` anywhere in a block.
+
+## Review history
+
+- 2026-12-26 (13.1.1): two false findings removed. `<template>` contents no longer count as hidden text, and a hidden label under 120 characters no longer fails as a duplicate. In a 40-site scan, one page failed on 27 tokens because of a single repeated label.

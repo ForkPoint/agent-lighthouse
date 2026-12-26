@@ -146,6 +146,22 @@ describe("CssHiddenGhostContentAudit", () => {
   });
 
   // Hiding text from a printer is not hiding it from a reader.
+  it("does not count a <template>, which is inert without any stylesheet", async () => {
+    const result = await run(
+      `<p>${VISIBLE}</p><template><p>${BULK}</p></template>`,
+      "<style>template{display:none}</style>",
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not fail on a short hidden label that repeats visible text", async () => {
+    const result = await run(
+      `<p>${VISIBLE}</p><button>Add this item to cart</button><span class="d-none">Add this item to cart</span>`,
+      "<style>.d-none{display:none}</style>",
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
   it("ignores a rule inside @media print", async () => {
     const result = await run(
       `<main><p>${VISIBLE}</p></main><div class="ghost">${BULK}</div>`,

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/answer-readiness/about-credentials.ts
 slug: about-credentials
 evidence_grade: C
 disposition: "informative, weight 0 (approved 2026-08-21)"
-reviewed: 2026-08-21
+reviewed: 2026-12-26
 signals:
   - name: an About page identifying who is responsible for the site
     grade: C

@@ -6,9 +6,10 @@ slug: conditional-request-support
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
+  - google-crawling-infra-overview
   - google-http-status-codes
   - google-reduce-crawl
   - sitemaps-protocol
@@ -31,6 +32,8 @@ Google documents that on a 304 'Google crawlers signal the next processing syste
 
 - **[How HTTP status codes affect Google's crawlers](https://developers.google.com/crawling/docs/troubleshooting/http-status-codes)** — Google Search Central (vendor-doc, URL verified 2026-08-20)
   - 304 Not Modified: 'Google crawlers signal the next processing system that the content is the same as last time it was crawled.' 5xx 'prompt Google's crawlers to temporarily slow down with crawling'. 4xx causes crawl frequency to gradually decrease. Up to 10 redirect hops followed.
+- **[Google crawlers overview: HTTP caching](https://developers.google.com/crawling/docs/crawlers-fetchers/overview-google-crawlers)** — Google (vendor-doc, verified 2026-12-26)
+  - Google's crawling infrastructure supports caching "specifically through the ETag response- and If-None-Match request header, and the Last-Modified response- and If-Modified-Since request header". With both present, its crawlers use the ETag. It recommends setting them, and adds that "Individual Google crawlers and fetchers may or may not make use of caching".
 - **[Reduce Googlebot crawl rate](https://developers.google.com/search/docs/crawling-indexing/reduce-crawl-rate)** — Google Search Central (vendor-doc, URL verified 2026-08-20)
   - Checked as a candidate source for 304/conditional-request guidance: it does not discuss 304, If-Modified-Since or If-None-Match. Only 500/503/429 are named as crawl-rate-reducing responses. Cited here to bound the evidence for the conditional-request proposal.
 - **[Sitemaps XML format — protocol](https://www.sitemaps.org/protocol.html)** — sitemaps.org (spec, URL verified 2026-08-20)
@@ -49,6 +52,10 @@ A 38MB sitemap index tree is served through a CDN configured with `Cache-Control
 ## Scoring
 
 Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+
+A validator that does not work fails: an ETag that changes while the body does not, or a conditional request answered with a full 200. When `If-None-Match` works and only `If-Modified-Since` does not, the audit warns, because Google's crawlers use the ETag when both are present.
+
+A surface with no validator warns. Google recommends validators but says a given crawler may not use them, so their absence is an unused optimisation, not a defect.
 
 ## Implementation deviations
 
@@ -74,3 +81,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - **No source measures AI-crawler polling.** Google documents its 304
   handling; no cited source states how often any AI crawler re-reads a
   sitemap or feed. The IndexNow entry above is unrelated to revalidation.
+
+## Review history
+
+- 2026-12-26 (13.1.1): a surface that sends no validator now warns instead of failing. Added Google's crawler overview, which documents ETag and Last-Modified support and says individual crawlers "may or may not" use caching. The old rule failed 34 of the 35 sites it judged in a 40-site scan, almost all for absent headers.

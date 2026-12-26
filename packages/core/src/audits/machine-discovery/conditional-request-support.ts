@@ -47,10 +47,9 @@ export class ConditionalRequestSupportAudit extends Audit {
     id: "machine-discovery/conditional-request-support",
     category: "machine-discovery",
     title: "Discovery surfaces answer conditional requests",
-    failureTitle:
-      "Every poll of this site’s discovery files downloads the whole file again",
+    failureTitle: "Discovery surfaces answer conditional requests incorrectly",
     description:
-      "Fetches robots.txt, the sitemaps and the feeds twice identically, then once with `If-None-Match` and once with `If-Modified-Since`, and reports what came back. A surface with no validator cannot be revalidated at all; one whose `ETag` changes while its body does not is worse, because every poll looks like a change.",
+      "Fetches robots.txt, the sitemaps and the feeds twice identically, then once with `If-None-Match` and once with `If-Modified-Since`, and reports what came back. A surface with no validator warns, because it cannot be revalidated. A validator that does not work fails: an `ETag` that changes while the body does not, or a conditional request answered with the full body.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     tier: AuditTier.Scored,
     evidenceGrade: EvidenceGrade.B,
@@ -138,8 +137,11 @@ export class ConditionalRequestSupportAudit extends Audit {
       bytesPerPoll += result.bytes;
       const where = `${surface.kind} ${surface.url}`;
 
+      // A warning: Google supports validators and recommends them, but says a
+      // given crawler may or may not use them. Sending none is an unused
+      // optimisation. Sending one that does not work is a defect.
       if (result.etag === "" && result.lastModified === "") {
-        failures.push(
+        warnings.push(
           `${where}: neither ETag nor Last-Modified, so every poll re-downloads ${result.bytes} bytes`,
         );
       }
@@ -154,7 +156,9 @@ export class ConditionalRequestSupportAudit extends Audit {
         );
       }
       if (result.honoursIfModifiedSince === false) {
-        failures.push(
+        // With both validators present, Google's crawlers use the ETag.
+        const list = result.honoursIfNoneMatch === true ? warnings : failures;
+        list.push(
           `${where}: answered If-Modified-Since with 200 rather than 304`,
         );
       }
@@ -207,7 +211,7 @@ export class ConditionalRequestSupportAudit extends Audit {
     if (failures.length > 0) {
       return {
         ...this.fail(
-          `${failures.length} discovery surface problem(s): a crawler cannot ask this site what changed.${coverage}`,
+          `${failures.length} validator problem(s): this site advertises revalidation that does not work.${coverage}`,
           expected,
           found,
           "Emit a content-derived ETag and a Last-Modified that moves with the content, and answer conditional requests with 304.",
@@ -220,10 +224,10 @@ export class ConditionalRequestSupportAudit extends Audit {
     if (warnings.length > 0) {
       return {
         ...this.warn(
-          `Every assessed surface revalidates, but ${warnings.length} problem(s) remain around them.${coverage}`,
+          `${revalidatable.length} of ${surfaces.length} discovery surface(s) answer a conditional request with 304, and ${warnings.length} problem(s) remain.${coverage}`,
           expected,
           found,
-          "Drop no-store and private from public discovery surfaces, and split any sitemap past the protocol’s size limits.",
+          "Emit a content-derived ETag on each discovery surface and answer If-None-Match with 304. Drop no-store and private from public discovery surfaces, and split any sitemap past the protocol’s size limits.",
         ),
         displayValue,
         details,

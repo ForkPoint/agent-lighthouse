@@ -104,7 +104,7 @@ function getAttributeIndex(
   return index;
 }
 
-function matchingAttribute(
+export function matchingAttribute(
   root: Document | DocumentFragment,
   attribute: keyof typeof ATTRIBUTE_SELECTORS,
   value: string,
