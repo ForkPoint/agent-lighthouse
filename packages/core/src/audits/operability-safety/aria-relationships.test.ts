@@ -16,7 +16,7 @@ describe("AriaRelationshipsAudit", () => {
     expect(AriaRelationshipsAudit.meta.dossier).toBe(
       "docs/evidence/audits/operability-safety/aria-relationships.md",
     );
-    expect(AriaRelationshipsAudit.meta.evidenceGrade).toBe(EvidenceGrade.A);
+    expect(AriaRelationshipsAudit.meta.evidenceGrade).toBe(EvidenceGrade.B);
     expect(AriaRelationshipsAudit.meta.tier).toBe(AuditTier.Scored);
   });
 

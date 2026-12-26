@@ -3,13 +3,12 @@ audit: machine-discovery/three-way-freshness-lag
 category: machine-discovery
 source_file: packages/core/src/audits/machine-discovery/three-way-freshness-lag.ts
 slug: three-way-freshness-lag
-evidence_grade: B
-tier: scored
+evidence_grade: C
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
-  - indexnow-doc
   - bing-indexnow
   - google-sitemap-formats
   - rfc4287
@@ -17,7 +16,7 @@ sources:
 
 # Three-way freshness lag and orphaned fresh content
 
-> Shipped in v2. Evidence grade **B** · scored tier · partial overlap · implementation: `multi-page`
+> Shipped in v2. Evidence grade **C** · informative tier (weight 0) · partial overlap · implementation: `multi-page`
 
 ## What it checks
 
@@ -29,11 +28,9 @@ A discovery surface is only useful if it is fresher than organic rediscovery —
 
 ## Evidence
 
-- **[IndexNow Protocol Documentation](https://www.indexnow.org/documentation)** — IndexNow (Microsoft/Yandex) (spec, URL verified 2026-08-20)
-  - Ownership is proven by hosting a UTF-8 text file at the host root named {key}.txt whose body is the key. Key must be 8-128 chars from [a-zA-Z0-9-]. Verification is a byte comparison. HTTP 403 is returned when the key is 'not found in the key file' or invalid. 422 signals a host or schema mismatch, 429 a rate limit, and 202 means 'key validation pending'. keyLocation restricts submittable URLs to the key file's directory and deeper. Batch POST accepts up to 10,000 URLs.
-- **[IndexNow: Instantly Index your Web Content in Search Engines](https://blogs.bing.com/webmaster/october-2021/IndexNow-Instantly-Index-your-web-content-in-Search-Engines)** — Microsoft Bing Webmaster Blog (vendor-doc, URL verified 2026-08-20)
+- **[IndexNow: Instantly Index your Web Content in Search Engines](https://blogs.bing.com/webmaster/october-2021/IndexNow-Instantly-Index-your-web-content-in-Search-Engines)** — Microsoft Bing Webmaster Blog (vendor-doc, URL verified 2026-12-26)
   - Confirms the key-file-at-root verification flow and the motivation (organic discovery 'can take days or even weeks'). No published crawl-latency SLA.
-- **[Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)** — Google Search Central (vendor-doc, URL verified 2026-08-20)
+- **[Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)** — Google Search Central (vendor-doc, URL verified 2026-12-26)
   - Direct quote: 'Google uses the <lastmod> value if it's consistently and verifiably (for example by comparing to the last modification of the page) accurate.' The value 'should reflect the date and time of the last significant update to the page… an update to the copyright date is not [significant].' priority and changefreq are ignored. The limit per sitemap file is 50MB uncompressed and 50,000 URLs.
 - **[RFC 4287 — The Atom Syndication Format](https://www.rfc-editor.org/rfc/rfc4287)** — IETF (spec, URL verified 2026-08-20)
   - Sec 4.1.2: atom:entry MUST contain exactly one atom:id and exactly one atom:updated. The id is a permanent, universally unique IRI that 'must not change across different instantiations of the entry'. The updated time is the 'most recent modification time that the publisher considers significant'. atom:entry MUST also contain atom:summary in two cases: when atom:content carries a src attribute, and is thus empty, and when content is Base64-encoded. MUST NOT contain more than one atom:summary.
@@ -44,7 +41,9 @@ A news site migrates to a new CMS. The homepage lists 12 articles from the last 
 
 ## Scoring
 
-Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+**Grade: C** — No cited source sets a freshness window or documents a cost for a sitemap or feed that trails the site. Google says "The `<lastmod>` value should reflect the date and time of the last significant update to the page" and that it uses the value only if it is "consistently and verifiably" accurate ([Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap), verified 2026-12-26). That is a per-URL accuracy rule. It sets no update deadline, and the cost of inaccuracy is that Google ignores the value. `machine-discovery/sitemap-lastmod-verifiability` grades that rule. Bing's IndexNow post gives the motivation for push indexing: "It can take days or even weeks for new URLs to be discovered and indexed in search engines" ([Bing Webmaster Blog](https://blogs.bing.com/webmaster/october-2021/IndexNow-Instantly-Index-your-web-content-in-Search-Engines), verified 2026-12-26). It never mentions sitemaps, feeds or `lastBuildDate`. The seven-day window and the claim that pollers skip a feed whose build timestamp trails its items are the audit's own. That is grade C.
+
+The tier is informative. A lag still fails, and a dead URL or unordered feed still warns, all at weight 0, so no verdict moves the score.
 
 ## Implementation deviations
 
@@ -65,7 +64,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   across the tree.
 - **A dead URL or an unordered feed warns; a lag fails.** A sampled 404 shows
   a stale sitemap but does not measure how stale.
-- **The IndexNow sources carry one point only:** organic rediscovery takes days
+- **The IndexNow source carries one point only:** organic rediscovery takes days
   to weeks. The Google sitemap doc supports the `<lastmod>` assertion, and RFC
   4287 supports reading `atom:updated`.
 - **The page date excludes the `Last-Modified` header.** The newest page
@@ -87,3 +86,10 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 ## Review history
 
 - 2026-12-26: a page whose only date was a response-time `Last-Modified` header failed against a 30-day-old sitemap. The header is no longer read as a page date; the page side uses the dates the content publishes. Verdict correction; grade and tier unchanged.
+- 2026-12-26: grade B, scored, weight 0.6 → grade C, informative, weight 0.
+  The deviations already recorded that the seven-day window and the
+  build-timestamp rule have no consumer source. Google's build-sitemap page
+  and Bing's IndexNow post were re-fetched: neither sets a time window or
+  names a cost for a stale sitemap or feed. Removed `indexnow-doc` and its
+  Evidence entry: the protocol page covers key-file verification and
+  response codes, nothing this audit measures. Verdict logic unchanged.

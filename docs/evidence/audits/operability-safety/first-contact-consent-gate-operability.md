@@ -6,13 +6,12 @@ slug: first-contact-consent-gate-operability
 evidence_grade: C
 tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
-  - mcp-spec-2026-07-28-streamable-http
-  - mcp-security-best-practices-2026-07-28
   - playwright-mcp-repo
   - playwright-actionability
+  - w3c-aria-12-hidden
 ---
 
 # First-Contact Consent Gate Operability
@@ -25,20 +24,19 @@ Evaluates the cold-session interstitial an agent meets before any task work. Doe
 
 ## Claimed mechanism (falsifiable)
 
-Plausible-convention claim: an agent arriving with no cookies must spend its first actions dismissing a consent layer before any task step. Three properties determine whether it can. (1) The layer may be rendered inside a cross-origin third-party iframe. DOM-text extractors that read only the top document then return the underlying page text, while the screenshot shows a blocker. The agent's two modalities disagree, and it acts on stale content. (2) If the accept/reject controls are unroled or unnamed divs, they are unaddressable in the snapshot for the same reason as the Ghost-Clickable check. (3) Main content may be set inert or aria-hidden while the layer is open. Every subsequent snapshot is then empty until the layer is dismissed. axe's own guidance notes that aria-hidden removes the element and all children from the accessibility API. WebVoyager names pop-up windows among the things real sites throw at agents. Test: load with a clean profile and diff the snapshot against a post-consent load.
+Plausible-convention claim: an agent arriving with no cookies must spend its first actions dismissing a consent layer before any task step. Three properties determine whether it can. (1) The layer may be rendered inside a cross-origin third-party iframe. DOM-text extractors that read only the top document then return the underlying page text, while the screenshot shows a blocker. The agent's two modalities disagree, and it acts on stale content. (2) If the accept/reject controls are unroled or unnamed divs, they are unaddressable in the snapshot for the same reason as the Ghost-Clickable check. (3) Main content may be set inert or aria-hidden while the layer is open. Every subsequent snapshot is then empty until the layer is dismissed. WAI-ARIA 1.2 states that an element is hidden from the accessibility API when it or an ancestor has `aria-hidden="true"`. WebVoyager names pop-up windows among the things real sites throw at agents. Test: load with a clean profile and diff the snapshot against a post-consent load.
 
 ## Evidence
 
-- **[MCP Specification 2026-07-28 — Streamable HTTP Transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)** — Model Context Protocol (Anthropic / MCP Working Groups) (spec, URL verified 2026-08-20)
-  - Revision 2026-07-28 removed the GET stream endpoint and protocol-level sessions (Mcp-Session-Id, Last-Event-ID). Server MUST expose one POST endpoint. Server MUST validate Origin; if Origin is present and invalid it MUST return 403 Forbidden. Every POST MUST carry MCP-Protocol-Version, Mcp-Method, and (for tools/call, resources/read, prompts/get) Mcp-Name headers; these are 'REQUIRED for compliance'. Header value MUST match the _meta body value or server MUST return 400 + JSON-RPC code -32020 HeaderMismatch. Unknown protocol version -> 400 + UnsupportedProtocolVersionError. Unknown method -> 404 + -32601. x-mcp-header constraints defined; clients MUST reject (exclude from tools/list) tools that violate them. Servers SHOULD send X-Accel-Buffering: no on SSE. GET/DELETE to endpoint SHOULD now return 405.
-- **[MCP Security Best Practices (2026-07-28)](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)** — Model Context Protocol (spec, URL verified 2026-08-20)
-  - Token passthrough: 'MCP servers MUST NOT accept any tokens that were not explicitly issued for the MCP server.' Scope minimization: 'Common Mistakes' list names publishing all possible scopes in scopes_supported and using wildcard/omnibus scopes (*, all, full-access). State handle hijacking replaces session hijacking now that MCP is stateless: servers MUST NOT treat possession of a state handle as authentication; SHOULD use non-deterministic handles bound server-side to the authenticated user. SSRF section: clients SHOULD require HTTPS for all OAuth-related URLs and block private/link-local ranges (169.254.0.0/16 etc.).
 - **[Playwright MCP server](https://github.com/microsoft/playwright-mcp)** — Microsoft (repo, URL verified 2026-12-24)
   - Default mode is 'Playwright's accessibility tree, not pixel-based input'; browser_snapshot returns interactive elements with roles and accessible names, and every action tool takes a 'target' = 'exact target element reference from the page snapshot'. Coordinate clicking exists only behind the optional --caps=vision flag. Therefore an element absent from the a11y snapshot is literally unaddressable by the default toolchain.
-- **[Playwright: Auto-waiting / Actionability checks](https://playwright.dev/docs/actionability)** — Microsoft (vendor-doc, URL verified 2026-12-24)
-  - Before click/check/fill/selectOption, Playwright enforces actionability checks. The page now lists six, adding Not Inert to: Visible (non-empty bounding box, not visibility:hidden), Stable (same bounding box over 2 animation frames), Receives Events (element is the hit target at the action point — overlays cause failure), Enabled (not [disabled]/aria-disabled), Editable (not readonly/aria-readonly). Fill requires visible+enabled+editable. This is the exact gate every Playwright-based agent (Playwright-MCP, browser-use, most CUA harnesses) passes through, so each check is a directly testable site-side failure cause.
+- **[Playwright: Auto-waiting / Actionability checks](https://playwright.dev/docs/actionability)** — Microsoft (vendor-doc, URL verified 2026-12-26)
+  - Before `click`, Playwright requires the element to be Visible, Stable, Enabled, Not Inert, and to Receive Events, "as in not obscured by other elements". It "checks whether some other element (usually an overlay) will instead capture the click".
+  - "Inert elements cannot be focused, clicked or otherwise interacted with." An element is inert if it carries `inert` or sits inside an element that does.
+- **[WAI-ARIA 1.2 — aria-hidden](https://www.w3.org/TR/wai-aria-1.2/#aria-hidden)** — W3C (spec, W3C Recommendation 06 June 2023, URL verified 2026-12-26)
+  - `aria-hidden` "Indicates whether the element is exposed to an accessibility API." "An element is considered hidden if it, or any of its ancestors are not rendered or have their aria-hidden attribute value set to true."
 
-**Counter-evidence:** The two MCP sources above describe the MCP transport and MCP server security. Neither says anything about consent layers, iframes or accessibility snapshots, so they support no claim on this page. The axe `aria-hidden` guidance and the WebVoyager pop-up observation in the mechanism carry no source on this dossier. The claim rests on the Playwright pages alone.
+**Counter-evidence:** These sources describe how a browser automation tool and the accessibility API treat overlays, `inert` and `aria-hidden` in general. None names a consent layer, and no agent vendor documents failing on one. The WebVoyager pop-up observation in the mechanism has no source here. The claim is a plausible convention, which is why the grade is C.
 
 ## Example failure
 
@@ -63,6 +61,8 @@ Tier per evidence policy: **informative (weight 0)** — grade C does not meet t
   with no refusal control warns. Platform detection no longer reads body
   text.
 - **2026-12-26 (review):** Review of the combined fix: a bare `consent` name marks the layer only on a container outside any form, so a newsletter consent checkbox is not a layer. A consent iframe found by its src or title counts as the layer, so the cross-origin case is reported.
+
+- **2026-12-26 (grade review):** grade C held. Playwright's actionability page documents that overlays and `inert` block a click, and WAI-ARIA 1.2 that `aria-hidden` removes content from the accessibility API, but no source documents an agent failing on a consent layer. Removed `mcp-spec-2026-07-28-streamable-http` and `mcp-security-best-practices-2026-07-28`, which say nothing about consent layers, with their Evidence entries. Added `w3c-aria-12-hidden` for the `aria-hidden` claim the mechanism made without a source.
 
 ## Deferred
 

@@ -94,10 +94,13 @@ export class SvgBloatAudit extends Audit {
     failureTitle: "Large inline SVGs bloating agent context",
     description:
       'When an LLM converts your HTML to Markdown or reads raw markup, every inline SVG is inlined as thousands of path-data tokens, and every base64 data URI is inlined verbatim. Decorative icon sprites, charts, and complex illustrations can silently consume tens of thousands of tokens of agent context per page — "SVG context poisoning" — crowding out the actual content the agent should read. SVGs marked aria-hidden="true" or role="presentation" are stripped by most accessibility-tree extractors and do not count. Keep visible SVGs small, move decorative ones behind aria-hidden, and prefer raster images or CSS for complex graphics. Inlined base64 assets are priced in real `o200k_base` tokens and reported separately, because their fix differs: move the asset to a real URL with descriptive alt text.',
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.B,
-    tier: AuditTier.Scored,
+    // Grade C: the documented size cap (Anthropic read_page) applies to an
+    // accessibility tree, where path data and data URIs do not appear. No
+    // source documents a consumer that pays for inline SVG or data URI bytes.
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/content-extraction/svg-bloat.md",
     requires: [
       EvidenceKey.OriginReachable,
@@ -108,7 +111,7 @@ export class SvgBloatAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "Large inline SVGs are inlined verbatim as path-data tokens when an LLM converts your page to Markdown. A single 10KB icon or chart can consume thousands of tokens of agent context per page load, inflating agent cost and pushing real content out of the context window — reducing the quality of what agents extract and say about your site.",
+        "A pipeline that reads raw HTML, or converts it to Markdown without dropping SVG, carries large inline SVGs verbatim as path-data tokens. For such a pipeline a single 10KB icon or chart can cost thousands of tokens per page and crowd real content out of a context window. The only documented agent size cap applies to an accessibility-tree reader, which never sees these bytes, and no cited source names a raw-HTML pipeline with a cap, so this is a plausible cost, not a documented one.",
       fix: 'Mark decorative SVGs with aria-hidden="true" so agent pipelines strip them. For visible graphics, simplify path data with SVGO, extract complex SVGs to external files referenced via <img>, or replace them with raster images when they exceed a few kilobytes.',
       code: '<svg aria-hidden="true" focusable="false" ...>...</svg>',
       effort: FixEffort.Easy,
@@ -246,7 +249,7 @@ export class SvgBloatAudit extends Audit {
           {
             priority: CheckPriority.Medium,
             description:
-              'Large unhidden inline SVGs are inlined as path-data tokens when an LLM reads your page, consuming thousands of tokens of agent context. Mark decorative SVGs aria-hidden="true", simplify paths with SVGO, or move complex graphics to external files.',
+              'Large unhidden inline SVGs are carried as path-data tokens by any pipeline that reads raw HTML, costing thousands of tokens there. Accessibility-tree readers do not see them. Mark decorative SVGs aria-hidden="true", simplify paths with SVGO, or move complex graphics to external files.',
             code: '<svg aria-hidden="true" focusable="false" ...>...</svg>',
           },
         ),
@@ -263,7 +266,7 @@ export class SvgBloatAudit extends Audit {
       ...this.warn(`${summary} ${warnReason}`, expected, found, {
         priority: CheckPriority.Medium,
         description:
-          'Unhidden inline SVGs over 2KB add meaningful token overhead when an LLM converts your page to Markdown. Mark decorative SVGs aria-hidden="true" or optimize them with SVGO to keep agent context focused on real content.',
+          'Unhidden inline SVGs over 2KB add token overhead for a pipeline that converts raw HTML to Markdown without dropping SVG. Mark decorative SVGs aria-hidden="true" or optimize them with SVGO to keep agent context focused on real content.',
         code: '<svg aria-hidden="true" focusable="false" ...>...</svg>',
       }),
       details,

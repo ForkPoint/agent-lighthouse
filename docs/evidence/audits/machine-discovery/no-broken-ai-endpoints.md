@@ -3,10 +3,10 @@ audit: machine-discovery/no-broken-ai-endpoints
 category: machine-discovery
 source_file: packages/core/src/audits/machine-discovery/no-broken-ai-endpoints.ts
 slug: no-broken-ai-endpoints
-evidence_grade: A
-disposition: "keep — fix required"
-reviewed: 2026-12-24
-recommended_tier: scored
+evidence_grade: C
+disposition: "informative — no documented consumer for manifest links (2026-12-26)"
+reviewed: 2026-12-26
+recommended_tier: informative
 consumers:
   - Cloudflare AI Crawl Control / Bot Management
   - site-operator WAF rules
@@ -38,7 +38,7 @@ sources:
 
 # no-broken-ai-endpoints (`8.18`)
 
-> technical-readiness · source `no-broken-ai-endpoints.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
+> technical-readiness · source `no-broken-ai-endpoints.ts` · evidence grade **C** · tier **informative** (weight 0)
 
 ## What it checks
 
@@ -55,13 +55,19 @@ Collects the absolute URLs listed in `/.well-known/ai-catalog.json` (`services[]
 
 No cited source documents an agent that reads these files and then distrusts them after a broken link. The two grade-A signals below are about soft 404s and WAF blocking, not about links inside a manifest.
 
+## How it scores
+
+**Grade: C** — No cited source documents an agent that reads `ai-catalog.json`, `llms.txt` or `navigation.json` and is worse off for a broken URL in one. The two grade-A signals below are about something else. Google's soft-404 line is about Google Search indexing error pages: SPAs "often report a `200` HTTP status code instead of the appropriate status code. This can lead to error pages being indexed and possibly shown in search results" ([Fix Search-related JavaScript problems](https://developers.google.com/search/docs/crawling-indexing/javascript/fix-search-javascript), verified 2026-12-26). The page never mentions these manifests or AI agents. The Cloudflare material is about edge blocking of crawlers, not links inside a manifest. The policy grades `llms.txt` itself C, and `machine-discovery/llms-txt-links-valid`, which checks the same llms.txt links, is C and informative. The URLs in `ai-catalog.json` are graded separately by `agent-interfaces/ai-catalog-urls`. Housekeeping with no documented consumer cost is grade C.
+
+The tier is informative. Every verdict in the table above is reported at weight 0 and moves no score.
+
 ## Evidence
 
 ### Signal: Soft-404 / SPA catch-all rewrite (HTTP 200 for everything) as a false-result source — grade A (technical-infra)
 
 **Mechanism:** A server that returns HTTP 200 with an application shell for URLs that do not exist causes two distinct harms. Crawlers spend capacity on valueless error pages, and may index them. And any automated audit that infers file existence from a 2xx status produces false positives — reporting llms.txt, robots.txt, feeds or .md mirrors as 'present' when the origin merely echoed the SPA shell. Falsifiable form: request a guaranteed-nonexistent path; if the response is 2xx with body content resembling the site shell, every existence check on that origin is unreliable until content-based verification is applied.
 
-**Grade: A** — Vendor-documented and verifiable by construction. Google names the failure mode exactly: "When a SPA is using client-side JavaScript to handle errors they often report a 200 HTTP status code instead of the appropriate status code. This can lead to error pages being indexed and possibly shown in search results." The second harm needs no citation at all. A checker that infers a file exists from a 2xx status reports `llms.txt` or a feed as present on a site that serves an application shell for every path — a defect in the measurement itself. What is not documented is any AI vendor's own soft-404 heuristic, so the audit claims wasted fetches, not a ranking penalty.
+**Signal grade: A** (not this audit's grade, see How it scores) — Vendor-documented and verifiable by construction. Google names the failure mode exactly: "When a SPA is using client-side JavaScript to handle errors they often report a 200 HTTP status code instead of the appropriate status code. This can lead to error pages being indexed and possibly shown in search results." The second harm needs no citation at all. A checker that infers a file exists from a 2xx status reports `llms.txt` or a feed as present on a site that serves an application shell for every path — a defect in the measurement itself. What is not documented is any AI vendor's own soft-404 heuristic, so the audit claims wasted fetches, not a ranking penalty.
 
 **Evidence:** Documented vendor behaviour, and additionally verifiable by construction. Google names the exact failure mode: 'When a SPA is using client-side JavaScript to handle errors they often report a 200 HTTP status code instead of the appropriate status code. This can lead to error pages being indexed and possibly shown in search results', with the prescribed fixes being a redirect to a URL that genuinely returns 404, or a robots noindex. Google's status-code reference defines a soft 404 as content that 'suggests an error... an empty page or an error message' returned with a 2xx code. The crawl-budget guide states flatly that 'Soft 404 pages will continue to be crawled, and waste your budget.' Vercel's measurements show AI crawlers are far more exposed to that waste than Googlebot: 34.82% of ChatGPT fetches and 34.16% of Claude fetches land on 404s, against 8.22% for Googlebot. For the audit tool itself the mechanism is not probabilistic at all — a 200-for-everything origin defeats status-based existence probes deterministically, so soft-404 detection must run as a precondition gate before any other file-presence audit is trusted.
 
@@ -71,7 +77,7 @@ No cited source documents an agent that reads these files and then distrusts the
 
 **Mechanism:** Edge bot-management sitting in front of the origin can deny AI crawlers and agents outright, or gate them behind payment, so a site with perfect content structure can still be entirely invisible to AI systems. Falsifiable form: fetch the same URL with an AI-crawler User-Agent versus a browser User-Agent; divergent status codes (403 / 401 / 402 / challenge page for the former) prove an access gate independent of content quality.
 
-**Grade: A** — Vendor-documented at a scale that changes the default posture of the web. Cloudflare changed its default to block AI crawlers on 1 July 2025. It has announced that from 15 September 2026, new domains on ad-displaying sites block Training and Agent class bots by default. A named intermediary publishing what it blocks, and when, is well past the grade-A bar — a site with perfect structure can be entirely invisible behind it. How it is audited is deliberately narrow, because User-Agent probing is unreliable in both directions: Cloudflare documented Perplexity impersonating Chrome from unlisted IPs at 3–6M requests a day, and scrapers routinely spoof GPTBot.
+**Signal grade: A** (not this audit's grade, see How it scores) — Vendor-documented at a scale that changes the default posture of the web. Cloudflare changed its default to block AI crawlers on 1 July 2025. It has announced that from 15 September 2026, new domains on ad-displaying sites block Training and Agent class bots by default. A named intermediary publishing what it blocks, and when, is well past the grade-A bar — a site with perfect structure can be entirely invisible behind it. How it is audited is deliberately narrow, because User-Agent probing is unreliable in both directions: Cloudflare documented Perplexity impersonating Chrome from unlisted IPs at 3–6M requests a day, and scrapers routinely spoof GPTBot.
 
 **Evidence:** Fully documented vendor behaviour at large scale. Cloudflare changed its default to block AI crawlers on 1 July 2025 (the announcement does not say the change was limited to new domains), making permission the default posture across a very large share of the web. It has since announced a change for 15 September 2026. New domains will block 'Training' and 'Agent' class bots by default on ad-displaying pages, while leaving 'Search' allowed, and has extended managed robots.txt with a `use` signal (immediate / reference / full). Pay-per-crawl operationalises the gate in HTTP. Crawlers 'either present payment intent via request headers for successful HTTP 200 access, or receive an HTTP 402 Payment Required response with pricing', Critically, an existing WAF or Bot Management block rule overrides pay-per-crawl's charge behaviour, and silently converts a monetizable crawl into a hard block. Adoption context: of 3,816 top-10k domains with robots.txt, ~14% carried AI-bot directives; GPTBot was the most-disallowed at 312 domains. Verification is moving to cryptography — Cloudflare's Web Bot Auth implements RFC 9421 HTTP Message Signatures with Signature-Input / Signature / Signature-Agent headers and a JWKS key directory at /.well-known/http-message-signatures-directory.
 
@@ -92,3 +98,12 @@ No cited source documents an agent that reads these files and then distrusts the
   llms.txt and navigation.json. A 200 whose body opens as an HTML document
   counts as absent (`isRootArtifact`). A published file that lists no URLs
   still warns.
+
+## Review history
+
+- 2026-12-26: grade A, scored, weight 1.0 → grade C, informative, weight 0.
+  The grade came from two signals the audit does not test: soft 404s in
+  Google Search and WAF blocking. The dossier already said no source
+  documents a consumer for manifest links. The guidance no longer claims
+  agents "lose trust in your entire manifest", which had no source.
+  Verdict logic and result priorities unchanged.

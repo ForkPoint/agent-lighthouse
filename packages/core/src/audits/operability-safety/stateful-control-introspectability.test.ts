@@ -130,12 +130,12 @@ describe("StatefulControlIntrospectabilityAudit", () => {
     ]);
   });
 
-  it("registers as a scored grade-B audit", () => {
+  it("registers as an informative grade-C audit", () => {
     const { meta } = StatefulControlIntrospectabilityAudit;
-    expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
-    expect(meta.tier).toBe(AuditTier.Scored);
-    expect(meta.weight).toBeCloseTo(0.6);
-    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Ternary);
+    expect(meta.evidenceGrade).toBe(EvidenceGrade.C);
+    expect(meta.tier).toBe(AuditTier.Informative);
+    expect(meta.weight).toBe(0);
+    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
   });
 });
 

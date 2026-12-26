@@ -4,14 +4,13 @@ category: machine-discovery
 source_file: packages/core/src/audits/machine-discovery/sitemap-exists.ts
 slug: sitemap-exists
 evidence_grade: A
-disposition: "keep — fix required"
-reviewed: 2026-12-24
+disposition: "keep — grade confirmed 2026-12-26"
+reviewed: 2026-12-26
 recommended_tier: scored
 consumers:
   - "Applebot (Siri, Spotlight, Safari, Apple Intelligence grounding)"
   - Bingbot → Microsoft Copilot and Bing AI answers
   - Googlebot → AI Overviews / AI Mode / Gemini grounding
-  - NLWeb ingestion tooling
 signals:
   - name: sitemap.xml for AI crawler discovery
     grade: B
@@ -31,12 +30,12 @@ sources:
   - bing-sitemaps-ai-search
   - google-sitemap-formats
   - anthropic-crawler-docs
-  - nlweb-repo-howto
+  - google-sitemaps-overview-small-sites
 ---
 
 # sitemap-exists (`1.7`)
 
-> content-discoverability · source `sitemap-exists.ts` · review verdict **fix** · evidence grade **A** · disposition: **keep — fix required**
+> content-discoverability · source `sitemap-exists.ts` · evidence grade **A** · tier **scored** (weight 1.0)
 
 ## What it checks
 
@@ -66,6 +65,12 @@ The [Sitemaps protocol](https://www.sitemaps.org/protocol.html#location) permits
 
 **Counter-evidence:** Substantial and must be published alongside the claim. OpenAI's crawler documentation, Anthropic's crawler documentation, and Perplexity's crawler documentation contain zero mentions of sitemaps — none of the three pure-LLM vendors documents any URL-discovery mechanism at all. Apple's June 2026 revision of the Applebot page silently removed the sitemaps/RSS sentence, so the strongest quote is now only available as an archived snapshot. Google itself downgrades the guarantee: 'submitting a sitemap is merely a hint: it doesn't guarantee that Google will download the sitemap or use the sitemap for crawling URLs on the site'. It also treats sitemap inclusion as only 'a weak signal' for canonicalization. Empirically, the Vercel and MERJ data cuts against sitemap-driven crawling for LLM bots. ChatGPT spends 34.82% of fetches on 404s, and Claude 34.16%, against Googlebot's 8.22%. That is the signature of crawling from stale memory and hallucinated paths, not from a current sitemap. Claims circulating in SEO gray literature that GPTBot and ClaudeBot only began requesting sitemap.xml around March 2026 are unverified by any primary source and should not be cited.
 
+## How it scores
+
+**Grade: A** — Two search-index vendors document reading the file for the indexes behind their AI answers. Bing "recommends submitting XML sitemaps following the Sitemap specification" "to help ensure full site discovery and indexing coverage", "both for traditional search and AI-powered experiences like Copilot" ([Bing Webmaster Blog, July 2025](https://blogs.bing.com/webmaster/July-2025/Keeping-Content-Discoverable-with-Sitemaps-in-AI-Powered-Search), verified 2026-12-26). That recommendation is not scoped by site size. Google reads sitemaps for Search, and AI Overviews and AI Mode draw on the Search index. A named consumer that documents reading the file is the grade-A bar. The grade covers search-index crawlers. OpenAI, Anthropic and Perplexity document no sitemap use.
+
+Google narrows the cost of absence for its own crawler. A sitemap may be unnecessary for a site of "about 500 pages or fewer" whose important pages Googlebot can reach by links from the home page ([Google: Do I need a sitemap?](https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview), verified 2026-12-26). That limits how loudly absence should fail. It does not lower the grade, because Bing's recommendation has no such limit. Whether the `critical` absence fail should be scoped is a verdict question, recorded under Deferred.
+
 ## Implementation deviations
 
 - **Subpath sitemap scope.** On a subpath homepage, the shared sitemap gatherer
@@ -85,12 +90,24 @@ A content-page scan does not infer a subpath site root. Declare the mount's home
 ## Deferred
 
 - Absence fails at `critical` priority on every site. Google's sitemap
-  overview (https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview,
-  read 2026-12-24) says a site of about 500 pages or fewer that is
-  comprehensively linked internally might not need one. That source is not in
-  this dossier's `sources:` list yet, and the fail is not scoped to large or
-  poorly linked sites. The failure description also names Perplexity and
-  ChatGPT search, which no cited source documents reading sitemaps.
+  overview (`google-sitemaps-overview-small-sites`, verified 2026-12-26) says
+  a site of about 500 pages or fewer that is well linked internally may not
+  need one. Bing's recommendation has no size limit, so the grade holds, but
+  the fail priority is not scoped to large or poorly linked sites.
 - An empty `<urlset>` passes as "valid structure"; entries are not required.
 - Gzip sitemap decoding.
 - Index traversal deeper than one level.
+
+## Review history
+
+- 2026-12-26: grade A confirmed. Bing's July 2025 post, re-fetched, still
+  recommends XML sitemaps for "AI-powered experiences like Copilot" with no
+  site-size limit. Google's "about 500 pages or fewer" line narrows the cost
+  of absence for Googlebot only. Added `google-sitemaps-overview-small-sites`.
+  Removed `nlweb-repo-howto`, a HowTo-markup source that says nothing about
+  sitemaps, and the NLWeb consumer it stood for.
+- 2026-12-26 (wording): the description and failure text no longer name
+  Perplexity or ChatGPT search as sitemap readers. No cited source documents
+  either one reading sitemaps. The text now names the Bing index behind
+  Copilot and the Google Search index behind AI Overviews and AI Mode.
+  Verdict unchanged.

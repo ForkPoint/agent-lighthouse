@@ -79,8 +79,12 @@ export class InContentLinksAudit extends Audit {
     description:
       "Contextual links inside the page body — not the nav or footer — are how AI crawlers discover related pages and read the relationships between them. Crawlers that do not execute JavaScript see only the links present as <a href> in the served HTML.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.A,
+    // Grade B: Google documents `<a href>` crawlability but sets no link
+    // count and no content-versus-navigation split. Counting server-rendered
+    // links only rests on Vercel's measurement that AI crawlers do not run
+    // JavaScript; the two-destination bar is the audit's own.
+    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    evidenceGrade: EvidenceGrade.B,
     tier: AuditTier.Scored,
     dossier: "docs/evidence/audits/machine-discovery/in-content-links.md",
     requires: [

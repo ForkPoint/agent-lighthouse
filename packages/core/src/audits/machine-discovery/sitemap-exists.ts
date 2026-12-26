@@ -19,7 +19,7 @@ export class SitemapExistsAudit extends Audit {
     title: "sitemap.xml exists",
     failureTitle: "sitemap.xml exists",
     description:
-      "AI crawlers use your sitemap to discover all pages without following links. Without it, pages may never be indexed by AI search engines.",
+      "Search-index crawlers read your sitemap to discover pages without following links. Bing documents this for the index behind Copilot, and Google for the Search index that AI Overviews and AI Mode draw on. Without it, pages reachable only through deep links may be missed.",
     scoreDisplayMode: ScoreDisplayMode.Binary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -29,7 +29,7 @@ export class SitemapExistsAudit extends Audit {
     defaultPriority: CheckPriority.Critical,
     guidance: {
       impact:
-        "Without a sitemap, AI crawlers must discover your pages solely through link-following, which is slow and incomplete. Pages deep in your site hierarchy may never be found, meaning AI search engines like Perplexity and ChatGPT Browse cannot surface your full content.",
+        "Without a sitemap, search-index crawlers must discover your pages solely through link-following, which is slow and incomplete. Pages deep in your site hierarchy may never be found, so the Bing index behind Copilot and the Google Search index behind AI Overviews and AI Mode may not hold your full content.",
       fix: "Create a sitemap.xml at your site root containing all important pages. Use a <urlset> with <url> entries for each page, including <loc> and <lastmod>. Most frameworks (Next.js, WordPress, etc.) can auto-generate sitemaps.",
       code: '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://yoursite.com/</loc>\n    <lastmod>2026-01-01</lastmod>\n    <priority>1.0</priority>\n  </url>\n</urlset>',
       effort: FixEffort.Easy,
@@ -55,7 +55,7 @@ export class SitemapExistsAudit extends Audit {
         {
           priority: CheckPriority.Critical,
           description:
-            "AI crawlers use your sitemap to discover all pages without following links. Without it, pages may never be indexed by AI search engines like Perplexity or ChatGPT Browse.",
+            "Bing and Google read your sitemap to discover pages without following links, for the indexes behind Copilot and Google's AI features. Without it, pages reachable only through deep links may never be indexed there.",
           code: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://yoursite.com/</loc>\n    <lastmod>2026-01-01</lastmod>\n    <priority>1.0</priority>\n  </url>\n</urlset>`,
         },
       );
@@ -69,7 +69,7 @@ export class SitemapExistsAudit extends Audit {
         {
           priority: CheckPriority.Critical,
           description:
-            "Your sitemap.xml file exists but lacks the required XML structure. AI crawlers cannot parse it without a valid <urlset> or <sitemapindex> root element. Ensure the file is well-formed XML.",
+            "Your sitemap.xml file exists but lacks the required XML structure. Crawlers cannot parse it without a valid <urlset> or <sitemapindex> root element. Ensure the file is well-formed XML.",
           code: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://yoursite.com/</loc>\n    <lastmod>2026-01-01</lastmod>\n  </url>\n</urlset>`,
         },
       );

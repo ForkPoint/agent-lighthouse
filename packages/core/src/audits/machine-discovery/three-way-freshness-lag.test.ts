@@ -9,7 +9,12 @@ import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import type { AuditResult } from "#core/types";
 import { AuditResultSchema } from "#core/schemas";
-import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import {
+  AuditTier,
+  CheckStatus,
+  EvidenceGrade,
+  ScoreDisplayMode,
+} from "#core/types";
 
 vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
@@ -284,11 +289,12 @@ describe("ThreeWayFreshnessLagAudit", () => {
     ).toHaveLength(5);
   });
 
-  it("registers as a scored grade-B audit", () => {
+  it("registers as an informative grade-C audit", () => {
     const { meta } = ThreeWayFreshnessLagAudit;
-    expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
-    expect(meta.tier).toBe(AuditTier.Scored);
-    expect(meta.weight).toBeCloseTo(0.6);
+    expect(meta.evidenceGrade).toBe(EvidenceGrade.C);
+    expect(meta.tier).toBe(AuditTier.Informative);
+    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
+    expect(meta.weight).toBe(0);
     expect(meta.id.length).toBeLessThanOrEqual(64);
   });
 });

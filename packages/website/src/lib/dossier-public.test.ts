@@ -155,7 +155,7 @@ describe("publicDossier", () => {
       );
       expect(result.markdown).toContain("**webmcp-well-known-manifest** —");
       expect(result.markdown).toContain(
-        "**agent-surface-soft-404-validation** —",
+        "**webmcp-registered-tools-consumed** —",
       );
     });
 
@@ -672,14 +672,23 @@ describe("publicDossier", () => {
         // 177 since 2026-12-24: the evidence pass gave five content-extraction
         // size audits a Limits section recording their sources' counter-evidence
         // (one already published Limits from it).
-        Limits: 177,
+        // 178 since 2026-12-26: `organization-identifier-registry-resolution`
+        // records that no agent documents resolving an LEI. 179 the same day:
+        // `url-addressable-state-and-pagination-fallback` states its consumer
+        // is a crawler. 180 the same day: `stateful-control-introspectability`
+        // states what its study does not isolate. 181 the same day:
+        // `reflected-parameter-injection-canary` states that no study names
+        // its vector.
+        Limits: 181,
         // Every scored audit publishes its grade reasoning; the shortfall is
         // in the informative and experimental tiers, which the bar exempts.
         // 199 since 2026-10-18 (9.0.0): the new audits, and the obsolete and
         // unconsumed rewrites, each state how they score.
         // 203: dossiers that write `## How it scores` directly now publish it.
         // 204 since 2026-10-19: `mcp-tool-annotation-coverage`.
-        "How it scores": 207,
+        // 208 since 2026-12-26: experimental `webmcp-registered-tools` states
+        // the consumers its grade rests on.
+        "How it scores": 208,
         // 70 since 2026-08-29: the four `openapi-*` content audits gained one,
         // to publish that an absent OpenAPI document is not a failure. 83 since
         // 2026-10-18 (9.0.0): five new audits and eight obsolete-tier rewrites

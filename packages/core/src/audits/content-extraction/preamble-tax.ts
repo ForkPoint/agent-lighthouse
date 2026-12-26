@@ -188,10 +188,13 @@ export class PreambleTaxTokensBeforeTheFirstContentTokenAudit extends Audit {
     failureTitle: "The answer sits behind thousands of tokens of preamble",
     description:
       "Measures how many `o200k_base` tokens an agent must stream past before the first sentence of the main content appears, by locating the extracted content inside the raw response body. Reports the offset in tokens and as a share of the document, and names the single heaviest block sitting in front of the content.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    tier: AuditTier.Scored,
-    evidenceGrade: EvidenceGrade.B,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    // Grade C: Lost in the Middle measures position inside a model's context,
+    // not inside a served HTML page. No source documents an agent that places
+    // raw HTML in context or truncates a fetch at a stated cap.
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    tier: AuditTier.Informative,
+    evidenceGrade: EvidenceGrade.C,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     defaultPriority: CheckPriority.Medium,
     dossier: "docs/evidence/audits/content-extraction/preamble-tax.md",
     requires: [
@@ -202,7 +205,7 @@ export class PreambleTaxTokensBeforeTheFirstContentTokenAudit extends Audit {
     ],
     guidance: {
       impact:
-        "A non-rendering agent ingests the document as a linear stream, so DOM order is context order. A page that inlines a critical-CSS block and a serialized state blob ahead of its content does two things at once: it pushes the answer into the middle of the context window, where retrieval is measurably weakest, and it guarantees the answer is what gets cut when the fetching harness truncates to a byte or token cap.",
+        "An agent that placed the served HTML in context as a linear stream, inline blocks included, would see DOM order as context order. For such an agent, a critical-CSS block and a serialized state blob ahead of the content would push the answer toward the middle of the context window, where retrieval is measurably weakest, and a fetch truncated at a byte or token cap would cut the answer first. No cited source documents an agent that reads raw HTML this way or names its truncation cap, so this is a plausible inference, not a documented cost.",
       fix: "Move inline `<style>` and `<script>` blocks below the main content or into external files, and put `<main>` as early in the body as the layout allows. Where critical CSS must be inline, keep it to the rules that paint the first screen rather than the whole stylesheet.",
       code: `<!-- The answer arrives 40k tokens in -->
 <head><style>/* the entire stylesheet */</style></head>

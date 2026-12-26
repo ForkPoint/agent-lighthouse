@@ -227,10 +227,14 @@ export class SensitivePathsAudit extends Audit {
     failureTitle: "Low-value URLs excluded from AI crawls",
     description:
       "AI crawlers honour path-level Disallow rules (RFC 9309), so robots.txt is the lever for keeping low-value URL spaces — carts, checkouts, site-search results, login and account pages — out of AI crawls and out of the answers built from them. This is crawl hygiene, not access control.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.A,
-    tier: AuditTier.Scored,
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    // Informative: vendors document that their crawlers honour a path-level
+    // Disallow, but no source documents a cost to a site that leaves its
+    // cart, search or login URLs crawlable. The lever is proven; the need to
+    // pull it is a convention, so the verdict carries weight 0.
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/access-crawl-control/sensitive-paths.md",
     requires: [
       EvidenceKey.OriginReachable,

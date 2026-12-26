@@ -27,8 +27,11 @@ export class NoBrokenLinksAudit extends Audit {
     description:
       "Broken internal links create dead ends for AI crawlers and waste their limited crawl budget.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.A,
+    // Grade B: the signal this audit tests, broken internal links, rests on
+    // Vercel's request-level 404 rates and Applebot's error throttling. The
+    // grade-A soft-404 signal in the dossier is not what it measures.
+    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    evidenceGrade: EvidenceGrade.B,
     tier: AuditTier.Scored,
     dossier: "docs/evidence/audits/machine-discovery/no-broken-links.md",
     requires: [

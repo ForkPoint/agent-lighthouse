@@ -25,10 +25,12 @@ export class ContentDepthAudit extends Audit {
     title: "Sufficient content depth",
     failureTitle: "Sufficient content depth",
     description: DEPTH_DESCRIPTION,
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.B,
-    tier: AuditTier.Scored,
+    // Grade C: no source documents a word floor, and Google states there is no
+    // ideal page length. The ratio evidence in the dossier does not cover a count.
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/content-extraction/content-depth.md",
     requires: [
       EvidenceKey.OriginReachable,

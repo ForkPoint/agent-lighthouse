@@ -14,8 +14,9 @@ describe("AutocompleteAudit", () => {
     expect(AutocompleteAudit.meta.dossier).toBe(
       "docs/evidence/audits/operability-safety/autocomplete.md",
     );
-    expect(AutocompleteAudit.meta.evidenceGrade).toBe(EvidenceGrade.A);
-    expect(AutocompleteAudit.meta.tier).toBe(AuditTier.Scored);
+    expect(AutocompleteAudit.meta.evidenceGrade).toBe(EvidenceGrade.C);
+    expect(AutocompleteAudit.meta.tier).toBe(AuditTier.Informative);
+    expect(AutocompleteAudit.meta.weight).toBe(0);
   });
 
   it("wires exactly its a11y rule(s)", () => {

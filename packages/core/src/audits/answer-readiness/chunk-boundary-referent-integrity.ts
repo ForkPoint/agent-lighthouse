@@ -139,10 +139,14 @@ export class ChunkBoundaryReferentIntegrityAudit extends Audit {
     failureTitle: "Sections stop making sense once retrieved on their own",
     description:
       'Splits the page into heading-led chunks, the way a retriever does, and checks each one for the three ways a chunk loses its meaning when it arrives alone: opening on a demonstrative with no referent, never naming the page\'s subject, and pointing at a position in the document ("as described above") that a retrieved chunk no longer has.',
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    tier: AuditTier.Scored,
-    evidenceGrade: EvidenceGrade.B,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    // Grade C: Anthropic's contextual retrieval study proves the mechanism
+    // (a chunk missing its subject retrieves worse) and fixes it inside the
+    // pipeline. No source documents an AI search consumer that splits
+    // third-party pages at h2/h3, so the publisher-side lever is unproven.
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    tier: AuditTier.Informative,
+    evidenceGrade: EvidenceGrade.C,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     defaultPriority: CheckPriority.High,
     dossier:
       "docs/evidence/audits/answer-readiness/chunk-boundary-referent-integrity.md",
@@ -154,7 +158,7 @@ export class ChunkBoundaryReferentIntegrityAudit extends Audit {
     ],
     guidance: {
       impact:
-        'An answer engine retrieves a passage, not a page. A section that opens "This means you should..." and never names its subject is unusable on arrival: the model either drops it or attributes it to whatever else is in the window. The fix is per-sentence and cheap, and it is invisible to a reader of the whole page — which is why it survives editing.',
+        'A retrieval pipeline that splits a page at its headings retrieves a passage, not a page. A section that opens "This means you should..." and never names its subject loses its meaning on arrival. Anthropic measured that such chunks retrieve worse, but no AI search vendor documents splitting third-party pages this way, so the cost to a site is an inference. The fix is per-sentence and cheap, and it is invisible to a reader of the whole page — which is why it survives editing.',
       fix: 'Open each section with its subject rather than a pronoun, name the product or topic once in every section over about forty words, and replace "as described above" with the name of the thing described.',
       code: `<!-- Loses its referent when retrieved alone -->
 <h2>Descaling</h2>

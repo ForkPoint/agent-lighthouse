@@ -143,8 +143,8 @@ export class OpenApiExistsAudit extends Audit {
     description:
       'One discovery audit over the mechanisms that actually exist: the RFC 9727 /.well-known/api-catalog linkset, an OpenAPI document at a probed root path, and a <link rel="service-desc"> advertising one. A site with no API surface is not applicable rather than failing.',
     scoreDisplayMode: ScoreDisplayMode.Informative,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Informative),
-    evidenceGrade: EvidenceGrade.B,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
     tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/agent-interfaces/openapi-exists.md",
     requires: [

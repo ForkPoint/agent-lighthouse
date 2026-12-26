@@ -3,23 +3,21 @@ audit: content-extraction/preamble-tax
 category: content-extraction
 source_file: packages/core/src/audits/content-extraction/preamble-tax.ts
 slug: preamble-tax
-evidence_grade: B
-tier: scored
+evidence_grade: C
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
   - lost-in-the-middle-arxiv
   - vercel-rise-of-ai-crawler
-  - openai-crawlers-user-agents
-  - openai-searchbot-ips
   - tiktoken
   - readability-repo
 ---
 
 # Preamble Tax (tokens before the first content token)
 
-> Shipped in v2. Evidence grade **B** · scored tier · unique · implementation: `static-fetch`
+> Shipped in v2. Evidence grade **C** · informative tier · unique · implementation: `static-fetch`
 
 ## What it checks
 
@@ -31,12 +29,10 @@ Non-rendering agents ingest the document as a linear byte stream, so DOM order e
 
 ## Evidence
 
-- **[Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172)** — Liu et al. (arXiv 2307.03172) (study, URL verified 2026-08-20)
+- **[Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172)** — Liu et al. (arXiv 2307.03172) (study, verified 2026-12-26)
   - "performance is often highest when relevant information occurs at the beginning or end of the input context, and significantly degrades when models must access relevant information in the middle of long contexts", including for explicitly long-context models. Scope: the paper measures position within the model's input context, not position within a publisher's HTML page. It grounds this check only for an agent that places the raw page in context.
-- **[The rise of the AI crawler](https://vercel.com/blog/the-rise-of-the-ai-crawler)** — Vercel (study, URL verified 2026-08-20)
+- **[The rise of the AI crawler](https://vercel.com/blog/the-rise-of-the-ai-crawler)** — Vercel (study, verified 2026-12-26)
   - None of the major AI crawlers measured (OpenAI, Anthropic, Meta, ByteDance, Perplexity) render JavaScript, though they do fetch JS files as text (ChatGPT 11.50%, Claude 23.84% of requests). ChatGPT spends 34.82% and Claude 34.16% of fetches on 404s vs Googlebot's 8.22%. Establishes that (a) what these crawlers ingest is the HTML as served, with no JavaScript executed, and (b) per-fetch yield is already poor, so wasted tokens per fetch compound.
-- **[OpenAI Bots / Crawler documentation](https://developers.openai.com/api/docs/bots)** — OpenAI (vendor-doc, URL verified 2026-08-20)
-  - Four distinct user agents, with separate robots.txt tokens and separate published IP-range files. OAI-SearchBot surfaces sites in ChatGPT search — https://openai.com/searchbot.json. OAI-AdsBot validates ad landing pages — https://openai.com/adsbot.json. GPTBot handles model training — https://openai.com/gptbot.json, ChatGPT-User (user-initiated actions: web visits and GPT Actions — https://openai.com/chatgpt-user.json). ChatGPT-User is the agent that fetches on a shopper's behalf. Crucially these are separately controllable: blocking GPTBot does not block OAI-SearchBot or ChatGPT-User, and vice versa.
 - **[openai/tiktoken](https://github.com/openai/tiktoken)** — OpenAI (repo, URL verified 2026-08-20)
   - Fast BPE tokenizer with cl100k_base and o200k_base encodings and encoding_for_model(); counts tokens fully offline, 3-6x faster than comparable tokenizers. Makes every token metric in this domain deterministic, reproducible and CI-friendly with no network or model call.
 - **[mozilla/readability](https://github.com/mozilla/readability)** — Mozilla (repo, URL verified 2026-08-20)
@@ -52,9 +48,11 @@ Non-rendering agents ingest the document as a linear byte stream, so DOM order e
 
 A news article inlines critical CSS plus an ad-stack config object plus a consent-vendor list in <head>, then renders a nav mega-menu, before the first paragraph appears at token 34,000 of a 41,000-token document. A harness that truncates the fetch at 32k tokens gives the model a page with zero article text; the model answers from the nav labels and the site gets misquoted.
 
-## Scoring
+## How it scores
 
-Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+Informative, weight 0. The verdict is shown in the report and never moves a score. At most 2,000 tokens before the content passes, up to 10,000 warns, more than 10,000 fails.
+
+**Grade C.** The audit's mechanism needs an agent that reads the served HTML, inline `<style>` and `<script>` included, as a linear stream. No cited source documents one. Lost in the Middle finds that "performance can degrade significantly when changing the position of relevant information" [lost-in-the-middle-arxiv] (verified 2026-12-26), but it measures position inside a model's input, not inside a publisher's page. An agent that converts HTML to text first drops the blocks this audit counts. Vercel's study shows the crawlers it measured do not run JavaScript [vercel-rise-of-ai-crawler] (verified 2026-12-26); it does not show what they keep of the HTML. No source names an agent with a fetch truncation cap measured in raw tokens. A plausible inference with no documented consumer is grade C.
 
 ## Implementation deviations
 
@@ -85,3 +83,4 @@ inference about raw-HTML ingestion that no cited source makes) is open and
 would be a major change.
 
 - **2026-12-26 (review):** Review of the combined fix: the decoded-name cache stores only names the parser knows, and each projection gets a budget of 256 unknown-name tries. A page of invented names can no longer stop later scans from decoding real ones.
+- **2026-12-26 (grade):** grade B to C, tier scored to informative. The B rested on raw-HTML ingestion, which no cited source documents. Re-fetched Lost in the Middle and Vercel's crawler study. Removed `openai-crawlers-user-agents` and `openai-searchbot-ips`: they list OpenAI's user agents and IP ranges and say nothing about where content sits in a page.

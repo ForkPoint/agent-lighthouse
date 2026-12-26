@@ -255,10 +255,14 @@ export class StatefulControlIntrospectabilityAudit extends Audit {
     failureTitle: "Stateful controls: current state readable by an agent",
     description:
       "Checks that every control whose purpose is to hold a state — toggles, switches, checkboxes, radio groups, tabs, accordions, disclosure triggers, sort direction, filter chips — exposes that state through a machine-readable attribute rather than a CSS class alone. Reports the count of state-bearing controls whose current value an agent cannot read, each with the class that carries the state instead.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.B,
-    tier: AuditTier.Scored,
+    // Grade C: Playwright documents the read path (its snapshot carries ARIA
+    // state, not classes), and WebSP-Eval measures toggles as a main cause of
+    // agent failure. The study does not isolate ARIA state attributes from
+    // class-only state, so the cost of the pattern this audit flags is unproven.
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    tier: AuditTier.Informative,
     dossier:
       "docs/evidence/audits/operability-safety/stateful-control-introspectability.md",
     requires: [
@@ -270,7 +274,7 @@ export class StatefulControlIntrospectabilityAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        'An agent works as observe, act, verify. If a toggle\'s only "on" signal is `class="is-active"` and a colour change, the accessibility snapshot is byte-identical before and after the click, so the agent cannot verify the post-condition: it either clicks again and flips the state back, or reports success with no evidence. The accessibility linters cannot catch this, because `aria-required-attr` fires only once the element already declares `role="switch"` or `role="checkbox"` — the common class-only toggle declares no role and passes silently. Benchmarks put the cost high: WebSuite measures switch, accordion and dropdown primitives among the worst-performing interactions for web agents, and Operator\'s confirmation design assumes the agent can observe a state transition before acting on it.',
+        'An agent works as observe, act, verify. If a toggle\'s only "on" signal is `class="is-active"` and a colour change, the accessibility snapshot Playwright documents is identical before and after the click, so an agent reading that snapshot has no attribute to verify the post-condition against. The accessibility linters cannot catch this, because `aria-required-attr` fires only once the element already declares `role="switch"` or `role="checkbox"` — the common class-only toggle declares no role and passes silently. WebSP-Eval measures toggles as a main cause of agent failure, but it does not compare a toggle that publishes ARIA state with one that does not, so the cost of class-only state specifically is an inference, not a measured effect.',
       fix: 'Publish the state where a snapshot can read it. Give a toggle `role="switch"` with `aria-checked`, a tab `role="tab"` with `aria-selected`, a filter chip `aria-pressed`, a disclosure trigger `aria-expanded` alongside its `aria-controls`, and a sortable column header `aria-sort="ascending"`, `"descending"` or `"none"`. Keep the class for styling and update the attribute in the same handler that updates the class. Where the markup allows it, use `<details>`/`<summary>` or a native checkbox and let the DOM carry the state for free.',
       code: SAMPLE,
       effort: FixEffort.Moderate,

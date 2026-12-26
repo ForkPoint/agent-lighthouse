@@ -99,10 +99,14 @@ export class ThreeWayFreshnessLagAudit extends Audit {
       "This site’s sitemap or feed trails what the site actually publishes",
     description:
       "Compares the newest date the pages themselves publish against the newest `<lastmod>` in the sitemap and the newest entry in the feed. A surface that trails the site by more than a week is regenerated on a slower cadence than publication, so a crawler polling it sees a site that stopped publishing. Also checks that a feed’s own build timestamp is not older than its newest item, and that its items are in newest-first order.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    tier: AuditTier.Scored,
-    evidenceGrade: EvidenceGrade.B,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    // Informative: no source states the seven-day window or that a consumer
+    // polling on the feed's build timestamp skips new items. Google uses
+    // `<lastmod>` only when it is accurate, which is a per-URL rule that
+    // `sitemap-lastmod-verifiability` grades.
+    tier: AuditTier.Informative,
+    evidenceGrade: EvidenceGrade.C,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     defaultPriority: CheckPriority.Medium,
     dossier:
       "docs/evidence/audits/machine-discovery/three-way-freshness-lag.md",
@@ -114,7 +118,7 @@ export class ThreeWayFreshnessLagAudit extends Audit {
     ],
     guidance: {
       impact:
-        "A pull-based crawler fetches the sitemap and the feed on a schedule and reads nothing else. When those two surfaces trail the site, everything published in between is discoverable only by link-following, which is the slow path the site published a sitemap to avoid. A feed whose `lastBuildDate` is older than its own newest item is worse than stale: consumers that poll conditionally on that timestamp skip the feed entirely, so the new items are never read at all.",
+        "When the sitemap and the feed trail the site, everything published in between is discoverable only by link-following, which is the slow path the site published a sitemap to avoid. A feed whose `lastBuildDate` is older than its own newest item shows the generator is not updating its own freshness header. A consumer that polls conditionally on that timestamp could skip the new items; no cited source documents one that does, so treat that as a hypothesis, not a documented cost.",
       fix: "Regenerate the sitemap and the feed when content changes, not on a nightly cron that can fail silently. Stamp `<lastBuildDate>` (or the Atom feed-level `<updated>`) from the newest item at generation time. Order feed items newest-first, since many consumers read only the head. Remove sitemap entries whose URLs 404 or are noindex.",
       effort: FixEffort.Moderate,
       docsUrl:
@@ -183,7 +187,7 @@ export class ThreeWayFreshnessLagAudit extends Audit {
         feed.lastBuild < newestItem
       ) {
         failures.push(
-          `${feed.url}: the feed's own build timestamp is ${day(feed.lastBuild)} while its newest item is ${day(newestItem)}, so a consumer polling on that timestamp skips the new items`,
+          `${feed.url}: the feed's own build timestamp is ${day(feed.lastBuild)} while its newest item is ${day(newestItem)}, so the generator is not updating its own freshness header`,
         );
       }
       if (items.length > 1 && !isNewestFirst(feed)) {
