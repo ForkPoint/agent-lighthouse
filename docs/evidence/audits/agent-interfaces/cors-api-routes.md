@@ -60,3 +60,7 @@ MCP Apps run in a sandboxed iframe, and the MCP Apps documentation states that a
 - Every target passes `isSafeUrl()`. A refused target warns with the reason.
 - The grade stays C, tier `informative`. Re-examine it if a vendor documents a browser-sandboxed agent that needs publisher-side ACAO.
 - An `Access-Control-Allow-Origin` is read on any answer, whatever its status. The value is trimmed, and a blank value counts as no header.
+
+## Review history
+
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds. The dossier cites no search-engine consumer, and no Google Search Central or Bing Webmaster page describes reading CORS headers on API routes. CORS governs browser-side cross-origin reads, which a search crawler does not make.
