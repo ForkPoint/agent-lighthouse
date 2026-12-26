@@ -168,14 +168,41 @@ describe("WebsubHubAdvertisementAudit", () => {
     expect(r.details?.["linksFromHeader"]).toBe(true);
   });
 
-  it("reports a relative self link", async () => {
+  // The W3C Recommendation sets no absolute-URL rule, and its own
+  // content-negotiation examples send `Link: </feed.json>; rel="self"`. A
+  // relative self resolves against the feed URL like any other link.
+  it("accepts a relative self link in the document", async () => {
     const { result } = run({
       documentLinks:
         '<link rel="self" href="/feed.xml"/><link rel="hub" href="https://hub.example.net/"/>',
     });
     const r = await result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["feedsWithValidSelf"]).toBe(1);
+    expect(strings(r, "observations")).toEqual([]);
+  });
+
+  it("accepts a relative self link in the Link header", async () => {
+    const { result } = run({
+      linkHeader:
+        '</feed.xml>; rel="self", <https://hub.example.net/>; rel="hub"',
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(r.details?.["feedsWithValidSelf"]).toBe(1);
+  });
+
+  it("reports a self link that does not resolve to an http(s) URL", async () => {
+    const { result } = run({
+      documentLinks:
+        '<link rel="self" href="ftp://example.com/feed.xml"/><link rel="hub" href="https://hub.example.net/"/>',
+    });
+    const r = await result;
     expect(r.status).toBe(CheckStatus.Warn);
-    expect(strings(r, "observations").join(" ")).toContain("is relative");
+    expect(strings(r, "observations").join(" ")).toContain(
+      "does not resolve to an http(s) URL",
+    );
+    expect(r.details?.["feedsWithValidSelf"]).toBe(0);
   });
 
   // The Recommendation: the topic is the self URL, "which may be different
@@ -218,15 +245,27 @@ describe("WebsubHubAdvertisementAudit", () => {
     expect(r.status).toBe(CheckStatus.Pass);
   });
 
-  it("reports a relative hub URL", async () => {
-    const { result } = run({
+  // Same rule for the hub: a relative href resolves against the feed URL,
+  // and the resolved hub is the one probed.
+  it("resolves a relative hub URL against the feed and probes it", async () => {
+    const { result, requests } = run({
       documentLinks:
         '<link rel="self" href="https://example.com/feed.xml"/><link rel="hub" href="/hub"/>',
     });
     const r = await result;
+    expect(r.status).toBe(CheckStatus.Pass);
+    expect(requests.map((o) => o.url)).toContain("https://example.com/hub");
+  });
+
+  it("reports a hub URL that does not resolve to an http(s) URL", async () => {
+    const { result } = run({
+      documentLinks:
+        '<link rel="self" href="https://example.com/feed.xml"/><link rel="hub" href="mailto:hub@example.net"/>',
+    });
+    const r = await result;
     expect(r.status).toBe(CheckStatus.Warn);
     expect(strings(r, "observations").join(" ")).toContain(
-      "not an absolute URL",
+      "does not resolve to an http(s) URL",
     );
   });
 

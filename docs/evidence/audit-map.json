@@ -5433,8 +5433,8 @@
       "id": "machine-discovery/websub-hub-advertisement",
       "category": "machine-discovery",
       "slug": "websub-hub-advertisement",
-      "title": "Feeds that advertise a WebSub hub carry exactly one absolute self link",
-      "purpose": "Reads the WebSub discovery links on each feed — the `Link:` response headers first, as the specification requires, then the document — and, on each feed that advertises a hub, checks the shape the W3C Recommendation asks for: exactly one absolute `rel=self`, and every `rel=hub` an absolute URL whose server answers a HEAD. HTTP hubs are allowed, and a hub that refuses the scanner (401, 403, 429) counts as present. The self URL may differ from the URL the feed was fetched from; the Recommendation allows it. A feed with no hub is not judged. Google Search documents receiving WebSub notifications from Atom and RSS feeds; no LLM vendor documents subscribing.",
+      "title": "Feeds that advertise a WebSub hub carry exactly one self link",
+      "purpose": "Reads the WebSub discovery links on each feed — the `Link:` response headers first, as the specification requires, then the document — and, on each feed that advertises a hub, checks the shape the W3C Recommendation asks for: exactly one `rel=self`, and every `rel=hub` a URL whose server answers a HEAD. A relative href resolves against the feed URL, as the Recommendation's own examples do. HTTP hubs are allowed, and a hub that refuses the scanner (401, 403, 429) counts as present. The self URL may differ from the URL the feed was fetched from; the Recommendation allows it. A feed with no hub is not judged. Google Search documents receiving WebSub notifications from Atom and RSS feeds; no LLM vendor documents subscribing.",
       "features": [
         "feeds",
         "push",
