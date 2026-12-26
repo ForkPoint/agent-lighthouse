@@ -2305,7 +2305,7 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Google supports XML sitemaps, RSS, mRSS, Atom 1.0 and text sitemaps: 'Google accepts RSS 2.0 and Atom 1.0 feeds.' This is the clearest primary evidence that a feed doubles as a URL-discovery surface. Caveat: 'submitting a sitemap is merely a hint: it doesn't guarantee that Google will download the sitemap or use the sitemap for crawling URLs on the site.' lastmod used 'if it's consistently and verifiably accurate'."
     },
     {
