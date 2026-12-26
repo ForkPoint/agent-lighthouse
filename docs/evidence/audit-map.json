@@ -6069,7 +6069,7 @@
       "category": "operability-safety",
       "slug": "form-actionability",
       "title": "Form backend actionability",
-      "purpose": "Autonomous agents fill forms by reading the DOM directly — they cannot see placeholders rendered visually or guess what a custom div-based widget expects. Fields without a native element, a name attribute, an explicit label (label[for], wrapping label, aria-label, or aria-labelledby), or a standard autocomplete attribute for identity data (email, phone, name, address) force agents to guess, producing failed or incorrect submissions. Keep every fillable field a native input/select/textarea with a name, an explicit label and standard autocomplete tokens.",
+      "purpose": "Autonomous agents fill forms by reading the DOM directly — they cannot see placeholders rendered visually or guess what a custom div-based widget expects. Fields without a native element, a name attribute, or an explicit label (label[for], wrapping label, aria-label, or aria-labelledby) force agents to guess, producing failed or incorrect submissions. Keep every fillable field a native input/select/textarea with a name and an explicit label. Identity fields (email, phone, name, address) without a standard autocomplete token are reported but not scored.",
       "features": [
         "agent-fillable",
         "autocomplete",

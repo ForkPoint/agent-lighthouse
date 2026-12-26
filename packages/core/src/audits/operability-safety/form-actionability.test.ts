@@ -103,7 +103,9 @@ describe("FormActionabilityAudit", () => {
       </form>
     </body></html>`;
     const result = audit.audit(page(html));
-    expect(result.status).toBe(CheckStatus.Fail);
+    // Only the unlabelled `q` counts against the share; autocomplete is
+    // reported, not scored.
+    expect(result.status).toBe(CheckStatus.Warn);
     expect(result.found).toContain("non-standard autocomplete");
   });
 
@@ -235,11 +237,11 @@ describe("FormActionabilityAudit thresholds and edge input", () => {
     expect(audit.audit(page(html)).status).toBe(CheckStatus.Pass);
   });
 
-  it("rejects autocomplete=off on an identity field", () => {
+  it("reports autocomplete=off on an identity field without scoring it", () => {
     const html =
       '<form><label for="e">Email</label><input id="e" name="email" autocomplete="off"></form>';
     const result = audit.audit(page(html));
-    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toContain('non-standard autocomplete="off"');
   });
 
@@ -289,5 +291,44 @@ describe("FormActionabilityAudit thresholds and edge input", () => {
     // the page parser enforces before an audit runs.
     const junk = `<form>${"<input name=x><label for=>".repeat(400)}`;
     expect(() => audit.audit(page(junk))).not.toThrow();
+  });
+});
+
+// The dossier grades the label half A and the autocomplete half C: no vendor
+// documents an agent reading `autocomplete`. The verdict rests on the A half.
+describe("FormActionabilityAudit — verdict fixes 2026-12-26", () => {
+  const audit = new FormActionabilityAudit();
+
+  it("passes a labelled identity field that has no autocomplete", () => {
+    const result = audit.audit(
+      page(
+        '<form><label for="e">Email</label><input id="e" name="email" type="email"></form>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found ?? "").toContain("1/1 fields actionable");
+    expect(result.found ?? "").toContain("not scored");
+    expect(result.found ?? "").toContain("missing autocomplete");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("does not count a non-standard autocomplete against the share", () => {
+    const result = audit.audit(
+      page(
+        '<form><label for="e">Email</label><input id="e" name="email" autocomplete="off"><label for="t">Phone</label><input id="t" name="phone" type="tel" autocomplete="nope"></form>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found ?? "").toContain("2/2 fields actionable");
+  });
+
+  it("still fails unlabelled identity fields on the label check alone", () => {
+    const result = audit.audit(
+      page(
+        '<form><input name="email" type="email" autocomplete="email"><input name="phone" type="tel" autocomplete="tel"></form>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found ?? "").toContain("no explicit label");
   });
 });

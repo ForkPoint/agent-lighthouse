@@ -107,6 +107,14 @@ interface FieldIssue {
   failedChecks: string[];
 }
 
+/**
+ * The verdict rests on the A-graded half: native element, name and label.
+ * The `autocomplete` half is a convention (C) that no vendor documents an
+ * agent reading, so its findings are reported here and never scored.
+ */
+const EXPECTED =
+  "At least 90% of form fields are native, named and labeled (autocomplete tokens are reported, not scored)";
+
 function expectedAutocompleteToken(
   tag: string,
   type: string,
@@ -146,7 +154,7 @@ export class FormActionabilityAudit extends Audit {
     title: "Form backend actionability",
     failureTitle: "Form backend actionability",
     description:
-      "Autonomous agents fill forms by reading the DOM directly — they cannot see placeholders rendered visually or guess what a custom div-based widget expects. Fields without a native element, a name attribute, an explicit label (label[for], wrapping label, aria-label, or aria-labelledby), or a standard autocomplete attribute for identity data (email, phone, name, address) force agents to guess, producing failed or incorrect submissions. Keep every fillable field a native input/select/textarea with a name, an explicit label and standard autocomplete tokens.",
+      "Autonomous agents fill forms by reading the DOM directly — they cannot see placeholders rendered visually or guess what a custom div-based widget expects. Fields without a native element, a name attribute, or an explicit label (label[for], wrapping label, aria-label, or aria-labelledby) force agents to guess, producing failed or incorrect submissions. Keep every fillable field a native input/select/textarea with a name and an explicit label. Identity fields (email, phone, name, address) without a standard autocomplete token are reported but not scored.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -186,6 +194,7 @@ export class FormActionabilityAudit extends Audit {
     let totalFields = 0;
     let actionableFields = 0;
     const issues: FieldIssue[] = [];
+    const autocompleteNotes: FieldIssue[] = [];
 
     for (const page of ctx.pages) {
       const $ = page.$;
@@ -278,15 +287,23 @@ export class FormActionabilityAudit extends Audit {
               labelText,
             );
             const autocomplete = $input.attr("autocomplete");
+            const field = `${tag}[name="${name || "(unnamed)"}" type="${type}"]`;
             if (
               expectedToken &&
               (!autocomplete || !isStandardAutocomplete(autocomplete))
             ) {
-              failedChecks.push(
-                autocomplete
-                  ? `non-standard autocomplete="${autocomplete}" (expected token like "${expectedToken}")`
-                  : `missing autocomplete (identity field, expected token like "${expectedToken}")`,
-              );
+              // Reported only: this half is graded C in the dossier, so it
+              // must not move a grade-A verdict.
+              autocompleteNotes.push({
+                pageUrl: page.url,
+                formIndex,
+                field,
+                failedChecks: [
+                  autocomplete
+                    ? `non-standard autocomplete="${autocomplete}" (expected token like "${expectedToken}")`
+                    : `missing autocomplete (identity field, expected token like "${expectedToken}")`,
+                ],
+              });
             }
 
             if (failedChecks.length === 0) {
@@ -295,7 +312,7 @@ export class FormActionabilityAudit extends Audit {
               issues.push({
                 pageUrl: page.url,
                 formIndex,
-                field: `${tag}[name="${name || "(unnamed)"}" type="${type}"]`,
+                field,
                 failedChecks,
               });
             }
@@ -306,31 +323,36 @@ export class FormActionabilityAudit extends Audit {
     if (totalFields === 0) {
       return this.notApplicable(
         "No forms with fillable fields found on scanned pages — nothing to check.",
-        "Forms contain native, named, labeled fields with standard autocomplete attributes",
+        "Forms contain native, named, labeled fields",
         "0 fillable fields",
       );
     }
 
     const ratio = actionableFields / totalFields;
-    const issueSummary = issues
-      .slice(0, 10)
-      .map(
-        (i) => `form #${i.formIndex} ${i.field}: ${i.failedChecks.join("; ")}`,
-      )
-      .join(" | ");
-    const truncated =
-      issues.length > 10 ? ` (and ${issues.length - 10} more)` : "";
+    const summarize = (list: FieldIssue[], limit: number) =>
+      list
+        .slice(0, limit)
+        .map(
+          (i) =>
+            `form #${i.formIndex} ${i.field}: ${i.failedChecks.join("; ")}`,
+        )
+        .join(" | ") +
+      (list.length > limit ? ` (and ${list.length - limit} more)` : "");
     const foundBase = `${actionableFields}/${totalFields} fields actionable (${Math.round(ratio * 100)}%)`;
-    const found =
+    const withIssues =
       issues.length > 0
-        ? `${foundBase}. Non-actionable: ${issueSummary}${truncated}`
+        ? `${foundBase}. Non-actionable: ${summarize(issues, 10)}`
         : foundBase;
+    const found =
+      autocompleteNotes.length > 0
+        ? `${withIssues}. Autocomplete (not scored): ${summarize(autocompleteNotes, 5)}`
+        : withIssues;
     const firstIssueUrl = issues[0]?.pageUrl;
 
     if (ratio >= 0.9) {
       return this.pass(
-        `${actionableFields}/${totalFields} form fields are fully actionable for agents (native element, labeled, standard autocomplete).`,
-        "At least 90% of form fields are native, named, labeled, and use standard autocomplete",
+        `${actionableFields}/${totalFields} form fields are fully actionable for agents (native element, named, labeled).`,
+        EXPECTED,
         found,
         firstIssueUrl,
       );
@@ -339,7 +361,7 @@ export class FormActionabilityAudit extends Audit {
     if (ratio >= 0.5) {
       return this.warn(
         `${actionableFields}/${totalFields} form fields are fully actionable — agents will struggle with the rest.`,
-        "At least 90% of form fields are native, named, labeled, and use standard autocomplete",
+        EXPECTED,
         found,
         CheckPriority.High,
         firstIssueUrl,
@@ -348,7 +370,7 @@ export class FormActionabilityAudit extends Audit {
 
     return this.fail(
       `Only ${actionableFields}/${totalFields} form fields are actionable — agents cannot reliably fill these forms.`,
-      "At least 90% of form fields are native, named, labeled, and use standard autocomplete",
+      EXPECTED,
       found,
       CheckPriority.High,
       firstIssueUrl,
