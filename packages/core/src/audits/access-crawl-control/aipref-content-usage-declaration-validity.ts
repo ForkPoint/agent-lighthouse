@@ -70,10 +70,15 @@ export class AiprefContentUsageDeclarationValidityAudit extends Audit {
       "The AI-usage preference this site publishes cannot be read as written",
     description:
       "Parses every `Content-Usage` declaration — in robots.txt at file scope and inside each group, and in the response header — as the RFC 8941 dictionary AIPREF defines, validates its categories and values, and checks that the paths it attaches to are actually crawlable. A preference attached to a disallowed path has no effect: attach-05 gives disallowed paths no usage preferences at all.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    tier: AuditTier.Scored,
-    evidenceGrade: EvidenceGrade.B,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    // Informative: attach-05 and vocab-09 are working-group drafts, and no
+    // crawler documents reading `Content-Usage`. Anthropic's no-training
+    // signal (honoured since 2026-10-30) is a `User-Agent:
+    // __usage_ai-training` robots.txt group from a separate individual
+    // draft, not this directive, so it does not lift the grade.
+    tier: AuditTier.Informative,
+    evidenceGrade: EvidenceGrade.C,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     defaultPriority: CheckPriority.Medium,
     dossier:
       "docs/evidence/audits/access-crawl-control/aipref-content-usage-declaration-validity.md",
@@ -86,7 +91,7 @@ export class AiprefContentUsageDeclarationValidityAudit extends Audit {
     ],
     guidance: {
       impact:
-        "A crawler that reads AIPREF cannot use a malformed declaration. Absent preferences remain unknown. AIPREF and Content Signals are separate optional formats; neither requires adoption of the other. AIPREF preferences attached to disallowed paths have no effect under its attachment draft.",
+        "No crawler documents reading `Content-Usage` yet; a crawler that reads AIPREF could not use a malformed declaration. Absent preferences remain unknown. AIPREF and Content Signals are separate optional formats; neither requires adoption of the other. AIPREF preferences attached to disallowed paths have no effect under its attachment draft.",
       fix: "Write `Content-Usage: train-ai=n` — an RFC 8941 dictionary of `y`/`n` values against the `train-ai`, `ai-use` and `search` categories. Use `yes`/`no` only in a Cloudflare `Content-Signal:` line, which is a different directive. Attach preferences to paths a crawler is allowed to fetch, and keep the robots.txt line and the response header saying the same thing for the same path.",
       effort: FixEffort.Moderate,
       docsUrl:

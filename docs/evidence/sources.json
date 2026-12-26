@@ -812,8 +812,8 @@
       "url": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
       "type": "vendor-doc",
       "publisher": "Anthropic",
-      "verified": "2026-10-19",
-      "keyFindings": "Anthropic operates three crawlers: ClaudeBot (collects web content for model training and development), Claude-User (retrieves sites when a user directs Claude to specific content), Claude-SearchBot (indexes web content to improve search result quality). Notable NEGATIVE finding: the document contains no guidance whatsoever on how content is selected, ranked or cited by Claude — no mention of authorship, credentials, publication dates, structured data, brand or source authority. It covers only crawler transparency and robots.txt control. This is direct absence-of-documentation counter-evidence for every authority signal in this domain. Re-checked 2026-10-19: the page names three tokens (ClaudeBot, Claude-User, Claude-SearchBot), shows 'User-agent: ClaudeBot' / 'Disallow: /' as the block example, publishes no User-Agent string, and does not mention anthropic-ai or Claude-Web."
+      "verified": "2026-12-26",
+      "keyFindings": "Anthropic operates three crawlers: ClaudeBot (collects web content for model training and development), Claude-User (retrieves sites when a user directs Claude to specific content), Claude-SearchBot (indexes web content to improve search result quality). Notable NEGATIVE finding: the document contains no guidance whatsoever on how content is selected, ranked or cited by Claude — no mention of authorship, credentials, publication dates, structured data, brand or source authority. It covers only crawler transparency and robots.txt control. This is direct absence-of-documentation counter-evidence for every authority signal in this domain. Re-checked 2026-10-19: the page names three tokens (ClaudeBot, Claude-User, Claude-SearchBot), shows 'User-agent: ClaudeBot' / 'Disallow: /' as the block example, publishes no User-Agent string, and does not mention anthropic-ai or Claude-Web. Re-checked 2026-12-26: 'As of October 30, 2026, Anthropic has begun recognizing a machine-readable signal' for no AI training, which 'follows a draft based on work done by the IETF' and links draft-kelley-aipref-training-preference-signal; 'If your robots.txt file names ClaudeBot, we follow that rule, even if your general setting says something different.' The article never mentions Content-Usage, train-ai or an HTTP header."
     },
     {
       "id": "aws-waf-captcha-challenge-actions",
@@ -5231,13 +5231,22 @@
       "keyFindings": "ACTIVE, version 09, 2026-12-14, intended status Standards Track, WG-adopted. Categories (Table 1): `train-ai` (modify learned parameters of a generative AI model), `ai-use` (use an asset as input to a generative AI model, other than user-chosen input; added after -07) and `search` (select assets and direct users to their location, with excerpt conditions; overrides the other two). Section 4 is marked as not yet having consensus. Version 07 (2026-08-19) defined only `train-ai` and `search`. Values are single-character tokens: `y` = allow, `n` = disallow, absent = unknown. Expressed as an RFC 8941 Structured Field dictionary, e.g. `train-ai=y, search=n`. Three-value outcome model: allowed / disallowed / unknown."
     },
     {
+      "id": "kelley-aipref-training-preference-signal",
+      "title": "Machine-Readable Training Preference Signal (draft-kelley-aipref-training-preference-signal-01)",
+      "url": "https://datatracker.ietf.org/doc/draft-kelley-aipref-training-preference-signal/",
+      "type": "draft-spec",
+      "publisher": "IETF individual draft (Kevin Kelley, Anthropic)",
+      "verified": "2026-12-26",
+      "keyFindings": "Individual Internet-Draft, version 01, 2026-11-16; datatracker: 'not endorsed by the IETF', 'no formal standing'. The draft Anthropic's crawler article links for the no-training signal it honours since 2026-10-30. The signal lives only in robots.txt and 'introduces no new directive names and no new grammar': a group whose User-Agent line names the policy token `__usage_ai-training`, with Allow/Disallow as the values (Figure 1: `User-Agent: __usage_ai-training` / `Disallow: /` / `Allow: /press-kit/`). Wildcard groups 'MUST NOT be interpreted as matching the policy token'. Borrows the AI Training definition from draft-ietf-aipref-vocab; never uses the `Content-Usage` field or `train-ai=y/n` values. attach-05 appears only as an informative reference."
+    },
+    {
       "id": "ietf-aipref-attach-05",
       "title": "Attaching AI Usage Preferences to Content (draft-ietf-aipref-attach-05)",
       "url": "https://datatracker.ietf.org/doc/draft-ietf-aipref-attach/",
       "type": "draft-spec",
       "publisher": "IETF aipref WG",
-      "verified": "2026-08-20",
-      "keyFindings": "ACTIVE, version 05, 2026-08-18. Two attachment mechanisms: (1) HTTP response header `Content-Usage: train-ai=n`; (2) robots.txt directive `Content-Usage: train-ai=n` with optional path prefix, e.g. `Content-Usage: /ai-ok/ train-ai=y`, using the same path-prefix matching as Allow/Disallow. Precedence rules: preferences apply ONLY to crawlable resources — \"Disallowed paths have no associated usage preferences\"; longest matching path prefix wins. No well-known location is defined."
+      "verified": "2026-12-26",
+      "keyFindings": "ACTIVE, version 05, 2026-08-18. Two attachment mechanisms: (1) HTTP response header `Content-Usage: train-ai=n`; (2) robots.txt directive `Content-Usage: train-ai=n` with optional path prefix, e.g. `Content-Usage: /ai-ok/ train-ai=y`, using the same path-prefix matching as Allow/Disallow. Precedence rules: preferences apply ONLY to crawlable resources — \"Disallowed paths have no associated usage preferences\"; longest matching path prefix wins. No well-known location is defined. Re-checked 2026-12-26: still version 05, WG document, IESG state 'I-D Exists'; no Implementation Status section and no named deployment."
     },
     {
       "id": "rsl-1-0-spec",

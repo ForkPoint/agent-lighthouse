@@ -12,7 +12,12 @@ import type { FetchResult } from "#core/fetcher";
 import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 import { AuditResultSchema } from "#core/schemas";
 import type { CheckContext } from "#core/check-context";
-import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
+import {
+  AuditTier,
+  CheckStatus,
+  EvidenceGrade,
+  ScoreDisplayMode,
+} from "#core/types";
 
 function site(
   robots?: string,
@@ -170,11 +175,12 @@ describe("AiprefContentUsageDeclarationValidityAudit", () => {
     ).toBe(CheckStatus.NotApplicable);
   });
 
-  it("is a scored grade B audit with an id inside the cap", () => {
+  it("is an informative grade C audit with an id inside the cap", () => {
     const { meta } = AiprefContentUsageDeclarationValidityAudit;
-    expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
-    expect(meta.tier).toBe(AuditTier.Scored);
-    expect(meta.weight).toBeCloseTo(0.6);
+    expect(meta.evidenceGrade).toBe(EvidenceGrade.C);
+    expect(meta.tier).toBe(AuditTier.Informative);
+    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
+    expect(meta.weight).toBe(0);
     expect(meta.id.length).toBeLessThanOrEqual(64);
   });
 });

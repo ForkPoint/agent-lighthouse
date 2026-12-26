@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 153,
-      "informative": 61,
+      "scored": 152,
+      "informative": 62,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 124.2,
+    "registryMass": 123.6,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -239,10 +239,10 @@
       },
       "source": "packages/core/src/audits/access-crawl-control/aipref-content-usage-declaration-validity.ts",
       "test": "packages/core/src/audits/access-crawl-control/aipref-content-usage-declaration-validity.test.ts",
-      "tier": "scored",
-      "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "ternary",
+      "tier": "informative",
+      "evidenceGrade": "C",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/access-crawl-control/aipref-content-usage-declaration-validity.md",
       "requires": [
         "origin-reachable",

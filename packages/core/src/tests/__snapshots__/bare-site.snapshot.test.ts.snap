@@ -24,10 +24,14 @@ fail 1   structured-data/article-schema
 fail 1   structured-data/json-ld-present
 fail 1   structured-data/organization-schema
 na   0   access-crawl-control/ai-content-declaration
+na   0   access-crawl-control/aipref-content-usage-declaration-validity
+na   0   access-crawl-control/bot-content-delta-declared
 na   0   access-crawl-control/bravebot
 na   0   access-crawl-control/chatgpt-user
 na   0   access-crawl-control/content-signals
 na   0   access-crawl-control/crawl-delay
+na   0   access-crawl-control/meta-external-fetcher
+na   0   access-crawl-control/sensitive-paths
 na   0   access-crawl-control/tdm-rep
 na   0   agent-interfaces/agents-json
 na   0   agent-interfaces/ai-catalog-exists
@@ -81,7 +85,6 @@ na   0   structured-data/howto-schema
 na   0   structured-data/service-schema
 na   0.6 access-crawl-control/ai-bot-directives
 na   0.6 access-crawl-control/ai-usage-signal-coherence-across-channels
-na   0.6 access-crawl-control/aipref-content-usage-declaration-validity
 na   0.6 access-crawl-control/machine-actionable-402-paid-access
 na   0.6 access-crawl-control/no-blanket-block
 na   0.6 access-crawl-control/rsl-licensing-terms-conformance
@@ -138,7 +141,6 @@ na   1   access-crawl-control/ai-crawler-edge-parity
 na   1   access-crawl-control/amazonbot
 na   1   access-crawl-control/anthropic-ai
 na   1   access-crawl-control/applebot-extended
-na   1   access-crawl-control/bot-content-delta-declared
 na   1   access-crawl-control/canonical
 na   1   access-crawl-control/ccbot
 na   1   access-crawl-control/claude-searchbot
@@ -147,12 +149,10 @@ na   1   access-crawl-control/duckassistbot
 na   1   access-crawl-control/google-extended
 na   1   access-crawl-control/gptbot
 na   1   access-crawl-control/meta-external-agent
-na   1   access-crawl-control/meta-external-fetcher
 na   1   access-crawl-control/mistralai-user
 na   1   access-crawl-control/oai-searchbot
 na   1   access-crawl-control/perplexitybot
 na   1   access-crawl-control/robots-ai-group-shadowing
-na   1   access-crawl-control/sensitive-paths
 na   1   agent-interfaces/mcp-modern-era-reachability
 na   1   agent-interfaces/mcp-oauth-discovery-chain
 na   1   agent-interfaces/mcp-tool-contract-validity
