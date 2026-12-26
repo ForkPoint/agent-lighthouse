@@ -5218,8 +5218,8 @@
       "url": "https://datatracker.ietf.org/doc/draft-ietf-aipref-vocab/",
       "type": "draft-spec",
       "publisher": "IETF aipref WG (Paul Keller, Open Future; Martin Thomson, Mozilla)",
-      "verified": "2026-08-20",
-      "keyFindings": "ACTIVE, version 07, 2026-08-19, intended status Proposed Standard, WG-adopted. Categories: `train-ai` (modify learned parameters of a generative model) and `search` (select assets and direct users to their location, with excerpt conditions). Values are single-character tokens: `y` = allow, `n` = disallow, absent = unknown. Expressed as an RFC 8941 Structured Field dictionary, e.g. `train-ai=y, search=n`. Three-value outcome model: allowed / disallowed / unknown."
+      "verified": "2026-12-26",
+      "keyFindings": "ACTIVE, version 09, 2026-12-14, intended status Standards Track, WG-adopted. Categories (Table 1): `train-ai` (modify learned parameters of a generative AI model), `ai-use` (use an asset as input to a generative AI model, other than user-chosen input; added after -07) and `search` (select assets and direct users to their location, with excerpt conditions; overrides the other two). Section 4 is marked as not yet having consensus. Version 07 (2026-08-19) defined only `train-ai` and `search`. Values are single-character tokens: `y` = allow, `n` = disallow, absent = unknown. Expressed as an RFC 8941 Structured Field dictionary, e.g. `train-ai=y, search=n`. Three-value outcome model: allowed / disallowed / unknown."
     },
     {
       "id": "s11",

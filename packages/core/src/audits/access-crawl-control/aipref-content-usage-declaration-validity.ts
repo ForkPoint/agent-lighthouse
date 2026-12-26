@@ -19,13 +19,19 @@ import {
 } from "#core/types";
 
 /**
- * The categories the AIPREF vocabulary draft defines.
+ * The categories the AIPREF vocabulary draft defines. draft-ietf-aipref-vocab-09
+ * (2026-12-14), Table 1, lists `train-ai`, `ai-use` and `search`; `ai-use` was
+ * added after -07, so a declaration using it is valid under the current draft.
  *
  * `ai-input` is deliberately absent: it is Cloudflare's Content-Signal
  * vocabulary, not AIPREF's, and accepting it in a `Content-Usage` line would
  * pass exactly the migration mistake this audit exists to report.
  */
-const AIPREF_CATEGORIES: ReadonlySet<string> = new Set(["train-ai", "search"]);
+const AIPREF_CATEGORIES: ReadonlySet<string> = new Set([
+  "train-ai",
+  "ai-use",
+  "search",
+]);
 
 /** The two values the vocabulary defines. `y` allows, `n` disallows. */
 const AIPREF_VALUES: ReadonlySet<string> = new Set(["y", "n"]);
@@ -81,7 +87,7 @@ export class AiprefContentUsageDeclarationValidityAudit extends Audit {
     guidance: {
       impact:
         "A crawler that reads AIPREF cannot use a malformed declaration. Absent preferences remain unknown. AIPREF and Content Signals are separate optional formats; neither requires adoption of the other. AIPREF preferences attached to disallowed paths have no effect under its attachment draft.",
-      fix: "Write `Content-Usage: train-ai=n` — an RFC 8941 dictionary of `y`/`n` values against the `train-ai` and `search` categories. Use `yes`/`no` only in a Cloudflare `Content-Signal:` line, which is a different directive. Attach preferences to paths a crawler is allowed to fetch, and keep the robots.txt line and the response header saying the same thing for the same path.",
+      fix: "Write `Content-Usage: train-ai=n` — an RFC 8941 dictionary of `y`/`n` values against the `train-ai`, `ai-use` and `search` categories. Use `yes`/`no` only in a Cloudflare `Content-Signal:` line, which is a different directive. Attach preferences to paths a crawler is allowed to fetch, and keep the robots.txt line and the response header saying the same thing for the same path.",
       effort: FixEffort.Moderate,
       docsUrl:
         "https://forkpoint.github.io/agent-lighthouse/audits/access-crawl-control/aipref-content-usage-declaration-validity/",
@@ -236,7 +242,7 @@ export class AiprefContentUsageDeclarationValidityAudit extends Audit {
           expected,
           found,
           errors.length > 0
-            ? "Write the value as an RFC 8941 dictionary of y and n against train-ai and search; yes and no belong to Content-Signal."
+            ? "Write the value as an RFC 8941 dictionary of y and n against train-ai, ai-use and search; yes and no belong to Content-Signal."
             : "Attach the preference to a path crawlers may fetch, and say the same thing in robots.txt and in the header.",
         ),
         displayValue,

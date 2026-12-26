@@ -70,6 +70,18 @@ describe("AiprefContentUsageDeclarationValidityAudit", () => {
     );
   });
 
+  // draft-ietf-aipref-vocab-09 (2026-12-14) registers `ai-use` beside
+  // `train-ai` and `search`; a declaration valid under the draft must pass.
+  it("accepts the ai-use category from vocabulary draft -09", async () => {
+    const result = audit.audit(
+      site("User-agent: *\nAllow: /\nContent-Usage: ai-use=n, train-ai=n\n", {
+        "content-usage": "ai-use=n, train-ai=n",
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.details?.["syntaxErrors"] ?? []).toEqual([]);
+  });
+
   // `yes` parses as a token, so only the vocabulary can catch it — and the
   // message has to say which directive it belongs to.
   it("fails a Content-Signal value and names the syntax", async () => {
