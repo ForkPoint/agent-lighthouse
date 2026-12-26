@@ -27,6 +27,24 @@ const CONTACT_INDICATORS = [
 ];
 
 /**
+ * One indicator as a word: no letter before it, and none after it except a
+ * plural or the joined `us`/`form` that contact URLs use (`/contactus`,
+ * `contactform`). A substring match counted `/leaderboard` as a lead form.
+ */
+const INDICATOR_WORD = new Map(
+  CONTACT_INDICATORS.map((ind) => [
+    ind,
+    new RegExp(`(?<![a-z])${ind}(?:s|us|form)?(?![a-z])`),
+  ]),
+);
+
+/** The first indicator that appears as a word in `text`, lowercased. */
+function indicatorIn(text: string): string | undefined {
+  const lower = text.toLowerCase();
+  return CONTACT_INDICATORS.find((ind) => INDICATOR_WORD.get(ind)!.test(lower));
+}
+
+/**
  * Link paths and texts that name a contact page. Narrower than the form
  * indicators: a link to `/leadership` or a "message" from the CEO is not one.
  */
@@ -111,14 +129,29 @@ export class ContactFormAudit extends Audit {
   };
 
   audit(ctx: CheckContext): AuditResult {
+    if (ctx.pages.length === 0) {
+      return this.notApplicable(
+        "No page was fetched, so no form could be inspected.",
+        "Page has a contact/inquiry form or OpenAPI has a POST contact endpoint",
+        "Nothing scanned",
+      );
+    }
+
     // Check pages for forms with contact indicators
     for (const page of ctx.pages) {
       const forms = extractForms(page.$);
       for (const form of forms) {
-        const formStr = JSON.stringify(form).toLowerCase();
-        const matchedIndicator = CONTACT_INDICATORS.find((ind) =>
-          formStr.includes(ind),
-        );
+        // The form's own values only; serialised JSON keys are not evidence.
+        const formText = [
+          form.action,
+          form.method,
+          ...form.inputs.flatMap((input) => [
+            input.name,
+            input.type,
+            input.label ?? "",
+          ]),
+        ].join(" ");
+        const matchedIndicator = indicatorIn(formText);
         if (matchedIndicator) {
           return this.pass(
             `Contact/lead form found on ${page.url} (indicator: "${matchedIndicator}").`,
@@ -136,10 +169,7 @@ export class ContactFormAudit extends Audit {
       const ops = openApiOperations(spec);
       for (const { path, method } of ops) {
         if (method === "post") {
-          const pathLower = path.toLowerCase();
-          const matchedIndicator = CONTACT_INDICATORS.find((ind) =>
-            pathLower.includes(ind),
-          );
+          const matchedIndicator = indicatorIn(path);
           if (matchedIndicator) {
             return this.pass(
               `OpenAPI has POST endpoint "${path}" matching contact indicator "${matchedIndicator}".`,

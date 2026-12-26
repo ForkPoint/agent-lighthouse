@@ -7,6 +7,7 @@ import {
 } from "#core/__tests__/test-utils";
 import { CheckStatus } from "#core/types";
 import { AuditResultSchema } from "#core/schemas";
+import { expectNotApplicableOnEmpty } from "#core/tests/na-contract";
 
 describe("ContactFormAudit", () => {
   const audit = new ContactFormAudit();
@@ -262,5 +263,72 @@ describe("ContactFormAudit link fallback and matching", () => {
       mockCheckContext([home('<a href="http://[bad">Contact</a>')]),
     );
     expect(result.status).toBe(CheckStatus.Fail);
+  });
+});
+
+describe("ContactFormAudit — verdict fixes 2026-12-26", () => {
+  const audit = new ContactFormAudit();
+  const at = (html: string) =>
+    mockCheckContext([
+      mockPageContext(
+        "https://example.com/",
+        `<html><body>${html}</body></html>`,
+      ),
+    ]);
+
+  it("is notApplicable on an empty site", async () => {
+    await expectNotApplicableOnEmpty(audit);
+  });
+
+  // The indicator is a word, not a substring: `/leaderboard` is not a lead
+  // form and `supportive` is not a support form.
+  it.each([
+    '<form action="/leaderboard" method="get"><input name="q"></form>',
+    '<form action="/search"><input name="messageboard_id"><input name="q"></form>',
+    '<form action="/newsletter"><label for="e">Supportive updates</label><input id="e" name="email"></form>',
+  ])(
+    "does not count a form whose words only contain an indicator: %s",
+    (html) => {
+      expect(audit.audit(at(html)).status).toBe(CheckStatus.Fail);
+    },
+  );
+
+  it.each([
+    [
+      '<form action="/contact-us" method="post"><input name="email"></form>',
+      "contact",
+    ],
+    ['<form action="/contactus"><input name="email"></form>', "contact"],
+    [
+      '<form action="/x"><textarea name="your_message"></textarea></form>',
+      "message",
+    ],
+    ['<form action="/api/leads"><input name="email"></form>', "lead"],
+    [
+      '<form action="/get-in-touch"><input name="email"></form>',
+      "get-in-touch",
+    ],
+  ])("still counts %s", (html, indicator) => {
+    const result = audit.audit(at(html));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found ?? "").toContain(`"${indicator}"`);
+  });
+
+  it("matches OpenAPI paths on words too", () => {
+    const ctx = mockCheckContext(
+      [
+        mockPageContext(
+          "https://example.com/",
+          "<html><body><p>x</p></body></html>",
+        ),
+      ],
+      {
+        "/openapi.json": mockFetchResult(
+          JSON.stringify({ paths: { "/leaderboard": { post: {} } } }),
+          200,
+        ),
+      },
+    );
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
   });
 });
