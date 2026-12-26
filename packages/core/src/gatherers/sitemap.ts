@@ -48,6 +48,11 @@ export interface SitemapTree {
   malformedFiles: string[];
   /** An index had children whose coverage of the site could not be read. */
   scopeIncomplete?: true;
+  /**
+   * Every root tried answered a server error or no response at all. A 5xx is
+   * not evidence that no sitemap exists, so the walk proves nothing.
+   */
+  unavailable?: true;
 }
 
 /** How many child sitemaps a `<sitemapindex>` may expand to. */
@@ -191,6 +196,10 @@ export async function collectSitemapEntries(
   const fetched = new Set<string>();
   /** Fetched files that yielded no sitemap: failed, unsafe or unparseable. */
   const unread = new Set<string>();
+  /** Fetched files that answered 5xx or produced no response. */
+  const unavailable = new Set<string>();
+  /** Roots walked, declared or conventional, in order. */
+  const rootsTried: string[] = [];
   let malformedLastmod = 0;
   let truncated = false;
   let childrenRead = 0;
@@ -249,6 +258,7 @@ export async function collectSitemapEntries(
       return undefined;
     }
     const result = await fetch({ url, signal: opts.signal });
+    if (result.status === 0 || result.status >= 500) unavailable.add(url);
     const parsed = parseSitemap(result);
     if (parsed.kind === SitemapKind.None) unread.add(url);
     parsed.entries = parsed.entries.filter((entry) => keepEntry(entry, url));
@@ -265,6 +275,7 @@ export async function collectSitemapEntries(
 
   /** Read one root and its children. True when they cover the site. */
   const walkRoot = async (root: string): Promise<boolean> => {
+    rootsTried.push(root);
     const parsed = await load(root);
     if (!parsed || parsed.kind === SitemapKind.None) return false;
 
@@ -325,6 +336,9 @@ export async function collectSitemapEntries(
     readableFiles,
     malformedFiles,
     ...(scopeIncomplete ? { scopeIncomplete: true as const } : {}),
+    ...(rootsTried.length > 0 && rootsTried.every((r) => unavailable.has(r))
+      ? { unavailable: true as const }
+      : {}),
   };
 }
 
@@ -502,12 +516,14 @@ export async function readSitemap(
             result: sitemapFile,
           };
         }
-        return tree.truncated || tree.scopeIncomplete
+        return tree.truncated || tree.scopeIncomplete || tree.unavailable
           ? {
               kind: "absent",
               reason: tree.truncated
                 ? "The sitemap walk reached its limit before establishing coverage of this site."
-                : "A shared sitemap index has unreadable children, so coverage of this site could not be established.",
+                : tree.scopeIncomplete
+                  ? "A shared sitemap index has unreadable children, so coverage of this site could not be established."
+                  : "Every sitemap location answered a server error or no response, so whether a sitemap exists could not be established.",
               incomplete: true,
             }
           : { kind: "absent", reason: NO_SITEMAP };

@@ -155,15 +155,28 @@ describe("SitemapExistsAudit edge cases", () => {
     );
   });
 
-  it("fails absence when every conventional path answers 500", async () => {
+  it("is not applicable when every conventional path answers 500", async () => {
     const ctx = mockCheckContext([], {
       "/sitemap.xml": mockFetchResult("error", 500),
     });
     ctx.fetch = async () => mockFetchResult("error", 500);
     const result = await new SitemapExistsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("Sitemap coverage could not be established");
+  });
+
+  it("fails absence at high priority when one path answers 500 and the rest 404", async () => {
+    const ctx = mockCheckContext([], {
+      "/sitemap.xml": mockFetchResult("error", 500),
+    });
+    ctx.fetch = async ({ url }) =>
+      url.endsWith("/sitemap.xml")
+        ? mockFetchResult("error", 500)
+        : mockFetchResult("not found", 404);
+    const result = await new SitemapExistsAudit().audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.found).toBe("No sitemap found for this site");
-    expect(result.priority).toBe(CheckPriority.Critical);
+    expect(result.priority).toBe(CheckPriority.High);
   });
 
   it("does not throw on truncated XML", async () => {
