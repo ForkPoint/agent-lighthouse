@@ -20,10 +20,12 @@ export class SequentialHeadingsAudit extends Audit {
     failureTitle: "Sequential heading hierarchy",
     description:
       "AI systems build content outlines from headings to understand document structure. Skipped levels (e.g., h1 to h3 without h2) break the hierarchy, causing agents to misinterpret section nesting and produce inaccurate content summaries. Fix heading levels to follow a sequential order.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.B,
-    tier: AuditTier.Scored,
+    // Grade C: heading-aware splitters and accessibility snapshots record
+    // whatever level they find; no source documents a cost for a skipped level.
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/content-extraction/sequential-headings.md",
     requires: [
       EvidenceKey.OriginReachable,
