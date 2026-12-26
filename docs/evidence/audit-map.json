@@ -1959,7 +1959,7 @@
       "source": "packages/core/src/audits/agent-interfaces/openapi-exists.ts",
       "test": "packages/core/src/audits/agent-interfaces/openapi-exists.test.ts",
       "tier": "informative",
-      "evidenceGrade": "B",
+      "evidenceGrade": "C",
       "weight": 0,
       "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/agent-interfaces/openapi-exists.md",
