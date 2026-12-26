@@ -20,10 +20,12 @@ import {
   getRole,
   requiredOwned,
   requiredContext,
+  getAccessibleRefs,
   isAccessibleRef,
   isComboboxPopup,
 } from "./aria";
 import {
+  getRootNode,
   isVisibleToScreenReaders,
   isVisibleOnScreen,
   isFocusable,
@@ -32,7 +34,13 @@ import {
 import { getElementSpec, getAriaRolesByType } from "./stdhelpers";
 import { sanitize, accessibleTextVirtual } from "./text";
 import { isDataTable, toGrid } from "./table";
-import { checks, setDocument, CheckBuilder, type CheckDef } from "./checks";
+import {
+  checks,
+  matchingAttribute,
+  setDocument,
+  CheckBuilder,
+  type CheckDef,
+} from "./checks";
 import { CheckStatus } from "#core/types";
 
 // Wire role-based matchers into the core `matches()` used by getElementSpec.
@@ -77,6 +85,68 @@ const ariaRequiredParentMatch: MatchFn = (_node, vNode) =>
   !!requiredContext(getExplicitRole(vNode));
 
 const duplicateIdAriaMatch: MatchFn = (node) => isAccessibleRef(node);
+
+/** Form fields a `<label for>` names. Buttons name themselves. */
+const LABELLED_FIELD =
+  'input:not([type="hidden"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]), select, textarea';
+
+/** Attributes that give a form field a name without its `<label for>`. */
+const OWN_NAME_ATTRS = [
+  "aria-label",
+  "aria-labelledby",
+  "title",
+  "placeholder",
+];
+
+/** The text an IDREF to this element contributes, close enough to compare two. */
+function referencedText(el: Element): string {
+  const alt = Array.from(el.querySelectorAll("img[alt]"), (img) =>
+    img.getAttribute("alt"),
+  ).join(" ");
+  return sanitize(
+    el.getAttribute("aria-label") || `${el.textContent ?? ""} ${alt}`,
+  ).toLowerCase();
+}
+
+/**
+ * Does this duplicated id give some control a wrong or missing name?
+ *
+ * An IDREF resolves to the first element with the id. So the repeat does harm
+ * in two cases: a name or description reference whose duplicates say different
+ * things, and a `<label for>` whose later duplicate is a field with no other
+ * name. Repeated icons whose `<title>` texts are equal still resolve to the
+ * right name, and `aria-controls` or `aria-owns` never feed a name.
+ */
+const duplicateIdMisnames: MatchFn = (node) => {
+  const first = node as unknown as Element;
+  const id = first.getAttribute("id") ?? "";
+  const same = matchingAttribute(getRootNode(node), "id", id) as unknown[];
+  const later = (same as Element[]).filter((el) => el !== first);
+  const refs = getAccessibleRefs(node) as unknown as Element[];
+
+  const namesByText = refs.some((ref) =>
+    ["aria-labelledby", "aria-describedby"].some((attr) =>
+      (ref.getAttribute(attr) ?? "").split(/\s+/).includes(id),
+    ),
+  );
+  if (namesByText) {
+    const text = referencedText(first);
+    if (later.some((el) => referencedText(el) !== text)) return true;
+  }
+
+  const namesByLabel = refs.some(
+    (ref) => ref.localName === "label" && ref.getAttribute("for") === id,
+  );
+  return (
+    namesByLabel &&
+    later.some(
+      (el) =>
+        el.matches(LABELLED_FIELD) &&
+        !el.closest("label") &&
+        !OWN_NAME_ATTRS.some((attr) => sanitize(el.getAttribute(attr))),
+    )
+  );
+};
 
 const autocompleteMatch: MatchFn = (_node, vNode) => {
   const autocomplete = vNode.attr("autocomplete");
@@ -209,6 +279,11 @@ interface RuleDef {
   none: string[];
   /** Rules with `reviewOnFail:true` report violations as "incomplete". */
   reviewOnFail?: boolean;
+  /**
+   * With `reviewOnFail`, the violations that need no review: the markup alone
+   * proves the harm. These report "fail"; the rest stay "incomplete".
+   */
+  provenFail?: MatchFn;
 }
 
 const RULES: RuleDef[] = [
@@ -319,6 +394,7 @@ const RULES: RuleDef[] = [
     any: ["duplicate-id-aria"],
     none: [],
     reviewOnFail: true,
+    provenFail: duplicateIdMisnames,
   },
   {
     id: "autocomplete-valid",
@@ -691,7 +767,11 @@ function evaluateRule(rule: RuleDef, doc: Document): RuleResult {
       noneStatus(noneRes),
     );
 
-    if (status === CheckStatus.Fail && rule.reviewOnFail) {
+    if (
+      status === CheckStatus.Fail &&
+      rule.reviewOnFail &&
+      !rule.provenFail?.(p.node, p.vNode)
+    ) {
       // These violations are converted to "needs review".
       sawIncomplete = true;
     } else if (status === CheckStatus.Fail) {

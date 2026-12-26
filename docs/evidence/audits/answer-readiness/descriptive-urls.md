@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/answer-readiness/descriptive-urls.ts
 slug: descriptive-urls
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-26
 recommended_tier: informative
 consumers:
   - "Google Search (documented as a crawlability/comprehension best practice, explicitly NOT claimed as a ranking factor)"

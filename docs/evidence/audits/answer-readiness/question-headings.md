@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/answer-readiness/question-headings.ts
 slug: question-headings
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-26
 recommended_tier: informative
 consumers:
   - "Google Search / AI Overviews (headings generally: documented; question-FORM specifically: not documented)"

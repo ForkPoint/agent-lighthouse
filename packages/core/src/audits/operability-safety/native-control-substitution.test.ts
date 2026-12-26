@@ -209,6 +209,32 @@ describe("NativeControlSubstitutionAudit — evidence pass 2026-12-24", () => {
     expect(result.message).toContain("full APG contract");
   });
 
+  // Navigation built as role="menu" was the most common failure on real
+  // storefronts. It replaces no <select>, <input type=date> or file input.
+  it.each([
+    '<ul role="menu"><li role="none"><a role="menuitem" href="/a">Boots</a></li></ul>',
+    '<ul role="menu"><li><a href="/a">Boots</a></li></ul>',
+  ])("does not count a navigation menu: %s", (html) => {
+    expect(run(html).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("does not ask a menu of choices or a standalone listbox for aria-expanded", () => {
+    for (const html of [
+      '<ul role="menu"><li role="menuitemradio" aria-checked="true">EUR</li></ul>',
+      '<div role="listbox"><div role="option">Small</div></div>',
+    ]) {
+      const result = run(html);
+      expect(result.status).toBe(CheckStatus.Warn);
+      expect(result.found).toContain("1 substituted");
+    }
+  });
+
+  it("fails a standalone listbox with no options", () => {
+    const result = run('<div role="listbox"><a href="/s">Small</a></div>');
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("nothing to select");
+  });
+
   it("accepts a tree popup holding treeitems", () => {
     const result = run(`
       <div role="combobox" aria-expanded="false" aria-controls="t">Category</div>

@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/answer-readiness/author-same-as.ts
 slug: author-same-as
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-26
 recommended_tier: informative
 consumers:
   - "Google Search (documented: author markup for Article rich results and author disambiguation; content-creator reputation is central to human quality rating)"

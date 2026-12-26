@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/answer-readiness/brand-name.ts
 slug: brand-name
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-26
 recommended_tier: informative
 consumers:
   - "Google Search (documented: site-name selection and Knowledge Panel)"

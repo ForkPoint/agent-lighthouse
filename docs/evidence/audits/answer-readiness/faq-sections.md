@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/answer-readiness/faq-sections.ts
 slug: faq-sections
 evidence_grade: C
 disposition: "keep — fix required"
-reviewed: 2026-08-21
+reviewed: 2026-12-26
 sources:
   - schema-faqpage
   - semrush-ai-overviews-study

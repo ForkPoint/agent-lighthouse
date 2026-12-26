@@ -37,9 +37,10 @@ interface Case {
   /** Markup the rule must reject. */
   fail: string;
   /**
-   * What rejection looks like for this rule. Four rules report `incomplete`
-   * rather than `fail` by design, and that is a contract worth pinning:
-   * `duplicate-id-aria` and `frame-title-unique` carry `reviewOnFail`, while
+   * What rejection looks like for this rule. Four rules can report
+   * `incomplete` rather than `fail`, and that is a contract worth pinning:
+   * `frame-title-unique` carries `reviewOnFail`, `duplicate-id-aria` carries
+   * it for the repeats that misname nothing (see `provenFail`), while
    * `th-has-data-cells` and `aria-prohibited-attr` return `undefined` from
    * their check when the answer needs a human. `runner.ts` maps `incomplete`
    * to a status the audits treat as "not a clean pass", never as a defect.
@@ -131,7 +132,6 @@ const CASES: Case[] = [
     rule: "duplicate-id-aria",
     pass: '<span id="lab-a">A</span><span id="lab-b">B</span><div role="button" aria-labelledby="lab-a">x</div>',
     fail: '<span id="dup">A</span><span id="dup">B</span><div role="button" aria-labelledby="dup">x</div>',
-    reject: "incomplete",
   },
   {
     rule: "frame-title",

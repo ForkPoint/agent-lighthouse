@@ -6,7 +6,9 @@ import { AuditTier, CheckStatus, EvidenceGrade } from "#core/types";
 import { RuleStatus } from "./engine/rules";
 import { AuditResultSchema } from "#core/schemas";
 import { mockPageContext } from "#core/__tests__/test-utils";
+import { runRules } from "./engine/rules";
 import type { A11yPageResult } from "./runner";
+import { JSDOM } from "jsdom";
 
 describe("DuplicateIdAudit", () => {
   it("registers under the duplicate-id id with its dossier and grade", () => {
@@ -170,5 +172,71 @@ describe("DuplicateIdAudit aggregation across pages", () => {
       }),
     ]);
     expect(runA11yAudit(DuplicateIdAudit, ctx).status).toBe(CheckStatus.Fail);
+  });
+});
+
+describe("DuplicateIdAudit over real markup", () => {
+  const scan = (...bodies: string[]) =>
+    runA11yAudit(
+      DuplicateIdAudit,
+      mockCheckContext(
+        bodies.map((body, i) =>
+          pageWithA11y(
+            `https://example.test/${i}`,
+            runRules(
+              new JSDOM(`<!doctype html><html><body>${body}</body></html>`)
+                .window.document,
+              ["duplicate-id-aria"],
+            ) as A11yPageResult,
+          ),
+        ),
+      ),
+    );
+  const CLEAN =
+    '<span id="ok">Close</span><button aria-labelledby="ok"></button>';
+  const WRONG_NAME =
+    '<h2 id="t">Cart</h2><section aria-labelledby="t"></section><h2 id="t">Login</h2><section aria-labelledby="t"></section>';
+
+  it("fails when a name reference resolves to one of two different texts", () => {
+    const result = scan(WRONG_NAME);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("h2#t");
+    expect(AuditResultSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("still fails when another sampled page is clean", () => {
+    expect(scan(CLEAN, WRONG_NAME).status).toBe(CheckStatus.Fail);
+  });
+
+  it("fails when a duplicated field id leaves the second field unnamed", () => {
+    expect(
+      scan(
+        '<label for="e">Email</label><input id="e"><label for="e">Email</label><input id="e">',
+      ).status,
+    ).toBe(CheckStatus.Fail);
+  });
+
+  it.each([
+    [
+      "repeated icons with the same title",
+      '<svg aria-labelledby="i"><title id="i">Star</title></svg><svg aria-labelledby="i"><title id="i">Star</title></svg>',
+    ],
+    [
+      "an aria-controls target, which never feeds a name",
+      '<button aria-controls="m">Menu</button><ul id="m"><li>A</li></ul><ul id="m"><li>B</li></ul>',
+    ],
+    [
+      "a second field that names itself",
+      '<label for="q">Search</label><input id="q"><input id="q" aria-label="Search">',
+    ],
+  ])("does not fail %s", (_name, body) => {
+    expect(scan(body).status).toBe(CheckStatus.Warn);
+    expect(scan(CLEAN, body).status).toBe(CheckStatus.Pass);
+  });
+
+  it("ignores a duplicated id that nothing references", () => {
+    expect(scan('<p id="x">A</p><p id="x">B</p>').status).toBe(
+      CheckStatus.NotApplicable,
+    );
   });
 });

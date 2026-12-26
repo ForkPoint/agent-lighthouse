@@ -40,6 +40,9 @@ const DROP_ZONE_CLASS = /drop.?zone|file.?drop|upload.?area/i;
 const CONVERSION_PATH =
   /checkout|cart|signup|sign-up|register|book|order|search/i;
 
+/** Menu items that hold a value, which is what makes a menu a choice control. */
+const MENU_CHOICE_ITEM = '[role="menuitemradio"], [role="menuitemcheckbox"]';
+
 /** Roles a combobox may legally point `aria-controls` at (WAI-ARIA APG). */
 const POPUP_ROLES = new Set(["listbox", "grid", "tree", "dialog", "menu"]);
 
@@ -158,7 +161,7 @@ export class NativeControlSubstitutionAudit extends Audit {
 
     return {
       ...this.warn(
-        `${s.substitutions.length} control(s) replace a native element with a custom widget. Each carries the full APG contract, so an agent can drive it — but it still costs open, scroll, locate and click where the native element costs one call.`,
+        `${s.substitutions.length} control(s) replace a native element with a custom widget. Each carries its full APG contract, so an agent can drive it — but it still costs open, scroll, locate and click where the native element costs one call.`,
         EXPECTED,
         found,
         this.recommendation(),
@@ -187,6 +190,20 @@ function contractDefect(
   const role = ($el.attr("role") ?? "").toLowerCase();
   if (role !== "combobox" && role !== "listbox" && role !== "menu") {
     return "the widget declares no combobox, listbox or menu role, so it is not in the accessibility tree as a control at all";
+  }
+  // The combobox contract describes a trigger and its popup. A listbox or a
+  // menu that names no popup is the list itself, and its pattern asks only for
+  // items: neither uses aria-expanded or aria-controls.
+  if (
+    role !== "combobox" &&
+    $el.attr("aria-expanded") === undefined &&
+    $el.attr("aria-controls") === undefined &&
+    $el.attr("aria-owns") === undefined
+  ) {
+    const items = role === "listbox" ? '[role="option"]' : MENU_CHOICE_ITEM;
+    return $el.find(items).length > 0
+      ? undefined
+      : `the ${role} holds no element with role="option", so an agent has nothing to select`;
   }
   if ($el.attr("aria-expanded") === undefined) {
     return "the widget declares no aria-expanded, so an agent cannot tell whether its list is open";
@@ -281,6 +298,14 @@ function survey(ctx: CheckContext): Survey {
       const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
       // A native <select> may carry role="listbox" redundantly; it is still native.
       if (tag === "select" || tag === "input") return;
+      // A menu of links or commands navigates or acts. No native choice
+      // control does that job, so nothing was replaced.
+      if (
+        ($(el).attr("role") ?? "").toLowerCase() === "menu" &&
+        $(el).find(MENU_CHOICE_ITEM).length === 0
+      ) {
+        return;
+      }
       consider(el, ReplacedControl.Choice);
     });
 

@@ -45,6 +45,8 @@ const HIDDEN_TOKEN_FLOOR = 1000;
 /** The sr-only clip idiom is legitimate assistive text below this length. */
 const SR_ONLY_CHARS = 120;
 
+/** Shorter hidden text is a label or a button, not a parallel copy of content. */
+const MIN_DUPLICATE_CHARS = SR_ONLY_CHARS;
 /** Above this shingle overlap, hidden text is a copy of visible text. */
 const DUPLICATE_OVERLAP = 0.8;
 
@@ -332,7 +334,13 @@ function visibleText(page: PageContext, hidden: Set<unknown>): string {
   const walk = (node: unknown) => {
     if (hidden.has(node)) return;
     const tag = (node as { tagName?: string }).tagName?.toLowerCase() ?? "";
-    if (tag === "script" || tag === "style" || tag === "noscript") return;
+    if (
+      tag === "script" ||
+      tag === "style" ||
+      tag === "noscript" ||
+      tag === "template"
+    )
+      return;
     $el($, node)
       .contents()
       .each((_i, child) => {
@@ -397,7 +405,12 @@ async function survey(ctx: CheckContext): Promise<Survey> {
         if (text.has(el) || rejected.has(el)) continue;
         const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
         const content =
-          tag === "script" || tag === "style" || tag === "noscript"
+          tag === "script" ||
+          tag === "style" ||
+          tag === "noscript" ||
+          // Inert by definition: its contents are a separate fragment, not
+          // page text, whatever the stylesheet says about it.
+          $el($, el).closest("template").length > 0
             ? ""
             : textOf(page, el);
         // Readability drops inline-hidden nodes already, so their text costs nothing.
@@ -475,7 +488,9 @@ async function survey(ctx: CheckContext): Promise<Survey> {
       const onDesktop = at[DESKTOP]!;
       if (!everywhere && !onDesktop) continue;
       const content = text.get(el)!;
+      // A repeated label is not a second copy of the page's content.
       const duplicate =
+        content.length >= MIN_DUPLICATE_CHARS &&
         overlap(asciiShingles(content), visible) > DUPLICATE_OVERLAP;
       // A responsive variant that repeats nothing is a view some human reads.
       if (!everywhere && !duplicate) continue;

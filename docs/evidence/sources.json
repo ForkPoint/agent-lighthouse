@@ -1059,6 +1059,24 @@
       "keyFindings": "Requires a dialog to have \"a value set for the aria-labelledby property that refers to a visible dialog title\" or \"a label specified by aria-label\"."
     },
     {
+      "id": "aria-apg-menubar",
+      "title": "ARIA Authoring Practices — menu and menubar pattern",
+      "url": "https://www.w3.org/WAI/ARIA/apg/patterns/menubar/",
+      "type": "spec",
+      "publisher": "W3C",
+      "verified": "2026-12-26",
+      "keyFindings": "\"A menu is a widget that offers a list of choices to the user, such as a set of actions or functions.\" Items have role menuitem, menuitemradio or menuitemcheckbox; only the last two carry a checked state."
+    },
+    {
+      "id": "aria-apg-listbox",
+      "title": "ARIA Authoring Practices — listbox pattern",
+      "url": "https://www.w3.org/WAI/ARIA/apg/patterns/listbox/",
+      "type": "spec",
+      "publisher": "W3C",
+      "verified": "2026-12-26",
+      "keyFindings": "\"A listbox widget presents a list of options and allows a user to select one or more of them.\" The pattern needs role listbox and options with role option; it does not call for aria-expanded or aria-controls on the listbox."
+    },
+    {
       "id": "aria-in-html-address",
       "title": "ARIA in HTML",
       "url": "https://www.w3.org/TR/html-aria/",
@@ -1447,7 +1465,7 @@
       "url": "https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/docs/tool-reference.md",
       "type": "repo",
       "publisher": "Google / Chrome DevTools",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "`take_snapshot` is \"based on the a11y tree\", and the click and fill tools consume uids taken from it."
     },
     {
@@ -2406,8 +2424,8 @@
       "url": "https://developers.google.com/crawling/docs/crawlers-fetchers/overview-google-crawlers",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
-      "keyFindings": "Google's crawling infrastructure supports HTTP/1.1 and HTTP/2 (default HTTP/1.1; sites opt out with 421). Supports ETag and Last-Modified conditional requests, but 'Individual Google crawlers and fetchers may or may not make use of caching, depending on the needs of the product' — an important hedge for any cache-header claim."
+      "verified": "2026-12-26",
+      "keyFindings": "Google's crawling infrastructure supports HTTP/1.1 and HTTP/2 (default HTTP/1.1; sites opt out with 421). Supports ETag and Last-Modified conditional requests, but 'Individual Google crawlers and fetchers may or may not make use of caching, depending on the needs of the product' — an important hedge for any cache-header claim. HTTP caching: \"Google's crawling infrastructure supports heuristic HTTP caching as defined by the HTTP caching standard, specifically through the ETag response- and If-None-Match request header, and the Last-Modified response- and If-Modified-Since request header.\" With both present, crawlers use the ETag. \"Individual Google crawlers and fetchers may or may not make use of caching.\""
     },
     {
       "id": "google-faqpage-deprecation",
@@ -3692,7 +3710,7 @@
       "url": "https://raw.githubusercontent.com/AnswerDotAI/llms-txt/main/llms_txt/core.py",
       "type": "repo",
       "publisher": "Answer.AI",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "The reference parser emits each link as an object with `title`, `url` and an optional `desc`, making the note a first-class parsed field rather than free text."
     },
     {
@@ -6642,7 +6660,7 @@
       "url": "https://html.spec.whatwg.org/multipage/interaction.html#the-tabindex-attribute",
       "type": "spec",
       "publisher": "WHATWG",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "A positive `tabindex` places the element \"in the tabindex-ordered focus navigation scope\" ordered by its numeric value, with the advisory \"Developers should use caution when using values other than 0 or −1\"."
     },
     {

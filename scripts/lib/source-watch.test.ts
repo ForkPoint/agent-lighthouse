@@ -113,6 +113,22 @@ describe("diffSnapshot", () => {
       diffSnapshot(ok("h"), ok("h", "https://b.example/y")).map((c) => c.kind),
     ).toEqual([ChangeKind.Moved]);
     expect(diffSnapshot(ok("h", "https://a.example/x/"), ok("h"))).toEqual([]);
+    // Google redirects to a locale and a visit id that differ on every run.
+    expect(
+      diffSnapshot(
+        ok("h", "https://a.example/x?hl=tr&visit_id=1&rd=1"),
+        ok("h", "https://a.example/x?hl=pl&visit_id=2&rd=1"),
+      ),
+    ).toEqual([]);
+    expect(diffSnapshot(ok("h", "https://a.example/x?hl=tr"), ok("h"))).toEqual(
+      [],
+    );
+    expect(
+      diffSnapshot(
+        ok("h", "https://a.example/x?id=1&hl=tr"),
+        ok("h", "https://a.example/x?id=2&hl=tr"),
+      ).map((c) => c.kind),
+    ).toEqual([ChangeKind.Moved]);
     expect(diffSnapshot(ok("h"), ok("i")).map((c) => c.kind)).toEqual([
       ChangeKind.ContentChanged,
     ]);
