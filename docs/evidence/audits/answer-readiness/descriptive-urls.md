@@ -58,3 +58,4 @@ Google recommends readable words over long ID numbers in URLs. No AI vendor docu
 - 2026-12-26: the word-plus-number pattern now needs an ID of three or more
   digits that is not a year. `/blog/2024` and `/news/2` pass; `/article/789`
   is still flagged.
+- 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds. Google says "When possible, use readable words rather than long ID numbers in your URLs", under a goal "To help Google Search (and your users) better understand your site" ([URL structure best practices](https://developers.google.com/search/docs/crawling-indexing/url-structure), verified 2026-12-26). The page states no effect on crawling, ranking or display for an ID-based URL. Its crawl warnings are about complex parameters, not IDs. That is a recommendation with no documented use, which the policy does not count, and the audit's eight opaque-ID patterns have no source.

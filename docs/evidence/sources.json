@@ -3074,7 +3074,7 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/url-structure",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "'When possible, use readable words rather than long ID numbers in your URLs.' 'Use words in your audience's language in the URL (and, if applicable, transliterated words).' 'We recommend using hyphens (-) instead of underscores (_) to separate words in your URLs.' Crucially, the page frames these as best practices for crawlability and human/machine understanding — it makes NO claim that descriptive URLs are a ranking factor, only that they help 'Google Search (and your users) better understand your site'."
     },
     {
