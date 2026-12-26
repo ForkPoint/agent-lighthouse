@@ -25,24 +25,46 @@ describe("FigureFigcaptionAudit", () => {
     expect(result.found).toContain("1/1");
   });
 
-  it("passes (not applicable) when there are no figures and no images", () => {
+  // The status must match the message: a check that does not apply is
+  // notApplicable, not a pass that says "not applicable".
+  it("is not applicable when there are no figures and no images", () => {
     const page = mockPageContext(
       "https://example.com",
       "<html><body><p>Plain text</p></body></html>",
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("No images or <figure>");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message ?? "").toContain("No <figure>");
   });
 
-  it("warns when there are no figures but images exist", () => {
+  // <figure> is an optional convention; a page that never adopted it has
+  // done nothing wrong, and the dossier documents no consumer of it.
+  it("is not applicable when images exist but no figures do", () => {
     const page = mockPageContext(
       "https://example.com",
       '<html><body><img src="a.jpg" alt="x"></body></html>',
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toContain("could benefit");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("makes no claim that AI agents read <figcaption>", () => {
+    const fail = audit.audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.test/",
+          '<html><body><figure><img src="a.png" alt="a"></figure></body></html>',
+        ),
+      ]),
+    );
+    expect(fail.status).toBe(CheckStatus.Fail);
+    for (const text of [
+      FigureFigcaptionAudit.meta.description,
+      FigureFigcaptionAudit.meta.guidance?.impact ?? "",
+      JSON.stringify(fail),
+    ]) {
+      expect(text).not.toContain("AI agents use");
+    }
   });
 
   it("warns when a majority but not all figures have captions", () => {
@@ -136,19 +158,6 @@ describe("FigureFigcaptionAudit", () => {
     );
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.found).toBe("1/2 figures with captions");
-  });
-
-  it("names the image count when no figure exists", () => {
-    const result = audit.audit(
-      mockCheckContext([
-        mockPageContext(
-          "https://example.test/",
-          '<html><body><img src="a.png" alt="a"><img src="b.png" alt="b"></body></html>',
-        ),
-      ]),
-    );
-    expect(result.status).toBe(CheckStatus.Warn);
-    expect(result.message).toContain("2 image(s)");
   });
 
   it("counts an empty figcaption as a caption", () => {

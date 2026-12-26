@@ -4052,7 +4052,7 @@
       "category": "content-extraction",
       "slug": "figure-figcaption",
       "title": "<figure> + <figcaption> usage",
-      "purpose": "AI agents use <figcaption> to understand the purpose and context of figures beyond what alt text provides. Without captions, agents treat figures as opaque image containers with no semantic meaning, missing opportunities to cite your visual data in AI-generated answers.",
+      "purpose": "Checks that each <figure> carries a <figcaption>. HTML-AAM uses the caption as the figure's accessible name, so it reaches the accessibility tree. No AI vendor documents reading <figcaption>.",
       "features": [
         "captions",
         "figures",

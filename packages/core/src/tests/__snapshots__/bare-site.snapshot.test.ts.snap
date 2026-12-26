@@ -54,6 +54,7 @@ na   0   answer-readiness/unique-data
 na   0   answer-readiness/unique-meta
 na   0   content-extraction/boilerplate-tax
 na   0   content-extraction/code-language
+na   0   content-extraction/figure-figcaption
 na   0   content-extraction/json-ld-duplication-mass
 na   0   content-extraction/time-element
 na   0   machine-discovery/agent-commerce-feed-parity
@@ -197,7 +198,6 @@ na   1   structured-data/schema-validation
 pass 0   answer-readiness/descriptive-urls
 pass 0   answer-readiness/first-paragraph-answers
 pass 0   content-extraction/extraction-determinism
-pass 0   content-extraction/figure-figcaption
 pass 0   content-extraction/token-ratio
 pass 0.6 access-crawl-control/https-enabled
 pass 0.6 answer-readiness/content-without-clickthrough
