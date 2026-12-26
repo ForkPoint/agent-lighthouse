@@ -1252,13 +1252,22 @@
       "keyFindings": "Confirms the key-file-at-root verification flow and the motivation (organic discovery 'can take days or even weeks'). No published crawl-latency SLA."
     },
     {
+      "id": "google-sitemaps-overview-small-sites",
+      "title": "What is a sitemap? — Do I need a sitemap?",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview",
+      "type": "vendor-doc",
+      "publisher": "Google Search Central",
+      "verified": "2026-12-26",
+      "keyFindings": "'If your site's pages are properly linked, Google can usually discover most of your site.' A sitemap may help large sites, new sites with 'few external links', and sites with rich media or Google News content. It may be unnecessary for a small site — 'By small, we mean about 500 pages or fewer on your site' — whose important pages Googlebot can reach by following links from the home page, and which has few media or news pages. About Googlebot and Google Search."
+    },
+    {
       "id": "bing-sitemaps-ai-search",
       "title": "Keeping Content Discoverable with Sitemaps in AI-Powered Search (Bing Webmaster Blog, July 2025)",
       "url": "https://blogs.bing.com/webmaster/July-2025/Keeping-Content-Discoverable-with-Sitemaps-in-AI-Powered-Search",
       "type": "vendor-doc",
       "publisher": "Microsoft Bing",
-      "verified": "2026-08-21",
-      "keyFindings": "The strongest CURRENT vendor statement tying sitemaps to AI answers: 'freshness signals directly influence how quickly updates are reflected in search results and AI generated answers'; 'The lastmod field in your sitemap remains a key signal, helping Bing prioritize URLs for recrawling and reindexing'; sitemaps deliver 'comprehensive URL coverage' so 'all your relevant URLs are discoverable — even at enterprise scale'; recommends pairing with IndexNow for real-time submission; ties accurate sitemap signals to 'both traditional search and AI-powered experiences like Copilot'."
+      "verified": "2026-12-26",
+      "keyFindings": "The strongest CURRENT vendor statement tying sitemaps to AI answers: 'freshness signals directly influence how quickly updates are reflected in search results and AI generated answers'; 'The lastmod field in your sitemap remains a key signal, helping Bing prioritize URLs for recrawling and reindexing'; sitemaps deliver 'comprehensive URL coverage' so 'all your relevant URLs are discoverable — even at enterprise scale'; recommends pairing with IndexNow for real-time submission; ties accurate sitemap signals to 'both traditional search and AI-powered experiences like Copilot'. Re-checked 2026-12-26: 'Bing recommends submitting XML sitemaps following the Sitemap specification' 'to help ensure full site discovery and indexing coverage', 'both for traditional search and AI-powered experiences like Copilot'. Not scoped by site size; large sites are named only for the protocol limits. Also: 'no tool can guarantee when or how your content will appear in AI-generated results'."
     },
     {
       "id": "bing-snippet-controls-2020",
