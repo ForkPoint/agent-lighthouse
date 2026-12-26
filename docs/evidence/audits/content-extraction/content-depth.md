@@ -48,6 +48,8 @@ Words are whitespace-separated runs. A run in a script written without spaces (C
 
 Informative, weight 0. The verdict is shown in the report and never moves a score. Every page above 300 words passes; more than half, or the homepage, warns; otherwise fail.
 
+**Grade C.** Google Search documents the opposite of a word floor: "There's no ideal page length, and in the end, make pages for your audience, not just for generative AI search" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26). The search-consumer policy does not move the grade: the 300-word number has no source, from a search engine or anyone else.
+
 ## Implementation deviations
 
 - Words are counted in the `<main>` that holds the most text, via `getMainContentText`. A `<main>` inside a `<template>` is ignored. Storefronts often ship an empty first `<main>` stub.
@@ -82,3 +84,5 @@ match the rule. The grade concern (a word floor no source supports, scored B)
 is open and would be a major change.
 
 2026-12-26: grade B to C, tier scored to informative. The B in this dossier was earned for the text-to-boilerplate ratio, not for a word count. Re-fetched Google's AI features guide: "There's no ideal page length". Removed `readability-src` (Readability's visibility test; the text cites `mozilla-readability-source`), `dom-downsampling-paper` (never cited in the text) and `google-ai-features-trust` (a duplicate record of `google-ai-features-docs`).
+
+- 2026-12-26: re-reviewed under the policy change that counts documented Google Search and Bing consumers toward a grade (`docs/evidence/policy.md`, "Search engines count as consumers"). Grade C holds. Google says "There's no ideal page length" (https://developers.google.com/search/docs/fundamentals/ai-optimization-guide, verified 2026-12-26), so no search engine supports the 300-word floor.
