@@ -260,6 +260,32 @@ describe("McpEndpointAudit", () => {
     expect(result.message).toContain("https://example.com/mcp");
   });
 
+  // A malformed servers.json (a file no client reads, per mcp-discovery)
+  // must not mask a valid Server Card published in the catalog.
+  it("reads the catalog Server Card when servers.json is malformed", async () => {
+    const ctx = catalogCtx();
+    ctx.rootFiles["/.well-known/mcp/servers.json"] = mockFetchResult(
+      "{}",
+      200,
+      "application/json",
+    );
+    ctx.fetch = async (options) => {
+      if (options.url.endsWith("server-card.json")) {
+        return mockFetchResult(
+          serverCard([
+            { type: "streamable-http", url: "https://example.com/mcp" },
+          ]),
+          200,
+          "application/json",
+        );
+      }
+      return mockFetchResult(initializeResult({ resources: {} }), 200);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message).toContain("https://example.com/mcp");
+  });
+
   it("fails when the Server Card declares no remote endpoint", async () => {
     const ctx = catalogCtx();
     ctx.fetch = async () =>
@@ -551,6 +577,9 @@ describe("McpEndpointAudit", () => {
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toContain("0/0 tools with a boolean readOnlyHint");
+    // Nothing was listed, so the message must not claim every tool is annotated.
+    expect(result.message ?? "").not.toContain("annotates every listed tool");
+    expect(result.message ?? "").toContain("lists no tools");
   });
 
   it("counts a non-object tool entry as unannotated", async () => {

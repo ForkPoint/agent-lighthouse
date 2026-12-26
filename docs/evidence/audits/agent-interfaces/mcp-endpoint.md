@@ -30,13 +30,13 @@ sources:
 
 One MCP endpoint audit, over one connection: find the endpoint the site _declares_, speak a spec-compliant `initialize` handshake to it, read the capabilities the server negotiates on the wire, and read the annotations off the tools it actually lists.
 
-| State                                                                                                                                                          | Result                  |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------- |
-| valid JSON-RPC `initialize` result, at least one negotiated capability, and — when `tools` is negotiated — every listed tool carrying a boolean `readOnlyHint` | `pass`                  |
-| HTTP 401 with a `WWW-Authenticate` challenge — a correctly protected server, not a broken one                                                                  | `pass` (with note)      |
-| valid handshake but no negotiated capability, or some listed tools missing a boolean `readOnlyHint`, or HTTP 200 whose body is not JSON-RPC                    | `warn`, priority `high` |
-| malformed `servers.json`, an unreadable Server Card or one with no `remotes[].url`, an endpoint that is not safe to probe, another non-200, or unreachable     | `fail`, priority `high` |
-| no endpoint declared anywhere                                                                                                                                  | `notApplicable`         |
+| State                                                                                                                                                                                | Result                  |
+| :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------- |
+| valid JSON-RPC `initialize` result, at least one negotiated capability, and — when `tools` is negotiated — every listed tool carrying a boolean `readOnlyHint`                       | `pass`                  |
+| HTTP 401 with a `WWW-Authenticate` challenge — a correctly protected server, not a broken one                                                                                        | `pass` (with note)      |
+| valid handshake but no negotiated capability, or some listed tools missing a boolean `readOnlyHint`, or HTTP 200 whose body is not JSON-RPC                                          | `warn`, priority `high` |
+| malformed `servers.json` with no other declaration, an unreadable Server Card or one with no `remotes[].url`, an endpoint that is not safe to probe, another non-200, or unreachable | `fail`, priority `high` |
+| no endpoint declared anywhere                                                                                                                                                        | `notApplicable`         |
 
 `tools/list` is only called when the server negotiates the `tools` capability, and a `tools/list` that does not answer is reported, never punished.
 
@@ -66,9 +66,10 @@ One MCP endpoint audit, over one connection: find the endpoint the site _declare
 - `Mcp-Session-Id` is not handled. A server that requires a session may answer 400.
 - `server/discover` is not used. `initialize` is the interoperable path across the deployed base.
 - Only a boolean `readOnlyHint` is required on each tool. `untrustedContentHint`, `destructiveHint`, `idempotentHint` and `openWorldHint` are not scored.
-- The declared sources are read in a fixed order: `servers.json`, then UCP, then the catalogs. The first one present wins. A `servers.json` with no `servers` array or no `url` fails at once, even when a valid catalog Server Card is also published. `agent-interfaces/mcp-discovery` calls the same file unread by any client.
-- An empty `tools` list passes with `0/0` coverage. A `tools/list` that throws, answers non-200, or carries no `tools` array passes with "annotations not assessed".
+- The declared sources are read in a fixed order: `servers.json`, then UCP, then the catalogs. The first valid one wins. A `servers.json` with no `servers` array or no `url` fails only when neither UCP nor a catalog declares a server; otherwise discovery falls through to them. `agent-interfaces/mcp-discovery` calls the same file unread by any client, so its malformation must not mask a working declaration.
+- An empty `tools` list passes with `0/0` coverage, and the message says no tool was listed rather than that every tool is annotated. A `tools/list` that throws, answers non-200, or carries no `tools` array passes with "annotations not assessed".
 
 ## Review history
 
 - 2026-10-19 — re-grade considered after the proposal evidence review and not made. The review documents consumers for the boolean `readOnlyHint` this audit warns on: Anthropic's connector review criteria, VS Code's `mcpLanguageModelToolContribution.ts` and OpenAI's plugin guidelines. That evidence covers one `warn` branch. The audit's other verdicts — the `fail` on a malformed `servers.json`, an unreadable Server Card, a non-200 or unreachable endpoint, and the `warn` on a handshake with no capabilities — rest on the declared-endpoint and NLWeb evidence above, which stays at C. The grade is the strongest proven consumer path for what the audit scores, so it stays C, informative. The annotation evidence is reported instead by the new `agent-interfaces/mcp-tool-annotation-coverage` (grade A, informative).
+- 2026-12-26 — a malformed `servers.json` no longer masks a valid UCP or catalog declaration. `discoverMcpEndpoint` had returned `no-array` or `no-url` before reading the other sources, so a site with a working catalog Server Card failed. The malformed file now fails only when nothing else declares a server. The same gatherer change reaches every MCP audit that reads `discoverMcpEndpoint`. An empty `tools` list still passes, and its message now says no tool was listed. Grade, tier and sources are unchanged.

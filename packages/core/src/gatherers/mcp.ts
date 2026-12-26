@@ -56,21 +56,37 @@ export type McpEndpoint =
 export async function discoverMcpEndpoint(
   ctx: CheckContext,
 ): Promise<McpEndpoint | undefined> {
+  // A malformed servers.json is held back rather than returned at once: no
+  // client reads that file (see the mcp-discovery dossier), so it must not
+  // mask a valid UCP or catalog declaration. It is reported only when no
+  // other source declares a server.
+  let malformed: McpEndpoint | undefined;
   const servers = ctx.rootFiles["/.well-known/mcp/servers.json"];
   if (isRootArtifact(servers) && servers.body) {
     const parsed = tryParseJson(servers.body);
-    if (!isObject(parsed) || !Array.isArray(parsed["servers"]))
-      return { url: "", source: "no-array" };
-    const entry = (parsed["servers"] as unknown[]).find(
-      (s) => isObject(s) && typeof s["url"] === "string" && s["url"],
-    );
-    if (!entry) return { url: "", source: "no-url" };
-    return {
-      url: (entry as Record<string, unknown>)["url"] as string,
-      source: "servers.json",
-    };
+    if (!isObject(parsed) || !Array.isArray(parsed["servers"])) {
+      malformed = { url: "", source: "no-array" };
+    } else {
+      const entry = (parsed["servers"] as unknown[]).find(
+        (s) => isObject(s) && typeof s["url"] === "string" && s["url"],
+      );
+      if (!entry) {
+        malformed = { url: "", source: "no-url" };
+      } else {
+        return {
+          url: (entry as Record<string, unknown>)["url"] as string,
+          source: "servers.json",
+        };
+      }
+    }
   }
+  return (await discoverOtherDeclaration(ctx)) ?? malformed;
+}
 
+/** The UCP and catalog legs of `discoverMcpEndpoint`, in that order. */
+async function discoverOtherDeclaration(
+  ctx: CheckContext,
+): Promise<McpEndpoint | undefined> {
   // The UCP reader owns the profile's identification and both service
   // shapes; discovery only picks the mcp binding. A relative endpoint is
   // resolved against the profile URL.
