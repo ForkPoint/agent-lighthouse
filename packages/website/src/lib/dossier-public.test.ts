@@ -687,8 +687,10 @@ describe("publicDossier", () => {
         // 203: dossiers that write `## How it scores` directly now publish it.
         // 204 since 2026-10-19: `mcp-tool-annotation-coverage`.
         // 208 since 2026-12-26: experimental `webmcp-registered-tools` states
-        // the consumers its grade rests on.
-        "How it scores": 208,
+        // the consumers its grade rests on. 210 the same day: `og-image-alt`
+        // and `question-headings` state why the search-consumer policy leaves
+        // them at grade C.
+        "How it scores": 210,
         // 70 since 2026-08-29: the four `openapi-*` content audits gained one,
         // to publish that an absent OpenAPI document is not a failure. 83 since
         // 2026-10-18 (9.0.0): five new audits and eight obsolete-tier rewrites
