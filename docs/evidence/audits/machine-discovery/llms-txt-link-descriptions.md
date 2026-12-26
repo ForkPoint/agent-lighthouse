@@ -56,10 +56,19 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 ## Implementation deviations
 
 - **Report only, from 2026-10-18.** The 2026-10-18 consumer review (policy.md, "Informative or obsolete") keeps this audit informative with an `unconsumed` notice and removes every warn and fail. Fewer than half described used to fail, and partial coverage or no links used to warn. All three now pass with the counts in the message.
-- **Only absolute `http(s)` links are counted.** The shared
-  `extractMarkdownLinks` parser drops relative links such as `[Home](/)` and
-  counts a repeated URL once. It also counts the bare-URL bullet form
-  `- **Label**: https://… — note`. A file whose links are all relative is
-  reported as having no markdown links, and the message then says Chrome
-  Lighthouse flags it; Lighthouse matches relative links and would not. Open
-  as a patch-level message defect; the audit is weight 0.
+- **Relative links count, from 2026-12-26.** Inline links with a relative
+  target, such as `[Home](/)`, are counted through the shared
+  `extractMarkdownLinks` parser's `includeRelative` option. A repeated URL
+  counts once. The bare-URL bullet form `- **Label**: https://… — note` is
+  counted too. Links with another scheme, such as `mailto:`, are not
+  counted, though Chrome Lighthouse's link test would match them, so a file
+  whose only links are `mailto:` links is still reported as having none.
+  `llms-txt-links-valid` and `no-broken-ai-endpoints` still read absolute
+  links only.
+
+## Review history
+
+- 2026-12-26: the shared parser kept only absolute `http(s)` links, so a
+  file whose links were all relative passed with "No links found" and a
+  message saying Chrome Lighthouse flags it, though Lighthouse matches
+  relative links. The audit now counts relative links.

@@ -55,7 +55,10 @@ export class LlmsTxtLinkDescriptionsAudit extends Audit {
       );
     }
 
-    const links = extractMarkdownLinks(result.body);
+    // Relative links count: the audit reads the link list and fetches
+    // nothing. The llms.txt format asks only for a markdown hyperlink, and
+    // Chrome Lighthouse's link test matches `[Home](/)`.
+    const links = extractMarkdownLinks(result.body, { includeRelative: true });
 
     // Reported, never warned or failed: descriptions are optional in the
     // format and no AI vendor reads the file (policy.md, "Informative or

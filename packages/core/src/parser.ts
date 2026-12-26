@@ -149,9 +149,15 @@ const BULLET_SEPARATORS = new Set("-—:");
  * indented/nested items. Returns `{ url, label, description }`, trimming the
  * trailing punctuation/markup (backticks, brackets, periods) that otherwise
  * corrupts the URL.
+ *
+ * By default only absolute `http(s)` targets are returned, for callers that
+ * fetch them. `includeRelative` also keeps an inline link whose target is
+ * relative (`[Home](/)`), for callers that read the link list itself; the
+ * target is returned as written, unresolved.
  */
 export function extractMarkdownLinks(
   body: string,
+  options: { includeRelative?: boolean } = {},
 ): Array<{ url: string; label: string; description: string }> {
   const out: Array<{ url: string; label: string; description: string }> = [];
   const seen = new Set<string>();
@@ -164,7 +170,13 @@ export function extractMarkdownLinks(
   };
   const push = (url: string, label: string, description: string) => {
     const c = clean(url.trim());
-    if (!/^https?:\/\//i.test(c) || seen.has(c)) return;
+    const absolute = /^https?:\/\//i.test(c);
+    // A relative target has no scheme; `mailto:` and the like stay excluded.
+    const relative =
+      options.includeRelative === true &&
+      c !== "" &&
+      !/^[a-z][a-z0-9+.-]*:/i.test(c);
+    if ((!absolute && !relative) || seen.has(c)) return;
     seen.add(c);
     out.push({ url: c, label: label.trim(), description: description.trim() });
   };
