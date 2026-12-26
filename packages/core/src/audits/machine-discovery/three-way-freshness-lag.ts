@@ -99,10 +99,14 @@ export class ThreeWayFreshnessLagAudit extends Audit {
       "This site’s sitemap or feed trails what the site actually publishes",
     description:
       "Compares the newest date the pages themselves publish against the newest `<lastmod>` in the sitemap and the newest entry in the feed. A surface that trails the site by more than a week is regenerated on a slower cadence than publication, so a crawler polling it sees a site that stopped publishing. Also checks that a feed’s own build timestamp is not older than its newest item, and that its items are in newest-first order.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    tier: AuditTier.Scored,
-    evidenceGrade: EvidenceGrade.B,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    // Informative: no source states the seven-day window or that a consumer
+    // polling on the feed's build timestamp skips new items. Google uses
+    // `<lastmod>` only when it is accurate, which is a per-URL rule that
+    // `sitemap-lastmod-verifiability` grades.
+    tier: AuditTier.Informative,
+    evidenceGrade: EvidenceGrade.C,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     defaultPriority: CheckPriority.Medium,
     dossier:
       "docs/evidence/audits/machine-discovery/three-way-freshness-lag.md",

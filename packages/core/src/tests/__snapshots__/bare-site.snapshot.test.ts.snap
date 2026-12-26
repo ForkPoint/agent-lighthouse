@@ -71,6 +71,7 @@ na   0   machine-discovery/llms-txt-links-valid
 na   0   machine-discovery/llms-txt-structure
 na   0   machine-discovery/no-broken-ai-endpoints
 na   0   machine-discovery/rss-feed-content
+na   0   machine-discovery/three-way-freshness-lag
 na   0   operability-safety/change-password-url
 na   0   operability-safety/first-contact-consent-gate-operability
 na   0   operability-safety/forms-no-js
@@ -120,7 +121,6 @@ na   0.6 machine-discovery/feed-entry-identity-and-canonical-integrity
 na   0.6 machine-discovery/root-text-file-resolution-integrity
 na   0.6 machine-discovery/rss-feed
 na   0.6 machine-discovery/sitemap-absolute-urls
-na   0.6 machine-discovery/three-way-freshness-lag
 na   0.6 machine-discovery/websub-hub-advertisement
 na   0.6 operability-safety/agent-ua-content-divergence-diff
 na   0.6 operability-safety/c2pa-manifest-survives-delivery
