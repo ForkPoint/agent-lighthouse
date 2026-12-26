@@ -4074,8 +4074,8 @@
       "url": "https://developers.facebook.com/docs/sharing/webmasters/web-crawlers/",
       "type": "vendor-doc",
       "publisher": "Meta",
-      "verified": "2026-08-21",
-      "keyFindings": "meta-externalagent: 'crawls the web for use cases such as training foundation AI models or improving products by indexing content directly' — respects robots.txt. meta-externalfetcher: 'fetches individual links at a user's request' and 'may bypass robots.txt rules'. Meta-WebIndexer (new): 'navigates the web to improve Meta AI search result quality for users' and helps 'cite and link to your content in Meta AI's responses' — respects robots.txt. Meta-ExternalAds: ad/business crawling. facebookexternalhit: may bypass robots.txt for 'security or integrity checks, such as checking for malware or malicious content'."
+      "verified": "2026-12-26",
+      "keyFindings": "meta-externalagent: 'crawls the web for use cases such as training foundation AI models or improving products by indexing content directly'; no sentence names its robots.txt compliance, but the sample robots.txt uses it and the page says 'In order to block these crawlers, add a disallow for the relevant crawler to robots.txt.' meta-externalfetcher: 'fetches individual links at a user's request'; 'Accordingly, this crawler may bypass robots.txt rules.' and 'The Meta-ExternalFetcher crawler may bypass robots.txt because it performs fetches that were requested by the user.' (verified 2026-12-26). Meta-WebIndexer: 'Allowing Meta-WebIndexer in your robots.txt file helps us cite and link to your content in Meta's AI products.' Meta-ExternalAds: ad/business crawling. facebookexternalhit: may bypass robots.txt for 'security or integrity checks, such as checking for malware or malicious content'. robots.txt changes may take up to 24 hours."
     },
     {
       "id": "microsoft-ads-ai-search-optimization",
