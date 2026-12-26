@@ -89,7 +89,7 @@ export class RssFeedAudit extends Audit {
         {
           priority: CheckPriority.Medium,
           description:
-            "RSS/Atom feeds let AI agents track new and updated content without re-crawling your entire site. Agents like Perplexity and ChatGPT Browse use feeds to stay current with your latest posts and pages.",
+            "An RSS or Atom feed lists new and updated content in one document, so a client that reads feeds can find changes without re-crawling the site.",
           code: `<!-- Add to your HTML <head> -->\n<link rel="alternate" type="application/rss+xml" title="Your Site Feed" href="/rss.xml" />\n\n<!-- Example /rss.xml -->\n<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0">\n  <channel>\n    <title>Your Site</title>\n    <link>https://yoursite.com</link>\n    <description>Site description</description>\n    <item>\n      <title>Article Title</title>\n      <link>https://yoursite.com/article</link>\n      <description>Article summary...</description>\n    </item>\n  </channel>\n</rss>`,
         },
       );

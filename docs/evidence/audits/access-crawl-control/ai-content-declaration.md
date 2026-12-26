@@ -67,7 +67,7 @@ Earlier versions of this audit demanded `<meta name="ai-content-declaration">` a
 
 ## Deferred
 
-- The `guidance.code` sample writes `Content-Usage: ai-train=n`. The AIPREF vocabulary key is `train-ai`; `ai-train` is the Content Signals key. The sample should read `train-ai=n` (checked against draft-ietf-aipref-vocab and draft-ietf-aipref-attach, 2026-12-24).
+- The `guidance.code` sample used to write `Content-Usage: ai-train=n`. The AIPREF vocabulary key is `train-ai`; `ai-train` is the Content Signals key. The sample reads `train-ai=n` since 2026-12-26 (checked against draft-ietf-aipref-vocab and draft-ietf-aipref-attach, 2026-12-24).
 
 ## Review history
 

@@ -49,7 +49,7 @@ function getBodyText($: CheerioAPI): string {
 
 /**
  * Strip a trailing legal-entity suffix ("Inc.", "LLC", "Ltd", "Co", ...) so the
- * schema's legal name ("Knix Inc.") still matches the trading name ("Knix")
+ * schema's legal name ("Acme Inc.") still matches the trading name ("Acme")
  * that actually appears in body copy.
  */
 function stripLegalSuffix(name: string): string {
@@ -99,7 +99,7 @@ export class BrandNameAudit extends Audit {
     }
 
     // Collect every candidate brand name we can find. The Organization `name`
-    // is often the legal entity ("Knix Inc.") that never appears verbatim in
+    // is often the legal entity ("Acme Inc.") that never appears verbatim in
     // body copy, so we also gather WebSite/publisher names and og:site_name and
     // try each (plus a legal-suffix-stripped variant) when matching.
     const candidates: string[] = [];

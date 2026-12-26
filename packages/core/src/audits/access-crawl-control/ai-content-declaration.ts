@@ -124,10 +124,10 @@ const EXPECTED =
 
 const SAMPLE = `# robots.txt — draft-ietf-aipref-attach defines the rule form
 User-agent: *
-Content-Usage: ai-train=n
+Content-Usage: train-ai=n
 
 # …or the equivalent response header on every document
-Content-Usage: ai-train=n`;
+Content-Usage: train-ai=n`;
 
 export class AiContentDeclarationAudit extends Audit {
   static override meta: AuditMeta = {
