@@ -248,10 +248,14 @@ export class BotContentDeltaDeclaredAudit extends Audit {
       "Requests naming an AI crawler get different content with nothing declaring it",
     description:
       "Fetches sampled content URLs as a browser and with the GPTBot, ClaudeBot and PerplexityBot User-Agents, then measures the difference two ways — main-text length ratio and 5-gram shingle similarity — because a stub and a rewritten page look identical on length alone. Where a difference exists, requires Google's restricted-content markup and checks that the declared cssSelector resolves against the served DOM. A delta an unrecognised control bot gets as well is bot management aimed at unidentified clients, not a page keyed on the crawler's name, and warns.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.A,
-    tier: AuditTier.Scored,
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    // Informative: the declaration's only documented consumer is Google,
+    // whose paywalled-content rule is about Googlebot. This audit probes
+    // GPTBot, ClaudeBot and PerplexityBot, and no vendor documents reading
+    // the declaration or penalising an undeclared delta for those crawlers.
+    tier: AuditTier.Informative,
     dossier:
       "docs/evidence/audits/access-crawl-control/bot-content-delta-declared.md",
     // Gate exemption: being refused is what this category reports.
@@ -264,7 +268,7 @@ export class BotContentDeltaDeclaredAudit extends Audit {
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "Google states that isAccessibleForFree: false with hasPart/cssSelector markup 'helps Google differentiate paywalled content from the practice of cloaking, which violates spam policies' — serving a crawler less than a user is sanctioned only when it is declared. The measurement is falsifiable both ways: extract the main text of URL U under a browser UA and under crawler UA C, and if the length ratio falls below 0.6 or the 5-gram shingle similarity below 0.7, the site conditions content on the User-Agent. The declaration is equally checkable, and the declared cssSelector must match a real element in the served HTML — which is where most implementations silently fail, leaving markup that validates and points at nothing. The second-order cost is not the spam risk: an answer engine that only ever sees the stub cites the stub.",
+        "Google states that isAccessibleForFree: false with hasPart/cssSelector markup 'helps Google differentiate paywalled content from the practice of cloaking, which violates spam policies' — serving a crawler less than a user is sanctioned only when it is declared. The measurement is falsifiable both ways: extract the main text of URL U under a browser UA and under crawler UA C, and if the length ratio falls below 0.6 or the 5-gram shingle similarity below 0.7, the site conditions content on the User-Agent. The declaration is equally checkable, and the declared cssSelector must match a real element in the served HTML — which is where most implementations silently fail, leaving markup that validates and points at nothing. Google's rule covers its own crawlers. No AI vendor documents reading this markup or penalising an undeclared delta for the AI crawlers probed here, so the finding carries no weight.",
       fix: "Decide which of the two you mean. If the crawler should see the whole page, stop conditioning the response on the User-Agent — serve the same main content and let robots.txt carry the policy. If part of the page is genuinely restricted, declare it: put isAccessibleForFree: false on the Article (or other CreativeWork) and add a hasPart WebPageElement with isAccessibleForFree: false and a cssSelector, then verify that selector matches the element in the HTML you actually serve. A selector that matches nothing is markup with no effect. Never serve a crawler a longer, keyword-heavy variant of the page: that is the case the spam policies name outright.",
       code: SAMPLE,
       effort: FixEffort.Complex,

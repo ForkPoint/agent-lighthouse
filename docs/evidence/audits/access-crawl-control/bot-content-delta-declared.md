@@ -3,13 +3,14 @@ audit: access-crawl-control/bot-content-delta-declared
 category: access-crawl-control
 source_file: packages/core/src/audits/access-crawl-control/bot-content-delta-declared.ts
 slug: bot-content-delta-declared
-evidence_grade: A
-tier: scored
+evidence_grade: C
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-22
 sources:
   - google-paywalled-content
+  - google-spam
   - openai-crawlers-user-agents
   - openai-searchbot-ips
   - anthropic-crawlers
@@ -24,11 +25,11 @@ sources:
 
 # Bot-specific content delta declared, not cloaked
 
-> Shipped in v2. Evidence grade **A** · scored tier · unique · implementation: `multi-page`
+> Shipped in v2. Evidence grade **C** · informative tier (weight 0) · unique · implementation: `multi-page`
 
 ## What it checks
 
-Measures whether the site serves materially different content to AI crawler user-agents than to a browser, and — when it does — whether that difference is declared with the structured data Google specifies for restricted content. Undeclared UA-conditional serving is cloaking, and it also means answer engines cite your paywall stub instead of your article.
+Measures whether the site serves materially different content to AI crawler user-agents than to a browser, and — when it does — whether that difference is declared with the structured data Google specifies for restricted content. Google treats an undeclared delta served to its own crawlers as cloaking. No AI vendor documents the same rule for the crawlers this audit probes.
 
 When a crawler request gets less, the audit also fetches the URL once as an unrecognised control bot. If the control bot gets the same reduced page, the reduction is bot management aimed at every unidentified client, not a page keyed on the crawler's name. That warns rather than fails.
 
@@ -38,7 +39,7 @@ Google states that `isAccessibleForFree: false` with `hasPart`/`cssSelector` mar
 
 ## Evidence
 
-- **[Paywalled content structured data](https://developers.google.com/search/docs/appearance/structured-data/paywalled-content)** — Google (vendor-doc, URL verified 2026-08-20)
+- **[Paywalled content structured data](https://developers.google.com/search/docs/appearance/structured-data/paywalled-content)** — Google (vendor-doc, URL verified 2026-12-26)
   - `isAccessibleForFree: false` plus `hasPart` with `@type: WebPageElement`, `isAccessibleForFree: false` and a `cssSelector` naming the restricted region. Applies to CreativeWork subtypes (Article, NewsArticle, Blog, Course, HowTo, Review, WebPage, Comment, Message). Google states this markup "helps Google differentiate paywalled content from the practice of cloaking, which violates spam policies" — i.e. serving less content to a crawler is only safe when declared.
 - **[OpenAI crawlers and user agents](https://developers.openai.com/api/docs/bots)** — OpenAI (vendor-doc, URL verified 2026-08-20)
   - Exact UA strings and published IP-range JSONs (re-verified 2026-10-19). OAI-SearchBot (`Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) … Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot`) → https://openai.com/searchbot.json. GPTBot (…compatible; GPTBot/1.4; +https://openai.com/gptbot) → https://openai.com/gptbot.json. ChatGPT-User (…compatible; ChatGPT-User/1.0; +https://openai.com/bot) → https://openai.com/chatgpt-user.json. OAI-AdsBot → https://openai.com/adsbot.json. All four JSON endpoints return HTTP 200 (curl-verified). No mention of Web Bot Auth. Note Google-Extended has no UA at all, so it cannot be probed by request.
@@ -54,11 +55,11 @@ Google states that `isAccessibleForFree: false` with `hasPart`/`cssSelector` mar
 
 ## Example failure
 
-An article renders 6,200 chars of body text to Chrome. The same URL fetched as `GPTBot/1.4` returns 200 with 480 chars — headline, dek, and a subscribe prompt — and the page's JSON-LD NewsArticle omits `isAccessibleForFree` entirely. The site reads as cloaking to Google's spam policy, and ChatGPT/Perplexity ingest and cite the 480-char stub as if it were the article.
+An article renders 6,200 chars of body text to Chrome. The same URL fetched as `GPTBot/1.4` returns 200 with 480 chars — headline, dek, and a subscribe prompt — and the page's JSON-LD NewsArticle omits `isAccessibleForFree` entirely. A request naming GPTBot gets a stub that no structured data explains.
 
 ## Scoring
 
-Tier per evidence policy: **scored** — grade A meets the A/B bar required for scored audits.
+**Grade: C** — The declaration has one documented consumer, Google, and Google's rule is about Google's own crawlers. The paywalled-content page asks publishers to "make sure Googlebot, and Googlebot-News if applicable, can access your page" ([Paywalled content structured data](https://developers.google.com/search/docs/appearance/structured-data/paywalled-content), verified 2026-12-26). Google's spam policy defines cloaking as "presenting different content to users and search engines with the intent to manipulate search rankings" ([Spam policies for Google web search](https://developers.google.com/search/docs/essentials/spam-policies), verified 2026-12-26). This audit probes GPTBot, ClaudeBot and PerplexityBot, not Googlebot. A stub served to a request naming GPTBot is not content served to Google, and no AI vendor documents reading `isAccessibleForFree` or penalising an undeclared delta. Declaring a crawler-specific delta to AI crawlers is a convention with no documented consumer, which is grade C. The tier is informative: every verdict below is reported at weight 0 and moves no score.
 
 An undeclared delta keyed on the crawler's name, a declared selector that matches nothing, or a bot-only longer page fails at High. An undeclared delta whose reduced page the unrecognised control bot gets as well (80% to 125% of the crawler text's length, shingle similarity at least 0.70) warns at Medium. A declared delta whose selector resolves passes.
 
@@ -104,3 +105,14 @@ An undeclared delta keyed on the crawler's name, a declared selector that matche
   stub that carries per-request noise then fails as name-keyed, which is the
   behaviour before the control arm existed. A word-set comparison for short
   texts would settle it.
+
+## Review history
+
+- 2026-12-26: grade A, scored, weight 1.0 → grade C, informative, weight 0.
+  The only consumer source is Google's paywalled-content page, which names
+  Googlebot and Googlebot-News, and Google's cloaking policy is about
+  content served to search engines. The audit probes AI crawler names
+  only, so the A grade did not cover its population. The Example failure's
+  claim that ChatGPT and Perplexity cite the stub had no source and was
+  removed. Added `google-spam` for the cloaking definition. Verdict logic
+  unchanged.

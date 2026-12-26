@@ -5272,8 +5272,8 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/paywalled-content",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
-      "keyFindings": "`isAccessibleForFree: false` plus `hasPart` with `@type: WebPageElement`, `isAccessibleForFree: false` and a `cssSelector` naming the restricted region. Applies to CreativeWork subtypes (Article, NewsArticle, Blog, Course, HowTo, Review, WebPage, Comment, Message). Google states this markup \"helps Google differentiate paywalled content from the practice of cloaking, which violates spam policies\" — i.e. serving less content to a crawler is only safe when declared."
+      "verified": "2026-12-26",
+      "keyFindings": "`isAccessibleForFree: false` plus `hasPart` with `@type: WebPageElement`, `isAccessibleForFree: false` and a `cssSelector` naming the restricted region. Applies to CreativeWork subtypes (Article, NewsArticle, Blog, Course, HowTo, Review, WebPage, Comment, Message). Google states this markup \"helps Google differentiate paywalled content from the practice of cloaking, which violates spam policies\" — i.e. serving less content to a crawler is only safe when declared. The page names only Google's crawlers: 'make sure Googlebot, and Googlebot-News if applicable, can access your page'; other bots only as 'the appropriate bots from Google and others' (verified 2026-12-26)."
     },
     {
       "id": "rfc9421-http-message-signatures",

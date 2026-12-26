@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 154,
-      "informative": 60,
+      "scored": 153,
+      "informative": 61,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 125.2,
+    "registryMass": 124.2,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -368,10 +368,10 @@
       },
       "source": "packages/core/src/audits/access-crawl-control/bot-content-delta-declared.ts",
       "test": "packages/core/src/audits/access-crawl-control/bot-content-delta-declared.test.ts",
-      "tier": "scored",
-      "evidenceGrade": "A",
-      "weight": 1,
-      "scoreDisplayMode": "ternary",
+      "tier": "informative",
+      "evidenceGrade": "C",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/access-crawl-control/bot-content-delta-declared.md",
       "requires": [
         "origin-reachable",
