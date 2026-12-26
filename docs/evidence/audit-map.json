@@ -17,7 +17,7 @@
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 125.8,
+    "registryMass": 125.4,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -2521,8 +2521,8 @@
       "source": "packages/core/src/audits/agentic-commerce/product-transaction-certainty.ts",
       "test": "packages/core/src/audits/agentic-commerce/product-transaction-certainty.test.ts",
       "tier": "scored",
-      "evidenceGrade": "A",
-      "weight": 1,
+      "evidenceGrade": "B",
+      "weight": 0.6,
       "scoreDisplayMode": "ternary",
       "dossier": "docs/evidence/audits/agentic-commerce/product-transaction-certainty.md",
       "requires": [
