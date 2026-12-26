@@ -2232,7 +2232,7 @@
       "url": "https://developers.google.com/search/docs/fundamentals/ai-optimization-guide",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "DECISIVE VENDOR DENIAL, explicitly naming the file: \"LLMS.txt files and other 'special' markup: You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search\" and \"It's completely fine if you decide to create and maintain LLMS.txt files (or other similar files) for other services or systems that use these files. Doing so will neither harm nor help your site's visibility or rankings in Google Search, as Google Search ignores them.\""
     },
     {
@@ -2259,7 +2259,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/article#author-best-practices",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Use `Person` for people and `Organization` for organizations (\"Don't use the `Thing` type\"); \"Google can understand both `sameAs` and `url` when disambiguating authors\"."
     },
     {
@@ -2268,7 +2268,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/article",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "'There are no required properties; instead, add the properties that apply to your content' — all author and date properties are recommended, not required. author.name: specify only the author's name, no job titles, honorifics or publisher info. author.url: 'a web page that uniquely identifies the author of the article. For example, the author's social media page, an \"about me\" page, or a bio page.' sameAs is offered as an alternative to url for author disambiguation. Best practice: 'list each author in their own author field' rather than combining names; use Person or Organization type with url pointing to author profile pages. datePublished/dateModified help Google provide 'more accurate date information' and drive date display in results. This page also hosts Google's author-markup best-practices section."
     },
     {
@@ -2305,7 +2305,7 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Google supports XML sitemaps, RSS, mRSS, Atom 1.0 and text sitemaps: 'Google accepts RSS 2.0 and Atom 1.0 feeds.' This is the clearest primary evidence that a feed doubles as a URL-discovery surface. Caveat: 'submitting a sitemap is merely a hint: it doesn't guarantee that Google will download the sitemap or use the sitemap for crawling URLs on the site.' lastmod used 'if it's consistently and verifiably accurate'."
     },
     {
@@ -2452,7 +2452,7 @@
       "publisher": "Google Search Central Blog",
       "type": "announcement",
       "keyFindings": "Posted 2023-08-08; updated 2023-09-14: 'As of September 13, Google Search no longer shows How-to rich results on desktop, which means this result type is now deprecated.' Rich Results Test support dropped in 30 days, Search Console API in 180 days. Also: 'Structured data that's not being used does not cause problems for Search, but also has no visible effects in Google Search.' The August 2023 post limited FAQ rich results to well-known authoritative government and health websites, the restriction that preceded full FAQ removal in May 2026.",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -2710,7 +2710,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/organization",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Organization markup helps \"disambiguate your organization in search results\" and can \"influence visual elements in Search results (such as which logo is shown in Search results and your knowledge panel)\". Recommends name/alternateName plus real-world presence (address, telephone) and online presence (url, logo). No AI-specific claims anywhere on the page."
     },
     {
@@ -2910,7 +2910,7 @@
       "publisher": "Google Search Central",
       "type": "vendor-doc",
       "keyFindings": "Speakable is still listed among supported features: 'Allow search engines and other applications to identify news content to read aloud on Google Assistant-enabled devices.' HowTo and sitelinks searchbox / SearchAction are NOT in the list.",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -4128,7 +4128,7 @@
       "url": "https://about.ads.microsoft.com/en/blog/post/october-2025/optimizing-your-content-for-inclusion-in-ai-search-answers",
       "type": "vendor-doc",
       "publisher": "Microsoft Advertising",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "\"Schema is a type of code that helps search engines and AI systems understand your content\", usually added in JSON-LD. Names four types: product, review, FAQ, event. Notably hedged — it says schema turns \"plain text into structured data that machines can interpret with confidence\" but never claims a Microsoft AI system parses the markup as a ranking or citation input. Weakest form of vendor endorsement: recommendation without a stated consumption mechanism."
     },
     {
@@ -6941,7 +6941,7 @@
       "url": "https://developer.chrome.com/docs/identity/automated-password-change",
       "type": "vendor-doc",
       "publisher": "Google (Chrome)",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Marked \"Preview: This page provides information about an upcoming feature.\" Automated Password Change navigates the site and completes the password update for the user. \"The URL /.well-known/change-password must redirect to your password change form.\" The autocomplete attribute \"is required for features like Automated Password Change to work reliably\". The page does not say the feature is AI-driven. The page adds: 'We are expanding feature coverage through testing across selected websites', and was last updated 2025-07-30, so the feature has been in preview since at least that date. The page does not state a country limit."
     },
     {
@@ -7031,7 +7031,7 @@
       "url": "https://developers.google.com/search/updates",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Changelog entry dated May 8 (2026): \"Deprecating the FAQ rich result feature. What: Added a deprecation notice to the FAQ rich result documentation. Why: This feature will no longer appear in Google Search starting May 7, 2026.\" Together with the 2023 restriction to government and health sites, this retires Google's only documented consumer of FAQPage markup."
     },
     {

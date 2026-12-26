@@ -57,6 +57,8 @@ A password manager that wants a user to change a password opens `/.well-known/ch
 
 **Grade: C** — the consumers are documented, but none is an AI agent, and the one automated consumer is still a preview. The audit is informative, so it never moves a score. It can be re-graded once Chrome ships Automated Password Change and the project decides whether browser automation that is not AI is in scope.
 
+Counting search engines as consumers does not raise the grade. The documented consumers are browsers and password managers, not Google Search or Bing. Chrome's Automated Password Change page still describes "an upcoming feature" for "Chrome desktop users in the US", and mentions neither Search nor AI ([Automated password change](https://developer.chrome.com/docs/identity/automated-password-change), verified 2026-12-26).
+
 ## Example failure
 
 `/.well-known/change-password` answers `302 Location: /account/password`, and `/account/password` answers 404. A password manager sends the user to an error page.
@@ -75,3 +77,7 @@ A password manager that wants a user to change a password opens `/.well-known/ch
 - The probe goes through `sharedProbeUrl` (`gatherers/discovery.ts`) without following redirects, then one follow-up probe of the `Location` target. Both pass `isSafeUrl()`. It is not a root file, because `rootFiles` treats an HTML body as absent and this URL legitimately answers with a redirect or HTML.
 - A redirect target counts as working when the followed probe ends below 400, or at 401 or 403. The landing page is not checked for a password form.
 - A 200 with a meta refresh passes before the body is checked for a password field.
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). No search engine documents reading the URL, and Chrome's automated consumer is still a preview, so the grade holds at C, informative.

@@ -34,6 +34,7 @@ sources:
   - cloudflare-web-bot-auth
   - cloudflare-crawl-refer-ratio
   - ietf-web-bot-auth-architecture-05
+  - google-ai-optimization-mythbusting
 ---
 
 # no-broken-ai-endpoints (`8.18`)
@@ -60,6 +61,8 @@ No cited source documents an agent that reads these files and then distrusts the
 **Grade: C** — No cited source documents an agent that reads `ai-catalog.json`, `llms.txt` or `navigation.json` and is worse off for a broken URL in one. The two grade-A signals below are about something else. Google's soft-404 line is about Google Search indexing error pages: SPAs "often report a `200` HTTP status code instead of the appropriate status code. This can lead to error pages being indexed and possibly shown in search results" ([Fix Search-related JavaScript problems](https://developers.google.com/search/docs/crawling-indexing/javascript/fix-search-javascript), verified 2026-12-26). The page never mentions these manifests or AI agents. The Cloudflare material is about edge blocking of crawlers, not links inside a manifest. The policy grades `llms.txt` itself C, and `machine-discovery/llms-txt-links-valid`, which checks the same llms.txt links, is C and informative. The URLs in `ai-catalog.json` are graded separately by `agent-interfaces/ai-catalog-urls`. Housekeeping with no documented consumer cost is grade C.
 
 The tier is informative. Every verdict in the table above is reported at weight 0 and moves no score.
+
+Counting search engines as consumers does not change this. The soft-404 guidance is about Googlebot indexing an error page that answers `200`. It does not say Google reads URLs from `ai-catalog.json`, `llms.txt` or `navigation.json`, and the page names none of those files (verified 2026-12-26). Google says Search ignores llms.txt: it "will neither harm nor help your site's visibility or rankings in Google Search" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26).
 
 ## Evidence
 
@@ -107,3 +110,4 @@ The tier is informative. Every verdict in the table above is reported at weight 
   documents a consumer for manifest links. The guidance no longer claims
   agents "lose trust in your entire manifest", which had no source.
   Verdict logic and result priorities unchanged.
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). No search engine documents reading the URLs in these manifests, so the grade holds at C, informative.

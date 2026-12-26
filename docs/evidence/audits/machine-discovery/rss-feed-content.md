@@ -34,6 +34,8 @@ Feeds are read for URLs, not article bodies. [Google](https://developers.google.
 
 Informative, weight 0. Every result carries an `unconsumed` notice. The audit never warns or fails. No feed, or a feed with no items, is not applicable. A feed with items passes, and the share of items with more than 500 characters of content is named in the message.
 
+Counting search engines as consumers does not raise the grade. Google takes a feed as a sitemap: "If your CMS generates an RSS or Atom feed, you can submit the feed's URL as a sitemap", and "this feed only provides information on recent URLs" ([Build and submit a sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap), verified 2026-12-26). The page says nothing about reading `description`, `content:encoded` or any body text in a feed. The 500-character threshold has no source. The grade stays C.
+
 ## Evidence
 
 _No dedicated evidence signal was researched for this audit in the 2026-08-20 pass. Its tier assignment falls to the taxonomy design; unproven mechanisms default to informative per the [evidence policy](../../policy.md)._
@@ -60,3 +62,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
   counts when `content:encoded`, `description` or Atom `content` is longer
   than 500 characters; Atom `summary` is not read. A CDATA body is measured
   as written, so HTML markup counts toward the 500.
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). Google reads a feed for its URLs, not its body text, so the grade holds at C, informative.

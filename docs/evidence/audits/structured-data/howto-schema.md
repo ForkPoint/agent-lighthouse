@@ -52,6 +52,8 @@ Numbered steps without markup are no longer a finding. The old audit failed them
 
 **Grade: D** — the only documented consumer was retired by its operator. An obsolete audit carries weight 0 and never returns `fail` (`sunset.test.ts`; `Audit.toCheckResult` lowers a stray `fail` to `warn`). It does not move any score.
 
+Counting search engines as consumers does not change this. Google retired the consumer: "Google Search no longer shows How-to rich results on desktop, which means this result type is now deprecated", and unused markup "has no visible effects in Google Search" ([Changes to HowTo and FAQ rich results](https://developers.google.com/search/blog/2023/08/howto-faq-changes), verified 2026-12-26). The policy keeps a retired feature at grade D in the obsolete tier. No Bing page found documents reading HowTo markup.
+
 ## Example finding
 
 A tutorial page carries `{"@type":"HowTo","step":[…]}`. The report says Google retired How-to rich results and that removing the markup is optional.
@@ -93,3 +95,7 @@ AI agents use HowTo schema to present step-by-step instructions as structured an
 - The general and article list is a broad list kept while classification
   changes. Its review against the sequential-heading intent test is open in
   `docs/architecture/audits.md#511-default-scope-and-page-type-restrictions`.
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). That policy keeps a feature the engine retired at grade D in the obsolete tier. Google deprecated How-to rich results in September 2023 and no Bing page documents reading HowTo, so the grade holds at D, obsolete.

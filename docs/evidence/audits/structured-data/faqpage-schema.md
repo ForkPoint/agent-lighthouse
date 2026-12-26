@@ -54,6 +54,8 @@ Question headings without markup are no longer a finding. The visible questions 
 
 **Grade: D** — the only documented consumer was retired by its operator; the one vendor recommendation names no consumer. An obsolete audit carries weight 0 and never returns `fail` (`sunset.test.ts`; `Audit.toCheckResult` lowers a stray `fail` to `warn`). It does not move any score.
 
+Counting search engines as consumers does not change this. The consumer that counted was Google Search, and Google retired it: "This feature will no longer appear in Google Search starting May 7, 2026", and the documentation was removed because "The FAQ rich result feature is no longer shown in Google Search results" ([Search Central changelog](https://developers.google.com/search/updates), verified 2026-12-26). The policy keeps a retired feature at grade D in the obsolete tier. The Microsoft Advertising post credits schema to "search engines and AI systems" in general and never says Bing or Copilot reads FAQ markup (verified 2026-12-26).
+
 ## Example finding
 
 A help page carries `{"@type":"FAQPage","mainEntity":[…]}`. The report says Google retired FAQ rich results, that removing the markup is optional, and that the visible questions and answers should stay.
@@ -89,3 +91,7 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 - The one remaining vendor gesture toward FAQ markup is a Microsoft Advertising marketing post: "Schema can label your content as a product, review, FAQ, or event, turning plain text into structured data that machines can interpret with confidence". That is a secondary source, and it names no consuming system and no mechanism — https://about.ads.microsoft.com/en/blog/post/october-2025/optimizing-your-content-for-inclusion-in-ai-search-answers (verified 2026-08-21)
 
 **Counter-evidence:** Nothing supports the audit description's specific claim that "AI answer engines like Perplexity and Google SGE extract FAQ-structured content with higher confidence for direct answers". Google states the opposite of the premise: "You don't need to create new machine readable files, AI text files, markup, or Markdown to appear in Google Search", and "there's no special schema.org markup you need to add" — https://developers.google.com/search/docs/fundamentals/ai-optimization-guide (verified 2026-12-26). A controlled fetch test found ChatGPT (37.5% of values recovered), Claude (0%), Perplexity (12.5%) and Google AI Mode (25%) all failed to read data present only in JSON-LD — https://www.searchviu.com/en/schema-markup-and-ai-in-2025-what-chatgpt-claude-perplexity-gemini-really-see/ (verified 2026-08-21). A matched difference-in-differences study of 1,885 pages adding JSON-LD found AI Mode +2.4% and ChatGPT +2.2% (both noise) and AI Overviews −4.6% — https://ahrefs.com/blog/schema-ai-citations/ (verified 2026-08-21)
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). That policy keeps a feature the engine retired at grade D in the obsolete tier. Google retired FAQ rich results on 2026-05-07, and no Bing page documents reading FAQPage, so the grade holds at D, obsolete.

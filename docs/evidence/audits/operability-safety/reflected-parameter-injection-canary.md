@@ -45,6 +45,8 @@ A shop's search page renders <title>Results for {q}</title> and echoes the term 
 
 **Grade: C** — indirect prompt injection through retrieved page content is documented, by Greshake et al. and by EIA. Neither shows an agent or answer engine lifting a reflected query parameter from a title, meta description or JSON-LD, which is the path this audit fails on. The severity ladder's claim that those fields are what "answer engines lift directly" has no source. A plausible but unproven mechanism is grade C. Tier per evidence policy: **informative**, weight 0. A reflection is still reported and can still `fail`, but no site's score moves on it.
 
+Counting search engines as consumers does not raise the grade. This review found no Google Search Central or Bing Webmaster documentation that reads reflected URL parameters in a title, meta description or JSON-LD. Google's robots meta page is cited only for the `noindex` and `nosnippet` directives the audit reads to soften a finding. The C grade rests on the missing proof that an agent lifts a reflected parameter, which a search consumer does not supply.
+
 ## Implementation deviations
 
 - The audit sits in `operability-safety`. The proposal's `injection-safety` domain is a research grouping, not a category.
@@ -67,3 +69,4 @@ A shop's search page renders <title>Results for {q}</title> and echoes the term 
 
 - 2026-12-26: grade B moved to C, tier scored to informative. Greshake et al. and EIA prove indirect prompt injection through page content in general; neither abstract mentions reflected input or query parameters. No source shows an agent lifting a reflected parameter from title, meta or JSON-LD. Removed `google-spam`, which concerns hidden text and cloaking, not reflection. `google-robots-meta-tag` stays, now cited for the `noindex` directive the code reads rather than `data-nosnippet`.
 - 2026-12-26 (wording): default priority lowered from critical to medium, matching a grade-C informative audit. The description, impact and failure message no longer claim that agents weight a source by domain authority or that answer engines lift these fields verbatim. No cited source documents either. Verdict unchanged.
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). No search engine documents reading reflected URL parameters in a title, meta description or JSON-LD, and the C grade did not rest on search engines being excluded, so it holds at C, informative.

@@ -59,6 +59,8 @@ No AI vendor documents reading llms.txt or llms-full.txt from a website at runti
 
 Informative, weight 0. Every result carries an `unconsumed` notice: no AI vendor documents reading this file. The audit never warns or fails. An absent file is not applicable. A file that is present passes, and broken links, or a file with no links, are named in the pass message, with the note that it does not affect AI agents.
 
+Google Search is not a consumer either, so the 14.0.0 search-consumer policy does not raise the grade. Google says site owners do not need "AI text files" to appear in Search, and that publishing an llms.txt file "will neither harm nor help your site's visibility or rankings in Google Search, as Google Search ignores them" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26). This review found no Bing documentation that names the file. The grade stays C: the file is a live community convention, and no search engine or AI vendor documents reading it.
+
 ## Evidence
 
 ### Signal: /llms.txt existence at domain root (llmstxt.org proposal) — grade C (llms-txt)
@@ -108,3 +110,7 @@ the link. When no checked link can be verified, the result is not applicable.
 
 - Relative links. `extractMarkdownLinks` keeps absolute links only, so a file
   of relative links still reads as "No links found".
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). Google documents ignoring llms.txt and no Bing documentation names it, so the grade holds at C, informative.

@@ -45,6 +45,8 @@ A news site migrates to a new CMS. The homepage lists 12 articles from the last 
 
 The tier is informative. A lag still fails, and a dead URL or unordered feed still warns, all at weight 0, so no verdict moves the score.
 
+Counting search engines as consumers does not raise the grade, because the sources above are already search engines. Google does read `<lastmod>`, "if it's consistently and verifiably … accurate", but the page sets no timeframe for updating a sitemap, and calls a submitted sitemap "merely a hint" (verified 2026-12-26). The audit's window is its own.
+
 ## Implementation deviations
 
 - **Renamed** from `three-way-freshness-lag-and-orphaned-fresh-content`, which
@@ -93,3 +95,4 @@ The tier is informative. A lag still fails, and a dead URL or unordered feed sti
   names a cost for a stale sitemap or feed. Removed `indexnow-doc` and its
   Evidence entry: the protocol page covers key-file verification and
   response codes, nothing this audit measures. Verdict logic unchanged.
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). The 13.0.0 C grade already weighed Google and Bing, and neither documents a freshness window, so the grade holds at C, informative.

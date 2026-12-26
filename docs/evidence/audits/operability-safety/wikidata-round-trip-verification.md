@@ -57,6 +57,8 @@ Tier per evidence policy: **informative (weight 0)**.
 
 **Grade: C** — the round trip is well defined: schema.org `sameAs` and Google's Organization guidance define the claim, and Wikidata P856 with `wbgetclaims` defines the check. No search engine or AI vendor documents performing it. A search on 2026-10-18 for official documentation that Google's Knowledge Graph reads Wikidata found only SEO blogs, which are not citable. Wikidata and `sameAs` are live, so this is informative, not obsolete.
 
+Counting search engines as consumers does not raise the grade. Google reads `sameAs` as "The URL of a page on another website with additional information about your organization, if applicable", with social and review profiles as its examples ([Organization structured data](https://developers.google.com/search/docs/appearance/structured-data/organization), verified 2026-12-26). The page does not mention Wikidata and sets no reciprocity check. No search engine documents the round trip this audit performs.
+
 ## Implementation deviations
 
 - Only Wikidata is resolved. It has a free, documented per-property endpoint and a reciprocal property. GLEIF round trips belong to `operability-safety/organization-identifier-registry-resolution`.
@@ -78,3 +80,4 @@ Tier per evidence policy: **informative (weight 0)**.
 - **2026-10-18:** re-graded B/scored to C/informative. None of the four sources
   is a consumer; they define the two halves of the round trip. Verdict rules
   are unchanged; `defaultPriority` moved from medium to low.
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). No search engine documents checking a claimed Wikidata entity back against the site, so the grade holds at C, informative.
