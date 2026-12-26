@@ -75,6 +75,8 @@ One root file, one signal.
 
 The audit once shipped at B. That B belonged to the HTTPS signal below, which this audit never measured. HTTPS ships scored as `access-crawl-control/https-enabled`.
 
+Counting search engines as consumers does not raise the grade. This review found no Google Search Central or Bing Webmaster documentation that reads `/.well-known/security.txt`. Its consumers are security researchers and disclosure tooling, as RFC 9116 states.
+
 ## Evidence
 
 ### Signal: Security headers (HSTS, CSP, X-Content-Type-Options, Referrer-Policy, Permissions-Policy) as AI-readiness signals — grade D (technical-infra)
@@ -120,3 +122,7 @@ Carried here only to record where the `nosniff` sub-signal went. `X-Content-Type
 - Rename the audit to `operability-safety/security-txt`, with its source, class and dossier.
 - Retire 8.2, 8.3 and 8.4 as `removed`, `not-a-factor`, and move their dossiers to `docs/evidence/sunset/`. The hsts-header record must note that the HTTPS signal survives as `access-crawl-control/https-enabled`.
 - RFC 9116 requires `text/plain` with UTF-8 and HTTPS-only access. Neither is checked.
+
+## Review history
+
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). No search engine documents reading `/.well-known/security.txt`, and the C grade did not rest on search engines being excluded, so it holds at C, informative.
