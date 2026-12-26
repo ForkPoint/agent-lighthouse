@@ -2452,7 +2452,7 @@
       "publisher": "Google Search Central Blog",
       "type": "announcement",
       "keyFindings": "Posted 2023-08-08; updated 2023-09-14: 'As of September 13, Google Search no longer shows How-to rich results on desktop, which means this result type is now deprecated.' Rich Results Test support dropped in 30 days, Search Console API in 180 days. Also: 'Structured data that's not being used does not cause problems for Search, but also has no visible effects in Google Search.' The August 2023 post limited FAQ rich results to well-known authoritative government and health websites, the restriction that preceded full FAQ removal in May 2026.",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
     {
@@ -4128,7 +4128,7 @@
       "url": "https://about.ads.microsoft.com/en/blog/post/october-2025/optimizing-your-content-for-inclusion-in-ai-search-answers",
       "type": "vendor-doc",
       "publisher": "Microsoft Advertising",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "\"Schema is a type of code that helps search engines and AI systems understand your content\", usually added in JSON-LD. Names four types: product, review, FAQ, event. Notably hedged — it says schema turns \"plain text into structured data that machines can interpret with confidence\" but never claims a Microsoft AI system parses the markup as a ranking or citation input. Weakest form of vendor endorsement: recommendation without a stated consumption mechanism."
     },
     {
@@ -7031,7 +7031,7 @@
       "url": "https://developers.google.com/search/updates",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Changelog entry dated May 8 (2026): \"Deprecating the FAQ rich result feature. What: Added a deprecation notice to the FAQ rich result documentation. Why: This feature will no longer appear in Google Search starting May 7, 2026.\" Together with the 2023 restriction to government and health sites, this retires Google's only documented consumer of FAQPage markup."
     },
     {
