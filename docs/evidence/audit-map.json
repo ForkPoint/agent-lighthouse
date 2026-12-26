@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 137,
-      "informative": 77,
+      "scored": 138,
+      "informative": 76,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 110.6,
+    "registryMass": 111.6,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -3708,7 +3708,7 @@
       "category": "answer-readiness",
       "slug": "unique-meta",
       "title": "Unique meta per page",
-      "purpose": "AI crawlers use title and description pairs to distinguish between pages. Duplicate meta across pages causes agents to merge or skip content, meaning some of your pages will be invisible in AI-generated answers. Give each page a unique title and description.",
+      "purpose": "Google Search builds title links from the <title> element and may use the meta description as the snippet. It asks for distinct text on each page, because repeated titles make it impossible for users to tell pages apart, and it may rewrite the title links of pages that share one. Give each page a unique title and description.",
       "features": [
         "deduplication",
         "meta-tags",
@@ -3722,10 +3722,10 @@
       },
       "source": "packages/core/src/audits/answer-readiness/unique-meta.ts",
       "test": "packages/core/src/audits/answer-readiness/unique-meta.test.ts",
-      "tier": "informative",
-      "evidenceGrade": "C",
-      "weight": 0,
-      "scoreDisplayMode": "informative",
+      "tier": "scored",
+      "evidenceGrade": "A",
+      "weight": 1,
+      "scoreDisplayMode": "binary",
       "dossier": "docs/evidence/audits/answer-readiness/unique-meta.md",
       "requires": [
         "origin-reachable",

@@ -698,7 +698,9 @@ describe("publicDossier", () => {
         // finding" because warn-only and obsolete audits never fail. 84 since
         // 2026-10-19: `mcp-tool-annotation-coverage`.
         // 85 since 2026-10-21: service-schema now explains optional absence.
-        "Example finding": 87,
+        // 88 since 2026-12-26: `unique-meta`, newly scored, shows a failing
+        // pair.
+        "Example finding": 88,
       });
     });
 

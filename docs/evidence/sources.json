@@ -3002,7 +3002,7 @@
       "url": "https://developers.google.com/search/docs/appearance/snippet",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "'Snippets are automatically created from page content. Snippets are designed to emphasize and preview the page content that best relates to a user's specific search.' On meta descriptions: 'Google sometimes uses the meta description HTML element if it might give users a more accurate description of the page than content taken directly from the page.' Best practices: 'Create unique descriptions for each page on your site. Identical or similar descriptions on every page of a site aren't helpful'; descriptions should be human-readable, not 'long strings of keywords'. Documents nosnippet, max-snippet:[number], data-nosnippet. Note: all of this is scoped to Search snippets — no claim is made that meta description drives AI answer selection."
     },
     {
@@ -3038,8 +3038,8 @@
       "url": "https://developers.google.com/search/docs/appearance/title-link",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
-      "keyFindings": "Explicitly lists the sources Google uses to generate a title link: \"Content in <title> elements\", \"Main visual title shown on the page\", \"Heading elements, such as <h1> elements\", \"Content in og:title meta tags\", anchor text, text within links pointing to the page, and WebSite structured data. This is the only major-vendor documentation that names an Open Graph property as an input to a Google Search surface."
+      "verified": "2026-12-26",
+      "keyFindings": "Explicitly lists the sources Google uses to generate a title link: \"Content in <title> elements\", \"Main visual title shown on the page\", \"Heading elements, such as <h1> elements\", \"Content in og:title meta tags\", anchor text, text within links pointing to the page, and WebSite structured data. This is the only major-vendor documentation that names an Open Graph property as an input to a Google Search surface. On duplicates: \"Avoid repeated or boilerplate text in <title> elements. It's important to have distinct text that describes the content of the page in the <title> element for each page on your site.\" A shared title \"makes it impossible for users to distinguish between two pages\", and for micro-boilerplate titles Google \"can detect\" distinguishing text on the page and insert it in the title link."
     },
     {
       "id": "google-url-structure",
