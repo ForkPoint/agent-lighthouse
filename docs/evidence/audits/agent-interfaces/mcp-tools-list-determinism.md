@@ -53,10 +53,14 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - Caching hints are read from the result root and from `result._meta`.
 - At most four `nextCursor` pages per call.
 - Hint checks run on the first call's pages only.
-- `ttlMs: 0` fails as "stale on arrival". The caching page allows any `ttlMs >= 0`, so this is stricter than the source. Open: see the 2026-12-24 review.
+- `ttlMs: 0` passes. The caching page allows any `ttlMs >= 0`. Only a missing, negative or non-integer `ttlMs` fails.
 - `cacheScope: "public"` draws a warning only when the shared `server/discover` probe answers 401 with a `WWW-Authenticate` header.
 - 2026-10-18: a `tools/list` answered with HTTP 401 or 403 is not applicable, and the message names the sign-in requirement. The verdict was already not applicable; only the message changed.
 
 ## Deferred
 
 - Timed calls on a controlled connection, which would justify a `fail` for a per-connection set difference. The fetcher exposes no socket-level control.
+
+## Review history
+
+- 2026-12-26: `ttlMs: 0` no longer fails. The caching page requires `ttlMs >= 0`, and the code had failed 0 as "stale on arrival". The verdict now matches What it checks. Grade, tier and sources are unchanged.
