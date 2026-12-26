@@ -41,5 +41,10 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 ## Implementation deviations
 
 - The audit tests attribute presence only. A missing `method` reads as GET. An empty `action` counts as missing, although the HTML Standard then submits to the document URL.
-- Any non-empty `action` counts, including `action="javascript:void(0)"`, which only script can act on.
+- Any non-empty `action` counts except a `javascript:` URL, such as `action="javascript:void(0)"`, which only script can act on. It counts as missing.
 - Every form with both attributes passes. Some forms without `action` warn. No form with `action` fails.
+
+## Review history
+
+- **2026-12-26:** an `action` with a `javascript:` URL no longer counts as a
+  no-JS submission path.
