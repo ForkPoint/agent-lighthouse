@@ -2287,7 +2287,7 @@
       "url": "https://support.google.com/merchants/answer/3246284",
       "type": "vendor-doc",
       "publisher": "Google Merchant Center",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "Google repairs feed/landing-page discrepancies 'using the structured data markup the crawlers find on your website'. Required markup: price + priceCurrency (or priceSpecification), availability with valid ItemAvailability values, itemCondition mapped to NewCondition/RefurbishedCondition/UsedCondition. When markup is missing, ML 'advanced data extractors' run instead, and 'if the extractors are unable to determine price availability, or condition information, your products will be subject to item-level disapprovals.' This makes PDP structured data an auditable proxy for feed eligibility."
     },
     {
