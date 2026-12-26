@@ -2992,7 +2992,7 @@
       "url": "https://developers.google.com/search/blog/2024/10/sitelinks-search-box",
       "type": "vendor-doc",
       "publisher": "Google Search Central Blog",
-      "verified": "2026-10-18",
+      "verified": "2026-12-26",
       "keyFindings": "Posted Monday, October 21, 2024: usage dropped, so 'we'll be removing this visual element starting on November 21, 2024.' Search Console report and Rich Results Test highlighting stop. 'While you can remove sitelinks search box structured data from your site, there's no need to do so. Unsupported structured data like this won't cause issues in Search, and won't trigger errors in Search Console reports.' It was the only mainstream consumer of WebSite/SearchAction potentialAction markup."
     },
     {
