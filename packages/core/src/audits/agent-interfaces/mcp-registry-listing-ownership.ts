@@ -43,8 +43,11 @@ export type Namespace = (typeof Namespace)[keyof typeof Namespace];
 
 /** Which kind of namespace does this server name sit in? */
 export function namespaceKind(name: string, apex: string): Namespace {
-  const reverse = apex.split(".").reverse().join(".");
-  if (name.toLowerCase().startsWith(`${reverse.toLowerCase()}/`))
+  const reverse = apex.split(".").reverse().join(".").toLowerCase();
+  const lower = name.toLowerCase();
+  // Domain authentication binds a name to `com.example.*/*`: the apex form
+  // and any subdomain form below it (`com.example.mcp/*`) are the owner's.
+  if (lower.startsWith(`${reverse}/`) || lower.startsWith(`${reverse}.`))
     return Namespace.FirstParty;
   if (/^io\.github\.[^/]+\//i.test(name)) return Namespace.GithubAccount;
   return Namespace.Aggregator;
