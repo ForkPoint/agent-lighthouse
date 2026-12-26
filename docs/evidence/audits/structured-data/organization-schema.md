@@ -22,7 +22,7 @@ sources:
 
 ## What it checks
 
-Looks for Organization markup, or a type whose name ends in `Organization`, `Store` or `Business`, on the sampled homepage. It passes when the first such node carries `name`, `url` and `logo`, warns when it lacks any of them, and fails when there is none. Google reads Organization markup on the home page to disambiguate the organization and to choose the logo and knowledge-panel details shown in Search. Google lists no required Organization property.
+Looks for Organization markup, or a type whose name ends in `Organization`, `Store` or `Business`, on the sampled homepage. It judges the most complete such node, nested or not. It passes when that node carries `name`, `url` and `logo`, warns when it lacks any of them, and fails when there is none. Google reads Organization markup on the home page to disambiguate the organization and to choose the logo and knowledge-panel details shown in Search. Google lists no required Organization property.
 
 ## Evidence
 
@@ -45,12 +45,20 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 ## Implementation deviations
 
-- Only the first matching node is judged, and the walk is deep. A nested
-  stub such as `"publisher": { "@type": "Organization", "name": "…" }` on a
-  `WebSite` block that comes first is judged instead of a complete
-  Organization block later on the page, and the audit warns.
+- The walk is deep, so a nested stub such as `"publisher": { "@type":
+"Organization", "name": "…" }` counts as a candidate. Since 2026-12-26 the
+  most complete candidate is judged, so the stub no longer decides the
+  verdict when a complete Organization block exists.
 - The warning for a missing `name`, `url` or `logo` goes beyond Google's
   documentation, which lists no required property (see Counter-evidence).
 - The audit's description and fix text still say AI agents use Organization
   markup to attribute content. No cited source documents that. Verified
   2026-12-24.
+
+## Review history
+
+- 2026-12-26: the audit judged the first matching node of a deep walk, so a
+  `WebSite.publisher` stub that came first warned "missing: url, logo"
+  beside a complete Organization block. It now judges the node with the
+  fewest missing properties. The warn for a missing `name`, `url` or `logo`
+  is unchanged and still recorded above as going beyond Google.

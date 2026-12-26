@@ -125,8 +125,13 @@ export class OrganizationSchemaAudit extends Audit {
     }
 
     const requiredProps = ["name", "url", "logo"];
-    const org = orgSchemas[0] as Record<string, unknown>;
-    const missing = hasProps(org, requiredProps);
+    // Judge the best-covered node, not `orgSchemas[0]`. The walk is deep, so
+    // a stub such as `WebSite.publisher: { "@type": "Organization", name }`
+    // can come before the page's complete Organization block; the site is
+    // credited for its most complete markup instead.
+    const missing = orgSchemas
+      .map((s) => hasProps(s as Record<string, unknown>, requiredProps))
+      .reduce((a, b) => (b.length < a.length ? b : a));
     const valid = missing.length === 0;
 
     if (valid) {
