@@ -441,8 +441,55 @@ export function extractHeadings(
 function readableText(root: ReturnType<CheerioAPI>): string {
   const clone = root.clone();
   clone.find("script, style, noscript, template").remove();
+  // A browser renders block boundaries as line breaks, but .text() joins the
+  // text nodes with nothing between them. Minified markup such as
+  // `<p>one</p><p>two</p>` would read as "onetwo". A space after each block
+  // keeps the words apart; the collapse below removes any excess.
+  clone.find(BLOCK_BOUNDARY_SELECTOR).after(" ");
   return clone.text().replace(/\s+/g, " ").trim();
 }
+
+/** Elements a browser lays out as separate lines or cells. */
+const BLOCK_BOUNDARY_SELECTOR = [
+  "address",
+  "article",
+  "aside",
+  "blockquote",
+  "br",
+  "caption",
+  "dd",
+  "details",
+  "dialog",
+  "div",
+  "dl",
+  "dt",
+  "fieldset",
+  "figcaption",
+  "figure",
+  "footer",
+  "form",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "hr",
+  "li",
+  "main",
+  "nav",
+  "ol",
+  "p",
+  "pre",
+  "section",
+  "summary",
+  "table",
+  "td",
+  "th",
+  "tr",
+  "ul",
+].join(", ");
 
 /**
  * The text of the page's main content region.
@@ -485,9 +532,42 @@ export function getRenderedText($: CheerioAPI): string {
   return readableText($("body"));
 }
 
+/**
+ * Scripts written without spaces between words. A whitespace split reads a
+ * whole paragraph in one of them as a single word, so runs containing these
+ * characters are segmented with `Intl.Segmenter` instead.
+ */
+const SPACELESS_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+let wordSegmenter: Intl.Segmenter | undefined;
+
+/**
+ * Count words in plain text. Whitespace-separated runs count once each, which
+ * keeps the count for spaced scripts unchanged. A run that holds a spaceless
+ * script is split by ICU's dictionary-based word segmentation, counting only
+ * word-like segments, so punctuation is not a word.
+ */
+function countWords(text: string): number {
+  let count = 0;
+  for (const token of text.split(/\s+/)) {
+    if (!token) continue;
+    if (!SPACELESS_SCRIPT.test(token)) {
+      count++;
+      continue;
+    }
+    wordSegmenter ??= new Intl.Segmenter("und", { granularity: "word" });
+    let words = 0;
+    for (const segment of wordSegmenter.segment(token)) {
+      if (segment.isWordLike) words++;
+    }
+    count += Math.max(words, 1);
+  }
+  return count;
+}
+
 export function getWordCount($: CheerioAPI): number {
-  const text = getMainContentText($);
-  return text.split(/\s+/).filter(Boolean).length;
+  return countWords(getMainContentText($));
 }
 
 /** `{ [key]: value }` when the attribute is present, `{}` when it is absent. */

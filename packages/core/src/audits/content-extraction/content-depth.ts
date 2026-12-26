@@ -12,14 +12,19 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
+// Worded to what the dossier documents. No cited source supports a word floor
+// or says short pages produce weak embeddings, so the text states the rule and
+// makes no claim about retrieval.
+const DEPTH_DESCRIPTION =
+  "Counts the words in each page's main content and flags pages with 300 words or fewer. No cited source sets a word floor, so treat the number as a prompt to review thin pages, not as a documented cutoff.";
+
 export class ContentDepthAudit extends Audit {
   static override meta: AuditMeta = {
     id: "content-extraction/content-depth",
     category: "content-extraction",
     title: "Sufficient content depth",
     failureTitle: "Sufficient content depth",
-    description:
-      "AI RAG systems need sufficient content depth to generate accurate, detailed answers. Pages with fewer than 300 words provide too little context for meaningful vector embeddings, causing your content to rank poorly in retrieval and be excluded from AI-generated responses.",
+    description: DEPTH_DESCRIPTION,
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.B,
@@ -34,14 +39,24 @@ export class ContentDepthAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "Pages with fewer than 300 words provide too little context for AI RAG systems to generate accurate, detailed answers. Thin content produces weak vector embeddings that rank poorly in retrieval, causing your pages to be excluded from AI-generated responses entirely.",
-      fix: "Expand thin pages with substantive content: add detailed explanations, practical examples, FAQs, and relevant context. Aim for at least 300 words of meaningful content per page. Avoid filler text -- focus on answering real user questions comprehensively.",
+        "A thin page gives readers and answer engines little of its own text to work with. No cited source documents a word floor or measures how page length affects retrieval or citation.",
+      fix: "Expand thin pages with substantive content: add detailed explanations, practical examples, FAQs, and relevant context. Aim for more than 300 words of meaningful content per page. Avoid filler text -- focus on answering real user questions comprehensively.",
       effort: FixEffort.Moderate,
       tags: ["content", "depth", "quality"],
     },
   };
 
   audit(ctx: CheckContext): AuditResult {
+    // No page read means nothing to judge. A pass here would report the
+    // scanner's silence as the site's depth.
+    if (ctx.pages.length === 0) {
+      return this.notApplicable(
+        "No pages were sampled, so content depth could not be measured.",
+        "More than 300 words of content per page",
+        "0 pages sampled",
+      );
+    }
+
     let pagesAboveThreshold = 0;
     const wordCounts: Array<{ url: string; count: number }> = [];
 
@@ -75,9 +90,8 @@ export class ContentDepthAudit extends Audit {
         `${pagesAboveThreshold}/${ctx.pages.length} pages above threshold`,
         {
           priority: CheckPriority.Medium,
-          description:
-            "AI RAG systems need sufficient content depth to generate accurate, detailed answers. Pages with fewer than 300 words provide too little context for meaningful vector embeddings, causing your content to rank poorly in retrieval and be excluded from AI-generated responses.",
-          code: "<!-- Ensure each page has 300+ words of substantive content -->\n<!-- Expand thin pages with detailed explanations, examples, and context -->",
+          description: DEPTH_DESCRIPTION,
+          code: "<!-- Give each page more than 300 words of substantive content -->\n<!-- Expand thin pages with detailed explanations, examples, and context -->",
         },
       );
     }
@@ -88,9 +102,8 @@ export class ContentDepthAudit extends Audit {
       `${pagesAboveThreshold}/${ctx.pages.length} pages above threshold`,
       {
         priority: CheckPriority.Medium,
-        description:
-          "AI RAG systems need sufficient content depth to generate accurate, detailed answers. Pages with fewer than 300 words provide too little context for meaningful vector embeddings, causing your content to rank poorly in retrieval and be excluded from AI-generated responses.",
-        code: "<!-- Ensure each page has 300+ words of substantive content -->\n<!-- Expand thin pages with detailed explanations, examples, and context -->",
+        description: DEPTH_DESCRIPTION,
+        code: "<!-- Give each page more than 300 words of substantive content -->\n<!-- Expand thin pages with detailed explanations, examples, and context -->",
       },
     );
   }

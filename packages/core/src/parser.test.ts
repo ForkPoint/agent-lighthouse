@@ -702,6 +702,31 @@ describe("getMainContentText", () => {
 // ---------------------------------------------------------------------------
 
 describe("getWordCount", () => {
+  // Minified markup has no whitespace between blocks; a browser still shows
+  // each block on its own line, so the words stay separate.
+  it("separates words at block boundaries in minified markup", () => {
+    const $ = parseHtml(
+      "<html><body><main><p>one</p><p>two</p><ul><li>three</li><li>four<br>five</li></ul><table><tr><td>six</td><td>seven</td></tr></table></main></body></html>",
+    );
+    expect(getWordCount($)).toBe(7);
+    expect(getMainContentText($)).toBe("one two three four five six seven");
+  });
+
+  it("keeps inline elements inside one word", () => {
+    const $ = parseHtml(
+      "<html><body><main><p>un<b>break</b>able</p></main></body></html>",
+    );
+    expect(getWordCount($)).toBe(1);
+  });
+
+  // Japanese and Chinese are written without spaces; a whitespace split
+  // would read a sentence as one word.
+  it("segments scripts written without spaces into words", () => {
+    const $ = parseHtml(
+      "<html><body><main><p>このマグカップは陶器で作られています。</p><p>我们的商店今天营业。</p></main></body></html>",
+    );
+    expect(getWordCount($)).toBeGreaterThan(6);
+  });
   it("counts words correctly", () => {
     const html = `<html><body><main><p>Hello beautiful world</p></main></body></html>`;
     const $ = parseHtml(html);

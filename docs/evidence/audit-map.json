@@ -3883,7 +3883,7 @@
       "category": "content-extraction",
       "slug": "content-depth",
       "title": "Sufficient content depth",
-      "purpose": "AI RAG systems need sufficient content depth to generate accurate, detailed answers. Pages with fewer than 300 words provide too little context for meaningful vector embeddings, causing your content to rank poorly in retrieval and be excluded from AI-generated responses.",
+      "purpose": "Counts the words in each page's main content and flags pages with 300 words or fewer. No cited source sets a word floor, so treat the number as a prompt to review thin pages, not as a documented cutoff.",
       "features": [
         "content",
         "depth",
