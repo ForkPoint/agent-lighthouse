@@ -5,7 +5,7 @@ import type { FetchResult } from "#core/fetcher";
 
 import { probeSecurityUrl } from "#core/gatherers/security";
 import { extractJsonLd, allJsonLdNodes } from "#core/parser";
-import { parseBoundedHtml } from "#core/dom-work";
+import { DomWorkLimitError, parseBoundedHtml } from "#core/dom-work";
 import { weightForGrade } from "#core/scorer";
 import {
   AuditTier,
@@ -212,10 +212,18 @@ export class ReflectedParameterInjectionCanaryAudit extends Audit {
         method: HttpMethod.Get,
       });
       if (!result || result.status < 200) continue;
-      reachable += 1;
 
       const html = result.body;
-      const sinks = sinksFor(html, canary);
+      let sinks: Sink[];
+      try {
+        sinks = sinksFor(html, canary);
+      } catch (error) {
+        // A response past the DOM work limits cannot be read for sinks. It
+        // counts as unmeasured, like a probe that never connected.
+        if (error instanceof DomWorkLimitError) continue;
+        throw error;
+      }
+      reachable += 1;
       if (sinks.length === 0) continue;
 
       if (html.includes(RAW_MARKER)) raw = true;

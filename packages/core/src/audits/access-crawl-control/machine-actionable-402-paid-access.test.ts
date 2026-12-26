@@ -337,3 +337,14 @@ describe("MachineActionable402PaidAccessAudit edge cases", () => {
     }
   });
 });
+
+describe("MachineActionable402PaidAccessAudit malformed RSL", () => {
+  it("skips an RSL content url the URL parser rejects instead of throwing", async () => {
+    const result = await run({
+      challenge: { "content-type": "text/html" },
+      inlineRsl: RSL_CRAWL.replace('url="/"', 'url="http://[bad"'),
+    });
+    expect(() => AuditResultSchema.parse(result)).not.toThrow();
+    expect(Object.values(CheckStatus)).toContain(result.status);
+  });
+});

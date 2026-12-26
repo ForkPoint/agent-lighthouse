@@ -248,7 +248,10 @@ export class OrganizationIdentifierRegistryResolutionAudit extends Audit {
           return undefined;
         }
       })();
-      const records = Array.isArray(parsed?.data) ? parsed.data : [];
+      // A null or scalar entry is no record, not a reason to throw.
+      const records = (Array.isArray(parsed?.data) ? parsed.data : []).filter(
+        isObject,
+      );
       if (records.length === 0) {
         failures.push(
           `GLEIF holds no record for LEI ${lei}, so the identifier resolves to nothing`,
@@ -256,8 +259,10 @@ export class OrganizationIdentifierRegistryResolutionAudit extends Audit {
         continue;
       }
 
-      const record = records[0] as { attributes?: Record<string, unknown> };
-      const attributes = isObject(record.attributes) ? record.attributes : {};
+      const record = records[0]!;
+      const attributes = isObject(record["attributes"])
+        ? record["attributes"]
+        : {};
       const entity = isObject(attributes["entity"]) ? attributes["entity"] : {};
       const registration = isObject(attributes["registration"])
         ? attributes["registration"]

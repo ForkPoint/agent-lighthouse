@@ -124,6 +124,19 @@ interface Candidate {
 }
 
 /**
+ * Lower-cased, percent-decoded path segment. A malformed escape such as `%E0%A4`
+ * makes `decodeURIComponent` throw, and one bad link on a page would turn the
+ * whole audit into an error, so the raw segment is used instead.
+ */
+function decodeSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment).toLowerCase();
+  } catch {
+    return segment.toLowerCase();
+  }
+}
+
+/**
  * Classify a same-origin URL by its first path segment, ignoring a leading
  * language/locale prefix (`/en/cart`, `/en-gb/checkout`), and return the
  * prefix a robots.txt rule has to carry to actually match it.
@@ -135,10 +148,10 @@ function classify(
   if (parts.length === 0) return undefined;
 
   let index = 0;
-  let head = decodeURIComponent(parts[0]!).toLowerCase();
+  let head = decodeSegment(parts[0]!);
   if (/^[a-z]{2}(-[a-z]{2})?$/.test(head) && parts.length > 1) {
     index = 1;
-    head = decodeURIComponent(parts[1]!).toLowerCase();
+    head = decodeSegment(parts[1]!);
   }
   if (!SEGMENT_TO_FAMILY.has(head)) return undefined;
 

@@ -88,6 +88,19 @@ function readX402(raw: string): { ok: boolean; problem?: string } {
   return { ok: true };
 }
 
+/**
+ * Path part of an RSL `<content url>`. An absolute URL the parser rejects
+ * matches no path, rather than throwing out of the whole audit.
+ */
+function contentPath(prefix: string): string | undefined {
+  if (!prefix.startsWith("http")) return prefix;
+  try {
+    return new URL(prefix).pathname;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Does an RSL document license a crawl payment covering `path`? */
 function rslCoversCrawl(xml: string, path: string): boolean {
   const $ = cheerio.load(xml, { xmlMode: true });
@@ -95,9 +108,8 @@ function rslCoversCrawl(xml: string, path: string): boolean {
     .toArray()
     .some((el) => {
       const prefix = $(el).attr("url") ?? "/";
-      const covers = path.startsWith(
-        prefix.startsWith("http") ? new URL(prefix).pathname : prefix,
-      );
+      const covered = contentPath(prefix);
+      const covers = covered !== undefined && path.startsWith(covered);
       if (!covers) return false;
       return $(el)
         .find('payment[type="crawl"]')
