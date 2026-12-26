@@ -2497,8 +2497,8 @@
       "url": "https://developers.google.com/search/docs/appearance/google-images",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
-      "keyFindings": "The single strongest vendor statement in this domain: 'Google uses alt text along with computer vision algorithms and the contents of the page to understand the subject matter of the image.' Also documents that Google draws image context from 'captions and image titles', and advises placing images 'near relevant text and on pages that are relevant to the image subject matter', plus descriptive filenames."
+      "verified": "2026-12-26",
+      "keyFindings": "The single strongest vendor statement in this domain: 'Google uses alt text along with computer vision algorithms and the contents of the page to understand the subject matter of the image.' Also documents that Google draws image context from 'captions and image titles', and advises placing images 'near relevant text and on pages that are relevant to the image subject matter', plus descriptive filenames. The 'Specify a preferred image with metadata' section says Google's image preview selection 'takes into account a number of different sources', and a site can influence it through schema.org primaryImageOfPage, an image on the main entity, or 'the og:image meta tag'. The page does not mention og:image:alt; its alt-text guidance is about the img alt attribute."
     },
     {
       "id": "google-intro-structured-data",
