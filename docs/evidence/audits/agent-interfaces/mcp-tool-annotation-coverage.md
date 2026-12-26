@@ -9,7 +9,7 @@ disposition: "new in 9.0.0 — coverage half graduated from the behavior-annotat
 reviewed: 2026-12-24
 graduated: 2026-10-19
 consumers:
-  - Claude (Anthropic) — read-only tools run without per-call confirmation; destructive tools always prompt
+  - Claude (Anthropic) — can use the hints to decide when to ask for confirmation; read-only tools can run without per-call confirmation, destructive tools can require it
   - VS Code (Microsoft) — asks for confirmation before an MCP tool call unless the tool sets a truthy `readOnlyHint`
   - ChatGPT Directory plugins (OpenAI) — require explicit boolean `readOnlyHint`, `destructiveHint` and `openWorldHint` on every tool
 sources:
@@ -43,14 +43,14 @@ For each tool the site's declared MCP server lists in `tools/list`, whether its 
 
 Hosts decide from these hints whether to ask the user before a tool call. Claude runs a tool marked read-only without asking and always asks before a destructive one. VS Code asks before any call to a tool whose `readOnlyHint` is not truthy. Hosts therefore treat a tool with no hints as possibly destructive and ask before every call, including calls to tools that only read. For a tool that writes data, that prompt is the expected behaviour, so the prompt alone does not separate `fail` from `warn`.
 
-The Claude and ChatGPT directory reviews require a hint on servers submitted to them. OpenAI requires all three hints as explicit booleans on every tool of a plugin in the ChatGPT Directory, and its automated review flags annotation issues.
+The Claude and ChatGPT directory reviews require a hint on servers submitted to them. OpenAI requires all three hints as explicit booleans on every tool of a plugin in its directory, and a plugin that fails the guidelines may be rejected or removed.
 
 ## Evidence
 
-- Anthropic's connector review criteria: "Every tool must include a title and the applicable hint: readOnlyHint: true for read-only tools, and destructiveHint: true for tools that modify or delete data. These determine auto-permissions in Claude. Read-only tools can run without per-call confirmation, and destructive tools always prompt." — https://claude.com/docs/connectors/building/review-criteria (verified 2026-10-19)
+- Anthropic's connector pre-submission checklist: "Every tool must include a title and the applicable hint: readOnlyHint: true for read-only tools, and destructiveHint: true for tools that modify or delete data. Claude can use these hints to decide when to ask the user for confirmation. Read-only tools can run without per-call confirmation, and destructive tools can require it." Whether they do depends on user, organization and conversation permission settings — https://claude.com/docs/connectors/building/review-criteria (verified 2026-12-26)
 - Anthropic's submission page: the portal "flags tools that are missing them" — https://claude.com/docs/connectors/building/submission (verified 2026-10-19)
 - VS Code registers each MCP tool with `canRequestPreApproval: !tool.definition.annotations?.readOnlyHint`, and builds a "Run {0}" confirmation for the call whenever `readOnlyHint` is not truthy. A tool with `readOnlyHint: false` and a tool with no hints get the same prompt. Proof pointer: `mcpLanguageModelToolContribution.ts` — https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/mcp/common/mcpLanguageModelToolContribution.ts (verified 2026-10-19)
-- OpenAI's plugin guidelines, for plugins in the ChatGPT Directory: "Set `readOnlyHint`, `destructiveHint`, and `openWorldHint` to explicit boolean values (`true` or `false`) in each tool's `annotations` object." "If our automated review flags an annotation issue, you can submit an appeal" — https://developers.openai.com/plugins/plugin-guidelines (verified 2026-10-19)
+- OpenAI's plugin guidelines, for plugins in the directory shared by ChatGPT and Codex: "Set `readOnlyHint`, `destructiveHint`, and `openWorldHint` to the appropriate explicit boolean values (`true` or `false`) in each tool’s `annotations` object." "Annotation justifications are no longer required." Plugins that fail the guidelines "may" be "rejected or removed" — https://developers.openai.com/plugins/plugin-guidelines (verified 2026-12-26)
 - OpenAI's reference lists all three hints as "Required". `destructiveHint` exists "so the host knows to elicit explicit approval first" — https://developers.openai.com/plugins/reference (verified 2026-10-19)
 - MCP 2026-07-28 `schema.ts`, `ToolAnnotations`: `readOnlyHint` "Default: false", `destructiveHint` "Default: true", `idempotentHint` "Default: false", `openWorldHint` "Default: true" — https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2026-07-28/schema.ts (verified 2026-10-19)
 

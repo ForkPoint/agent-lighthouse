@@ -43,7 +43,7 @@ The pass message quotes OpenAI: the group may not be honoured, and `OAI-SearchBo
 
 ## Evidence
 
-- OpenAI: "ChatGPT-User is not used for crawling the web in an automatic fashion. Because these actions are initiated by a user, robots.txt rules may not apply. … Please use OAI-SearchBot in robots.txt for managing Search opt outs and automatic crawl." — [Overview of OpenAI Crawlers](https://developers.openai.com/api/docs/bots) (verified 2026-10-18)
+- OpenAI: "ChatGPT-User is not used for crawling the web in an automatic fashion. Because these actions are initiated by a user, robots.txt rules may not apply. … Use OAI-SearchBot in robots.txt to manage Search opt-outs and automatic crawling." — [Overview of OpenAI Crawlers](https://developers.openai.com/api/docs/bots) (verified 2026-10-18)
 
 **Counter-evidence:** "May not apply" is not "never applies". The audit says the group may not be honoured, not that it is ignored.
 
