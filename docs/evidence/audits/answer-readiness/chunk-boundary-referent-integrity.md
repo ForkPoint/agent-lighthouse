@@ -3,8 +3,8 @@ audit: answer-readiness/chunk-boundary-referent-integrity
 category: answer-readiness
 source_file: packages/core/src/audits/answer-readiness/chunk-boundary-referent-integrity.ts
 slug: chunk-boundary-referent-integrity
-evidence_grade: B
-tier: scored
+evidence_grade: C
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-26
 graduated: 2026-08-23
@@ -15,7 +15,7 @@ sources:
 
 # Chunk-Boundary Referent Integrity
 
-> Shipped in v2. Evidence grade **B** · scored tier · unique · implementation: `static-fetch`
+> Shipped in v2. Evidence grade **C** · informative tier · unique · implementation: `static-fetch`
 
 ## What it checks
 
@@ -38,9 +38,9 @@ A pricing page with h2 'Enterprise plan'. The section body opens 'It includes SS
 
 ## How it scores
 
-Scored, grade B, weight 0.6, on the first sampled page. 95% or more of the chunks clean passes, 80% to 95% warns, below 80% fails.
+Informative, weight 0, on the first sampled page. The verdict is shown in the report and never moves the score. 95% or more of the chunks clean passes, 80% to 95% warns, below 80% fails.
 
-**Grade B.** The grade rests on a measured effect, not on a named consumer. Anthropic's contextual retrieval study measured that chunks missing their subject retrieve worse, and that restoring it cut top-20 retrieval failure by 35% to 49% [anthropic-contextual-retrieval] (verified 2026-12-26). Strong empirical evidence of effect is grade B. Header-based HTML splitting, the segmentation the audit copies, is documented by LangChain [langchain-html-splitters] (verified 2026-12-26).
+**Grade C.** Anthropic's contextual retrieval study measured that chunks missing their subject retrieve worse, and that restoring it cut top-20 retrieval failure by 35% to 49% [anthropic-contextual-retrieval] (verified 2026-12-26). That proves the mechanism, not the publisher-side lever. The study restores context inside the pipeline, over corpora that are not web pages, and does not mention web pages. No source documents an AI search consumer that splits third-party pages at `h2` and `h3`, so a section the audit flags has no documented consumer that is worse off for it. Header-based HTML splitting, the segmentation the audit copies, is documented as a library option by LangChain [langchain-html-splitters] (verified 2026-12-26), not as what any AI search product does. A proven mechanism with no documented consumer of the page property is grade C.
 
 **Counter-evidence:** The study applies the fix inside the pipeline, by generating context for each chunk, not by asking publishers to rewrite. A pipeline that uses contextual retrieval recovers much of the loss on its own. The study's corpora were not web pages. No AI search vendor documents splitting third-party pages at `h2` and `h3`. The grade therefore covers pipelines that chunk a page by headings without added context, and the 80% and 95% bands come from no source.
 
@@ -70,3 +70,5 @@ grade needs the contextual-retrieval study registered as a source, which is
 a new source id and possibly a major change.
 
 2026-12-26 (grade): grade B held, sources replaced. The two MCP specification records (`mcp-spec-2026-07-28-streamable-http`, `mcp-spec-2026-07-28-caching`) say nothing about chunking and are removed. The study the mechanism always relied on, `anthropic-contextual-retrieval`, is now cited, with `langchain-html-splitters` for the segmentation. Re-fetched both. The published grade reasoning and counter-evidence are new.
+
+2026-12-26 (grade review): grade B to C, tier scored to informative, weight 0.6 to 0. The B rested on `anthropic-contextual-retrieval`, whose own record says it proves the mechanism, not the publisher-side lever: the fix is applied inside the pipeline, and the post does not mention web pages. No source documents an AI search consumer splitting third-party pages at h2/h3. Verdict logic unchanged.

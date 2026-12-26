@@ -9,6 +9,7 @@ import {
   CheckPriority,
   CheckStatus,
   EvidenceGrade,
+  ScoreDisplayMode,
 } from "#core/types";
 
 /** Forty-plus words that never name the product, so entity presence is the variable. */
@@ -146,10 +147,12 @@ describe("ChunkBoundaryReferentIntegrityAudit", () => {
     expect(result.found).toContain("Fill the vessel");
   });
 
-  it("registers as a scored grade-B audit with high priority", () => {
+  it("registers as an informative grade-C audit with high priority", () => {
     const { meta } = ChunkBoundaryReferentIntegrityAudit;
-    expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
-    expect(meta.tier).toBe(AuditTier.Scored);
+    expect(meta.evidenceGrade).toBe(EvidenceGrade.C);
+    expect(meta.tier).toBe(AuditTier.Informative);
+    expect(meta.weight).toBe(0);
+    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
     expect(meta.defaultPriority).toBe(CheckPriority.High);
   });
   it("warns between 0.8 and 0.95 and passes at 0.95", () => {

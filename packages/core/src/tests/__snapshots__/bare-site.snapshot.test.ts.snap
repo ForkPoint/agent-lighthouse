@@ -47,6 +47,7 @@ na   0   agentic-commerce/acp-policy-link-surface
 na   0   agentic-commerce/checkout-offer-field-mapping
 na   0   agentic-commerce/ucp-profile-conformance
 na   0   answer-readiness/about-credentials
+na   0   answer-readiness/chunk-boundary-referent-integrity
 na   0   answer-readiness/comparison-tables
 na   0   answer-readiness/direct-definitions
 na   0   answer-readiness/external-citations
@@ -114,7 +115,6 @@ na   0.6 agentic-commerce/buyable-variant-resolution
 na   0.6 agentic-commerce/cart-handoff-reachability
 na   0.6 agentic-commerce/product-transaction-certainty
 na   0.6 agentic-commerce/ucp-profile
-na   0.6 answer-readiness/chunk-boundary-referent-integrity
 na   0.6 answer-readiness/review-signals
 na   0.6 answer-readiness/section-split-risk-profile
 na   0.6 answer-readiness/site-wide-passage-uniqueness-ratio
