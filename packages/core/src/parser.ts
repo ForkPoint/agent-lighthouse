@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
 import type { CheerioAPI } from "cheerio";
 import type { AnyNode, Element } from "domhandler";
+import { hasChildren, isTag, isText } from "domhandler";
 import type { PageClassification } from "./types";
 import { hiddenFromReaders } from "./dom-visibility";
 import { flattenStrings } from "./dom-work";
@@ -439,18 +440,40 @@ export function extractHeadings(
  * audits read) and drop non-content nodes before extracting text.
  */
 function readableText(root: ReturnType<CheerioAPI>): string {
-  const clone = root.clone();
-  clone.find("script, style, noscript, template").remove();
-  // A browser renders block boundaries as line breaks, but .text() joins the
-  // text nodes with nothing between them. Minified markup such as
-  // `<p>one</p><p>two</p>` would read as "onetwo". A space after each block
-  // keeps the words apart; the collapse below removes any excess.
-  clone.find(BLOCK_BOUNDARY_SELECTOR).after(" ");
-  return clone.text().replace(/\s+/g, " ").trim();
+  // One walk over the tree, without cloning or editing it. A browser renders
+  // block boundaries as line breaks, but `.text()` joins text nodes with
+  // nothing between them, so minified markup such as `<p>one</p><p>two</p>`
+  // would read as "onetwo". A space after each block keeps the words apart;
+  // the collapse below removes any excess.
+  const parts: string[] = [];
+  const walk = (nodes: readonly AnyNode[]): void => {
+    for (const node of nodes) {
+      if (isText(node)) {
+        parts.push(node.data);
+      } else if (isTag(node)) {
+        const name = node.name.toLowerCase();
+        if (SKIPPED_TEXT_ELEMENTS.has(name)) continue;
+        walk(node.children);
+        if (BLOCK_BOUNDARY_ELEMENTS.has(name)) parts.push(" ");
+      } else if (hasChildren(node)) {
+        walk(node.children);
+      }
+    }
+  };
+  walk(root.toArray());
+  return parts.join("").replace(/\s+/g, " ").trim();
 }
 
+/** Elements whose content is never rendered as text. */
+const SKIPPED_TEXT_ELEMENTS = new Set([
+  "script",
+  "style",
+  "noscript",
+  "template",
+]);
+
 /** Elements a browser lays out as separate lines or cells. */
-const BLOCK_BOUNDARY_SELECTOR = [
+const BLOCK_BOUNDARY_ELEMENTS = new Set([
   "address",
   "article",
   "aside",
@@ -489,7 +512,7 @@ const BLOCK_BOUNDARY_SELECTOR = [
   "th",
   "tr",
   "ul",
-].join(", ");
+]);
 
 /**
  * The text of the page's main content region.
