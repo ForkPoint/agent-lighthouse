@@ -54,6 +54,8 @@ Informative, weight 0. The verdict is shown in the report and never moves the sc
 
 **Grade C.** The read path is documented. Playwright documents that its snapshot, the one Playwright MCP hands the model, carries `checked`, `expanded`, `pressed` and `selected` and nothing for a class [playwright-aria-snapshots] (verified 2026-12-26). WebSP-Eval measures toggles as a primary cause of agent failure on live sites [websp-eval-stateful-ui] (verified 2026-12-26). But the study does not isolate ARIA state attributes from class-only state: it measures that toggles are hard, not that class-only toggles are harder. No vendor documents an agent failing because state lives in a class. A documented read path with no measured effect of the pattern the audit flags is grade C. Tier per evidence policy: **informative**.
 
+Counting search engines as consumers does not raise the grade. This review found no Google Search Central or Bing Webmaster documentation that reads the accessibility state of interactive controls. The cited consumers are browser-automation agents and their accessibility snapshots.
+
 ## Implementation deviations
 
 - The audit sits in `operability-safety`. The proposal's `agent-operability` domain is a research grouping, not a category.
@@ -76,3 +78,4 @@ Informative, weight 0. The verdict is shown in the report and never moves the sc
 
 - 2026-12-26: grade B held, on a new basis. Two cited sources were unrelated (`webdev-text-fragments`, `mcp-spec-2026-07-28-authorization`) and one was tangential (`openai-operator-system-card`, on confirmation prompts, not on reading state); all three are removed with their Evidence entries. The mechanism's WebSP-Eval figure had no source; it is now the new `websp-eval-stateful-ui` record, verified. Playwright's snapshot attribute list (`playwright-aria-snapshots`, `playwright-mcp-repo`) documents the read path.
 - 2026-12-26 (grade review): grade B to C, tier scored to informative, weight 0.6 to 0. The B rested on WebSP-Eval, a security and privacy task benchmark whose record says it does not isolate ARIA state attributes from class-only state. It shows toggles are hard for agents, not that class-only toggles are harder. Playwright's documented read path alone is a mechanism, not a measured effect. Removed the unsourced Operator claim from the impact text. Verdict logic unchanged.
+- 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). No search engine documents reading the accessibility state of interactive controls, and the C grade did not rest on search engines being excluded, so it holds at C, informative.
