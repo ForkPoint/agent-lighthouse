@@ -1905,7 +1905,7 @@
       "url": "https://docs.firecrawl.dev/api-reference/endpoint/scrape",
       "type": "vendor-doc",
       "publisher": "Firecrawl",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "onlyMainContent default: true (excludes headers, navs, footers via HTML-level filtering, no LLM); removeBase64Images default: true (\"Removes all base 64 images from the markdown output\"); blockAds default: true; the cleaned html format \"Removes <script>, <style>, <noscript>, <meta>, and <head> tags\". A commercial extraction vendor defaults to deleting base64 images and chrome — direct evidence these are treated as pure token waste."
     },
     {
@@ -3375,8 +3375,8 @@
       "url": "https://jina.ai/reader/",
       "type": "vendor-doc",
       "publisher": "Jina AI",
-      "verified": "2026-08-20",
-      "keyFindings": "Converts URLs to \"clean, LLM-ready\" markdown because \"raw HTML is cluttered with extraneous elements\". Documents X-Target-Selector (\"Only extract content matching these CSS selectors\"), X-Remove-Selector (\"Remove these elements before extraction\"), X-Retain-Images (\"Strip all images from the output\" to reduce token usage), X-Return-Format, X-With-Images-Summary. Token cost of images/boilerplate is an explicit product knob."
+      "verified": "2026-12-26",
+      "keyFindings": "Re-read 2026-12-26: \"Reader converts a URL or PDF to clean Markdown\"; \"the default pipeline returns cleaned Markdown.\" X-Target-Selector: \"Keep only the content matching these CSS selectors, for example article, .main-content, #post-body.\" The page no longer says \"LLM-ready\" and does not list what the default pipeline removes. Earlier reading (2026-08-20): documented X-Remove-Selector, X-Retain-Images, X-Return-Format, X-With-Images-Summary."
     },
     {
       "id": "jina-reader-readme",
@@ -4165,7 +4165,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/readability/main/Readability.js",
       "type": "vendor-doc",
       "publisher": "Mozilla",
-      "verified": "2026-08-20",
+      "verified": "2026-12-26",
       "keyFindings": "The algorithm behind Firefox Reader Mode and most HTML→markdown reader pipelines. DEFAULT_TAGS_TO_SCORE = section,h2,h3,h4,h5,h6,p,td,pre. REGEXPS.unlikelyCandidates penalises class/id matching footer|header|menu|sidebar|related|social|comment|banner|breadcrumbs|sponsor…; okMaybeItsACandidate rescues and|article|body|column|content|main|shadow. UNLIKELY_ROLES = ['menu','menubar','complementary','navigation','alert','alertdialog','dialog'] — i.e. ARIA landmark roles are consulted directly to delete subtrees. _markDataTables uses dataTableDescendants = ['col','colgroup','tfoot','thead','th'] plus caption/summary to classify data vs layout tables, and _cleanConditionally exempts data tables ('if (tag === \"table\" && isDataTable(node)) return false'). Lists get a dedicated ratio test (listLength / innerText.length > 0.9). _getArticleTitle prefers the single <h1> when the <title> is ambiguous. Alt text is not scored; figures are only touched by _fixLazyImages."
     },
     {
