@@ -282,6 +282,65 @@ describe("SchemaValidationAudit — branch coverage", () => {
       }),
     );
     expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("All 201 schema block(s)");
+    // Only the top-level entity is judged; nested hasPart values are not.
+    expect(result.message).toContain("All 1 schema block(s)");
+  });
+});
+
+describe("SchemaValidationAudit — top-level entities only", () => {
+  const audit = new SchemaValidationAudit();
+  const one = (obj: unknown) =>
+    mockCheckContext([page(ld(obj), "https://example.com/")]);
+
+  it("passes a typed Product whose nested offers map carries no @type", () => {
+    const result = audit.audit(
+      one({
+        "@context": "https://schema.org",
+        "@type": "Product",
+        name: "X",
+        offers: { price: "1", priceCurrency: "USD" },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("1/1 valid");
+  });
+
+  it("passes a typed entity whose property is a JSON-LD value object", () => {
+    const result = audit.audit(
+      one({
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: { "@value": "Hi", "@language": "en" },
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("checks @graph members, not their nested property values", () => {
+    const result = audit.audit(
+      one({
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Product",
+            name: "X",
+            offers: { price: "1", priceCurrency: "USD" },
+          },
+          { name: "untyped member" },
+        ],
+      }),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toBe("1/2 valid");
+  });
+
+  it("does not write the inherited @context into the page's parsed JSON-LD", () => {
+    const ctx = one({
+      "@context": "https://schema.org",
+      "@graph": [{ "@type": "Product", name: "X", offers: { price: "1" } }],
+    });
+    const before = JSON.stringify(ctx.pages[0]?.jsonLd);
+    audit.audit(ctx);
+    expect(JSON.stringify(ctx.pages[0]?.jsonLd)).toBe(before);
   });
 });
