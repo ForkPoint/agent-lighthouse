@@ -110,6 +110,35 @@ describe("CartHandoffReachabilityAudit", () => {
     expect((await result).status).toBe(CheckStatus.NotApplicable);
   });
 
+  // A 5xx or a transport failure (status 0) is a broken or unreachable cart,
+  // not a cart that renders nothing without JavaScript. It does not answer.
+  it("is notApplicable with no fingerprint when the cart paths 5xx or fail", async () => {
+    for (const status of [500, 503, 0]) {
+      const { result } = run({
+        paths: {
+          "/cart": { status, body: "" },
+          "/checkout": { status, body: "" },
+        },
+      });
+      const r = await result;
+      expect(r.status).toBe(CheckStatus.NotApplicable);
+      expect(r.message ?? "").not.toContain(
+        "renders nothing without JavaScript",
+      );
+    }
+  });
+
+  it("fails a fingerprinted storefront whose cart path answers 500", async () => {
+    const { result } = run({
+      markup: SHOPIFY,
+      paths: { "/cart": { status: 500, body: "" } },
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.Fail);
+    expect(strings(r, "failures")[0]).toContain("no discoverable cart surface");
+    expect(strings(r, "warnings")).toEqual([]);
+  });
+
   it("fails a fingerprinted storefront whose cart path 404s", async () => {
     const { result } = run({ markup: SHOPIFY });
     const r = await result;

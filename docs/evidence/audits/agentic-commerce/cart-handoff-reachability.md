@@ -92,7 +92,8 @@ A login redirect, a 403 or 429 to the browser, or a challenge the browser gets a
   `/checkout/cart`). Their checkout paths need a non-empty cart.
 - Without a platform fingerprint, `/cart` and `/checkout` are still probed.
   When neither answers, the result is `notApplicable`. With a fingerprint, no
-  answering path is a failure.
+  answering path is a failure. A 404, a 5xx and a transport failure all count
+  as not answering, so a broken cart is never read as a JavaScript-only one.
 - The JS-only warning needs both halves: under 200 characters of visible text
   and no `<noscript>` content.
 - A challenge fails only when it is the document. The shared
@@ -115,3 +116,7 @@ A login redirect, a 403 or 429 to the browser, or a challenge the browser gets a
 - **A login redirect served only to the ChatGPT-User request still fails.** No
   source documents it as impersonation defence. If one appears, it can warn the
   way an agent-only challenge does.
+
+## Review history
+
+- 2026-12-26: a cart path that answers 5xx, or fails at the transport layer, no longer counts as answering. Only a 404 was skipped before, so an empty 500 body warned that the cart renders nothing without JavaScript. An unfingerprinted store with no answering cart is now `notApplicable`, and a fingerprinted one fails as having no cart surface, as Scoring already says. Grade, tier and sources are unchanged.
