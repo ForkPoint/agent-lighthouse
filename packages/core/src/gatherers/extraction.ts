@@ -82,6 +82,46 @@ export function readabilityArticle(
   url: string,
 ): Extracted | null {
   if (!html.trim()) return null;
+  // Several audits extract the same page. JSDOM plus Readability is the
+  // costliest step a scan runs per page, so the result is kept for the most
+  // recent documents. The key is the document and its URL, which together
+  // decide the output.
+  const key = `${url}\u0000${html}`;
+  if (readabilityCache.has(key)) {
+    const hit = readabilityCache.get(key) ?? null;
+    // Refresh recency: a Map iterates in insertion order.
+    readabilityCache.delete(key);
+    readabilityCache.set(key, hit);
+    return hit === null ? null : { ...hit };
+  }
+  const result = extractReadability(html, url);
+  readabilityCache.set(key, result);
+  readabilityCacheChars += key.length;
+  // Audits run one after another over the whole sample, so the cache must
+  // hold every sampled page to help at all. It is bounded by entries and by
+  // the characters its keys hold, oldest first.
+  while (
+    readabilityCache.size > READABILITY_CACHE_MAX ||
+    readabilityCacheChars > READABILITY_CACHE_MAX_CHARS
+  ) {
+    const oldest = readabilityCache.keys().next().value;
+    if (oldest === undefined) break;
+    readabilityCache.delete(oldest);
+    readabilityCacheChars -= oldest.length;
+  }
+  return result === null ? null : { ...result };
+}
+
+/** Documents whose Readability result is kept: more than one scan samples. */
+const READABILITY_CACHE_MAX = 64;
+
+/** Characters of document the cache may hold, about 64 MB of UTF-16. */
+const READABILITY_CACHE_MAX_CHARS = 32 * 1024 * 1024;
+
+const readabilityCache = new Map<string, Extracted | null>();
+let readabilityCacheChars = 0;
+
+function extractReadability(html: string, url: string): Extracted | null {
   try {
     const dom = new JSDOM(stripStyles(html), { url });
     const article = new Readability(dom.window.document).parse();
