@@ -13,15 +13,15 @@ sources:
   - meta-crawlers
   - amazonbot-docs
   - mistral-robots-docs
-  - s5
-  - s6
-  - s19
-  - s12
-  - s18
+  - cloudflare-pay-per-crawl-blog
+  - cloudflare-pay-per-crawl-docs
+  - x402-spec-v2
+  - rsl-1-0-spec
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - perplexity-crawlers-doc
   - chromium-dash-stable
-  - s4
+  - cloudflare-verified-bots-policy
   - google-verify-requests
   - cloudflare-pay-per-crawl-verify
 ---

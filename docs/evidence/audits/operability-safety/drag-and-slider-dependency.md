@@ -9,7 +9,7 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
-  - S11
+  - websuite-web-agent-failures
   - anthropic-cu-ui-tips
   - wcag-22-dragging-movements
   - playwright-locator-select-option

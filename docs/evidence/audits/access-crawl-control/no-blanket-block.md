@@ -19,7 +19,7 @@ signals:
     grade: B
     domain: robots-ai-crawlers
 sources:
-  - s18
+  - openai-crawlers-user-agents
   - perplexity-bots-docs
   - pebblous-blocking-citation-gap
   - consent-in-crisis-arxiv

@@ -9,8 +9,8 @@ disposition: "new in v2 — graduated from proposal 2026-08-22"
 reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
-  - S4
-  - S5
+  - mcp-spec-2026-07-28-tools
+  - mcp-spec-2026-07-28-caching
 ---
 
 # tools/list Determinism and Cache-Hint Compliance

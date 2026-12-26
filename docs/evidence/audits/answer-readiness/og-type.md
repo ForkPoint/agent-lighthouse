@@ -10,7 +10,7 @@ sources:
   - ogp-me-spec
   - ogp-types
   - meta-sharing-webmasters
-  - s18
+  - openai-crawlers-user-agents
   - google-ai-features-trust
   - google-special-tags
   - google-article-structured-data

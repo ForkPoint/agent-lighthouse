@@ -10,7 +10,7 @@ sources:
   - meta-sharing-webmasters
   - slack-link-unfurling
   - ogp-me-spec
-  - s18
+  - openai-crawlers-user-agents
   - google-ai-features-trust
   - google-special-tags
 ---

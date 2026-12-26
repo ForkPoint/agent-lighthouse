@@ -12,8 +12,8 @@ sources:
   - playwright-locator-select-option
   - playwright-mcp-repo
   - anthropic-cu-ui-tips
-  - S2
-  - S11
+  - playwright-actionability
+  - websuite-web-agent-failures
 public_extra:
   - Browser view
 ---

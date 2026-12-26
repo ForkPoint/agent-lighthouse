@@ -16,7 +16,7 @@ signals:
 sources:
   - openai-bots
   - rfc-9309
-  - s18
+  - openai-crawlers-user-agents
   - cloudflare-ai-crawler-purpose-industry
   - tollbit-robots-noncompliance
   - pebblous-blocking-citation-gap

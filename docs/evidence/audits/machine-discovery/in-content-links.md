@@ -19,7 +19,7 @@ sources:
   - google-ai-optimization-mythbusting
   - google-ai-features-trust
   - oncrawl-ai-bot-logs
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawler-docs
   - perplexity-crawlers-docs
 ---

@@ -9,8 +9,8 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
-  - s12
-  - s13
+  - rsl-1-0-spec
+  - rsl-home
 ---
 
 # RSL licensing terms discoverable and conformant

@@ -9,10 +9,10 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
-  - S1
-  - S13
-  - S18
-  - S2
+  - mcp-spec-2026-07-28-streamable-http
+  - mcp-spec-latest-index
+  - llm-web-agent-failures-hierarchical-planning
+  - playwright-actionability
 ---
 
 # URL-Addressable State and Pagination Fallback
@@ -52,7 +52,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Pagination is graded in three steps. An `href` or `rel="next"` passes. A "Load more" button warns. Scroll machinery alone fails.
 - The declared-total check fires only when the total exceeds the rendered items by more than half.
 - Facet probing is capped at two same-origin GETs per listing, through the shared sampled-page cache. A facet is client-only when the response is byte-identical to the unfiltered page, or holds the same number of items.
-- The two MCP sources (`S1`, `S13`) and the Playwright actionability page (`S2`) say nothing about pagination, infinite scroll or facets. `S18` is a general study of web-agent failures. None measures the cost of scroll-only listings (checked 2026-12-24).
+- The two MCP sources (`mcp-spec-2026-07-28-streamable-http`, `mcp-spec-latest-index`) and the Playwright actionability page (`playwright-actionability`) say nothing about pagination, infinite scroll or facets. `llm-web-agent-failures-hierarchical-planning` is a general study of web-agent failures. None measures the cost of scroll-only listings (checked 2026-12-24).
 - A facet whose filtered page holds the same number of items as the unfiltered page counts as client-only. A filter on a large catalogue that still fills a full page of results is reported as ignored by the server. Found 2026-12-24 and reported.
 - The declared-total regex runs over `body` text with no spaces added between elements. Adjacent text can join digits, so "Mug 19" followed by "400 products" reads as 19,400.
 

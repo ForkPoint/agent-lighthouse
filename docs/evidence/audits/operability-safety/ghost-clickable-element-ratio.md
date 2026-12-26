@@ -10,12 +10,12 @@ reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
   - playwright-mcp-repo
-  - S15
+  - browser-use-enhanced-snapshot
   - lh-a11ytree
-  - S9
-  - S1
-  - S18
-  - S8
+  - rfc9728-protected-resource-metadata
+  - mcp-spec-2026-07-28-streamable-http
+  - llm-web-agent-failures-hierarchical-planning
+  - mcp-security-best-practices-2026-07-28
 ---
 
 # Ghost-Clickable Element Ratio

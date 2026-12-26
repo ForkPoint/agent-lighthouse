@@ -21,7 +21,7 @@ sources:
   - mdn-cors
   - openai-apps-sdk-security
   - llmstxt-spec-link
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
 ---
 

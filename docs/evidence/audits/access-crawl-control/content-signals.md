@@ -8,8 +8,8 @@ tier: informative
 disposition: "new informative audit — 2026-10-25"
 reviewed: 2026-10-25
 sources:
-  - s9
-  - s7
+  - contentsignals-site
+  - cloudflare-managed-robots-txt
 ---
 
 # Content Signals choices and optional setup

@@ -18,7 +18,7 @@ sources:
   - applebot-doc
   - google-rel-ugc
   - google-ai-features-trust
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawler-docs
   - perplexity-crawlers-docs
   - google-robots-meta-tag

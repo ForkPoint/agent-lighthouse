@@ -9,8 +9,8 @@ disposition: "new in v2 — graduated from proposal 2026-08-22"
 reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
-  - S1
-  - S4
+  - mcp-spec-2026-07-28-streamable-http
+  - mcp-spec-2026-07-28-tools
 ---
 
 # Tool Contract Validity and Silent-Drop Risk

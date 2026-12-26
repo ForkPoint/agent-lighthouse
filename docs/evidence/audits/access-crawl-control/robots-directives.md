@@ -10,7 +10,7 @@ sources:
   - google-robots-meta-tag
   - google-ai-features-trust
   - rfc9309
-  - s18
+  - openai-crawlers-user-agents
   - perplexity-bots-docs
   - bing-chat-controls-2023
   - bing-robots-meta-tags

@@ -20,7 +20,7 @@ sources:
   - google-crawl-budget-docs
   - google-ai-features-trust
   - vercel-rise-of-ai-crawler
-  - s18
+  - openai-crawlers-user-agents
   - perplexity-crawlers-docs
 ---
 

@@ -11,7 +11,7 @@ graduated: 2026-08-22
 sources:
   - whatwg-autofill
   - webdev-learn-forms-autofill
-  - S11
+  - websuite-web-agent-failures
   - lh-a11ytree
   - 1password-compatible-website-design
   - 1password-claude

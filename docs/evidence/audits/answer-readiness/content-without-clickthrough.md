@@ -10,8 +10,8 @@ sources:
   - google-ai-optimization-mythbusting
   - google-ai-features-trust
   - vercel-rise-of-ai-crawler
-  - s18
-  - s15
+  - openai-crawlers-user-agents
+  - google-paywalled-content
 ---
 
 # content-without-clickthrough (`9.9`)

@@ -12,7 +12,7 @@ sources:
   - rfc-6596-canonical
   - google-crawl-budget-docs
   - google-ai-features-trust
-  - s18
+  - openai-crawlers-user-agents
   - perplexity-crawlers-docs
   - google-ai-optimization-mythbusting
 ---

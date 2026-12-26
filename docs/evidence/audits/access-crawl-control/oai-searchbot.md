@@ -15,7 +15,7 @@ signals:
     domain: robots-ai-crawlers
 sources:
   - rfc-9309
-  - s18
+  - openai-crawlers-user-agents
   - pebblous-blocking-citation-gap
 ---
 

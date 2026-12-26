@@ -10,7 +10,7 @@ sources:
   - cloudflare-block-ai-bots
   - cloudflare-content-independence-day
   - perplexity-bots-docs
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - aws-waf-captcha-challenge-actions
 ---

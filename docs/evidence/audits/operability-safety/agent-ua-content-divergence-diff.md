@@ -13,7 +13,7 @@ sources:
   - meta-crawlers
   - amazonbot-docs
   - mistral-robots-docs
-  - s18
+  - openai-crawlers-user-agents
   - openai-searchbot-ips
   - google-spam
   - brave-comet
@@ -21,7 +21,7 @@ sources:
   - anthropic-crawlers
   - perplexity-crawlers-doc
   - chromium-dash-stable
-  - s4
+  - cloudflare-verified-bots-policy
   - google-verify-requests
 ---
 

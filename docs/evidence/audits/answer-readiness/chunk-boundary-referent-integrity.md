@@ -9,8 +9,8 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-08-20
 graduated: 2026-08-23
 sources:
-  - S1
-  - S5
+  - mcp-spec-2026-07-28-streamable-http
+  - mcp-spec-2026-07-28-caching
 ---
 
 # Chunk-Boundary Referent Integrity
@@ -55,7 +55,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Coreference resolution. Whether "it" resolves needs a model.
 - Sub-chunk boundaries. `section-split-risk-profile` measures them from the token side.
 - Per-page assessment. Only `ctx.pages[0]` is segmented.
-- The `sources:` ids `S1` and `S5` resolve to the MCP Streamable HTTP and Caching specifications, not to the chunking study the mechanism cites. The "(S1)" in the claimed mechanism used a local numbering. No cited source supports the 35-49% figure or chunk-level retrieval. The source list needs replacing before the grade can stand on it (reviewed 2026-12-24).
+- The `sources:` ids `mcp-spec-2026-07-28-streamable-http` and `mcp-spec-2026-07-28-caching` resolve to the MCP Streamable HTTP and Caching specifications, not to the chunking study the mechanism cites. The "(S1)" in the claimed mechanism used a local numbering. No cited source supports the 35-49% figure or chunk-level retrieval. The source list needs replacing before the grade can stand on it (reviewed 2026-12-24).
 
 ## Review history
 

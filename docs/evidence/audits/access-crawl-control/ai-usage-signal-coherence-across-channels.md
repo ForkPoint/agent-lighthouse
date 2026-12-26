@@ -9,11 +9,11 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
-  - s7
-  - s8
-  - s10
-  - s11
-  - s12
+  - cloudflare-managed-robots-txt
+  - cloudflare-content-signals-policy
+  - ietf-aipref-vocab-09
+  - ietf-aipref-attach-05
+  - rsl-1-0-spec
   - w3c-tdmrep-final-report
   - anthropic-crawlers
   - perplexity-crawlers-doc

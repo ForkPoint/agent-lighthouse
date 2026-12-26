@@ -14,11 +14,11 @@ signals:
     grade: D
     domain: meta-head
 sources:
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - ietf-aipref-attach-draft
   - w3c-tdmrep-final-report
-  - s10
+  - ietf-aipref-vocab-09
   - originality-noai-adoption
   - google-special-tags
   - iptc-synthetic-media-guidance

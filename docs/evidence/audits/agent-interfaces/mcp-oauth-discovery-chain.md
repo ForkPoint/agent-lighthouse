@@ -9,10 +9,10 @@ disposition: "new in v2 — graduated from proposal 2026-08-22"
 reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
-  - S6
-  - S7
-  - S8
-  - S9
+  - mcp-spec-2026-07-28-authorization
+  - mcp-spec-2026-07-28-as-discovery
+  - mcp-security-best-practices-2026-07-28
+  - rfc9728-protected-resource-metadata
 ---
 
 # OAuth Discovery Chain Integrity (RFC 9728 → RFC 8414)

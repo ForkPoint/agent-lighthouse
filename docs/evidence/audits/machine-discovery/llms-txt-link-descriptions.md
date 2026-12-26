@@ -13,7 +13,7 @@ sources:
   - lighthouse-llms-txt-audit-source
   - google-ai-optimization-mythbusting
   - evil-martians-llm-traffic
-  - s18
+  - openai-crawlers-user-agents
   - perplexity-crawlers-docs
   - ahrefs-llmstxt-study
 ---

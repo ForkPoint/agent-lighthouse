@@ -9,13 +9,13 @@ disposition: "new in v2 — graduated from proposal 2026-08-22"
 reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
-  - s15
-  - s18
+  - google-paywalled-content
+  - openai-crawlers-user-agents
   - openai-searchbot-ips
   - anthropic-crawlers
   - perplexity-crawlers-doc
   - chromium-dash-stable
-  - s4
+  - cloudflare-verified-bots-policy
   - google-verify-requests
   - cloudflare-block-ai-bots
   - cloudflare-challenge-bad-bots

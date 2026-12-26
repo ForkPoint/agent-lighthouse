@@ -9,11 +9,11 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
-  - S2
-  - S11
+  - playwright-actionability
+  - websuite-web-agent-failures
   - playwright-mcp-repo
-  - S3
-  - S1
+  - mcp-spec-2026-07-28-versioning
+  - mcp-spec-2026-07-28-streamable-http
 ---
 
 # Hover-Only Content and Navigation

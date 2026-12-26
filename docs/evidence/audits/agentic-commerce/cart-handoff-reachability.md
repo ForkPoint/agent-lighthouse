@@ -11,11 +11,11 @@ graduated: 2026-08-23
 sources:
   - acp-openapi-cart
   - acp-openapi-checkout
-  - s18
+  - openai-crawlers-user-agents
   - openai-searchbot-ips
   - acp-architecture
   - chromium-dash-stable
-  - s4
+  - cloudflare-verified-bots-policy
   - google-verify-requests
   - cloudflare-fake-bot-rules
   - cloudflare-challenge-bad-bots

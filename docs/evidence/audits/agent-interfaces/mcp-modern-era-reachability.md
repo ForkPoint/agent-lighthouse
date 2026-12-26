@@ -9,10 +9,10 @@ disposition: "new in v2 — graduated from proposal 2026-08-22"
 reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
-  - S1
-  - S2
-  - S3
-  - S13
+  - mcp-spec-2026-07-28-streamable-http
+  - playwright-actionability
+  - mcp-spec-2026-07-28-versioning
+  - mcp-spec-latest-index
   - mcp-spec-2025-06-18-transports
 ---
 

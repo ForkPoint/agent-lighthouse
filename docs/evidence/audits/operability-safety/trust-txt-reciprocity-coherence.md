@@ -55,7 +55,7 @@ Tier per evidence policy: **informative (weight 0)** — grade C does not meet t
 
 - The slug is shortened from `trust-txt-reciprocity-and-ai-policy-coherence`, which would make a 63-character id.
 - No code path returns `warn` or `fail`, and a test asserts it across every input. Until 2026-10-18 an observation returned `warn`; the 2026-10-18 consumer review (policy.md, "Informative or obsolete") made the audit report only, with an `unconsumed` notice. The observations stay in the pass message and in `details`.
-- The dossier's only source used to be `S1`, the MCP Streamable HTTP transport specification, which says nothing about trust.txt. It is replaced by the JournalList and RJI sources (2026-10-18).
+- The dossier's only source used to be `mcp-spec-2026-07-28-streamable-http`, the MCP Streamable HTTP transport specification, which says nothing about trust.txt. It is replaced by the JournalList and RJI sources (2026-10-18).
 - The weight is now computed with `weightForGrade` instead of being written as `0`.
 - At most three associations are resolved. The finding says how many were skipped.
 - The robots.txt comparison uses `parseRobots` and `isPathAllowed` from `gatherers/robots.ts`, as the `access-crawl-control` audits do.

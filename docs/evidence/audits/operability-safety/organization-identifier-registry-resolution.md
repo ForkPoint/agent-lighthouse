@@ -9,10 +9,10 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
-  - S4
-  - S3
-  - S9
-  - S13
+  - mcp-spec-2026-07-28-tools
+  - mcp-spec-2026-07-28-versioning
+  - rfc9728-protected-resource-metadata
+  - mcp-spec-latest-index
 ---
 
 # Organization identifier resolves in the authoritative registry

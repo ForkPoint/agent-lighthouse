@@ -17,7 +17,7 @@ sources:
   - chrome-154-release-notes
   - chrome-https-by-default
   - google-ai-features-trust
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - perplexity-crawlers-docs
   - mcp-spec-authorization

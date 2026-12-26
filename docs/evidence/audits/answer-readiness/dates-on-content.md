@@ -12,7 +12,7 @@ sources:
   - htmldate-docs
   - trafilatura-corefunctions
   - bing-sitemaps-ai-search
-  - s18
+  - openai-crawlers-user-agents
 ---
 
 # dates-on-content (`9.8`, `9.10`)

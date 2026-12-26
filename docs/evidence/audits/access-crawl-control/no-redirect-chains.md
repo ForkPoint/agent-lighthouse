@@ -10,7 +10,7 @@ sources:
   - google-http-status-codes
   - google-crawl-budget-docs
   - google-ai-features-trust
-  - s18
+  - openai-crawlers-user-agents
   - perplexity-crawlers-docs
 ---
 
