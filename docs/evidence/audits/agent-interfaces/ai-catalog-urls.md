@@ -5,13 +5,14 @@ source_file: packages/core/src/audits/agent-interfaces/ai-catalog-urls.ts
 slug: ai-catalog-urls
 evidence_grade: B
 disposition: "kept — rewritten to ARD entries[].url liveness 2026-08-22 (Plan 4, Task 10)"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 signals:
   - name: "ARD `entries[].url` dereferenced by real clients"
     grade: B
     domain: agent-tools
 sources:
   - hf-discover
+  - hf-discover-fields
   - ard-spec-repo
   - ard-spec-v091
 ---
@@ -32,16 +33,15 @@ Some urls dead warns; all dead fails. A client that follows a dead url gets noth
 
 **Mechanism:** A discovery client follows an entry's `url` to reach the artifact it advertises. For catalog- or registry-typed entries, it follows that url into a nested catalog. One dead url therefore does not degrade a listing. It truncates a whole branch of discovery.
 
-**Grade: B** — the dereferencing is done by real, readable code in more than one implementation, which is stronger than a convention. It is not A for two reasons: no vendor documents a penalty for a dead url, and the traversing client is user-driven rather than a hosted crawler.
+**Grade: B** — ARD is a released specification (v1.0, 2026-12-17), and its first-party client follows entry urls in public, readable code, which is stronger than a convention. It is not A for two reasons: no vendor documents a penalty for a dead url, and the traversing client is a command a person runs rather than a hosted agent. Re-checked 2026-12-26.
 
 **Evidence:**
 
-- `hf-discover`'s `navigate()` uses an entry's `url` to traverse into nested catalogs and federated registries, fetching entries whose `type` is a catalog or registry media type — https://github.com/huggingface/hf-discover (verified 2026-08-24)
-- Independent implementations check liveness explicitly: `HelgeSverre/ardvark` ships `internal/crawler` and `internal/probe`, and `iFurySt/OpenARD` ships `internal/cli/verify.go`.
-- Live manifests point at operational endpoints an agent would call immediately: Neon's ten entries are MCP servers and skills, Weaviate's nine are docs, agent skills, an OpenAPI description and a sitemap, and Shopware's is a Store-API MCP server url.
-- ARD §4.2 requires exactly one of `url` or `data` per entry, so an entry that embeds its artifact has no endpoint to dereference and is fully conformant — https://github.com/ards-project/ard-spec (verified 2026-08-24)
+- `hf-discover` navigate mode "follows linked AI catalogs to a limited depth and searches the registries they reference" — https://github.com/huggingface/hf-discover (verified 2026-12-26)
+- In `navigate()`, an entry whose `type` is a registry media type has its `url` turned into a registry search URL, and a catalog-typed entry's `url` is queued as a nested catalog. Any other matching entry is returned to the user with its `url` resolved against the manifest — https://raw.githubusercontent.com/huggingface/hf-discover/main/src/discover/navigation.py (verified 2026-12-26)
+- ARD v1.0 §4.2 requires exactly one of `url` or `data` per entry ("MUST (exactly one)"), so an entry that embeds its artifact has no endpoint to dereference and is fully conformant — https://github.com/ards-project/ard-spec/blob/main/spec/ard.md (verified 2026-12-26)
 
-**Counter-evidence:** No vendor document states that a crawler penalises or downranks a site for a dead catalog url. The consequence is mechanical rather than a published ranking signal: traversal stops, and the tool call fails. The federation-following behaviour also lives in a user-driven client. Hugging Face's hosted server states that "Navigation is intentionally not exposed by the hosted server". ARD was a draft (v0.9) when this was written; re-checked 2026-12-24, it is now v1.0 (Release, 2026-12-17). The inline-`data` case above is also a live false-positive risk that any liveness check must respect. The pre-2026-08-22 implementation was unreachable on real sites for the opposite reason. It aborted unless the manifest exposed a `services` array, which no spec or deployment uses.
+**Counter-evidence:** No vendor document states that a crawler penalises or downranks a site for a dead catalog url. The consequence is mechanical rather than a published ranking signal: traversal stops, and the tool call fails. The federation-following behaviour also lives in a user-driven client. Hugging Face's hosted server states that "Navigation is intentionally not exposed by the hosted server". ARD was a draft (v0.9) when this was written; it is now v1.0 (Release, 2026-12-17). The inline-`data` case above is also a live false-positive risk that any liveness check must respect. The pre-2026-08-22 implementation was unreachable on real sites for the opposite reason. It aborted unless the manifest exposed a `services` array, which no spec or deployment uses.
 
 ## Implementation deviations
 
@@ -58,3 +58,7 @@ Some urls dead warns; all dead fails. A client that follows a dead url gets noth
 - The fetched body is not checked against `entry.type`. The dossier scopes liveness only.
 - An entry with neither a `url` nor `data` is neither probed nor counted. A manifest of only such entries is `na` with "No catalog entry carries a url".
 - An entry carrying both `url` and `data`, which §4.2 forbids, is probed like any linked entry. The conflict is not reported.
+
+## Review history
+
+- 2026-12-26: grade B held. hf-discover's `navigate()` still dereferences catalog- and registry-typed entry urls and hands other entry urls to the user, and ARD is now a v1.0 Release. Not A: the one consumer is a command a person runs, and no vendor documents a penalty. Two unsourced Evidence bullets were dropped: the third-party implementations (a 0-star crawler and a 5-star registry, too small to carry a grade) and the bullet naming scanned sites' live manifests. `hf-discover-fields` is cited for the code claim.
