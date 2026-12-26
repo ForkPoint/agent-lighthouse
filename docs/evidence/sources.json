@@ -2268,7 +2268,7 @@
       "url": "https://developers.google.com/search/docs/appearance/structured-data/article",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "'There are no required properties; instead, add the properties that apply to your content' — all author and date properties are recommended, not required. author.name: specify only the author's name, no job titles, honorifics or publisher info. author.url: 'a web page that uniquely identifies the author of the article. For example, the author's social media page, an \"about me\" page, or a bio page.' sameAs is offered as an alternative to url for author disambiguation. Best practice: 'list each author in their own author field' rather than combining names; use Person or Organization type with url pointing to author profile pages. datePublished/dateModified help Google provide 'more accurate date information' and drive date display in results. This page also hosts Google's author-markup best-practices section."
     },
     {
@@ -2433,7 +2433,7 @@
       "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
+      "verified": "2026-12-26",
       "keyFindings": "E-E-A-T status, verbatim: 'While E-E-A-T itself isn't a specific ranking factor, using a mix of factors that can identify content with good E-E-A-T is useful.' And 'Of these aspects, trust is most important. The others contribute to trust, but content doesn't necessarily have to demonstrate all of them.' Authorship ('Who'): 'Is it self-evident to your visitors who authored your content? Do pages carry a byline, where one might be expected?' and 'We strongly encourage adding accurate authorship information, such as bylines to content where readers might expect it.' Originality: 'Does the content provide original information, reporting, research, or analysis? If the content draws on other sources, does it avoid simply copying or rewriting those sources, and instead provide substantial additional value and originality?' Dates anti-pattern: 'Are you changing the date of pages to make them seem fresh when the content has not substantially changed?'"
     },
     {
