@@ -2,6 +2,7 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import { weightForGrade } from "#core/scorer";
+import * as cheerio from "cheerio";
 import { countTokens } from "#core/gatherers/tokens";
 import { readabilityArticle, semanticText } from "#core/gatherers/extraction";
 import {
@@ -25,16 +26,44 @@ const WARN_TOKENS = 2000;
 /** Above this, the answer is in the low-recall middle and first to be truncated. */
 const FAIL_TOKENS = 10_000;
 
-/** Entities common enough in prose that ignoring them breaks the match. */
-const ENTITIES: ReadonlyArray<[string, string]> = [
-  ["&amp;", "&"],
-  ["&lt;", "<"],
-  ["&gt;", ">"],
-  ["&quot;", '"'],
-  ["&#39;", "'"],
-  ["&apos;", "'"],
-  ["&nbsp;", " "],
-];
+/**
+ * A character reference at the start of the string: numeric (`&#8217;`,
+ * `&#x201C;`) or named (`&mdash;`). The extractor sees decoded text, so the
+ * projection has to decode every reference the browser would, not a short
+ * list. WordPress writes curly quotes and dashes this way on most pages.
+ */
+const CHAR_REF =
+  /^&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/;
+
+/** Named references decoded so far; a page repeats the same few names. */
+const namedRefCache = new Map<string, string>();
+const NAMED_REF_CACHE_MAX = 4096;
+
+/** The decoded text of a reference, or undefined when it is not one. */
+function decodeCharRef(ref: string): string | undefined {
+  if (ref.startsWith("#")) {
+    const code =
+      ref[1] === "x" || ref[1] === "X"
+        ? parseInt(ref.slice(2), 16)
+        : parseInt(ref.slice(1), 10);
+    // The HTML parser maps NUL, surrogates and out-of-range values to U+FFFD.
+    if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+      return "\ufffd";
+    return String.fromCodePoint(code);
+  }
+  const cached = namedRefCache.get(ref);
+  if (cached !== undefined) return cached || undefined;
+  // HTML defines about 2,200 names. Past that many distinct names the page is
+  // inventing them, and parsing each one would let it stall the scan.
+  if (namedRefCache.size >= NAMED_REF_CACHE_MAX) return undefined;
+  // Let the same HTML parser that built the page decode the name, so the
+  // full named-reference table applies. An unknown name stays literal text.
+  const literal = `&${ref};`;
+  const decoded = cheerio.load(`<p>${literal}</p>`)("p").text();
+  const result = decoded === literal ? "" : decoded;
+  namedRefCache.set(ref, result);
+  return result || undefined;
+}
 
 /** Blocks whose whole text is invisible to a reader but streamed to an agent. */
 const OPAQUE_BLOCK =
@@ -72,7 +101,10 @@ function project(body: string): Projection {
       i = end === -1 ? body.length : end + 3;
       continue;
     }
-    if (body[i] === "<") {
+    // A "<" not followed by a tag name, "/", "!" or "?" is text to the HTML
+    // tokenizer, as in "3 < 4". Treating it as a tag would swallow the prose
+    // up to the next ">" and break the match.
+    if (body[i] === "<" && /[a-zA-Z/!?]/.test(body[i + 1] ?? "")) {
       const tagMatch = /^<\s*(\/?)([a-zA-Z][\w:-]*)/.exec(
         body.slice(i, i + 32),
       );
@@ -93,14 +125,17 @@ function project(body: string): Projection {
       continue;
     }
     if (body[i] === "&") {
-      const entity = ENTITIES.find(([from]) => body.startsWith(from, i));
-      if (entity) {
-        const decoded = entity[1];
-        if (!/\s/.test(decoded)) {
-          text.push(decoded);
+      const ref = CHAR_REF.exec(body.slice(i, i + 40));
+      const decoded = ref?.[1] ? decodeCharRef(ref[1]) : undefined;
+      if (ref && decoded !== undefined) {
+        // Push UTF-16 units, as for raw text, so `offsets` stays aligned
+        // with indices into the joined string for astral characters too.
+        const visible = decoded.replace(/\s/g, "");
+        for (let k = 0; k < visible.length; k++) {
+          text.push(visible[k] as string);
           offsets.push(i);
         }
-        i += entity[0].length;
+        i += ref[0].length;
         continue;
       }
     }
@@ -220,7 +255,8 @@ export class PreambleTaxTokensBeforeTheFirstContentTokenAudit extends Audit {
       ? ` Largest block ahead of the content: ${largest.tokens} tokens, ${largest.label} at line ${largest.line}.`
       : "";
     const found = `${preambleTokens} tokens (${(preambleShare * 100).toFixed(1)}% of the document) precede the first content token, extracted by ${extracted.source}.${culprit}`;
-    const expected = `Fewer than ${WARN_TOKENS} tokens before the first content token`;
+    // The rule passes at exactly WARN_TOKENS, so "fewer than" misstated it.
+    const expected = `At most ${WARN_TOKENS} tokens before the first content token`;
     const details = {
       preambleTokens,
       documentTokens,
