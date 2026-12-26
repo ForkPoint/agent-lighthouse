@@ -35,7 +35,7 @@
       "url": "https://web.dev/articles/text-fragments",
       "type": "vendor-doc",
       "publisher": "Google / web.dev",
-      "verified": "2026-10-19",
+      "verified": "2026-12-26",
       "keyFindings": "Confirms a shipped answer-surface consumer: \"Clicking a featured snippet takes the user directly to the featured snippet text on the source web page. This works thanks to automatically created Text Fragments URLs.\" Support: Chrome 89+, Edge 89+, Firefox 131+, Safari 18.2+. Restates the boundary rule: \"Each of prefix-, start, end, and -suffix can only match text within a single block-level element, but full start,end ranges can span multiple blocks.\" Opt-out header: Document-Policy: force-load-at-top."
     },
     {
@@ -2388,7 +2388,7 @@
       "url": "https://developers.google.com/search/docs/appearance/featured-snippets",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-10-19",
+      "verified": "2026-12-26",
       "keyFindings": "Counter-evidence against markup-driven extraction: asked whether you can mark content to become a featured snippet, Google answers 'You can't. Google systems determine whether a page would make a good featured snippet for a user's search request, and if so, elevates it.' The doc gives no guidance on paragraph/list/table formats or definition patterns; its only actionable lever is max-snippet length ('Featured snippets will only appear if enough text can be shown to generate a useful featured snippet')."
     },
     {
@@ -7158,7 +7158,7 @@
       "publisher": "WICG",
       "type": "draft-spec",
       "keyFindings": "Status: CG-DRAFT. Defines matching of text directive terms within a single block-level container, via the nearest block ancestor.",
-      "verified": "2026-10-19"
+      "verified": "2026-12-26"
     },
     {
       "id": "claude-connector-review-criteria",

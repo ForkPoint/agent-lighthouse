@@ -6,13 +6,12 @@ slug: text-fragment-addressability
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-08-20
+reviewed: 2026-12-26
 graduated: 2026-08-22
 sources:
   - webdev-text-fragments
-  - playwright-actionability
-  - mcp-spec-2026-07-28-versioning
-  - mcp-spec-2026-07-28-tools
+  - google-featured-snippets
+  - wicg-text-fragments-source
 ---
 
 # Text-Fragment Citation Addressability
@@ -25,26 +24,28 @@ Determines whether a citing surface can construct a working `#:~:text=` deep lin
 
 ## Claimed mechanism (falsifiable)
 
-Google Search auto-generates text-fragment URLs to land users on the exact featured-snippet text (S12), and the spec requires each of prefix/start/end/suffix to match within a single block-level element (S2, S3). When an answer sentence is fragmented across block boundaries, or the header opt-out is set, the fragment silently fails and the link degrades to page-top (S3). Falsifiable and directly testable: take the citing surface's own generated URL, load it, and observe whether the browser scrolls and highlights. Two failure classes are binary and deterministic — the opt-out header, and a start string that straddles two blocks.
+Google Search auto-generates text-fragment URLs to land users on the exact featured-snippet text [google-featured-snippets] [webdev-text-fragments], and the spec requires each of prefix/start/end/suffix to match within a single block-level element [wicg-text-fragments-source]. When an answer sentence is fragmented across block boundaries, or the header opt-out is set, the fragment silently fails and the link degrades to page-top [google-featured-snippets]. Falsifiable and directly testable: take the citing surface's own generated URL, load it, and observe whether the browser scrolls and highlights. Two failure classes are binary and deterministic — the opt-out header, and a start string that straddles two blocks.
 
 ## Evidence
 
-- **[Text fragments](https://web.dev/articles/text-fragments)** — Google / web.dev (vendor-doc, URL verified 2026-08-20)
-  - Confirms a shipped answer-surface consumer: "Clicking a featured snippet takes the user directly to the featured snippet text on the source web page. This works thanks to automatically created Text Fragments URLs." Support: Chrome 89+, Edge 89+, Firefox 131+, Safari 18.2+. Restates the boundary rule: "Each of prefix-, start, end, and -suffix can only match text within a single block-level element, but full start,end ranges can span multiple blocks." Opt-out header: Document-Policy: force-load-at-top.
-- **[Playwright: Auto-waiting / Actionability checks](https://playwright.dev/docs/actionability)** — Microsoft (vendor-doc, URL verified 2026-08-20)
-  - Before click, check, fill and selectOption, Playwright enforces five checks. Visible: a non-empty bounding box, and not visibility:hidden. Stable: the same bounding box over 2 animation frames. Receives Events: the element is the hit target at the action point, so overlays cause failure. Enabled: not [disabled] or aria-disabled. Editable: not readonly or aria-readonly. Fill requires visible+enabled+editable. This is the exact gate every Playwright-based agent (Playwright-MCP, browser-use, most CUA harnesses) passes through, so each check is a directly testable site-side failure cause.
-- **[MCP Specification 2026-07-28 — Versioning and Compatibility](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)** — Model Context Protocol (spec, URL verified 2026-08-20)
-  - 'There is no negotiation handshake.' Terminology: Modern = 2026-07-28+ (per-request _meta); Legacy = 2025-11-25 and earlier (initialize handshake). Unsupported version MUST return error code -32022 with data.supported[] and data.requested. Verbatim compatibility matrix: Modern client + Legacy server = fails. Legacy client + Modern server = fails. Only dual-era implementations bridge. Extensions negotiated via capabilities.extensions map with mandatory reverse-DNS prefix.
-- **[MCP Specification 2026-07-28 — Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)** — Model Context Protocol (spec, URL verified 2026-08-20)
-  - tools/list result set MUST NOT vary per-connection or as a side effect of other requests (MAY vary by authorization). Servers SHOULD return tools in deterministic order — rationale given verbatim: enables client caching and 'improves LLM prompt cache hit rates'. inputSchema MUST be a valid JSON Schema object (not null); defaults to JSON Schema 2020-12. Tool names SHOULD be 1-128 chars, case-sensitive, only [A-Za-z0-9_.-], unique within a server. Full x-mcp-header constraint list including static-reachability rule (chain of only `properties` keys; never through items/oneOf/anyOf/allOf/not/if/then/else/$ref). Clients MUST exclude violating tools from tools/list. If outputSchema present, servers MUST conform. Clients MUST treat annotations as untrusted.
+- **[Text fragments](https://web.dev/articles/text-fragments)** — Google / web.dev (vendor-doc, verified 2026-12-26)
+  - Names the consumer and the technology: "Clicking a featured snippet takes the user directly to the featured snippet text on the source web page. This works thanks to automatically created Text Fragments URLs." Restates the boundary rule: "Each of `prefix-`, `start`, `end`, and `-suffix` can only match text within a single block-level element." Documents the opt-out header `Document-Policy: force-load-at-top`. Support: Chrome 89, Edge 89, Firefox 131, Safari 18.2.
+- **[Featured snippets and your website](https://developers.google.com/search/docs/appearance/featured-snippets)** — Google Search Central (vendor-doc, verified 2026-12-26)
+  - "Clicking a featured snippet takes the user directly to the section of the page that appeared in the featured snippet." "Scrolling to the position that appeared in the snippet happens automatically, without any additional annotation by the site." When "our systems can't confidently determine exactly where within a page to direct a click", the user lands at the top of the page.
+- **[Text Fragments specification](https://wicg.github.io/scroll-to-text-fragment/)** — WICG (draft-spec, verified 2026-12-26)
+  - A Draft Community Group Report, "not a W3C Standard nor is it on the W3C Standards Track". Defines the matching rule: "each of prefix, start, end, and suffix will only match text within a single block". `force-load-at-top` is "used to prevent all types of scrolling when loading a new document, including but not limited to text directives."
 
 ## Example failure
 
 A CDN-managed site sends `Document-Policy: force-load-at-top` from a hardening template. Every AI and Search deep link into its documentation lands at the top of a 6,000-word page instead of the cited sentence. Second class. A spec page renders 'Maximum payload size is' in a <p>, and '10 MB' in an adjacent <span class="value"> inside its own <div>. No single-block start string covers the sentence. No fragment can address the one fact the page exists to state.
 
-## Scoring
+## How it scores
 
-Tier per evidence policy: **scored** — grade A meets the A/B bar required for scored audits.
+Scored, grade A, weight 1.0, on the first sampled page. The opt-out header fails. Any candidate answer span that no text fragment can reach fails. Spans that are all reachable but carry a normalization hazard warn. No candidate spans is not applicable.
+
+**Grade A.** Google documents a shipped consumer by name. Featured-snippet clicks scroll to the snippet text "automatically, without any additional annotation by the site" [google-featured-snippets], and web.dev names the mechanism as "automatically created Text Fragments URLs" [webdev-text-fragments] (verified 2026-12-26). The spec states the single-block rule this audit simulates [wicg-text-fragments-source]. A vendor documenting that a named surface reads the signal is grade A.
+
+**Counter-evidence:** The documented consumer is Google Search's featured snippet, not an AI assistant. No Google page documents text fragments on AI Overviews or AI Mode links, and no other AI vendor documents generating them. A site's cost is also bounded: Google says a link it cannot place lands at the top of the page, so the answer is still reachable. The specification is a community-group draft, though four browser engines ship it.
 
 ## Implementation deviations
 
@@ -66,4 +67,7 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - Entity-encoded smart quotes are flagged by codepoint. Comparing the encoded source with the rendered glyph needs raw byte offsets the parser does not keep.
 - Bare text beside block children inside the element after a heading is matched but not taken as the span.
 - A list after a heading is not split into one candidate per item.
-- Of the four `sources:` ids only `webdev-text-fragments` (web.dev Text fragments) is about text fragments. `playwright-actionability` is Playwright actionability and `mcp-spec-2026-07-28-versioning` and `mcp-spec-2026-07-28-tools` are MCP specification pages. The "(S2, S3)" in the claimed mechanism used a local numbering, not these registry ids. Those three entries need replacing (reviewed 2026-12-24).
+
+## Review history
+
+- 2026-12-26 — grade A held, sources repaired. Three of four `sources:` ids were unrelated: `playwright-actionability` (click actionability checks) and `mcp-spec-2026-07-28-versioning` and `mcp-spec-2026-07-28-tools` (MCP specification pages). Removed. Added the existing records `google-featured-snippets` and `wicg-text-fragments-source`, which the "(S12)" and "(S2, S3)" references in the mechanism meant. Re-fetched all three. The published grade reasoning and counter-evidence are new.
