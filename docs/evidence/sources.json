@@ -2250,7 +2250,7 @@
       "url": "https://developers.googleblog.com/announcing-the-agentic-resource-discovery-specification",
       "type": "announcement",
       "publisher": "Google",
-      "keyFindings": "Published 2026-06-17. ARD \"is licensed under Apache 2.0 and is built upon the foundational AI Catalog data model\"; the post thanks \"the AI Catalog Working Group under the Linux Foundation\". The only adopter named in the text is Google's Agent Registry, and \"Native support for ARD will be available in Agent Platform in the coming months.\"",
+      "keyFindings": "Published 2026-06-17. ARD \"is licensed under Apache 2.0 and is built upon the foundational AI Catalog data model\"; the post thanks \"the AI Catalog Working Group under the Linux Foundation\". The only adopter named in the text is Google's Agent Registry, and \"Native support for ARD will be available in Agent Platform in the coming months.\" The post itself names no contributor list. The Google, Microsoft and Hugging Face contributors named in the 2026-08-24 policy.md history entry are cited there to the ARD specification repository, not to this post.",
       "verified": "2026-12-26"
     },
     {
@@ -3102,7 +3102,7 @@
       "url": "https://raw.githubusercontent.com/huggingface/hf-discover/main/src/discover/navigation.py",
       "publisher": "Hugging Face",
       "type": "repo",
-      "keyFindings": "Reads entries[]; _entry_haystack() matches on displayName, description, tags, capabilities, representativeQueries; uses type for media-type routing and url for traversal; identifier for dedup. An entry whose haystack holds none of the query terms is dropped (_static_result). Re-read 2026-12-26.",
+      "keyFindings": "Reads entries[]; _entry_haystack() matches on displayName, description, tags, capabilities, representativeQueries; uses type for media-type routing and url for traversal; identifier for dedup. Does not read specVersion or host. An entry whose haystack holds none of the query terms is dropped (_static_result). Re-read 2026-12-26.",
       "verified": "2026-12-26",
       "accessed": "2026-08-21"
     },
@@ -4120,7 +4120,7 @@
       "type": "vendor-doc",
       "publisher": "Meta",
       "verified": "2026-12-26",
-      "keyFindings": "meta-externalagent: 'crawls the web for use cases such as training foundation AI models or improving products by indexing content directly'; no sentence names its robots.txt compliance, but the sample robots.txt uses it and the page says 'In order to block these crawlers, add a disallow for the relevant crawler to robots.txt.' meta-externalfetcher: 'fetches individual links at a user's request'; 'Accordingly, this crawler may bypass robots.txt rules.' and 'The Meta-ExternalFetcher crawler may bypass robots.txt because it performs fetches that were requested by the user.' (verified 2026-12-26). Meta-WebIndexer: 'Allowing Meta-WebIndexer in your robots.txt file helps us cite and link to your content in Meta's AI products.' Meta-ExternalAds: ad/business crawling. facebookexternalhit: may bypass robots.txt for 'security or integrity checks, such as checking for malware or malicious content'. robots.txt changes may take up to 24 hours."
+      "keyFindings": "meta-externalagent: 'crawls the web for use cases such as training foundation AI models or improving products by indexing content directly'; no sentence names its robots.txt compliance, but the sample robots.txt uses it and the page says 'In order to block these crawlers, add a disallow for the relevant crawler to robots.txt.' meta-externalfetcher: 'fetches individual links at a user's request'; 'Accordingly, this crawler may bypass robots.txt rules.' and 'The Meta-ExternalFetcher crawler may bypass robots.txt because it performs fetches that were requested by the user.' (verified 2026-12-26). Meta-WebIndexer: 'The Meta-WebIndexer crawler navigates the web to improve AI search result quality for users.' 'Allowing Meta-WebIndexer in your robots.txt file helps us cite and link to your content in Meta's AI products.' Meta-ExternalAds: ad/business crawling. facebookexternalhit: may bypass robots.txt for 'security or integrity checks, such as checking for malware or malicious content'. robots.txt changes may take up to 24 hours."
     },
     {
       "id": "microsoft-ads-ai-search-optimization",
@@ -6435,7 +6435,7 @@
       "type": "draft-spec",
       "publisher": "W3C Web Machine Learning CG",
       "verified": "2026-12-26",
-      "keyFindings": "Re-read 2026-12-26. 'WebMCP is supported in ChatGPT Desktop.' 'WebMCP is supported in Opera AI (Opera One, Opera GX, and Opera Air) and Neon Chat (Opera Neon).' Brave: supported in Leo AI chat 'as of the Brave 1.102.2 release (expected on January 5, 2027)'. Chrome: 'An Origin Trial is live in Chrome 149.' Edge: 'An Origin Trial is live in Edge 150.' Meta Ray-Ban Display: 'coming soon'. Firefox and Safari: standards-positions links only."
+      "keyFindings": "Re-read 2026-12-26. 'WebMCP is supported in ChatGPT Desktop.' 'WebMCP is supported in Opera AI (Opera One, Opera GX, and Opera Air) and Neon Chat (Opera Neon).' Brave: supported in Leo AI chat 'as of the Brave 1.102.2 release (expected on January 5, 2027)'. Chrome: 'An Origin Trial is live in Chrome 149.' Edge: 'An Origin Trial is live in Edge 150.' Meta Ray-Ban Display: 'coming soon'. Firefox: Mozilla standards-positions #1412 and Bugzilla 2018306. Safari: WebKit standards-positions #670. Neither lists shipped support."
     },
     {
       "id": "webmcp-link-451",
