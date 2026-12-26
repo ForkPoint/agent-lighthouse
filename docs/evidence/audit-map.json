@@ -3950,7 +3950,7 @@
       "category": "content-extraction",
       "slug": "data-tables",
       "title": "Data tables properly structured",
-      "purpose": "AI agents use <thead> and <th> elements to understand column headers and interpret table data correctly. Without proper structure, agents cannot map cell values to their column meanings, leading to garbled data extraction in AI-generated comparisons and summaries.",
+      "purpose": "Content extractors such as Mozilla Readability treat a table with <th> or <thead> as a data table and keep it, while a table without them may be removed as layout. In the accessibility tree, <th> becomes a column or row header, so each cell keeps its header.",
       "features": [
         "html",
         "semantic",

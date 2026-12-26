@@ -39,10 +39,12 @@ sources:
 
 ## What it checks
 
-Counts `<table>` elements across the sampled pages. A table is structured when
-it has at least one `<th>` and either a `<thead>` or a `<th>` inside
+Counts `<table>` elements across the sampled pages. Layout tables marked
+`role="presentation"` or `role="none"` are not counted. A table is structured
+when it has at least one `<th>` and either a `<thead>` or a `<th>` inside
 `<tbody>`. Every table structured passes. More than half structured warns.
-Half or fewer fails. A sample that served no readable text is not applicable.
+Half or fewer fails. A sample with no data tables is not applicable, and so is
+a sample that served no readable text.
 
 The reason is extraction. Mozilla Readability treats a table with no `th`,
 `thead`, `col`, `colgroup`, `tfoot`, caption or summary as layout, and its
@@ -73,8 +75,17 @@ column or row header, so header-to-cell association survives.
 
 ## Implementation deviations
 
-- With readable text and no `<table>` at all, the audit passes. It is scored, so a site with no tables gains a full pass for a convention it never needed.
 - A `<th>` alone is not enough. It must sit in a `<tbody>` (the parser adds one to a bare `<tr>`) or beside a `<thead>`. A `<thead>` of `<td>` cells fails.
-- Layout tables (`role="presentation"`) are counted and fail without `th`. ARIA grids (`role="table"` on `div`s) are not read. `caption`, `col`, `colgroup` and `summary`, which Readability also accepts, do not count.
+- Layout tables (`role="presentation"` or `role="none"`, first role token) are skipped. ARIA grids (`role="table"` on `div`s) are not read. `caption`, `col`, `colgroup` and `summary`, which Readability also accepts, do not count.
 - Tables in hidden subtrees and page chrome are counted.
 - When no table is found, the audit consults `scanReadPageText()`. If the scan read no page text, the verdict is `notApplicable`, not a pass. A JS shell withholds the body that would carry the tables.
+
+## Review history
+
+2026-12-26: Three corrections, no grade, tier or source change. A sample with
+readable text and no data tables now returns `notApplicable` instead of a
+pass, so a site without tables no longer gains free scored weight. Tables
+marked `role="presentation"` or `role="none"` are no longer counted, because
+HTML-AAM gives them no table role and Readability treats them as layout. The
+description and guidance no longer claim garbled extraction, which no cited
+source measures.

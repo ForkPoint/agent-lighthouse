@@ -12,14 +12,25 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
+// Worded to what the dossier documents: Readability classifies a table with
+// <th> or <thead> as data and keeps it, and the accessibility tree maps <th>
+// to a header role. No source measures the effect on answers, so the text
+// claims no extraction failure.
+const TABLE_DESCRIPTION =
+  "Content extractors such as Mozilla Readability treat a table with <th> or <thead> as a data table and keep it, while a table without them may be removed as layout. In the accessibility tree, <th> becomes a column or row header, so each cell keeps its header.";
+
+// HTML-AAM gives a table with role="presentation" or role="none" no table
+// role, and Readability treats it as layout. It is not a data table, so it
+// neither earns nor costs the site anything here.
+const LAYOUT_ROLES = new Set(["presentation", "none"]);
+
 export class DataTablesAudit extends Audit {
   static override meta: AuditMeta = {
     id: "content-extraction/data-tables",
     category: "content-extraction",
     title: "Data tables properly structured",
     failureTitle: "Data tables properly structured",
-    description:
-      "AI agents use <thead> and <th> elements to understand column headers and interpret table data correctly. Without proper structure, agents cannot map cell values to their column meanings, leading to garbled data extraction in AI-generated comparisons and summaries.",
+    description: TABLE_DESCRIPTION,
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.B,
@@ -34,7 +45,7 @@ export class DataTablesAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "AI agents rely on <thead> and <th> elements to understand column headers and map cell values to their meanings. Without proper table structure, agents cannot interpret tabular data correctly, leading to garbled comparisons and inaccurate data extraction in AI-generated summaries.",
+        "Mozilla Readability keeps a table that carries <th> or <thead> as data, and may remove a table without them as layout before the text reaches a model. The accessibility tree maps <th> to a column or row header, so header-to-cell association survives. No source measures the effect on answer accuracy.",
       fix: "Add a <thead> section containing a <tr> with <th> elements for each column header. Place data rows inside a <tbody> section. Use the scope attribute on <th> elements for complex tables with row and column headers.",
       code: '<table>\n  <thead>\n    <tr><th scope="col">Feature</th><th scope="col">Value</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>Speed</td><td>100ms</td></tr>\n  </tbody>\n</table>',
       effort: FixEffort.Easy,
@@ -51,6 +62,10 @@ export class DataTablesAudit extends Audit {
     for (const page of ctx.pages) {
       const $ = page.$;
       $("table").each((_, el) => {
+        // ARIA takes the first token of a role list as the element's role.
+        const role =
+          ($(el).attr("role") ?? "").trim().toLowerCase().split(/\s+/)[0] ?? "";
+        if (LAYOUT_ROLES.has(role)) return;
         totalTables++;
         const hasTh = $(el).find("th").length > 0;
         const hasThead = $(el).find("thead").length > 0;
@@ -70,10 +85,12 @@ export class DataTablesAudit extends Audit {
           unreadPageTextReason(ctx.evidence),
         );
       }
-      return this.pass(
-        "No data tables found — check not applicable.",
+      // Absent artifact, absent verdict: a site with no data tables never
+      // needed the convention, and a pass would give it free scored weight.
+      return this.notApplicable(
+        "No data tables found on the sampled pages.",
         "Tables have <thead> and <th> elements",
-        "No <table> elements",
+        "No <table> elements other than layout tables",
       );
     }
 
@@ -95,8 +112,7 @@ export class DataTablesAudit extends Audit {
         `${properTables}/${totalTables} properly structured tables`,
         {
           priority: CheckPriority.Medium,
-          description:
-            "AI agents use <thead> and <th> elements to understand column headers and interpret table data correctly. Without proper structure, agents cannot map cell values to their column meanings, leading to garbled data extraction in AI-generated comparisons and summaries.",
+          description: TABLE_DESCRIPTION,
           code: "<table>\n  <thead><tr><th>Feature</th><th>Value</th></tr></thead>\n  <tbody><tr><td>Speed</td><td>100ms</td></tr></tbody>\n</table>",
         },
       );
@@ -108,8 +124,7 @@ export class DataTablesAudit extends Audit {
       `${properTables}/${totalTables} properly structured tables`,
       {
         priority: CheckPriority.Medium,
-        description:
-          "AI agents use <thead> and <th> elements to understand column headers and interpret table data correctly. Without proper structure, agents cannot map cell values to their column meanings, leading to garbled data extraction in AI-generated comparisons and summaries.",
+        description: TABLE_DESCRIPTION,
         code: "<table>\n  <thead><tr><th>Feature</th><th>Value</th></tr></thead>\n  <tbody><tr><td>Speed</td><td>100ms</td></tr></tbody>\n</table>",
       },
     );

@@ -15,14 +15,16 @@ import { AuditResultSchema } from "#core/schemas";
 describe("DataTablesAudit", () => {
   const audit = new DataTablesAudit();
 
-  it("passes (not applicable) when there are no tables", () => {
+  // Absent artifact, absent verdict: a site without tables did nothing
+  // wrong, and a pass would hand it free scored weight.
+  it("is not applicable when a readable page has no tables", () => {
     const page = mockPageContext(
       "https://example.com",
       "<html><body><p>No tables</p></body></html>",
     );
     const result = audit.audit(mockCheckContext([page]));
-    expect(result.status).toBe(CheckStatus.Pass);
-    expect(result.message).toContain("No data tables found");
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message ?? "").toContain("No data tables");
   });
 
   it("passes when all tables have <thead> and <th>", () => {
@@ -159,6 +161,31 @@ describe("DataTablesAudit", () => {
       ]),
     );
     expect(result.found).toBe("1/2 properly structured tables");
+  });
+
+  // HTML-AAM maps role="presentation" / role="none" tables to no table role,
+  // and Readability treats them as layout, so they are not data tables.
+  it("does not count layout tables marked role=presentation or role=none", () => {
+    const layoutOnly = judge(
+      '<table role="presentation"><tr><td>nav</td></tr></table>' +
+        '<table role="none"><tr><td>side</td></tr></table>',
+    );
+    expect(layoutOnly.status).toBe(CheckStatus.NotApplicable);
+    const mixed = judge(
+      GOOD + '<table role="presentation"><tr><td>layout</td></tr></table>',
+    );
+    expect(mixed.status).toBe(CheckStatus.Pass);
+    expect(mixed.found).toBe("1/1 properly structured tables");
+  });
+
+  it("makes no unsourced claim about garbled extraction", () => {
+    const result = judge(BAD);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(DataTablesAudit.meta.description).not.toContain("garbled");
+    expect(DataTablesAudit.meta.guidance?.impact ?? "").not.toContain(
+      "garbled",
+    );
+    expect(JSON.stringify(result)).not.toContain("garbled");
   });
 
   it("does not throw on empty, malformed or huge markup", () => {
