@@ -108,7 +108,7 @@ A content-page scan does not infer a subpath site root. Declare the mount's home
   either one reading sitemaps. The text now names the Bing index behind
   Copilot and the Google Search index behind AI Overviews and AI Mode.
   Verdict unchanged.
-- 2026-12-26 (14.0.0): absence now fails at `high`, not `critical`, priority,
+- 2026-12-26 (13.1.0): absence now fails at `high`, not `critical`, priority,
   after Google's small-site line. A walk where every location answered a
   server error or no response is not applicable instead of absent. The
   failure text names console-submitted sitemaps the scan cannot see. Applebot
