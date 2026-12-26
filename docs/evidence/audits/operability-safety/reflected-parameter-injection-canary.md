@@ -3,21 +3,20 @@ audit: operability-safety/reflected-parameter-injection-canary
 category: operability-safety
 source_file: packages/core/src/audits/operability-safety/reflected-parameter-injection-canary.ts
 slug: reflected-parameter-injection-canary
-evidence_grade: B
-tier: scored
+evidence_grade: C
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
   - greshake-ipi
   - google-robots-meta-tag
-  - google-spam
   - eia-iclr25
 ---
 
 # Reflected-Parameter Injection Canary
 
-> Shipped in v2. Evidence grade **B** · scored tier · unique · implementation: `static-fetch`
+> Shipped in v2. Evidence grade **C** · informative tier (weight 0) · unique · implementation: `static-fetch`
 
 ## What it checks
 
@@ -29,14 +28,14 @@ Agents and answer engines weight a source by domain authority, and a reflected-i
 
 ## Evidence
 
-- **[Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection](https://arxiv.org/abs/2302.12173)** — arXiv / ACM AISec (study, URL verified 2026-08-20)
+- **[Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection](https://arxiv.org/abs/2302.12173)** — arXiv / ACM AISec (study, URL verified 2026-12-26)
   - Foundational indirect prompt injection paper: adversaries 'remotely exploit LLM-integrated applications by strategically injecting prompts into data likely to be retrieved.' Demonstrated against Bing Chat (GPT-4) and code-completion engines. Establishes retrieved web content as the threat channel.
-- **[Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)** — Google Search Central (vendor-doc, URL verified 2026-08-20)
-  - data-nosnippet marks textual parts of a page as excluded from snippets across web search, Images, Discover and AI Overviews. Valid only on <span>, <div>, <section>; boolean (any value, including 'false', means on); must be present at DOM creation, not added by JS. This is the documented consumer behavior linking a page-level marker to an AI answer surface.
-- **[Spam policies for Google web search — cloaking, hidden text and links](https://developers.google.com/search/docs/essentials/spam-policies)** — Google Search Central (vendor-doc, URL verified 2026-08-20)
-  - Cloaking = 'presenting different content to users and search engines'. Hidden text and links are 'placing content on a page in a way solely to manipulate search engines and not to be easily viewable by human visitors'. The technique list is enumerated: white text on a white background, text behind images, CSS off-screen positioning, font size or opacity set to 0, and single-character links. Also names the legitimate exceptions (accordions, tabs, sliders, tooltips, screen-reader-only text) — which is exactly the false-positive allowlist a detector needs.
-- **[EIA: Environmental Injection Attack on Generalist Web Agents](https://arxiv.org/abs/2409.11295)** — arXiv / ICLR 2025 (study, URL verified 2026-08-20)
+- **[Robots meta tag, data-nosnippet, and X-Robots-Tag specifications](https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag)** — Google Search Central (vendor-doc, URL verified 2026-12-26)
+  - `noindex`: "Do not show this page, media, or resource in search results." The audit reads this directive to soften a rendered-text reflection to a warning. `nosnippet` "will also prevent the content from being used as a direct input for AI Overviews and AI Mode".
+- **[EIA: Environmental Injection Attack on Generalist Web Agents](https://arxiv.org/abs/2409.11295)** — arXiv / ICLR 2025 (study, URL verified 2026-12-26)
   - Injects content into the page environment that blends into the surrounding site. Up to 70% ASR for stealing specific PII, 16% for extracting the full user request, over 177 Mind2Web action steps. Authors report EIA is hard to detect and that well-adapted injections survive human inspection — i.e. detection has to be mechanical, not eyeballed.
+
+**Counter-evidence:** Neither study names a reflected URL parameter as the vector: Greshake et al. inject into "data likely to be retrieved", and EIA injects into a compromised page. A reflection lives on a URL the attacker must get the agent to open, and no source measures how often that happens.
 
 ## Example failure
 
@@ -44,7 +43,7 @@ A shop's search page renders <title>Results for {q}</title> and echoes the term 
 
 ## Scoring
 
-Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+**Grade: C** — indirect prompt injection through retrieved page content is documented, by Greshake et al. and by EIA. Neither shows an agent or answer engine lifting a reflected query parameter from a title, meta description or JSON-LD, which is the path this audit fails on. The severity ladder's claim that those fields are what "answer engines lift directly" has no source. A plausible but unproven mechanism is grade C. Tier per evidence policy: **informative**, weight 0. A reflection is still reported and can still `fail`, but no site's score moves on it.
 
 ## Implementation deviations
 
@@ -63,3 +62,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - **Reflection behind a form `POST`.** The audit will not submit forms on a stranger's site.
 - **Deeper paths.** Only the origin root and `/search` are probed. A reflecting endpoint deeper in the site is out of budget.
 - **Stored reflection** belongs to the UGC trust-boundary question.
+
+## Review history
+
+- 2026-12-26: grade B moved to C, tier scored to informative. Greshake et al. and EIA prove indirect prompt injection through page content in general; neither abstract mentions reflected input or query parameters. No source shows an agent lifting a reflected parameter from title, meta or JSON-LD. Removed `google-spam`, which concerns hidden text and cloaking, not reflection. `google-robots-meta-tag` stays, now cited for the `noindex` directive the code reads rather than `data-nosnippet`.

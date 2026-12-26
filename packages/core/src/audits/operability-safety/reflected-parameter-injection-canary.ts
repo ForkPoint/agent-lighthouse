@@ -134,10 +134,13 @@ export class ReflectedParameterInjectionCanaryAudit extends Audit {
       "URL input is reflected into fields agents read as the page speaking",
     description:
       "Sends at most five read-only GET probes carrying a random per-scan token, then reports whether the site echoes that token back into its title, meta description, canonical link, JSON-LD, or rendered text — the fields an answer engine lifts verbatim, which would let any third party mint a URL on this domain that shows a visiting agent arbitrary text.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    tier: AuditTier.Scored,
-    evidenceGrade: EvidenceGrade.B,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    // Grade C since 2026-12-26: indirect prompt injection through page
+    // content is documented, but no source shows an agent or answer engine
+    // lifting a reflected query parameter, the path this audit fails on.
+    tier: AuditTier.Informative,
+    evidenceGrade: EvidenceGrade.C,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     defaultPriority: CheckPriority.Critical,
     dossier:
       "docs/evidence/audits/operability-safety/reflected-parameter-injection-canary.md",

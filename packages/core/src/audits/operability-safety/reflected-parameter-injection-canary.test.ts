@@ -187,12 +187,13 @@ describe("ReflectedParameterInjectionCanaryAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("registers as a scored grade-B audit with critical priority", () => {
+  it("registers as an informative grade-C audit at critical priority", () => {
     const { meta } = ReflectedParameterInjectionCanaryAudit;
-    expect(meta.evidenceGrade).toBe(EvidenceGrade.B);
-    expect(meta.tier).toBe(AuditTier.Scored);
+    expect(meta.evidenceGrade).toBe(EvidenceGrade.C);
+    expect(meta.tier).toBe(AuditTier.Informative);
+    expect(meta.weight).toBe(0);
     expect(meta.defaultPriority).toBe(CheckPriority.Critical);
-    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Ternary);
+    expect(meta.scoreDisplayMode).toBe(ScoreDisplayMode.Informative);
   });
 });
 

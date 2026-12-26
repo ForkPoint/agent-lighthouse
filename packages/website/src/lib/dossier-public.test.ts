@@ -676,8 +676,10 @@ describe("publicDossier", () => {
         // records that no agent documents resolving an LEI. 179 the same day:
         // `url-addressable-state-and-pagination-fallback` states its consumer
         // is a crawler. 180 the same day: `stateful-control-introspectability`
-        // states what its study does not isolate.
-        Limits: 180,
+        // states what its study does not isolate. 181 the same day:
+        // `reflected-parameter-injection-canary` states that no study names
+        // its vector.
+        Limits: 181,
         // Every scored audit publishes its grade reasoning; the shortfall is
         // in the informative and experimental tiers, which the bar exempts.
         // 199 since 2026-10-18 (9.0.0): the new audits, and the obsolete and
