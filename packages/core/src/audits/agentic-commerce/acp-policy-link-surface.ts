@@ -273,10 +273,14 @@ export class AcpPolicyLinkSurfaceAudit extends Audit {
     failureTitle: "ACP link-surface completeness",
     description:
       "Verifies the merchant can populate the `links` array that every ACP CheckoutSession response is required to carry, by resolving each of the 8 enum link types to a stable, HTTPS, no-JS-required, non-soft-404 URL, on any domain, as an HTML page or a PDF.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
-    evidenceGrade: EvidenceGrade.A,
-    tier: AuditTier.Scored,
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
+    evidenceGrade: EvidenceGrade.C,
+    // ACP still requires `links` on every CheckoutSession, but OpenAI's
+    // commerce docs no longer describe the ACP checkout, and no other vendor
+    // documents consuming the array. A spec without a documented consumer is
+    // grade C, so the audit reports without scoring.
+    tier: AuditTier.Informative,
     dossier: "docs/evidence/audits/agentic-commerce/acp-policy-link-surface.md",
     requires: [
       EvidenceKey.OriginReachable,

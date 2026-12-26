@@ -4577,6 +4577,15 @@
       "keyFindings": "Required per item: item_id (stable, unique per variant, max 100 chars), title, description (max 5000, plain text only), link/url (must resolve HTTP 200), image_url (JPEG/PNG), price with ISO 4217 currency, availability from lowercase enum {in_stock,out_of_stock,pre_order,backorder,unknown}, brand (max 70), seller_name, target_countries (ISO 3166-1 alpha-2), is_eligible_search (bool), is_eligible_checkout (bool, requires is_eligible_search=true). Optional/recommended: gtin (8-14 digits, no dashes), mpn (max 70), condition, item_group_id (stable across variants). sale_price must be <= price. Accepted formats are delimited files only (TSV/CSV/.txt + gzip); 'JSON, spreadsheet, XML, RSS, and Atom sources are not part of this compatibility path.' No documented refresh-cadence requirement."
     },
     {
+      "id": "openai-commerce-accept-payments",
+      "title": "Accept payments — OpenAI commerce guide",
+      "url": "https://developers.openai.com/commerce/guides/accept-payments",
+      "type": "vendor-doc",
+      "publisher": "OpenAI",
+      "verified": "2026-12-26",
+      "keyFindings": "Target of the 301 from the retired `/commerce/specs/checkout` page. \"ChatGPT Wallet works out of the box with existing checkout pages and payment forms.\" \"No Wallet-specific integration is required.\" ChatGPT's cloud browser completes the purchase on the merchant's own checkout. The page never mentions the Agentic Commerce Protocol, Instant Checkout, `checkout_sessions` or a CheckoutSession `links` array."
+    },
+    {
       "id": "openai-feed-spec-confirm",
       "title": "Product feed specification",
       "url": "https://developers.openai.com/commerce/specs/feed",
