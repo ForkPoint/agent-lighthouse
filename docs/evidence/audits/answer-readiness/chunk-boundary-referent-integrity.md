@@ -6,11 +6,11 @@ slug: chunk-boundary-referent-integrity
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-08-20
+reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
-  - mcp-spec-2026-07-28-streamable-http
-  - mcp-spec-2026-07-28-caching
+  - anthropic-contextual-retrieval
+  - langchain-html-splitters
 ---
 
 # Chunk-Boundary Referent Integrity
@@ -23,22 +23,26 @@ Splits the page the way a real RAG pipeline does, at h2 and h3, then measures ea
 
 ## Claimed mechanism (falsifiable)
 
-Retrieval systems embed and retrieve chunks, not pages. A chunk whose subject is only recoverable from a preceding chunk has an embedding that does not encode the entity, so it fails to match entity-bearing queries, and if retrieved it is unciteable because the generator cannot attribute the claim. Anthropic measured this exact failure and showed that injecting the missing context cut retrieval failure rate by 35-49% (S1). Falsifiable prediction. Take two pages with identical facts. The one whose h2 sections each re-state the primary entity, and avoid chunk-initial anaphora, will be retrieved for entity-plus-attribute queries at a strictly higher rate. The other's tail sections will be retrieved only for generic queries.
+Retrieval systems embed and retrieve chunks, not pages. A chunk whose subject is only recoverable from a preceding chunk has an embedding that does not encode the entity, so it fails to match entity-bearing queries, and if retrieved it is unciteable because the generator cannot attribute the claim. Anthropic measured this exact failure and showed that injecting the missing context cut retrieval failure rate by 35-49% [anthropic-contextual-retrieval]. Falsifiable prediction. Take two pages with identical facts. The one whose h2 sections each re-state the primary entity, and avoid chunk-initial anaphora, will be retrieved for entity-plus-attribute queries at a strictly higher rate. The other's tail sections will be retrieved only for generic queries.
 
 ## Evidence
 
-- **[MCP Specification 2026-07-28 — Streamable HTTP Transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)** — Model Context Protocol (Anthropic / MCP Working Groups) (spec, URL verified 2026-08-20)
-  - Revision 2026-07-28 removed the GET stream endpoint and protocol-level sessions (Mcp-Session-Id, Last-Event-ID). Server MUST expose one POST endpoint. Server MUST validate Origin; if Origin is present and invalid it MUST return 403 Forbidden. Every POST MUST carry MCP-Protocol-Version, Mcp-Method, and (for tools/call, resources/read, prompts/get) Mcp-Name headers; these are 'REQUIRED for compliance'. Header value MUST match the _meta body value or server MUST return 400 + JSON-RPC code -32020 HeaderMismatch. Unknown protocol version -> 400 + UnsupportedProtocolVersionError. Unknown method -> 404 + -32601. x-mcp-header constraints defined; clients MUST reject (exclude from tools/list) tools that violate them. Servers SHOULD send X-Accel-Buffering: no on SSE. GET/DELETE to endpoint SHOULD now return 405.
-- **[MCP Specification 2026-07-28 — Caching](https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/caching)** — Model Context Protocol (spec, URL verified 2026-08-20)
-  - 'Servers MUST include caching hints on results with resultType: "complete"' for server/discover, tools/list, prompts/list, resources/list, resources/templates/list, resources/read. ttlMs is an integer ms; servers MUST provide ttlMs >= 0. If ttlMs is absent clients SHOULD assume 0 = immediately stale. cacheScope is exactly "public" or "private". Servers MUST apply the same cacheScope to all pages of a paginated list. Public scope on an authenticated endpoint may be shared across access tokens — servers MUST NOT rely on cacheScope for access control.
+- **[Introducing Contextual Retrieval](https://www.anthropic.com/news/contextual-retrieval)** — Anthropic (vendor-doc, verified 2026-12-26)
+  - Shows the failure this audit looks for. Its example chunk reads "The company's revenue grew by 3% over the previous quarter", and the post notes that "this chunk on its own doesn't specify which company it's referring to or the relevant time period". Prepending the missing context before embedding "reduced the top-20-chunk retrieval failure rate by 35%" (5.7% to 3.7%), and by 49% with contextual BM25. Measured over codebases, fiction, arXiv and science papers, not web pages.
+- **[Split HTML — LangChain](https://docs.langchain.com/oss/python/integrations/splitters/split_html)** — LangChain (vendor-doc, verified 2026-12-26)
+  - Documents header-based chunking of HTML. The splitter "splits text at the HTML element level and adds metadata for each header "relevant" to any given chunk", on headers the pipeline chooses with `headers_to_split_on`. This is the segmentation the audit imitates.
 
 ## Example failure
 
 A pricing page with h2 'Enterprise plan'. The section body opens 'It includes SSO, audit logs, and a 99.9% SLA.' — chunk-initial 'It', product name never repeated in the section. Chunked and embedded standalone, this passage does not encode the vendor or the plan; a query 'does <vendor> Enterprise include SSO' misses it, and the competitor page whose section reads '<Vendor> Enterprise includes SSO...' is retrieved instead.
 
-## Scoring
+## How it scores
 
-Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+Scored, grade B, weight 0.6, on the first sampled page. 95% or more of the chunks clean passes, 80% to 95% warns, below 80% fails.
+
+**Grade B.** The grade rests on a measured effect, not on a named consumer. Anthropic's contextual retrieval study measured that chunks missing their subject retrieve worse, and that restoring it cut top-20 retrieval failure by 35% to 49% [anthropic-contextual-retrieval] (verified 2026-12-26). Strong empirical evidence of effect is grade B. Header-based HTML splitting, the segmentation the audit copies, is documented by LangChain [langchain-html-splitters] (verified 2026-12-26).
+
+**Counter-evidence:** The study applies the fix inside the pipeline, by generating context for each chunk, not by asking publishers to rewrite. A pipeline that uses contextual retrieval recovers much of the loss on its own. The study's corpora were not web pages. No AI search vendor documents splitting third-party pages at `h2` and `h3`. The grade therefore covers pipelines that chunk a page by headings without added context, and the 80% and 95% bands come from no source.
 
 ## Implementation deviations
 
@@ -55,7 +59,6 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Coreference resolution. Whether "it" resolves needs a model.
 - Sub-chunk boundaries. `section-split-risk-profile` measures them from the token side.
 - Per-page assessment. Only `ctx.pages[0]` is segmented.
-- The `sources:` ids `mcp-spec-2026-07-28-streamable-http` and `mcp-spec-2026-07-28-caching` resolve to the MCP Streamable HTTP and Caching specifications, not to the chunking study the mechanism cites. The "(S1)" in the claimed mechanism used a local numbering. No cited source supports the 35-49% figure or chunk-level retrieval. The source list needs replacing before the grade can stand on it (reviewed 2026-12-24).
 
 ## Review history
 
@@ -65,3 +68,5 @@ while `found` listed the flagged ones. The message now gives the clean count
 and the flagged count. The source problem under Deferred is unchanged: the
 grade needs the contextual-retrieval study registered as a source, which is
 a new source id and possibly a major change.
+
+2026-12-26 (grade): grade B held, sources replaced. The two MCP specification records (`mcp-spec-2026-07-28-streamable-http`, `mcp-spec-2026-07-28-caching`) say nothing about chunking and are removed. The study the mechanism always relied on, `anthropic-contextual-retrieval`, is now cited, with `langchain-html-splitters` for the segmentation. Re-fetched both. The published grade reasoning and counter-evidence are new.

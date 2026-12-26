@@ -765,8 +765,8 @@
       "url": "https://www.anthropic.com/news/contextual-retrieval",
       "type": "vendor-doc",
       "publisher": "Anthropic",
-      "verified": "2026-08-20",
-      "keyFindings": "Vendor-documented mechanism for why self-contained passages retrieve better. On a chunk lacking its own context: 'However, this chunk on its own doesn't specify which company it's referring to or the relevant time period, making it difficult to retrieve the right information or use the information effectively.' Measured effect of restoring self-containment by prepending context: contextual embeddings alone reduce top-20 retrieval failure rate 35% (5.7% → 3.7%); with contextual BM25, 49% (→2.9%); with reranking, 67% (→1.9%). Note the fix is applied inside the RAG pipeline, not by the publisher — so this proves the mechanism, not the publisher-side lever."
+      "verified": "2026-12-26",
+      "keyFindings": "Vendor-documented mechanism for why self-contained passages retrieve better. On a chunk lacking its own context: 'However, this chunk on its own doesn't specify which company it's referring to or the relevant time period, making it difficult to retrieve the right information or use the information effectively.' Measured effect of restoring self-containment by prepending context: contextual embeddings alone reduce top-20 retrieval failure rate 35% (5.7% → 3.7%); with contextual BM25, 49% (→2.9%); with reranking, 67% (→1.9%). Note the fix is applied inside the RAG pipeline, not by the publisher — so this proves the mechanism, not the publisher-side lever. Re-read 2026-12-26: domains evaluated were codebases, fiction, ArXiv papers and science papers; the post does not mention web pages."
     },
     {
       "id": "anthropic-crawler",
