@@ -34,7 +34,7 @@ sources:
 
 ## What it checks
 
-The audit reads the first scanned page. When `og:image` is set, a non-empty `og:image:alt` passes and a missing one fails. When `og:image` is absent, the audit warns.
+The audit reads the first scanned page. When `og:image` is set, a non-empty `og:image:alt` passes and a missing one fails. When `og:image` is absent, the result is `notApplicable`.
 
 The Open Graph protocol defines `og:image:alt` as a description of the image. Link-preview unfurlers read Open Graph tags. No AI answer engine documents reading `og:image:alt`.
 
@@ -50,4 +50,8 @@ The Open Graph protocol defines `og:image:alt` as a description of the image. Li
 
 ## Implementation deviations
 
-- A page with no `og:image` warns, with the message "og:image:alt is not applicable". The alt text is about an artifact the page does not publish, so this should be `notApplicable`; the warn is a known disagreement with the absent-artifact rule.
+- Fixed 2026-12-26: a page with no `og:image` warned. See Review history.
+
+## Review history
+
+- 2026-12-26: a page with no `og:image` now returns `notApplicable` instead of `warn`. The alt text describes an artifact the page does not publish, so the absent-artifact rule applies.
