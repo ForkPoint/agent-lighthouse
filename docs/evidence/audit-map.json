@@ -12,12 +12,12 @@
   "summary": {
     "totalActiveAudits": 223,
     "tiers": {
-      "scored": 153,
-      "informative": 61,
+      "scored": 152,
+      "informative": 62,
       "experimental": 2,
       "obsolete": 7
     },
-    "registryMass": 123,
+    "registryMass": 122.4,
     "categories": {
       "access-crawl-control": 38,
       "content-extraction": 27,
@@ -6558,10 +6558,10 @@
       },
       "source": "packages/core/src/audits/operability-safety/organization-identifier-registry-resolution.ts",
       "test": "packages/core/src/audits/operability-safety/organization-identifier-registry-resolution.test.ts",
-      "tier": "scored",
-      "evidenceGrade": "B",
-      "weight": 0.6,
-      "scoreDisplayMode": "ternary",
+      "tier": "informative",
+      "evidenceGrade": "C",
+      "weight": 0,
+      "scoreDisplayMode": "informative",
       "dossier": "docs/evidence/audits/operability-safety/organization-identifier-registry-resolution.md",
       "requires": [
         "origin-reachable",

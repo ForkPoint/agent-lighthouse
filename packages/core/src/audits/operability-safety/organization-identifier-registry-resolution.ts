@@ -137,10 +137,12 @@ export class OrganizationIdentifierRegistryResolutionAudit extends Audit {
       "This site’s organization identifier does not resolve, or names a different organization",
     description:
       "Reads `leiCode` / `iso6523Code` off the Organization markup, checks the identifier’s shape and ISO/IEC 7064 check digits locally, then resolves it against GLEIF’s public registry: exactly one record, an active entity, an issued registration, and a registered legal name that agrees with the name in the markup.",
-    scoreDisplayMode: ScoreDisplayMode.Ternary,
-    tier: AuditTier.Scored,
-    evidenceGrade: EvidenceGrade.B,
-    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    scoreDisplayMode: ScoreDisplayMode.Informative,
+    // Grade C since 2026-12-26: Google reads the identifier to disambiguate
+    // an organization, but no source documents an agent resolving it in GLEIF.
+    tier: AuditTier.Informative,
+    evidenceGrade: EvidenceGrade.C,
+    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
     defaultPriority: CheckPriority.Medium,
     dossier:
       "docs/evidence/audits/operability-safety/organization-identifier-registry-resolution.md",

@@ -3,25 +3,23 @@ audit: operability-safety/organization-identifier-registry-resolution
 category: operability-safety
 source_file: packages/core/src/audits/operability-safety/organization-identifier-registry-resolution.ts
 slug: organization-identifier-registry-resolution
-evidence_grade: B
-tier: scored
+evidence_grade: C
+tier: informative
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
-  - mcp-spec-2026-07-28-tools
-  - mcp-spec-2026-07-28-versioning
-  - rfc9728-protected-resource-metadata
-  - mcp-spec-latest-index
+  - google-organization-schema
+  - gleif-api
 ---
 
 # Organization identifier resolves in the authoritative registry
 
-> Shipped in v2. Evidence grade **B** · scored tier · unique · implementation: `static-fetch`
+> Shipped in v2. Evidence grade **C** · informative tier (weight 0) · unique · implementation: `static-fetch`
 
 ## What it checks
 
-Validates the machine-verifiable legal identity of the publishing organization end to end: correct modern encoding of the identifier, live resolution against GLEIF's public registry, active registration status, and agreement between the registered legal name and the name in the markup. This is the identity signal that matters for shopping and payment agents transacting with an unfamiliar merchant.
+Validates the machine-verifiable legal identity of the publishing organization end to end: correct modern encoding of the identifier, live resolution against GLEIF's public registry, active registration status, and agreement between the registered legal name and the name in the markup. No agent vendor documents running this check; the audit reports it for owners who publish an LEI.
 
 ## Claimed mechanism (falsifiable)
 
@@ -29,14 +27,15 @@ leiCode / iso6523Code 0199: is the only organization identifier in schema.org ba
 
 ## Evidence
 
-- **[MCP Specification 2026-07-28 — Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools)** — Model Context Protocol (spec, URL verified 2026-08-20)
-  - tools/list result set MUST NOT vary per-connection or as a side effect of other requests (MAY vary by authorization). Servers SHOULD return tools in deterministic order — rationale given verbatim: enables client caching and 'improves LLM prompt cache hit rates'. inputSchema MUST be a valid JSON Schema object (not null); defaults to JSON Schema 2020-12. Tool names SHOULD be 1-128 chars, case-sensitive, only [A-Za-z0-9_.-], unique within a server. Full x-mcp-header constraint list including static-reachability rule (chain of only `properties` keys; never through items/oneOf/anyOf/allOf/not/if/then/else/$ref). Clients MUST exclude violating tools from tools/list. If outputSchema present, servers MUST conform. Clients MUST treat annotations as untrusted.
-- **[MCP Specification 2026-07-28 — Versioning and Compatibility](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)** — Model Context Protocol (spec, URL verified 2026-08-20)
-  - 'There is no negotiation handshake.' Terminology: Modern = 2026-07-28+ (per-request _meta); Legacy = 2025-11-25 and earlier (initialize handshake). Unsupported version MUST return error code -32022 with data.supported[] and data.requested. Verbatim compatibility matrix: Modern client + Legacy server = fails. Legacy client + Modern server = fails. Only dual-era implementations bridge. Extensions negotiated via capabilities.extensions map with mandatory reverse-DNS prefix.
-- **[RFC 9728 — OAuth 2.0 Protected Resource Metadata](https://www.rfc-editor.org/rfc/rfc9728.html)** — IETF (spec, URL verified 2026-08-20)
-  - `resource` is the only REQUIRED metadata parameter; scopes_supported and resource_name are RECOMMENDED; authorization_servers is OPTIONAL at the RFC level. Section 3 well-known construction: insert /.well-known/oauth-protected-resource between host and path, removing any terminating slash after the host (https://resource.example.com/resource1 -> https://resource.example.com/.well-known/oauth-protected-resource/resource1). Section 3.3 validation: the retrieved `resource` value MUST be identical to the resource identifier used to build the request URL; on mismatch the response data MUST NOT be used. Section 7.7 recommends blocking private/reserved IP ranges.
-- **[MCP Specification (latest) — index](https://modelcontextprotocol.io/specification/latest)** — Model Context Protocol (spec, URL verified 2026-08-20)
-  - Confirms the current authoritative revision is 2026-07-28 (schema/2026-07-28/schema.ts). Lists optional extensions negotiated in capabilities: Tasks (io.modelcontextprotocol/tasks), MCP Apps (io.modelcontextprotocol/ui), Skills over MCP. Restates that annotations describing tool behavior 'should be considered untrusted, unless obtained from a trusted server'.
+- **[Organization structured data](https://developers.google.com/search/docs/appearance/structured-data/organization)** — Google Search Central (vendor-doc, URL verified 2026-12-26)
+  - For `leiCode`: "We encourage using the `iso6523Code` field with prefix `0199:` instead." For `duns`: "We encourage using the `iso6523Code` field with prefix `0060:` instead."
+  - "Some properties are used behind the scenes to disambiguate your organization from other organizations", naming iso6523 among them.
+  - The page never mentions GLEIF and does not say Google checks an identifier against any registry.
+- **[GLEIF API](https://www.gleif.org/en/lei-data/gleif-api)** — Global Legal Entity Identifier Foundation (vendor-doc, URL verified 2026-12-26)
+  - The API "gives developers access to the full LEI Data search engine functionality" and "is based on the data found in the GLEIF Golden Copy".
+  - A keyless GET to `https://api.gleif.org/api/v1/lei-records` answered on 2026-12-26 with `lei-records` carrying `entity.legalName`, `entity.status` and `registration.status`, the fields this audit reads.
+
+**Counter-evidence:** No AI agent or shopping-agent vendor documents resolving a merchant's LEI in GLEIF, or comparing its registered name with the markup. Google reads the identifier for disambiguation but documents no registry check. The audit's harm model, an agent misled by a lapsed or mismatched LEI, is an inference.
 
 ## Example failure
 
@@ -44,7 +43,7 @@ A marketplace publishes leiCode on its about page. GLEIF resolves the code to a 
 
 ## Scoring
 
-Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
+**Grade: C** — `iso6523Code` with `0199:` is a published schema.org encoding, and Google documents reading it to disambiguate an organization. But no source documents any agent resolving the identifier in GLEIF or comparing names, which is what this audit scores. A plausible mechanism with no documented consumer is grade C. Tier per evidence policy: **informative**, weight 0. A lapsed or mismatched LEI is still reported, and still returns `fail` or `warn`, but no site's score moves on it.
 
 ## Implementation deviations
 
@@ -62,3 +61,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - **Cross-scan cache.** The suggested 30-day per-LEI cache needs a store the scanner does not have. The cache is per scan.
 - **`registration.corroborationLevel` and `nextRenewalDate`** could be surfaced as trust context. Neither changes a verdict.
 - **DUNS resolution.** Dun & Bradstreet publishes no free authoritative lookup. The `0060:` advisory checks encoding only.
+
+## Review history
+
+- 2026-12-26: grade B moved to C, tier scored to informative. All four cited sources were MCP and OAuth pages (`mcp-spec-2026-07-28-tools`, `mcp-spec-2026-07-28-versioning`, `rfc9728-protected-resource-metadata`, `mcp-spec-latest-index`); none mentions organization identifiers, so they were removed with their Evidence entries. The mechanism already quoted Google's Organization page, now cited as `google-organization-schema`, and the registry the audit queries is cited as the new `gleif-api` record. Neither documents an agent resolving an LEI.

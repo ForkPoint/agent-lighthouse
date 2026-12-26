@@ -672,7 +672,9 @@ describe("publicDossier", () => {
         // 177 since 2026-12-24: the evidence pass gave five content-extraction
         // size audits a Limits section recording their sources' counter-evidence
         // (one already published Limits from it).
-        Limits: 177,
+        // 178 since 2026-12-26: `organization-identifier-registry-resolution`
+        // records that no agent documents resolving an LEI.
+        Limits: 178,
         // Every scored audit publishes its grade reasoning; the shortfall is
         // in the informative and experimental tiers, which the bar exempts.
         // 199 since 2026-10-18 (9.0.0): the new audits, and the obsolete and

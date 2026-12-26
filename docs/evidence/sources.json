@@ -2668,13 +2668,22 @@
       "keyFindings": "data-nosnippet marks textual parts of a page as excluded from snippets across web search, Images, Discover AND AI Overviews. Valid only on <span>, <div>, <section>; boolean (any value, including 'false', means on); must be present at DOM creation, not added by JS. This is the documented consumer behavior linking a page-level marker to an AI answer surface."
     },
     {
+      "id": "gleif-api",
+      "title": "GLEIF API",
+      "url": "https://www.gleif.org/en/lei-data/gleif-api",
+      "type": "vendor-doc",
+      "publisher": "Global Legal Entity Identifier Foundation",
+      "verified": "2026-12-26",
+      "keyFindings": "The API \"gives developers access to the full LEI Data search engine functionality\" and \"is based on the data found in the GLEIF Golden Copy\". Documentation at https://api.gleif.org/docs. A keyless GET to https://api.gleif.org/api/v1/lei-records answered on 2026-12-26 with `lei-records` carrying `entity.legalName`, `entity.status` and `registration.status`. Names no AI-agent consumer."
+    },
+    {
       "id": "google-organization-schema",
       "title": "Organization (Organization) Structured Data",
       "url": "https://developers.google.com/search/docs/appearance/structured-data/organization",
       "type": "vendor-doc",
       "publisher": "Google Search Central",
-      "verified": "2026-08-21",
-      "keyFindings": "name, url and logo help Google 'uniquely identify your organization'. Explicit consistency guidance: 'Use the same name and alternateName that you're using for your site name.' sameAs links to 'a page on another website with additional information about your organization' (social profiles, review-site listings); multiple URLs allowed. Properties can 'influence visual elements in Search results (such as which logo is shown in Search results and your knowledge panel)' — documenting Google Knowledge Panel as a consumer. The doc does not mandate cross-web name consistency, only internal consistency."
+      "verified": "2026-12-26",
+      "keyFindings": "For `leiCode` and `duns`: 'We encourage using the `iso6523Code` field with prefix `0199:` instead' (and `0060:` for DUNS). 'Some properties are used behind the scenes to disambiguate your organization from other organizations', iso6523 among them; no registry check is documented. name, url and logo help Google 'uniquely identify your organization'. Explicit consistency guidance: 'Use the same name and alternateName that you're using for your site name.' sameAs links to 'a page on another website with additional information about your organization' (social profiles, review-site listings); multiple URLs allowed. Properties can 'influence visual elements in Search results (such as which logo is shown in Search results and your knowledge panel)' — documenting Google Knowledge Panel as a consumer. The doc does not mandate cross-web name consistency, only internal consistency."
     },
     {
       "id": "google-organization-sd",
