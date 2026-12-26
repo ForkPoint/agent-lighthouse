@@ -110,12 +110,33 @@ export class OpenApiServersAudit extends Audit {
     const serverUrl = (firstWithUrl as Record<string, unknown>)[
       "url"
     ] as string;
+    // Templated (`{region}`) and relative (`/api`) urls are legal Server
+    // Object forms that cannot be fetched literally, so they are not probed.
+    if (serverUrl.includes("{")) {
+      return this.pass(
+        `Server URL ${serverUrl} uses server variables, a legal OpenAPI form; it is not probed literally.`,
+        "servers array has at least one entry with a reachable url",
+        `${serverUrl} -> templated, not probed`,
+      );
+    }
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(serverUrl)) {
+      return this.pass(
+        `Server URL ${serverUrl} is relative, which OpenAPI resolves against the document's own location; it is not probed.`,
+        "servers array has at least one entry with a reachable url",
+        `${serverUrl} -> relative, not probed`,
+      );
+    }
     const result = await probeOpenApiServer(ctx, serverUrl, {
       method: HttpMethod.Get,
     });
-    if (result && result.status >= 200 && result.status < 400) {
+    // Any answer below 500 shows the host serves the API. 401, 403, 404 and
+    // 405 are ordinary at an API root, and no consumer documents a bare GET
+    // on the base URL as a validity test (see the dossier's Counter-evidence).
+    if (result && result.status >= 200 && result.status < 500) {
       return this.pass(
-        `Server URL ${serverUrl} is reachable (HTTP ${result.status}).`,
+        result.status < 400
+          ? `Server URL ${serverUrl} is reachable (HTTP ${result.status}).`
+          : `Server URL ${serverUrl} answered HTTP ${result.status}, an ordinary answer at an API root, so the server is reachable.`,
         "servers array has at least one entry with a reachable url",
         `${serverUrl} -> HTTP ${result.status}`,
       );
