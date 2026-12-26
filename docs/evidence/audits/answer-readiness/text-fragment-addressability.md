@@ -60,6 +60,7 @@ Scored, grade A, weight 1.0, on the first sampled page. The opt-out header warns
 - A heading that follows a heading introduces no span. A following element with no block descendant gives its first sentence. A wrapper with block descendants gives the sentence its leaf blocks finish within three blocks. A wrapper that finishes none is a grid, carousel or menu and is skipped.
 - A block that ends no sentence, followed by one that opens with a capital letter, is a label. The sentence starts at the second block. A sentence split across sibling blocks continues in lower case and is addressed as a range.
 - Spans under three words are labels and are skipped.
+- Candidate spans and heading labels leave out the text of `<script>`, `<style>`, `<noscript>` and `<template>` children. CSS-in-JS libraries place a `<style>` inside the element they style, and its CSS is never rendered.
 - `Document-Policy` is read from the response header only. A `<meta http-equiv>` neither sets the policy nor proves it is set.
 
 ## Deferred

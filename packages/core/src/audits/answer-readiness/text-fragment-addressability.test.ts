@@ -120,6 +120,16 @@ describe("TextFragmentAddressabilityAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
+  // CSS-in-JS libraries emit a <style> beside the element they style. Its
+  // text is never rendered, so it is neither the answer nor a finding.
+  it("ignores inline <style> text when building the answer span", () => {
+    const result = run(
+      `<main><h2><style>.css-a{display:inline}</style>What is resoling?</h2><p><style>.css-b{text-align:center;font-size:1rem}</style>${ANSWER}</p></main>`,
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).not.toContain("css");
+  });
+
   // The browser scrolls to the first match, which carries the same text.
   it("addresses a duplicated span with no same-block prefix or suffix", () => {
     const result = run(

@@ -54,6 +54,23 @@ interface BlockRun {
 const UNRENDERED = new Set(["script", "style", "noscript", "template", "head"]);
 
 /**
+ * An element's text without the text of never-rendered children. Cheerio's
+ * `.text()` keeps `<style>` contents, and CSS-in-JS libraries emit a
+ * `<style>` beside the element they style, so a candidate built from
+ * `.text()` can be CSS the matcher never sees.
+ */
+function renderedText(node: AnyNode): string {
+  // oxlint-disable-next-line typescript/no-unsafe-enum-comparison
+  if (node.type === "text") return (node as { data?: string }).data ?? "";
+  const tag = (node as { tagName?: string }).tagName?.toLowerCase();
+  if (tag && UNRENDERED.has(tag)) return "";
+  let out = "";
+  for (const child of (node as Element).children ?? [])
+    out += renderedText(child);
+  return out;
+}
+
+/**
  * The text runs the matcher searches, in document order. The spec assigns
  * each text node its nearest block ancestor and searches the run of text
  * nodes that share one, breaking at every block-level element. So a block
@@ -132,7 +149,7 @@ function answerAfter(page: PageContext, heading: Element): string | undefined {
     .toArray()
     .filter((el) => $(el).find(BLOCK_SELECTOR).length === 0)
     .filter((el) => !notRendered($, el))
-    .map((el) => normalize($(el).text()))
+    .map((el) => normalize(renderedText(el)))
     .filter(Boolean);
   // A hidden wrapper can still hold a visibility:visible leaf, so only a
   // wrapper with no rendered leaf is skipped whole.
@@ -140,7 +157,7 @@ function answerAfter(page: PageContext, heading: Element): string | undefined {
 
   let span = "";
   if (leaves.length === 0) {
-    span = firstSentence(next.text());
+    span = firstSentence(renderedText(next.get(0)!));
   } else {
     let joined = "";
     for (const text of leaves.slice(0, MAX_SENTENCE_BLOCKS)) {
@@ -183,7 +200,7 @@ function candidates(page: PageContext): Candidate[] {
     const span = answerAfter(page, heading);
     if (span === undefined) return;
     add(
-      `first sentence after "${normalize($(heading).text()).slice(0, 60)}"`,
+      `first sentence after "${normalize(renderedText(heading)).slice(0, 60)}"`,
       span,
     );
   });
@@ -191,9 +208,7 @@ function candidates(page: PageContext): Candidate[] {
     if (notRendered($, el)) return;
     add(
       "definition list answer",
-      $(el)
-        .text()
-        .slice(0, MAX_START_CHARS * 2),
+      renderedText(el).slice(0, MAX_START_CHARS * 2),
     );
   });
 
