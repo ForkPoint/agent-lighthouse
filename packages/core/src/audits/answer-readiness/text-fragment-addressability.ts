@@ -24,13 +24,6 @@ import {
 const BLOCK_SELECTOR =
   "p,div,li,td,th,h1,h2,h3,h4,h5,h6,section,article,blockquote,dd,dt,figcaption,pre,details,summary,main,aside,header,footer";
 
-/** Characters that survive in the source but not in the matcher's comparison. */
-const HAZARDS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
-  { pattern: /­/, label: "soft hyphen (U+00AD)" },
-  { pattern: /[​‌‍]/, label: "zero-width character (U+200B–U+200D)" },
-  { pattern: /[‘’“”]/, label: "smart quote" },
-];
-
 /** Longest span emitted whole; longer answers use the start,end form. */
 const MAX_START_CHARS = 300;
 /** Words of same-block context used to disambiguate a repeated span. */
@@ -230,7 +223,42 @@ interface Verdict {
   /** Why not, when it is not. */
   reason?: string;
   url?: string;
-  hazards: string[];
+}
+
+/**
+ * The rendered runs a span crosses, when it is not inside one of them.
+ *
+ * Each term of a text directive must match inside one block, but a
+ * `start,end` range may span block boundaries. A span split across runs is
+ * reachable as a range whose start term is its part in the first run and
+ * whose end term is its part in the last run. Runs are joined with one
+ * space, the same join the candidate builder uses for split sentences.
+ */
+function spanAcrossRuns(
+  span: string,
+  runs: string[],
+): { start: string; end: string } | undefined {
+  const offsets: number[] = [];
+  let joined = "";
+  for (const run of runs) {
+    if (joined) joined += " ";
+    offsets.push(joined.length);
+    joined += run;
+  }
+  const at = joined.indexOf(span);
+  if (at === -1) return undefined;
+  const stop = at + span.length;
+  const runAt = (pos: number) => {
+    let i = 0;
+    while (i + 1 < offsets.length && offsets[i + 1]! <= pos) i += 1;
+    return i;
+  };
+  const first = runAt(at);
+  const last = runAt(stop - 1);
+  if (first === last) return undefined;
+  const start = joined.slice(at, offsets[first]! + runs[first]!.length).trim();
+  const end = joined.slice(offsets[last]!, stop).trim();
+  return start && end ? { start, end } : undefined;
 }
 
 function assess(
@@ -238,9 +266,6 @@ function assess(
   candidate: Candidate,
   blocks: BlockRun[],
 ): Verdict {
-  const hazards = HAZARDS.filter(({ pattern }) =>
-    pattern.test(candidate.text),
-  ).map((h) => h.label);
   const containing = blocks.filter(
     (block) => block.rendered && block.text.includes(candidate.text),
   );
@@ -256,17 +281,33 @@ function assess(
       addressable: false,
       reason:
         "the span sits in a subtree the page does not render (hidden, display:none or a closed dialog), and the matcher searches only rendered text; hidden=until-found or <details> keeps it reachable",
-      hazards,
     };
   }
 
+  const words = (text: string, fromEnd: boolean) => {
+    const parts = text.split(" ").filter(Boolean);
+    return (
+      fromEnd ? parts.slice(-CONTEXT_WORDS) : parts.slice(0, CONTEXT_WORDS)
+    ).join(" ");
+  };
+
   if (containing.length === 0) {
+    const range = spanAcrossRuns(
+      candidate.text,
+      blocks.filter((block) => block.rendered).map((block) => block.text),
+    );
+    if (!range) {
+      return {
+        candidate,
+        addressable: false,
+        reason:
+          "the span is not in the page's rendered text as one run of blocks, so no text fragment can match it",
+      };
+    }
     return {
       candidate,
-      addressable: false,
-      reason:
-        "the span crosses a block boundary, and the spec requires each term to match inside one block-level element",
-      hazards,
+      addressable: true,
+      url: `${page.url}#:~:text=${encodeTerm(words(range.start, false))},${encodeTerm(words(range.end, true))}`,
     };
   }
 
@@ -288,23 +329,8 @@ function assess(
   const before = host.text.slice(0, at).trim();
   const after = host.text.slice(at + candidate.text.length).trim();
 
-  if (occurrences > 1 && !before && !after) {
-    return {
-      candidate,
-      addressable: false,
-      reason:
-        "the span occurs more than once and its block offers no prefix or suffix to disambiguate it",
-      hazards,
-    };
-  }
-
-  const words = (text: string, fromEnd: boolean) => {
-    const parts = text.split(" ").filter(Boolean);
-    return (
-      fromEnd ? parts.slice(-CONTEXT_WORDS) : parts.slice(0, CONTEXT_WORDS)
-    ).join(" ");
-  };
-
+  // A repeated span with no same-block context is still reachable: the
+  // browser scrolls to the first match, which carries the same text.
   const terms: string[] = [];
   if (occurrences > 1 && before)
     terms.push(`${encodeTerm(words(before, true))}-`);
@@ -321,20 +347,19 @@ function assess(
     candidate,
     addressable: true,
     url: `${page.url}#:~:text=${terms.join(",")}`,
-    hazards,
   };
 }
 
 const EXPECTED =
-  "Every answer span sits inside one block-level element, is unique or disambiguable with same-block context, carries no normalization hazard, and the page does not send Document-Policy: force-load-at-top";
+  "Every answer span is in the page's rendered text, inside one block or as a start,end range across blocks, and the page does not send Document-Policy: force-load-at-top";
 
-const SAMPLE = `<!-- Keep the answer sentence inside one block element. -->
+const SAMPLE = `<!-- Keep each answer sentence in rendered text. -->
 <h2>What is resoling?</h2>
 <p>Resoling replaces the outsole and midsole of a welted boot.</p>
 
-<!-- Not: the sentence is split across two blocks, so no fragment can match it -->
+<!-- Not: the answer is in a hidden panel, so no fragment can reach it -->
 <h2>What is resoling?</h2>
-<div><p>Resoling replaces the outsole</p><p>and midsole of a welted boot.</p></div>`;
+<div hidden><p>Resoling replaces the outsole and midsole of a welted boot.</p></div>`;
 
 export class TextFragmentAddressabilityAudit extends Audit {
   static override meta: AuditMeta = {
@@ -343,7 +368,7 @@ export class TextFragmentAddressabilityAudit extends Audit {
     title: "Text-fragment citation addressability",
     failureTitle: "Text-fragment citation addressability",
     description:
-      "Determines whether a citing surface can construct a working `#:~:text=` deep link to the page's actual answer sentences. Hard-fails on the documented `Document-Policy: force-load-at-top` opt-out header, then simulates the spec's matching algorithm over the parsed DOM to prove each candidate answer span is (a) contained in a single block-level element, (b) unambiguous or disambiguable with a same-block prefix/suffix, and (c) free of characters that break normalization. Outputs the working fragment URLs as a fix artifact.",
+      "Determines whether a citing surface can construct a working `#:~:text=` deep link to the page's actual answer sentences. Warns on the documented `Document-Policy: force-load-at-top` opt-out header, then simulates the spec's matching algorithm over the parsed DOM: each candidate answer span must be in rendered text, either inside one block-level element or reachable as a `start,end` range across blocks. Outputs the working fragment URLs as a fix artifact.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -359,8 +384,8 @@ export class TextFragmentAddressabilityAudit extends Audit {
     defaultPriority: CheckPriority.Medium,
     guidance: {
       impact:
-        "Google Search auto-generates text-fragment URLs to land users on the exact featured-snippet text, and the spec requires each of prefix/start/end/suffix to match within a single block-level element. When an answer sentence is fragmented across block boundaries, or the header opt-out is set, the fragment silently fails and the link degrades to page-top. Falsifiable and directly testable: take the citing surface’s own generated URL, load it, and observe whether the browser scrolls and highlights. Two failure classes are binary and deterministic — the opt-out header, and a start string that straddles two blocks.",
-      fix: "Remove `force-load-at-top` from the `Document-Policy` response header; it is header-only, so there is nothing to remove in the markup. Keep each answer sentence inside one block-level element rather than splitting it across sibling paragraphs, spans-in-divs or table cells. Strip soft hyphens and zero-width characters from body copy. Where an answer sentence repeats verbatim across the page, give at least one occurrence some same-block context so a citing surface can pin it.",
+        "Google Search auto-generates text-fragment URLs to land users on the exact featured-snippet text, and the spec requires each term to match within a single block-level element, while a start,end range may cross blocks. When an answer sits in text the page does not render, or the header opt-out is set, the fragment fails and the link lands at page-top. Falsifiable and directly testable: take the citing surface’s own generated URL, load it, and observe whether the browser scrolls and highlights.",
+      fix: "Remove `force-load-at-top` from the `Document-Policy` response header if you did not set it on purpose; it is header-only, so there is nothing to remove in the markup. Keep answer text in rendered content: an answer inside a hidden panel or closed dialog cannot be matched, while hidden=until-found or <details> keeps it reachable.",
       code: SAMPLE,
       effort: FixEffort.Moderate,
       docsUrl:
@@ -389,8 +414,11 @@ export class TextFragmentAddressabilityAudit extends Audit {
 
     const policy = page.fetchResult.headers["document-policy"] ?? "";
     if (/force-load-at-top/i.test(policy)) {
-      return this.fail(
-        'The response sends Document-Policy: force-load-at-top, which disables text-fragment scrolling for the whole document, so every generated citation link lands at page-top. Document Policy is header-only: a <meta http-equiv="Document-Policy"> is neither a valid way to set it nor a valid place to detect it, so the fix belongs in the server or CDN configuration.',
+      // A warning, not a failure: the header is an opt-out the site sets on
+      // purpose, and no source documents that a page loses the citation when
+      // the link lands at page-top instead of the answer.
+      return this.warn(
+        'The response sends Document-Policy: force-load-at-top, which disables text-fragment scrolling for the whole document, so every generated citation link lands at page-top. Document Policy is header-only: a <meta http-equiv="Document-Policy"> is neither a valid way to set it nor a valid place to detect it, so the change belongs in the server or CDN configuration.',
         EXPECTED,
         `Document-Policy: ${policy}`,
         this.recommendation(),
@@ -411,7 +439,6 @@ export class TextFragmentAddressabilityAudit extends Audit {
     const verdicts = spans.map((span) => assess(page, span, blocks));
     const addressable = verdicts.filter((v) => v.addressable);
     const broken = verdicts.filter((v) => !v.addressable);
-    const hazardous = verdicts.filter((v) => v.hazards.length > 0);
 
     const examples = addressable
       .slice(0, 3)
@@ -423,17 +450,6 @@ export class TextFragmentAddressabilityAudit extends Audit {
       const worst = broken[0]!;
       return this.fail(
         `${broken.length} of ${verdicts.length} answer span(s) cannot be reached by a text fragment, so a citation link degrades to page-top. Example — ${worst.candidate.origin}: ${worst.reason}: "${worst.candidate.text.slice(0, 120)}".`,
-        EXPECTED,
-        found,
-        this.recommendation(),
-        page.url,
-      );
-    }
-
-    if (hazardous.length > 0) {
-      const worst = hazardous[0]!;
-      return this.warn(
-        `${hazardous.length} answer span(s) carry a normalization hazard — ${worst.hazards.join(", ")} — which the matcher compares literally, so a fragment copied from rendered text can miss. Example: "${worst.candidate.text.slice(0, 120)}".`,
         EXPECTED,
         found,
         this.recommendation(),
