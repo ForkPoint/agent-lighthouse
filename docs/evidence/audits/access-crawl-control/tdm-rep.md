@@ -10,7 +10,7 @@ reviewed: 2026-12-24
 sources:
   - tdmrep-cg-final
   - tdmrep-community-group
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - perplexity-bots-docs
   - rfc-8615

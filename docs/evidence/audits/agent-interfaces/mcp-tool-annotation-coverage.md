@@ -19,7 +19,7 @@ sources:
   - openai-plugin-guidelines
   - openai-plugins-reference
   - mcp-schema-2026-07-28-tool-annotations
-  - S4
+  - mcp-spec-2026-07-28-tools
 ---
 
 # MCP tool behaviour hints present

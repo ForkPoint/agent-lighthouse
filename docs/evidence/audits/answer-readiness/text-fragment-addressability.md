@@ -9,10 +9,10 @@ disposition: "new in v2 — graduated from proposal 2026-08-22"
 reviewed: 2026-08-20
 graduated: 2026-08-22
 sources:
-  - S12
-  - S2
-  - S3
-  - S4
+  - webdev-text-fragments
+  - playwright-actionability
+  - mcp-spec-2026-07-28-versioning
+  - mcp-spec-2026-07-28-tools
 ---
 
 # Text-Fragment Citation Addressability
@@ -66,4 +66,4 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - Entity-encoded smart quotes are flagged by codepoint. Comparing the encoded source with the rendered glyph needs raw byte offsets the parser does not keep.
 - Bare text beside block children inside the element after a heading is matched but not taken as the span.
 - A list after a heading is not split into one candidate per item.
-- Of the four `sources:` ids only `S12` (web.dev Text fragments) is about text fragments. `S2` is Playwright actionability and `S3` and `S4` are MCP specification pages. The "(S2, S3)" in the claimed mechanism used a local numbering, not these registry ids. Those three entries need replacing (reviewed 2026-12-24).
+- Of the four `sources:` ids only `webdev-text-fragments` (web.dev Text fragments) is about text fragments. `playwright-actionability` is Playwright actionability and `mcp-spec-2026-07-28-versioning` and `mcp-spec-2026-07-28-tools` are MCP specification pages. The "(S2, S3)" in the claimed mechanism used a local numbering, not these registry ids. Those three entries need replacing (reviewed 2026-12-24).

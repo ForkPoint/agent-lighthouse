@@ -11,7 +11,7 @@ sources:
   - rfc-4287-atom
   - google-sitemap-formats
   - rss-2-specification
-  - s18
+  - openai-crawlers-user-agents
   - perplexity-crawlers-docs
   - google-ai-optimization-mythbusting
   - google-build-sitemap

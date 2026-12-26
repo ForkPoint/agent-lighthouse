@@ -13,7 +13,7 @@ sources:
   - google-faqpage-structured-data
   - google-ai-features-trust
   - google-ai-optimization-mythbusting
-  - s18
+  - openai-crawlers-user-agents
   - cseo-bench-arxiv
 ---
 

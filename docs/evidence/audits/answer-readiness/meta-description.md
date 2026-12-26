@@ -11,7 +11,7 @@ sources:
   - google-special-tags
   - whatwg-metadata-names
   - google-ai-features-trust
-  - s18
+  - openai-crawlers-user-agents
 ---
 
 # meta-description (`4.1`, `9.11`)

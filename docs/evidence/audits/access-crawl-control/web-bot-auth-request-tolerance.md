@@ -9,11 +9,11 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
-  - s1
-  - s3
-  - s4
-  - s16
-  - s2
+  - ietf-webbotauth-httpsig-protocol
+  - cloudflare-web-bot-auth-docs
+  - cloudflare-verified-bots-policy
+  - rfc9421-http-message-signatures
+  - ietf-web-bot-auth-architecture-05
 ---
 
 # Signed-agent (Web Bot Auth) request tolerance

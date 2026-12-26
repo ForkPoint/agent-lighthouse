@@ -23,7 +23,7 @@ sources:
   - google-title-link-docs
   - google-site-names-docs
   - applebot-doc
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - perplexity-crawlers-docs
 ---

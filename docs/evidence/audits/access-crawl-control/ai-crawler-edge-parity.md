@@ -13,12 +13,12 @@ sources:
   - meta-crawlers
   - amazonbot-docs
   - mistral-robots-docs
-  - s14
-  - s18
+  - cloudflare-cf-mitigated
+  - openai-crawlers-user-agents
   - openai-searchbot-ips
-  - s4
-  - s20
-  - s21
+  - cloudflare-verified-bots-policy
+  - anubis-proof-of-work
+  - cloudflare-ai-crawl-control-overview
   - cloudflare-pay-per-crawl
   - cloudflare-content-independence-day
   - cloudflare-ai-options-2026

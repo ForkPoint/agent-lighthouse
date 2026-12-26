@@ -23,7 +23,7 @@ sources:
   - google-pagination-ecommerce
   - openai-feed-spec-confirm
   - applebot-doc
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawler-docs
 ---
 

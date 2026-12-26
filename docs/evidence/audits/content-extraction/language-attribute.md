@@ -11,7 +11,7 @@ sources:
   - wcag-language-of-page
   - w3c-i18n-lang-declarations
   - google-multi-regional
-  - s18
+  - openai-crawlers-user-agents
 ---
 
 # language-attribute (`4.4`)

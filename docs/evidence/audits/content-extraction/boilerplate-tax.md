@@ -14,7 +14,7 @@ sources:
   - trafilatura-eval
   - tiktoken
   - almanac-markup-2024
-  - s18
+  - openai-crawlers-user-agents
   - openai-searchbot-ips
 ---
 

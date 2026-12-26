@@ -9,11 +9,11 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-24
 graduated: 2026-08-23
 sources:
-  - S12
-  - S6
+  - webdev-text-fragments
+  - mcp-spec-2026-07-28-authorization
   - lh-a11ytree
-  - S11
-  - S19
+  - websuite-web-agent-failures
+  - openai-operator-system-card
 ---
 
 # Stateful Control Introspectability

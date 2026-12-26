@@ -17,7 +17,7 @@ sources:
   - google-ai-features-trust
   - geo-paper-arxiv
   - igaming-notability
-  - s18
+  - openai-crawlers-user-agents
 ---
 
 # about-credentials (`10.4`)

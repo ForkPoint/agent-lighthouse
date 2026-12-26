@@ -25,7 +25,7 @@ sources:
   - google-http-status-codes
   - google-crawl-budget-docs
   - vercel-rise-of-ai-crawler
-  - s21
+  - cloudflare-ai-crawl-control-overview
   - cloudflare-pay-per-crawl
   - cloudflare-content-independence-day
   - cloudflare-ai-options-2026
@@ -33,7 +33,7 @@ sources:
   - cloudflare-perplexity-stealth-crawlers
   - cloudflare-web-bot-auth
   - cloudflare-crawl-refer-ratio
-  - s2
+  - ietf-web-bot-auth-architecture-05
 ---
 
 # no-broken-ai-endpoints (`8.18`)

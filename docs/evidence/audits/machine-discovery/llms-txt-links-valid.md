@@ -30,7 +30,7 @@ sources:
   - sej-google-llms-txt-speculative
   - sel-google-llms-txt-no-effect
   - perplexity-crawlers-docs
-  - s18
+  - openai-crawlers-user-agents
   - rankability-adoption-tracker
   - otterly-llmstxt-experiment
   - evil-martians-llm-traffic

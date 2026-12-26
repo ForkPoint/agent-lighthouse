@@ -8,7 +8,7 @@ disposition: "keep — fix required"
 reviewed: 2026-12-24
 sources:
   - rfc9309
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - perplexity-bots-docs
   - google-robots-meta-tag

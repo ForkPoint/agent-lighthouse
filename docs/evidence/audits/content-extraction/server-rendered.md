@@ -23,7 +23,7 @@ sources:
   - vercel-rise-of-ai-crawler
   - applebot-doc
   - google-common-crawlers
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - perplexity-crawlers-docs
 ---

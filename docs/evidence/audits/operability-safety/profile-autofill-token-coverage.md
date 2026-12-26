@@ -11,7 +11,7 @@ sources:
   - whatwg-autofill
   - webdev-learn-forms-autofill
   - 1password-compatible-website-design
-  - S11
+  - websuite-web-agent-failures
   - simonwillison-chatgpt-atlas
 ---
 

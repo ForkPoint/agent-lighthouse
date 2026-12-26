@@ -20,7 +20,7 @@ signals:
 sources:
   - llmstxt-spec-link
   - rfc9116
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - google-http-caching-blog
   - google-crawl-budget-docs

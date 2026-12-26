@@ -10,7 +10,7 @@ sources:
   - google-snippet-docs
   - google-title-link-docs
   - google-special-tags
-  - s18
+  - openai-crawlers-user-agents
   - google-ai-features-trust
 ---
 

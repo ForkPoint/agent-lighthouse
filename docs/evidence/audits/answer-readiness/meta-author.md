@@ -12,7 +12,7 @@ sources:
   - google-special-tags
   - whatwg-metadata-names
   - google-article-structured-data
-  - s18
+  - openai-crawlers-user-agents
 recommended_tier: informative
 ---
 

@@ -9,11 +9,11 @@ disposition: "new in v2 — graduated from proposal 2026-08-22"
 reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
-  - s18
+  - openai-crawlers-user-agents
   - openai-searchbot-ips
   - acp-security
   - chromium-dash-stable
-  - s4
+  - cloudflare-verified-bots-policy
   - google-verify-requests
   - cloudflare-fake-bot-rules
   - cloudflare-challenge-bad-bots

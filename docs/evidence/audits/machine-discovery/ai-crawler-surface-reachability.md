@@ -9,7 +9,7 @@ disposition: "new in v2 — graduated from proposal 2026-08-22"
 reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
-  - s18
+  - openai-crawlers-user-agents
   - openai-searchbot-ips
   - sitemaps-protocol
   - rfc9309

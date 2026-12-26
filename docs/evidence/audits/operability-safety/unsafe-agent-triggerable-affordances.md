@@ -11,7 +11,7 @@ graduated: 2026-08-23
 sources:
   - rfc9110-safe
   - anthropic-cu-tool
-  - s18
+  - openai-crawlers-user-agents
   - openai-searchbot-ips
   - anthropic-claude-for-chrome
 ---

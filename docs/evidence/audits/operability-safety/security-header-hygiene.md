@@ -25,11 +25,11 @@ signals:
     grade: C
     domain: technical-infra
 sources:
-  - s18
+  - openai-crawlers-user-agents
   - anthropic-crawlers
   - perplexity-crawlers-docs
   - google-ai-features-trust
-  - s21
+  - cloudflare-ai-crawl-control-overview
   - openai-apps-sdk-security
   - mcp-spec-authorization
   - rfc9116

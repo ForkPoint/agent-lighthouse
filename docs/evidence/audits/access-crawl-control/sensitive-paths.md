@@ -15,7 +15,7 @@ sources:
   - applebot-doc
   - meta-web-crawlers-docs
   - anthropic-crawlers
-  - s18
+  - openai-crawlers-user-agents
   - perplexity-bots-docs
   - perplexity-crawlers-doc
   - google-common-crawlers

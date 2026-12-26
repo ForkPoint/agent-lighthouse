@@ -9,11 +9,11 @@ disposition: "new in v2 — graduated from proposal 2026-08-23"
 reviewed: 2026-12-26
 graduated: 2026-08-23
 sources:
-  - s10
-  - s11
-  - s8
-  - s9
-  - s7
+  - ietf-aipref-vocab-09
+  - ietf-aipref-attach-05
+  - cloudflare-content-signals-policy
+  - contentsignals-site
+  - cloudflare-managed-robots-txt
 ---
 
 # AIPREF Content-Usage declaration validity

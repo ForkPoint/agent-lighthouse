@@ -10,7 +10,7 @@ reviewed: 2026-12-24
 graduated: 2026-08-22
 sources:
   - rfc9309
-  - s18
+  - openai-crawlers-user-agents
   - openai-searchbot-ips
   - anthropic-crawlers
   - anthropic-bots-json
