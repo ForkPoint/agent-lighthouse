@@ -4816,7 +4816,7 @@
       "type": "vendor-doc",
       "publisher": "Perplexity",
       "verified": "2026-08-20",
-      "keyFindings": "PerplexityBot (search indexing, 'not used to crawl content for AI foundation models') and Perplexity-User (user-triggered). Direct quote: 'Since a user requested the fetch, this fetcher generally ignores robots.txt rules.' IP lists at perplexity.com/perplexitybot.json and /perplexity-user.json. No statements on JS rendering, sitemaps, caching, HTTPS or content types."
+      "keyFindings": "PerplexityBot (search indexing, 'not used to crawl content for AI foundation models') and Perplexity-User (user-triggered). Direct quote: 'Since a user requested the fetch, this fetcher generally ignores robots.txt rules.' IP lists at www.perplexity.ai/perplexitybot.json and /perplexity-user.json. User-Agent strings (verified 2026-12-26): 'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)' and 'Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)'. No statements on JS rendering, sitemaps, caching, HTTPS or content types."
     },
     {
       "id": "perplexity-merchant-program-terms",

@@ -257,6 +257,11 @@ export const BOT_REGISTRY: readonly BotEntry[] = [
       observed: true,
     },
   }),
+  // No row for Claude-Agent. Anthropic documents it (checked 2026-12-26) as
+  // a token inside the User-Agent of a real browser that Claude drives for a
+  // user, controlled by User-Agent and IP rules, and says it is independent
+  // of its robots. It is not a robots.txt product token, and this table holds
+  // only those.
   documented({
     token: BotToken.ClaudeSearchBot,
     operator: "Anthropic",
@@ -299,12 +304,13 @@ export const BOT_REGISTRY: readonly BotEntry[] = [
     // "It is not used to crawl content for AI foundation models."
     purpose: BotPurpose.AiSearch,
     docUrl: PERPLEXITY_DOC,
-    ipRangesUrl: "https://www.perplexity.com/perplexitybot.json",
+    ipRangesUrl: "https://www.perplexity.ai/perplexitybot.json",
+    verified: "2026-12-26",
     userAgents: [
-      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+      "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
     ],
     probe: {
-      ua: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
+      ua: "Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
       observed: false,
     },
   }),
@@ -313,12 +319,13 @@ export const BOT_REGISTRY: readonly BotEntry[] = [
     operator: "Perplexity",
     purpose: BotPurpose.UserFetch,
     docUrl: PERPLEXITY_DOC,
-    ipRangesUrl: "https://www.perplexity.com/perplexity-user.json",
+    ipRangesUrl: "https://www.perplexity.ai/perplexity-user.json",
+    verified: "2026-12-26",
     userAgents: [
-      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
+      "Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
     ],
     probe: {
-      ua: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
+      ua: "Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
       observed: false,
     },
   }),

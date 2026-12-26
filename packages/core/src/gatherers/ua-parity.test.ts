@@ -324,7 +324,7 @@ describe("AI_CRAWLER_UAS", () => {
   // full user-agent string for their user-triggered fetcher.
   it("sends the Perplexity-User and MistralAI-User strings the vendors document", () => {
     expect(AI_CRAWLER_UAS.find((u) => u.token === "perplexity-user")?.ua).toBe(
-      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
+      "Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
     );
     expect(AI_CRAWLER_UAS.find((u) => u.token === "mistralai-user")?.ua).toBe(
       "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://docs.mistral.ai/robots)",

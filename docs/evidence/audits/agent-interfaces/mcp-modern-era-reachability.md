@@ -56,7 +56,7 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - `server/discover`, the GET and the DELETE go through `sharedProbe`, so the MCP audits issue each request once per scan.
 - A GET that opens an SSE stream with an `endpoint` event is reported as the deprecated 2024-11-05 transport, whatever the POST returned.
 - The legacy `initialize` POST fires only when nothing modern came back. LEGACY-ONLY requires an `Mcp-Session-Id` header on its response.
-- The `server/discover` probe sends the `MCP-Protocol-Version` header and `params._meta`, but no `Mcp-Method` header. The 2026-07-28 transport lists `Mcp-Method` as required on every POST. A server that rejects a POST without it answers 400, and the audit then reads it as unusable or legacy.
+- Until 2026-12-26 the `server/discover` probe sent no `Mcp-Method` header, which the 2026-07-28 transport lists as required on every request. A server that enforced it answered 400, and the audit read that as unusable or legacy. The shared MCP request helper in `packages/core/src/gatherers/mcp.ts` now adds `Mcp-Method` from the body's `method` to every JSON-RPC POST (https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http, verified 2026-12-26).
 - A JSON-RPC `-32601` fails as a missing `server/discover` whatever the HTTP status, and whether or not the server answers other modern requests. A bare 404 with no JSON-RPC body takes the legacy path instead.
 - A 401 without a `WWW-Authenticate` header is not treated as auth-gated. It takes the legacy path, and fails as unusable unless `initialize` mints a session.
 

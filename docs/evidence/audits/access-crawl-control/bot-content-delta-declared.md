@@ -82,7 +82,7 @@ An undeclared delta keyed on the crawler's name, a declared selector that matche
 
 ## Deferred
 
-- **Probe strings drifted (checked 2026-12-24).** Chrome Stable for Mac is now 159, but the browser baseline in `packages/core/src/constants.ts` still sends Chrome/155. Perplexity's crawler page now publishes `Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)` and `Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)`, not the AppleWebKit forms the bot registry sends. Both need a registry and constants update; the verdict logic does not change.
+- **Probe strings updated (2026-12-26).** The drift found on 2026-12-24 is fixed: the browser baseline in `packages/core/src/constants.ts` now sends Chrome/159, the current Stable for Mac, and the bot registry sends Perplexity's current strings, `Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)` and `Mozilla/5.0 (compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)`.
 
 - **No JavaScript execution.** A restricted body injected after hydration reads
   as a selector that resolves to nothing. A headless browser would settle it.
