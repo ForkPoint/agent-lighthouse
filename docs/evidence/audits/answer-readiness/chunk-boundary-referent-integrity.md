@@ -48,7 +48,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Matching is case-insensitive with plural-only stemming (`s`, `es`, `ies`). Fuller stemming would need a dependency.
 - Below 80% clean chunks fails. The 80% to 95% warn band is this implementation's own.
 - Each failing chunk reports one evidence sentence, the first offending one.
-- From 95% clean chunks up the audit passes, so a page with one flagged chunk in twenty passes. The pass message still reads "All N sections stand on their own"; `found` lists the flagged chunk.
+- From 95% clean chunks up the audit passes, so a page with one flagged chunk in twenty passes. The pass message then reads "19 of 20 sections stand on their own when retrieved; 1 flagged below", and `found` lists the flagged chunk.
 
 ## Deferred
 
@@ -56,3 +56,12 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Sub-chunk boundaries. `section-split-risk-profile` measures them from the token side.
 - Per-page assessment. Only `ctx.pages[0]` is segmented.
 - The `sources:` ids `S1` and `S5` resolve to the MCP Streamable HTTP and Caching specifications, not to the chunking study the mechanism cites. The "(S1)" in the claimed mechanism used a local numbering. No cited source supports the 35-49% figure or chunk-level retrieval. The source list needs replacing before the grade can stand on it (reviewed 2026-12-24).
+
+## Review history
+
+2026-12-26: Pass message corrected, no grade, tier or source change. A pass
+at 95% or more with flagged chunks said "All N sections stand on their own"
+while `found` listed the flagged ones. The message now gives the clean count
+and the flagged count. The source problem under Deferred is unchanged: the
+grade needs the contextual-retrieval study registered as a source, which is
+a new source id and possibly a major change.

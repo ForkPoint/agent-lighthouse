@@ -127,6 +127,17 @@ describe("ChunkBoundaryReferentIntegrityAudit", () => {
     expect(below.status).toBe(CheckStatus.Fail);
   });
 
+  // At 0.95 or more the audit passes, but a flagged chunk is still listed in
+  // `found`; the message must not claim every section is clean.
+  it("does not say all sections stand alone when one is flagged", async () => {
+    const sections = Array.from({ length: 19 }, (_, i) => clean(`S${i}`));
+    sections.push(`<h2>Storage</h2><p>${FILLER}</p>`);
+    const result = audit.audit(page(sections.join("")));
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.message ?? "").not.toContain("All 20");
+    expect(result.message ?? "").toContain("19 of 20");
+  });
+
   it("quotes the offending sentence under its heading", async () => {
     const result = audit.audit(
       page(`${clean("Boiling")}<h2>Storage</h2><p>${FILLER}</p>`),
