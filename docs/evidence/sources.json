@@ -1279,6 +1279,33 @@
       "keyFindings": "The strongest CURRENT vendor statement tying sitemaps to AI answers: 'freshness signals directly influence how quickly updates are reflected in search results and AI generated answers'; 'The lastmod field in your sitemap remains a key signal, helping Bing prioritize URLs for recrawling and reindexing'; sitemaps deliver 'comprehensive URL coverage' so 'all your relevant URLs are discoverable — even at enterprise scale'; recommends pairing with IndexNow for real-time submission; ties accurate sitemap signals to 'both traditional search and AI-powered experiences like Copilot'. Re-checked 2026-12-26: 'Bing recommends submitting XML sitemaps following the Sitemap specification' 'to help ensure full site discovery and indexing coverage', 'both for traditional search and AI-powered experiences like Copilot'. Not scoped by site size; large sites are named only for the protocol limits. Also: 'no tool can guarantee when or how your content will appear in AI-generated results'."
     },
     {
+      "id": "bing-crawl-delay-msnbot-2009",
+      "title": "Crawl delay and the Bing crawler, MSNBot (Bing Webmaster Blog, August 2009)",
+      "url": "https://blogs.bing.com/webmaster/2009/08/10/crawl-delay-and-the-bing-crawler-msnbot",
+      "type": "vendor-doc",
+      "publisher": "Microsoft Bing",
+      "verified": "2026-12-26",
+      "keyFindings": "robots.txt is \"the only valid place to set a crawl-delay directive for MSNBot\". \"The higher the value, the more throttled down the crawl rate will be.\" Table: 1 = Slow, 5 = Very slow, 10 = Extremely slow. \"We recommend against using any value higher than 10\", which would \"severely affect the ability of the bot to effectively crawl your site for index freshness\". Any delay \"will only reduce the amount and the freshness of the content placed into the index on a daily basis.\" Describes the value as relative throttling, not seconds."
+    },
+    {
+      "id": "bing-crawl-delay-bingbot-2012",
+      "title": "To crawl or not to crawl, that is BingBot's question (Bing Webmaster Blog, May 2012)",
+      "url": "https://blogs.bing.com/webmaster/May-2012/To-crawl-or-not-to-crawl,-that-is-BingBot-s-questi",
+      "type": "vendor-doc",
+      "publisher": "Microsoft Bing",
+      "verified": "2026-12-26",
+      "keyFindings": "BingBot reads the bingbot group, then msnbot, then the wildcard, but honours Crawl-delay \"whether it is defined in the most specific set of directives or in the default one\". Crawl-delay \"defines the size of a time window (from 1 to 30 seconds) during which BingBot will crawl your web site only once\"; a value of 5 gives \"a maximum of around 17,280 pages during the day\". \"The higher your crawl delay is, the fewer pages BingBot will crawl\"; \"As crawling fewer pages may result in getting less content indexed, we usually do not recommend it\". A robots.txt crawl delay overrides the Webmaster Tools setting."
+    },
+    {
+      "id": "commoncrawl-faq",
+      "title": "Common Crawl - FAQ",
+      "url": "https://commoncrawl.org/faq",
+      "type": "vendor-doc",
+      "publisher": "Common Crawl Foundation",
+      "verified": "2026-12-26",
+      "keyFindings": "\"We obey the Crawl-delay parameter for robots.txt.\" \"By increasing that number, you will indicate to CCBot to slow down the rate of crawling.\" CCBot checks robots.txt first and follows up to five redirects when fetching it, in line with RFC 9309. Supports sitemaps announced in robots.txt."
+    },
+    {
       "id": "bing-snippet-controls-2020",
       "title": "Announcing new options for webmasters to control their snippets at Bing",
       "url": "https://blogs.bing.com/webmaster/april-2020/Announcing-new-options-for-webmasters-to-control-their-snippets-at-Bing",

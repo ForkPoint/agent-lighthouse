@@ -15,27 +15,20 @@ import {
 const EXPECTED = "If Crawl-delay is present, it is <= 10 seconds";
 
 /**
- * Crawlers whose operators document that they ignore Crawl-delay: Google
- * ("other fields such as crawl-delay aren't supported"), Amazonbot ("They do
- * not support the crawl-delay directive") and Applebot ("Applebot does not
- * follow crawl-delay"). A delay addressed only to them throttles nothing, so
- * it is not judged. Matched on the product token. Google's crawler tokens
- * start with "Google" (Googlebot-Image, GoogleOther, Google-Extended), end
- * with "-Google" (AdsBot-Google, Storebot-Google, APIs-Google), or carry
- * "-Google-" between hyphenated parts (AdsBot-Google-Mobile). A token that only
- * contains the word inside another name belongs to some other crawler and is
- * judged.
+ * The groups whose Crawl-delay Bingbot reads. Bing documents the consumer and
+ * the cost: Bingbot honours Crawl-delay "whether it is defined in the most
+ * specific set of directives or in the default one", it reads the bingbot,
+ * then msnbot, then the wildcard group, and "crawling fewer pages may result
+ * in getting less content indexed" (Bing Webmaster Blog, May 2012). The
+ * 10-second line is Bing's: "We recommend against using any value higher than
+ * 10" (Bing Webmaster Blog, August 2009). Anthropic's crawlers, CCBot and
+ * YouBot also honour the directive, but no source says a long delay costs the
+ * site anything with them, so their groups are not judged. Google, Amazonbot
+ * and Applebot document that they ignore it. Matched on the product token.
  */
-function ignoresCrawlDelay(userAgent: string): boolean {
+function readByBingbot(userAgent: string): boolean {
   const product = userAgent.trim().toLowerCase().split("/")[0] ?? "";
-  return (
-    product.startsWith("google") ||
-    product.endsWith("-google") ||
-    product.includes("-google-") ||
-    product === "amazonbot" ||
-    product === "applebot" ||
-    product === "applebot-extended"
-  );
+  return product === "*" || product === "bingbot" || product === "msnbot";
 }
 
 export class CrawlDelayAudit extends Audit {
@@ -45,19 +38,19 @@ export class CrawlDelayAudit extends Audit {
     title: "Crawl-delay is reasonable",
     failureTitle: "Crawl-delay is reasonable",
     description:
-      "Checks the Crawl-delay values robots.txt sets for crawlers that honour the directive (Anthropic's crawlers, Bingbot, CCBot, YouBot). Bing recommends no value above 10 seconds. Groups addressed only to Google, Amazonbot or Applebot are not judged: those crawlers document that they ignore Crawl-delay.",
-    scoreDisplayMode: ScoreDisplayMode.Informative,
-    weight: weightForGrade(EvidenceGrade.C, AuditTier.Informative),
-    evidenceGrade: EvidenceGrade.C,
-    tier: AuditTier.Informative,
+      "Checks the Crawl-delay values Bingbot reads from robots.txt: the wildcard group and any bingbot or msnbot group. Bing documents that a long delay means fewer pages crawled and less content indexed, and recommends no value above 10. Groups for other crawlers are not judged.",
+    scoreDisplayMode: ScoreDisplayMode.Ternary,
+    weight: weightForGrade(EvidenceGrade.B, AuditTier.Scored),
+    evidenceGrade: EvidenceGrade.B,
+    tier: AuditTier.Scored,
     dossier: "docs/evidence/audits/access-crawl-control/crawl-delay.md",
     // Gate exemption: being refused is what this category reports.
     requires: [EvidenceKey.OriginReachable, EvidenceKey.UnblockedFetches],
     defaultPriority: CheckPriority.High,
     guidance: {
       impact:
-        "Crawlers that honour Crawl-delay wait that long between requests, so a large value caps how many pages they can fetch in a day. Bing recommends against any value higher than 10. Google, Amazonbot and Applebot ignore the directive.",
-      fix: "Reduce Crawl-delay to 5 seconds or less, or remove it entirely if your server can handle the crawl load. Most modern servers can handle AI crawler traffic without throttling.",
+        "Bingbot crawls at most one page per Crawl-delay window, so a large value caps how many pages it fetches in a day. Bing says crawling fewer pages may mean less content indexed, and recommends against any value higher than 10. Google, Amazonbot and Applebot ignore the directive.",
+      fix: "Reduce the Crawl-delay in the wildcard, bingbot or msnbot group to 10 seconds or less, or remove it if your server can handle the crawl load. Bing Webmaster Tools' Crawl Control can shape Bingbot's rate by hour instead.",
       code: "User-agent: *\nCrawl-delay: 5",
       effort: FixEffort.Trivial,
       tags: ["robots-txt", "performance", "crawler-permissions"],
@@ -92,15 +85,15 @@ export class CrawlDelayAudit extends Audit {
       );
     }
 
-    const judged = delays.filter((d) => !ignoresCrawlDelay(d.userAgent));
+    const judged = delays.filter((d) => readByBingbot(d.userAgent));
     if (judged.length === 0) {
-      const ignored = delays
+      const other = delays
         .map((d) => `${d.userAgent}: ${d.crawlDelay}s`)
         .join(", ");
       return this.notApplicable(
-        `robots.txt sets Crawl-delay only for crawlers that document they ignore it (${ignored}), so it throttles nothing.`,
+        `robots.txt sets Crawl-delay only in groups Bingbot does not read (${other}). No source documents a cost for those values, so they are not judged.`,
         EXPECTED,
-        `Crawl-delays for ignoring crawlers only: ${ignored}`,
+        `Crawl-delays outside Bingbot's groups only: ${other}`,
       );
     }
 
@@ -111,13 +104,13 @@ export class CrawlDelayAudit extends Audit {
         .map((d) => `${d.userAgent}: ${d.crawlDelay}s`)
         .join(", ");
       return this.fail(
-        `Excessive Crawl-delay values found: ${details}. Crawlers that honour the directive wait that long between requests.`,
+        `Excessive Crawl-delay values found: ${details}. Bingbot crawls at most one page per window of that length.`,
         EXPECTED,
         `Excessive delays: ${details}`,
         {
           priority: CheckPriority.High,
           description:
-            "Anthropic's crawlers, Bingbot, CCBot and YouBot wait the Crawl-delay value between requests, and Bing recommends against any value higher than 10. Reduce it to 10 seconds or less, or remove the directive if your server can handle the load.",
+            "Bingbot reads the Crawl-delay in the wildcard, bingbot and msnbot groups and crawls at most one page per window of that length. Bing says crawling fewer pages may mean less content indexed and recommends against any value higher than 10. Reduce it to 10 seconds or less, or remove the directive if your server can handle the load.",
           code: "User-agent: *\nCrawl-delay: 5",
         },
       );
