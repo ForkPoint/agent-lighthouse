@@ -2329,6 +2329,15 @@
       "accessed": "2026-08-21"
     },
     {
+      "id": "google-crawl-budget-audience-and-robots-blocking",
+      "title": "Crawl budget management for large sites",
+      "url": "https://developers.google.com/crawling/docs/crawl-budget",
+      "type": "vendor-doc",
+      "publisher": "Google",
+      "verified": "2026-12-26",
+      "keyFindings": "Audience: 'Large sites (1 million+ unique pages) with content that changes moderately often (once a week)', 'Medium or larger sites (10,000+ unique pages) with very rapidly changing content (daily)', or sites with many URLs 'Discovered - currently not indexed'. Smaller sites: 'If your site doesn't have a large number of pages that change rapidly, or if your pages seem to be crawled the same day that they are published, you don't need to read this guide'; 'keeping your sitemap up to date and checking the Page Indexing report regularly is adequate'. Recommends 'Block crawling of URLs using robots.txt' for 'infinite scrolling pages that duplicate information on linked pages, or differently sorted versions of the same page'. Never names carts, site search, login or account pages. About Googlebot and Google Search, not AI agents. The old large-site-managing-crawl-budget URL 301-redirects here (checked 2026-12-26)."
+    },
+    {
       "id": "google-crawl-budget-docs",
       "title": "Large site owner's guide to managing your crawl budget",
       "url": "https://developers.google.com/search/docs/crawling-indexing/large-site-managing-crawl-budget",
