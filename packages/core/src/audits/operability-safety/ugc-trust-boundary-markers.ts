@@ -157,6 +157,18 @@ function boundaryFor(
   return { bounded, issues };
 }
 
+/**
+ * Where a comment's visitor-written text sits: WordPress's `.comment-content`,
+ * and the paragraph, quote and preformatted elements a sanitizer lets through.
+ */
+const VISITOR_TEXT = ".comment-content, p, blockquote, pre";
+
+/** An avatar the theme rendered beside the comment, not inside its text. */
+function isThemeAvatar($: CheerioAPI, img: Element): boolean {
+  const image = $(img);
+  return image.hasClass("avatar") && image.closest(VISITOR_TEXT).length === 0;
+}
+
 /** Visitor markup that a sanitizer should have removed before rendering. */
 function survivingMarkup(
   $: CheerioAPI,
@@ -181,10 +193,12 @@ function survivingMarkup(
   // `img.avatar` is the commenter avatar a theme renders beside each comment
   // (WordPress's get_avatar emits `class="avatar avatar-N photo"`, usually
   // from a remote avatar service). The template wrote it, not the visitor,
-  // so it is no evidence that visitor markup survived a sanitizer.
+  // so it is no evidence that visitor markup survived a sanitizer. The class
+  // alone is visitor-settable, so the exemption holds only outside the text
+  // a visitor writes: an avatar inside the comment's own content still counts.
   const foreignImage = scope
     .find("img[src]")
-    .not(".avatar")
+    .filter((_, img) => !isThemeAvatar($, img))
     .toArray()
     .some((img) => {
       const src = img.attribs?.["src"] ?? "";

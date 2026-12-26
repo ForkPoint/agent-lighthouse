@@ -326,6 +326,16 @@ describe("UgcTrustBoundaryMarkersAudit — verdict fixes 2026-12-26", () => {
     expect(result.found ?? "").not.toContain("cross-origin image");
   });
 
+  it("still fails an avatar-classed image inside the comment's own text", () => {
+    const result = audit.audit(
+      page(
+        '<div id="comments"><article class="comment"><footer class="comment-meta"><img class="avatar" src="https://avatars.example.net/a"></footer><div class="comment-content"><p>Hi <img class="avatar" src="https://tracker.example.net/p.gif"></p></div></article></div>',
+      ),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found ?? "").toContain("cross-origin image");
+  });
+
   it("still fails a cross-origin image inside the comment body", () => {
     const result = audit.audit(
       page(
