@@ -161,7 +161,9 @@ export class McpVersionDowngradeAudit extends Audit {
 
     let supported: string[] = [];
     const errorA = errorOf(probeA);
-    if (probeA.status === 200) {
+    // Read the body before the status: a 200 carrying a JSON-RPC error is a
+    // rejection with the wrong status, not an acceptance.
+    if (probeA.status === 200 && !errorA) {
       critical.push(
         `it accepted \`${IMPOSSIBLE}\` with HTTP 200, so it validates no protocol version at all and a client can never learn which revisions it speaks`,
       );

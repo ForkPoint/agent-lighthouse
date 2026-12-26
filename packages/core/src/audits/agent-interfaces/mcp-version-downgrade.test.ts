@@ -288,6 +288,23 @@ describe("McpVersionDowngradeAudit", () => {
     );
   });
 
+  // A -32022 body on HTTP 200 is a rejection, not an acceptance: it carries
+  // the supported list a client downgrades to. Only the status is off.
+  it("warns, not fails, on a -32022 that arrives with HTTP 200", async () => {
+    const result = await run({
+      a: rpcError(
+        -32022,
+        { supported: ["2025-11-25", CURRENT], requested: "1900-01-01" },
+        200,
+      ),
+    });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain(
+      "the -32022 rejection arrived as HTTP 200 rather than 400",
+    );
+    expect(result.message).not.toContain("accepted");
+  });
+
   it("warns on supported entries that are not YYYY-MM-DD revisions", async () => {
     const result = await run({
       a: rpcError(-32022, {
