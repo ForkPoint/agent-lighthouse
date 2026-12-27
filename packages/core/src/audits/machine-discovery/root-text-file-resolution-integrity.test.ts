@@ -219,6 +219,26 @@ describe("RootTextFileResolutionIntegrityAudit", () => {
     expect(r.details?.["discoveryProbeReliable"]).toBe(false);
   });
 
+  it.each([405, 429, 503])(
+    "does not judge the origin when a probe is turned away with %i",
+    async (status) => {
+      const { result } = run({
+        probe: (_url, index) =>
+          mockFetchResult("", index === 0 ? 404 : status, "text/plain"),
+      });
+      const r = await result;
+      expect(r.status).toBe(CheckStatus.NotApplicable);
+      expect(r.details?.["discoveryProbeReliable"]).toBe(false);
+    },
+  );
+
+  it("still fails an origin that answers a missing file with a 500", async () => {
+    const { result } = run({
+      probe: () => mockFetchResult("", 500, "text/plain"),
+    });
+    expect((await result).status).toBe(CheckStatus.Fail);
+  });
+
   it("accepts 410 as proof the origin resolves a missing file", async () => {
     const { result } = run({
       probe: () => mockFetchResult("", 410, "text/plain"),

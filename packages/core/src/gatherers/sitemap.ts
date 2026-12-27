@@ -50,12 +50,15 @@ export interface SitemapTree {
   /** An index had children whose coverage of the site could not be read. */
   scopeIncomplete?: true;
   /**
-   * Every root tried answered a server error or no response at all. A 5xx is
-   * not evidence that no sitemap exists, so the walk proves nothing.
+   * No root was readable, and either a root robots.txt declares or every root
+   * tried gave no usable answer: a refusal, a rate limit, a server error, a bot
+   * wall or nothing. None of those is evidence that no sitemap exists.
    */
   unavailable?: true;
 }
 
+/** Statuses that settle whether a sitemap file exists. */
+const CONCLUSIVE_STATUSES = new Set([200, 404, 410]);
 /** How many child sitemaps a `<sitemapindex>` may expand to. */
 const DEFAULT_MAX_CHILDREN = 10;
 /** How many `<url>` rows to collect in total across the whole tree. */
@@ -197,7 +200,7 @@ export async function collectSitemapEntries(
   const fetched = new Set<string>();
   /** Fetched files that yielded no sitemap: failed, unsafe or unparseable. */
   const unread = new Set<string>();
-  /** Fetched files that answered 5xx, a bot wall or nothing at all. */
+  /** Fetched files whose answer does not say whether the file exists. */
   const unavailable = new Set<string>();
   /** Roots walked, declared or conventional, in order. */
   const rootsTried: string[] = [];
@@ -263,8 +266,9 @@ export async function collectSitemapEntries(
     const walled =
       result.status === 200 &&
       detectWafProtection(url, result, {}, 1)?.isBlocked === true;
-    if (result.status === 0 || result.status >= 500 || walled)
-      unavailable.add(url);
+    // Only a 200, a 404 or a 410 says whether the file is there. A 403, 405 or
+    // 429 refuses this scanner, and a bare 3xx never reached a file.
+    if (!CONCLUSIVE_STATUSES.has(result.status) || walled) unavailable.add(url);
     const parsed = parseSitemap(result);
     if (parsed.kind === SitemapKind.None) unread.add(url);
     parsed.entries = parsed.entries.filter((entry) => keepEntry(entry, url));
@@ -347,7 +351,10 @@ export async function collectSitemapEntries(
     readableFiles,
     malformedFiles,
     ...(scopeIncomplete ? { scopeIncomplete: true as const } : {}),
-    ...(rootsTried.length > 0 && rootsTried.every((r) => unavailable.has(r))
+    // A declared file that could not be read leaves its existence open, whatever
+    // the guessed paths answered.
+    ...(roots.some((r) => unavailable.has(r)) ||
+    (rootsTried.length > 0 && rootsTried.every((r) => unavailable.has(r)))
       ? { unavailable: true as const }
       : {}),
   };
@@ -534,7 +541,7 @@ export async function readSitemap(
                 ? "The sitemap walk reached its limit before establishing coverage of this site."
                 : tree.scopeIncomplete
                   ? "A shared sitemap index has unreadable children, so coverage of this site could not be established."
-                  : "Every sitemap location answered a server error, a bot wall or no response, so whether a sitemap exists could not be established.",
+                  : "The sitemap location answered a refusal, a rate limit, a server error, a bot wall or no response, so whether a sitemap exists could not be established.",
               incomplete: true,
             }
           : { kind: "absent", reason: NO_SITEMAP };

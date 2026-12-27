@@ -44,6 +44,12 @@ const TOKENS = [BotToken.ChatGPTUser, BotToken.OAISearchBot].map((token) =>
 const MAX_PDPS = 2;
 /** Below this share of the browser text, the agent got a stub of the page. */
 const TEXT_FLOOR = 0.6;
+/**
+ * A cart or checkout document, at the root or behind a locale prefix. Anchored,
+ * so a product or a category whose slug is `cart` stays an offer page.
+ */
+const CART_PATH =
+  /^(?:\/[a-z]{2}(?:[-_][a-z]{2})?){0,2}\/(?:cart|cart\.php|basket|checkout(?:\/.*)?)\/?$/i;
 /** How many findings a message lists before it summarises. */
 const MAX_SHOWN = 4;
 
@@ -113,7 +119,7 @@ function reasonFor(
 }
 
 const EXPECTED =
-  "Requests naming ChatGPT-User and OAI-SearchBot receive the same response a browser receives on the homepage, the product pages, the cart and the policy pages, and robots.txt admits them on the commerce paths";
+  "Requests naming ChatGPT-User and OAI-SearchBot receive the same response a browser receives on the homepage, the product pages, the cart and the policy pages, and robots.txt admits them on the homepage and product pages";
 
 const SAMPLE = `# robots.txt — opt out of training without leaving search or the shopper's agent
 User-agent: GPTBot
@@ -266,20 +272,44 @@ export class AgentUaCommerceParityAudit extends Audit {
     }
 
     // robots.txt is the other half: an edge that lets the agent through cannot
-    // help if the file turns it away on the paths that carry the offer.
+    // help if the file turns it away on the pages that carry the offer.
+    //
+    // The cart is not one of them. OpenAI documents OAI-SearchBot as an index
+    // of pages, and a cart carries no offer to index. It says robots.txt "may
+    // not apply" to ChatGPT-User. A disallowed cart is reported, never scored.
     const robots = ctx.rootFiles["/robots.txt"];
     const groups = parseRobots(
       robots && robots.status === 200 ? robots.body : "",
     );
-    const commercePaths = [...pdps, ...(cartReachable ? [cartUrl] : [])];
+    const isCart = (url: string): boolean =>
+      stripTrailingSlashes(url) === stripTrailingSlashes(cartUrl) ||
+      CART_PATH.test(new URL(url).pathname);
+    const offerPages = pdps.filter((url) => !isCart(url));
+    // With no other page to read, the homepage still shows a site-wide block.
+    if (offerPages.length === 0) offerPages.push(homeUrl);
     for (const token of TOKENS) {
-      for (const url of commercePaths) {
+      for (const url of offerPages) {
         if (isPathAllowed(groups, token, probePath(url))) continue;
         findings.push(
           `robots.txt disallows ${crawlerLabel(token)} at ${url} — commerce-fatal: the offer cannot be read or transacted from an answer`,
         );
       }
     }
+    const cartPage = cartReachable ? cartUrl : pdps.find(isCart);
+    const cartOptOut = cartPage
+      ? TOKENS.filter(
+          (token) =>
+            !isPathAllowed(groups, token, probePath(cartPage)) &&
+            // A wider block is a finding of its own, not a cart rule.
+            offerPages.every((url) =>
+              isPathAllowed(groups, token, probePath(url)),
+            ),
+        ).map(crawlerLabel)
+      : [];
+    const cartNote =
+      cartOptOut.length > 0
+        ? ` robots.txt disallows ${cartOptOut.join(" and ")} at ${cartPage}: keeping crawlers out of the cart is common practice, and this audit scores nothing against it.`
+        : "";
 
     // Opting out of training while staying in search is a policy, and a common
     // deliberate one. It is reported, never scored.
@@ -287,9 +317,10 @@ export class AgentUaCommerceParityAudit extends Audit {
       hasNamedGroup(groups, "gptbot") &&
       !isPathAllowed(groups, "gptbot", "/") &&
       isPathAllowed(groups, "oai-searchbot", "/");
-    const posture = trainingOptOut
+    const trainingNote = trainingOptOut
       ? " robots.txt disallows GPTBot while admitting OAI-SearchBot: opting out of training while staying in search is a deliberate posture, and this audit scores nothing against it."
       : "";
+    const posture = `${trainingNote}${cartNote}`;
 
     const found = `${targets.length} commerce target(s) probed from the scanner's address with the ${TOKENS.map(crawlerLabel).join(" and ")} User-Agents; ${comparable.length - unassessed.length} comparable probe(s); ${findings.length} finding(s); ${refusals.length} ambiguous refusal(s); ${unassessed.length} not assessed`;
 
@@ -335,7 +366,7 @@ export class AgentUaCommerceParityAudit extends Audit {
     }
 
     return this.pass(
-      `Requests naming both shopping agents got the same response a browser got across ${new Set(comparable.map((probe) => probe.url)).size} commerce target(s), and robots.txt admits them there.${posture}`,
+      `Requests naming both shopping agents got the same response a browser got across ${new Set(comparable.map((probe) => probe.url)).size} commerce target(s), and robots.txt admits them ${cartNote ? "on the homepage and product pages" : "there"}.${posture}`,
       EXPECTED,
       found,
     );

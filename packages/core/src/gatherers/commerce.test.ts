@@ -196,4 +196,12 @@ describe("platformFingerprint on a store that left Shopify", () => {
     );
     expect(platformFingerprint(page)).toBeUndefined();
   });
+
+  it("still reads a Shopify theme that kept an old Demandware asset URL", () => {
+    const page = mockPageContext(
+      "https://shop.example.com/p",
+      '<html><body><script>Shopify.theme = {}</script><img src="/on/demandware.static/-/Sites/a.jpg"></body></html>',
+    );
+    expect(platformFingerprint(page)).toBe("shopify");
+  });
 });

@@ -265,12 +265,14 @@ export function platformFingerprint(
     return CommercePlatform.Shopify;
 
   const html = page.fetchResult.body;
-  // A store that moved to Salesforce Commerce Cloud can keep an old Shopify or
-  // Magento asset URL in its content. That platform has no entry here, so the
-  // store is unfingerprinted.
-  if (/\/on\/demandware\.(?:static|store)\//.test(html)) return undefined;
-  if (/cdn\.shopify\.com|Shopify\.theme|window\.ShopifyAnalytics/.test(html))
+  // The scripts a Shopify theme runs settle it, also on a store that moved to
+  // Shopify and kept an old Salesforce Commerce Cloud asset URL in its content.
+  if (/Shopify\.theme|window\.ShopifyAnalytics/.test(html))
     return CommercePlatform.Shopify;
+  // The reverse move leaves a Shopify or Magento asset URL behind. Salesforce
+  // Commerce Cloud has no entry here, so that store is unfingerprinted.
+  if (/\/on\/demandware\.(?:static|store)\//.test(html)) return undefined;
+  if (/cdn\.shopify\.com/.test(html)) return CommercePlatform.Shopify;
   if (
     /wp-content\/plugins\/woocommerce|woocommerce-page|variations_form/.test(
       html,

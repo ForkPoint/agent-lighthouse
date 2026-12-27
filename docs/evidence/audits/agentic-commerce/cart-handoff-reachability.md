@@ -78,6 +78,8 @@ A login redirect, a 403 to the browser, or a challenge the browser gets as well 
 
 ## Implementation deviations
 
+- 2026-12-27: when the first store host answers and has no cart, and the site's own pages show a platform too, the site's own host is asked before the audit fails, with the cart paths of its own platform. A first host whose cart is closed by robots.txt, or that gave no usable answer, ends the search: its cart may exist, so the audit is not applicable. `found` names the host that was asked. A scan can reach a sister brand's store on another domain, and that store's missing cart is not this site's.
+
 - Read-only. Every request is a GET. The audit never adds to cart, submits a
   form or follows a checkout button. It measures whether the cart document can
   be read, not whether a purchase completes.
@@ -124,6 +126,7 @@ A login redirect, a 403 to the browser, or a challenge the browser gets as well 
 
 ## Review history
 
+- 2026-12-27: a page that runs Shopify theme scripts is read as Shopify even when its content keeps an old Demandware asset URL. A Demandware page with only a leftover `cdn.shopify.com` asset URL stays unfingerprinted.
 - 2026-12-27: a cart that answers 429 to the browser request is `notApplicable`, and a store on another host is asked for its cart there. Two stores on a subdomain failed because the brand host has no cart.
 - 2026-12-27: a known storefront whose cart path robots.txt disallows is `notApplicable`. The scanner never requests that path, so it cannot say that there is no cart. In a 684-site run this was 8 of 32 failures. A Demandware store with a leftover Magento asset URL is no longer read as Magento.
 - 2026-12-27: a cart request that got no HTTP response, because the scan had paused the site, or on a timeout or a connection error, is `notApplicable`. Since the change of 2026-12-26 it counted as a store with no cart. In a 684-site run, 17 of 32 failures were requests that were never sent. A 404 or a 5xx still fails a fingerprinted store. A pass now needs an answer to both requests, and a refusal of the ChatGPT-User request is not judged when the browser request got no answer to compare it with.

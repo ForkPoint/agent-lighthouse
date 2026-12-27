@@ -85,6 +85,8 @@ The profile declares no services, so it names nowhere to send a request.
 
 ## Implementation deviations
 
+- 2026-12-27: a body that is not JSON and equals the body of at least two other `/.well-known/` paths is `notApplicable`. Some origins answer every path there with one fixed text, which is a stand-in, not a broken file. Copies that parse are read as usual.
+
 - This audit replaces the `/.well-known/ucp` half of `agent-interfaces/mcp-discovery`, which read the profile as MCP discovery. Google reads it as a commerce profile, so it moved to `agentic-commerce` with its own grade.
 - The reader lives in `_ucp.ts` beside the audit and exports `NO_UCP_PROFILE`, which enrols the audit in `absent-artifact-contract.test.ts`.
 - 2026-10-19 review: a service whose value is `null`, a scalar, an empty array or only non-object items no longer counts as a service. A probe with `{"dev.ucp.shopping": null}`, `[]` or `[42]` passed before. Such a profile now fails when no service has a readable binding. A malformed entry beside readable ones warns and names the entry, and `details.services` counts only services with a readable binding.

@@ -118,6 +118,32 @@ describe("A2aAgentCardAudit", () => {
 
   // ── Broken ──
 
+  it("treats a text the site answers every well-known path with as absent", () => {
+    const ctx = withCard("Not available");
+    for (const path of ["/.well-known/ucp", "/.well-known/ard.json"])
+      ctx.rootFiles[path] = mockFetchResult("Not available", 200, "text/plain");
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+
+    // A readable card at the older path is still found behind the stand-in.
+    ctx.rootFiles["/.well-known/agent.json"] = mockFetchResult(
+      JSON.stringify({ name: "Shop", skills: [] }),
+      200,
+      "application/json",
+    );
+    expect(audit.audit(ctx).status).not.toBe(CheckStatus.NotApplicable);
+  });
+
+  it("fails one broken card published at both the current and the older path", () => {
+    const ctx = withCard("{ name: oops");
+    for (const path of ["/.well-known/agent.json", "/.well-known/ucp"])
+      ctx.rootFiles[path] = mockFetchResult(
+        "{ name: oops",
+        200,
+        "application/json",
+      );
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
+  });
+
   it("fails a card that does not parse as JSON", () => {
     const result = audit.audit(withCard("{ name: oops"));
     expect(result.status).toBe(CheckStatus.Fail);

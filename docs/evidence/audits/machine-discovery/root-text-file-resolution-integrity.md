@@ -45,6 +45,11 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Implementation deviations
 
+- **A 405, 429 or 503 to a probe is no answer.** It turns the request away or
+  postpones it, so it does not show what the origin does with a missing file.
+  The probe set is then incomplete and the audit is not applicable. A 500, or a
+  403, still fails (2026-12-27).
+
 - **No HTTP response means unverified, not a site defect.** Status zero and
   failed fetches leave the check unverified (`na`) unless another received
   response proves a defect. An incomplete probe set cannot pass. A received
