@@ -275,7 +275,11 @@ export function platformFingerprint(
     return CommercePlatform.Woocommerce;
   if (/cdn11\.bigcommerce\.com|bigcommerce\.com\/s-/.test(html))
     return CommercePlatform.Bigcommerce;
-  if (/\/static\/version\d+|Magento_|mage\/cookies/.test(html))
+  // A store that moved off Magento can keep an old asset URL in its content.
+  // Salesforce Commerce Cloud markup settles it: that platform has no entry
+  // here, so the store is unfingerprinted.
+  if (/\/on\/demandware\.(?:static|store)\//.test(html)) return undefined;
+  if (/\/static\/version\d+\/frontend\/|Magento_|mage\/cookies/.test(html))
     return CommercePlatform.Magento;
   return undefined;
 }

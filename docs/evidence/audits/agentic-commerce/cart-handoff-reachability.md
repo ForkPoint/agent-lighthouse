@@ -82,7 +82,8 @@ A login redirect, a 403 or 429 to the browser, or a challenge the browser gets a
   form or follows a checkout button. It measures whether the cart document can
   be read, not whether a purchase completes.
 - A robots.txt `Disallow` on a cart path is honoured. The path is listed in
-  `details.disallowedByRobots` and never fetched.
+  `details.disallowedByRobots` and never fetched. When no other path answers,
+  the cart is unassessed.
 - Two user agents, one request per path each: a browser UA and
   `ChatGPT-User`. Both go through the shared per-scan UA cache that
   `agent-ua-commerce-parity` also fills.
@@ -120,5 +121,6 @@ A login redirect, a 403 or 429 to the browser, or a challenge the browser gets a
 
 ## Review history
 
+- 2026-12-27: a known storefront whose cart path robots.txt disallows is `notApplicable`. The scanner never requests that path, so it cannot say that there is no cart. In a 684-site run this was 8 of 32 failures. A Demandware store with a leftover Magento asset URL is no longer read as Magento.
 - 2026-12-27: a cart request that got no HTTP response, because the scan had paused the site, or on a timeout or a connection error, is `notApplicable`. Since the change of 2026-12-26 it counted as a store with no cart. In a 684-site run, 17 of 32 failures were requests that were never sent. A 404 or a 5xx still fails a fingerprinted store. A pass now needs an answer to both requests, and a refusal of the ChatGPT-User request is not judged when the browser request got no answer to compare it with.
 - 2026-12-26: a cart path that answers 5xx, or fails at the transport layer, no longer counts as answering. Only a 404 was skipped before, so an empty 500 body warned that the cart renders nothing without JavaScript. An unfingerprinted store with no answering cart is now `notApplicable`, and a fingerprinted one fails as having no cart surface, as Scoring already says. Grade, tier and sources are unchanged.

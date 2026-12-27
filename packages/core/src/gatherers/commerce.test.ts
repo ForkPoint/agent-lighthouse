@@ -161,6 +161,14 @@ describe("commerce gatherer", () => {
       }
     });
 
+    it("does not call a Demandware store Magento for a leftover asset URL", () => {
+      const page = mockPageContext(
+        "https://shop.example.com/p",
+        '<html><body><img src="/dw/image/v2/X/on/demandware.static/-/Sites/a.jpg"><img src="/static/version1644386848/frontend/a.png"></body></html>',
+      );
+      expect(platformFingerprint(page)).toBeUndefined();
+    });
+
     it("reads the Shopify header when the markup says nothing", () => {
       const page = mockPageContext(
         "https://shop.example.com/p",

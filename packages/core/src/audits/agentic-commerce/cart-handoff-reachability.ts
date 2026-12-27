@@ -327,6 +327,22 @@ export class CartHandoffReachabilityAudit extends Audit {
 
     if (answered === 0 && failures.length === 0 && ambiguous.length === 0) {
       if (unassessed.length > 0) return this.unassessed(unassessed, probed);
+      // A path robots.txt closes was never requested, so it may well be the
+      // cart. That rule is a choice of the site, reported and not a defect.
+      if (disallowed.length > 0) {
+        return {
+          ...this.notApplicable(
+            `The cart was not assessed: robots.txt disallows ${disallowed.join(", ")} for ChatGPT-User, so the scanner did not request it.`,
+            EXPECTED,
+            `${probed} path(s) probed, ${disallowed.length} disallowed by robots.txt`,
+          ),
+          details: {
+            platform: platform ?? "unfingerprinted",
+            pathsProbed: probed,
+            disallowedByRobots: disallowed,
+          },
+        };
+      }
       if (!platform) {
         return this.notApplicable(
           `No storefront platform was fingerprinted and neither ${GENERIC.join(" nor ")} answers, so there is no cart surface to reach.`,
