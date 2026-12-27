@@ -420,12 +420,60 @@ describe("AgentUaCommerceParityAudit", () => {
     it("probes the cart when no page was scanned but /cart answers", async () => {
       const result = await run({
         product: false,
-        robots:
-          "User-agent: *\nAllow: /\n\nUser-agent: ChatGPT-User\nDisallow: /cart\n",
+        robots: ALLOW_ALL,
+        probe: (url) =>
+          url === "https://example.com/cart"
+            ? mockFetchResult(THIN, 200, "text/html")
+            : undefined,
       });
       expect(result.status).toBe(CheckStatus.Fail);
       expect(result.message).toContain(
-        "robots.txt disallows ChatGPT-User at https://example.com/cart",
+        "a stub, not the page at https://example.com/cart",
+      );
+    });
+
+    // Keeping crawlers out of the cart is common practice, and the cart holds
+    // no offer that an answer would quote.
+    it.each([
+      ["both agents", "User-agent: *\nDisallow: /cart\n"],
+      [
+        "one agent",
+        "User-agent: *\nAllow: /\n\nUser-agent: ChatGPT-User\nDisallow: /cart\n",
+      ],
+    ])("reports but does not score a cart closed to %s", async (_, robots) => {
+      const result = await run({ robots });
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.message).toMatch(
+        /robots\.txt disallows ChatGPT-User.* at https:\/\/example\.com\/cart: keeping crawlers out/,
+      );
+      expect(result.message).not.toContain("admits them there");
+    });
+
+    it("does not score a disallowed cart that was also a sampled page", async () => {
+      const result = await run({
+        robots: "User-agent: *\nDisallow: /cart\n",
+        secondProduct: "https://example.com/cart/",
+      });
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("fails a product page disallowed beside the cart", async () => {
+      const result = await run({
+        robots: "User-agent: *\nDisallow: /cart\nDisallow: /products\n",
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(`disallows ChatGPT-User at ${PDP_URL}`);
+      expect(result.found).toContain("2 finding(s)");
+    });
+
+    it("fails a site-wide disallow when only the cart could be compared", async () => {
+      const result = await run({
+        product: false,
+        robots: "User-agent: *\nDisallow: /\n",
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+      expect(result.message).toContain(
+        "disallows ChatGPT-User at https://example.com/",
       );
     });
 
@@ -433,9 +481,12 @@ describe("AgentUaCommerceParityAudit", () => {
       const result = await run({
         robots: "User-agent: *\nDisallow: /\n",
         secondProduct: "https://example.com/products/second",
+        probe: (url) =>
+          url === PDP_URL ? mockFetchResult(THIN, 200, "text/html") : undefined,
       });
       expect(result.status).toBe(CheckStatus.Fail);
-      expect(result.message).toMatch(/\(\d+ more\)/);
+      expect(result.message).toContain("(2 more)");
+      expect(result.message).not.toContain("keeping crawlers out");
     });
 
     it("treats a robots.txt that is not 200 as admitting every agent", async () => {
