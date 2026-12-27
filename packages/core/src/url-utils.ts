@@ -114,6 +114,27 @@ export function isSiteHome(
   );
 }
 
+/**
+ * The same URL on the host that serves the site, when it names the host that
+ * only redirects there. That host drops the path, so the URL would answer with
+ * the homepage.
+ */
+export function onServingHost(
+  ctx: { baseUrl: string; targetUrl?: string },
+  url: string,
+): string {
+  if (ctx.targetUrl === undefined || !URL.canParse(url)) return url;
+  if (!URL.canParse(ctx.targetUrl) || !URL.canParse(ctx.baseUrl)) return url;
+  const parsed = new URL(url);
+  const serving = new URL(ctx.baseUrl);
+  if (
+    parsed.host !== new URL(ctx.targetUrl).host ||
+    parsed.host === serving.host
+  )
+    return url;
+  return new URL(`${parsed.pathname}${parsed.search}`, serving).href;
+}
+
 /** The hosts that are this site's own: where it is served, and as scanned. */
 export function siteHosts(ctx: {
   baseUrl: string;

@@ -33,17 +33,16 @@ const MARKDOWN_TYPE = /^text\/markdown\s*(;|$)/i;
  */
 const HTML_DOCUMENT = /^\s*(<!doctype\s+html|<html[\s>])/i;
 
-/**
- * An HTML document whose doctype sits behind a comment or other preamble. Read
- * only when the server also types the body as HTML: a Markdown page can quote
- * an HTML document near its top.
- */
-function isTypedHtml(contentType: string, body: string): boolean {
-  return (
-    /html/i.test(contentType) &&
-    /<(?:!doctype\s+html|html[\s>])/i.test(body.slice(0, 2048)) &&
-    /<body[\s>]/i.test(body)
-  );
+/** The body from its first markup or text, past any leading HTML comments. */
+function pastComments(body: string): string {
+  let at = 0;
+  for (;;) {
+    while (/\s/.test(body.charAt(at))) at += 1;
+    if (!body.startsWith("<!--", at)) return body.slice(at, at + 64);
+    const end = body.indexOf("-->", at);
+    if (end === -1) return "";
+    at = end + 3;
+  }
 }
 
 /** Markdown that a body carries even when the server types it as something else. */
@@ -335,11 +334,7 @@ export class MarkdownAlternateAudit extends Audit {
       if (result.status !== 200 || result.body.trim() === "") continue;
       // The HTML document answering again is a catch-all route, not an
       // alternate — whatever content type it carries.
-      if (
-        HTML_DOCUMENT.test(result.body) ||
-        isTypedHtml(result.contentType, result.body)
-      )
-        continue;
+      if (HTML_DOCUMENT.test(pastComments(result.body))) continue;
       // A 200 that is neither typed nor shaped as markdown is a soft 404.
       if (
         !MARKDOWN_TYPE.test(result.contentType) &&

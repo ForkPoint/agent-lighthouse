@@ -1,4 +1,4 @@
-import { siteHosts } from "#core/url-utils";
+import { onServingHost, siteHosts } from "#core/url-utils";
 import { cacheOwner } from "./cache-owner";
 import * as cheerio from "cheerio";
 import type { AnyNode } from "domhandler";
@@ -208,7 +208,7 @@ export function discoverFeedHeadUrls(ctx: FeedContext): string[] {
       const type = link.type.split(";")[0]!.trim().toLowerCase();
       if (!FEED_TYPES.has(type) || !link.href) continue;
       const resolved = resolve(link.href, page.url);
-      if (resolved) urls.push(resolved);
+      if (resolved) urls.push(onServingHost(ctx, resolved));
     }
   }
 

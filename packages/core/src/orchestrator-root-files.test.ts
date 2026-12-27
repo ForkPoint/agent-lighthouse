@@ -99,6 +99,7 @@ vi.mock("./audit-runner", async (importOriginal) => {
   };
 });
 
+import { PageType } from "./types";
 import { runScan } from "./orchestrator";
 import { runAudits } from "./audit-runner";
 import type { CheckContext } from "./check-context";
@@ -432,5 +433,31 @@ describe("runScan — a host that redirects every path to another host's homepag
     await runScan(SITE);
     expect(auditContext().baseUrl).toBe("https://example.com");
     expect(rootPhase().filter((url) => url.includes("wall."))).toEqual([]);
+  });
+
+  it("does not keep the wrong root files when the page answered an error", async () => {
+    dropPath("/robots.txt");
+    h.map.set(SITE, result(SITE, 503));
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe("https://example.com");
+
+    dropPath("/");
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe(WWW);
+  });
+
+  it("does not follow the site to a sign-in page", async () => {
+    const landing = "https://login.example.com/signin";
+    dropPath("/", landing);
+    dropPath("/robots.txt", landing);
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe("https://example.com");
+  });
+
+  it("moves the sitemap scope of a mounted homepage too", async () => {
+    dropPath("/en/");
+    dropPath("/robots.txt");
+    await runScan("https://example.com/en/", { pageType: PageType.Homepage });
+    expect(auditContext().siteRootUrl).toBe(`${WWW}/en/`);
   });
 });

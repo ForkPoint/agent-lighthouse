@@ -1,3 +1,4 @@
+import { onServingHost } from "./url-utils";
 import {
   HOST_STOPPED_MESSAGE,
   schedulerHostKey,
@@ -385,6 +386,10 @@ function droppedPathOrigin(
     : landed.origin;
 }
 
+/** A host or a path that asks a visitor to sign in. */
+const LOGIN_LANDING =
+  /^(?:login|signin|auth|sso|accounts?|id)\.|\/(?:login|log-in|signin|sign-in|sso)(?:[/.]|$)/i;
+
 /**
  * The origin that serves the site, when the requested host only redirects to
  * it. The scanned page must have landed there too and be readable: a bot wall
@@ -398,7 +403,10 @@ function relocatedOrigin(
   const origin = droppedPathOrigin(robots, new URL(url).origin);
   if (origin === undefined || page?.status !== 200 || !page.finalUrl)
     return undefined;
-  if (new URL(page.finalUrl).origin !== origin) return undefined;
+  const landed = new URL(page.finalUrl);
+  if (landed.origin !== origin) return undefined;
+  if (LOGIN_LANDING.test(`${landed.hostname}${landed.pathname}`))
+    return undefined;
   return detectWafProtection(url, page, {}, 1)?.isBlocked ? undefined : origin;
 }
 
@@ -673,6 +681,10 @@ async function scanWithinBudget(
   let originReadAt: string;
   // True when this scan read the origin itself and owes the cache a write.
   let originFresh = false;
+  // True when the root files are another host's homepage and the scanned page
+  // could not show which host serves the site. The next scan may have a page
+  // that can, so this reading is not kept for it.
+  let pathDropped = false;
   const reused = reusableTargetPage(url, options?.targetPage);
   let earlyPage: Promise<FetchResult> | undefined;
 
@@ -736,10 +748,12 @@ async function scanWithinBudget(
       earlyPage.catch(() => {});
     }
 
-    const servedFrom = droppedPathOrigin(robots, requestedOrigin)
+    pathDropped = droppedPathOrigin(robots, requestedOrigin) !== undefined;
+    const servedFrom = pathDropped
       ? relocatedOrigin(robots, reused ?? (await earlyPage), url)
       : undefined;
     if (servedFrom !== undefined) {
+      pathDropped = false;
       log.debug(
         { from: requestedOrigin, to: servedFrom },
         "The requested host redirects every path to another host's homepage; reading root files there",
@@ -825,7 +839,7 @@ async function scanWithinBudget(
   // origin homepage slot from its own page fetch. Written earlier, a homepage
   // scan stored `undefined` and every later scan of the origin inherited it,
   // so the evidence depended on which URL happened to be scanned first.
-  if (originFresh && !bypassCache) {
+  if (originFresh && !pathDropped && !bypassCache) {
     originCache.set(originCacheKey, {
       origin: baseUrl,
       version: ORIGIN_EVIDENCE_VERSION,
@@ -1086,8 +1100,12 @@ async function scanWithinBudget(
     url,
     pageResult.finalUrl || url,
   ]);
+  const scannedPage = pages.find((page) => page.url === displayUrl);
   const siteRootUrl = sitemapSiteRoot(
-    pages.find((page) => page.url === displayUrl),
+    scannedPage && {
+      url: onServingHost({ baseUrl, targetUrl: displayUrl }, scannedPage.url),
+      pageType: scannedPage.pageType,
+    },
   );
   const ctx: CheckContext = {
     ...(Object.keys(pageAnalysisErrors).length ? { pageAnalysisErrors } : {}),

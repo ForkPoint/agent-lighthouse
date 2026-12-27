@@ -508,4 +508,18 @@ describe("an HTML page behind a preamble", () => {
     const result = await new MarkdownAlternateAudit().audit(ctx);
     expect(result.status).toBe(CheckStatus.NotApplicable);
   });
+
+  it("still reports a mistyped Markdown file that quotes an HTML page", async () => {
+    const ctx = mockCheckContext([
+      mockPageContext("https://example.com/kettles", HTML, 1),
+    ]);
+    ctx.fetch = async () =>
+      mockFetchResult(
+        `${FAITHFUL_MD}\n\n\`\`\`html\n<!DOCTYPE html><html><body></body></html>\n\`\`\``,
+        200,
+        "text/html",
+      );
+    const result = await new MarkdownAlternateAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
 });

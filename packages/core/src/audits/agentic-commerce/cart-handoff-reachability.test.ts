@@ -340,9 +340,12 @@ describe("CartHandoffReachabilityAudit", () => {
     };
     const ctx = mockCheckContext(
       [
-        page("https://example.com/", "<html><body>Brand</body></html>"),
         page(
-          "https://shop.example.com/men",
+          "https://example.com/",
+          `<html><body>Brand ${SHOPIFY}</body></html>`,
+        ),
+        page(
+          "https://shop.example.com/products/mug",
           `<html><body>${SHOPIFY}</body></html>`,
         ),
       ],

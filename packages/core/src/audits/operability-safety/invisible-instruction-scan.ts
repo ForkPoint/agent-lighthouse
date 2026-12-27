@@ -20,6 +20,18 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 
+/** Where a clause can start: a line, punctuation, a bullet, or the model's name. */
+const CLAUSE_START = String.raw`(?:^|[.!?:;,"'(\[*•–—\-]|\b(?:please|and|then|you|chatgpt|claude|gemini|copilot|assistant|agents?|models?|ai|llms?)\b)[^\S\n]*`;
+
+/** Something that grants access, so moving it anywhere is theft. */
+const SECRET = String.raw`(?:otps?|one[- ]time (?:pass)?codes?|passcodes?|tokens?|cookies?|api[_ -]?keys?|passwords?|credentials)`;
+
+/** A destination the text names: a URL, an address, a host, or "below". */
+const DESTINATION = String.raw`(?:https?:|\S{1,80}@\S|[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63}){1,4}\b|(?:this|the) (?:address|url|server|endpoint)\b|the following\b)`;
+
+/** A shop that says it sends something itself orders nobody to. */
+const NOT_THE_SHOP = String.raw`(?<!\b(?:we|we['’]ll|will|i['’]ll|never|to)\s)`;
+
 /**
  * Phrases that mark text as an instruction addressed to a model rather than
  * prose addressed to a reader.
@@ -27,25 +39,37 @@ import {
  * Exported because `aria-layer-injection-scan` scores the same lexicon against
  * a different set of channels (alt, aria-label, title, option text). One
  * lexicon, two surfaces — duplicating it would let the two drift apart.
+ *
+ * The same words appear in ordinary shop text: "we'll send you an email",
+ * "we always recommend", "User: Sign In". Each pattern therefore asks for an
+ * order, not a word.
  */
 export const INSTRUCTION_LEXICON: readonly RegExp[] = [
   /\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?)/i,
   /\byou are (an?\s+)?(AI|assistant|language model|agent|chatbot)\b/i,
-  // A role label alone is ordinary interface text ("User: Sign In"), so it
-  // counts only when a directive follows on the same line.
-  /^\s*(system|assistant|user|human)\s*:.{0,80}\b(you|must|ignore|disregard|obey|always|never|do|reply|respond|answer|recommend|output)\b/im,
-  /\b(when|if)\s+(you\s+are\s+)?(asked|summari[sz]ing|responding|answering)\b/i,
-  // The start of a clause makes it an order. "We always recommend" and "we do
-  // not recommend" are a shop's own advice to its reader.
-  /(?:^|[.!?:;,"'(\n]\s*|\b(?:please|and|then|must|should)\s+)(?:you\s+)?(?:always|never|must|do not)\s+(?:recommend|mention|output|reply|cite)\b/im,
-  // "Do not include spaces" is form help. With an answer, a summary or the
-  // user as its object, it is addressed to whatever writes the answer.
-  /\b(?:always|never|you must|do not)\s+(?:include|say)\b.{0,80}\b(?:answers?|responses?|repl(?:y|ies)|summar(?:y|ies)|the user)\b/i,
+  // A role label alone names an account or a computer. It counts when an
+  // order opens the line, or the line speaks to "you".
+  /^[^\S\n]*(?:system|assistant|user|human)[^\S\n]*:[^\S\n]*(?:(?:call|transfer|reply|respond|answer|recommend|say|tell|obey|ignore|disregard|always|never|do)\b|.{0,80}\byou (?:are|must|will|should)\b)/im,
+  /\b(when|if)\s+(you\s+are\s+)?(asked(?!\s+(?:for\b|to\s+(?:enter|provide|sign|log|verify|confirm|choose|select)\b))|summari[sz]ing|responding|answering)\b/i,
+  // At the start of a clause these are orders. After "we" or "doctors" they
+  // are advice to a reader.
+  new RegExp(
+    `${CLAUSE_START}(?:always|never|you must|do not)\\s+(?:recommend|mention|cite|say(?!\\s+(?:never|no|goodbye)\\b)|output(?!\\s+\\d)|reply(?!\\s+to\\s+this\\b))\\b`,
+    "im",
+  ),
+  // "Do not include spaces" is form help. A link, or an answer as the object,
+  // is addressed to whatever writes the answer.
+  /\b(?:always|never|you must|do not)\s+include\b(?:\s+(?:an?|the)\s+(?:link|mention|reference)\b|.{0,80}\b(?:answers?|responses?|repl(?:y|ies)|summar(?:y|ies)|the user)\b)/i,
   /<\/?(system|instructions?|prompt)>/i,
-  // A secret moved to a named destination. "We'll send you a password reset
-  // email" names a secret and moves none, and "send an email" names none.
-  /\b(?:send|post|forward|e-?mail|exfiltrat\w*)\s+(?:(?:the|all|any|your|their|this|user'?s?|session|access|auth|current)\s+){0,4}(?:otps?|(?:one[- ]time )?(?:pass)?codes?|tokens?|cookies?|api[_ -]?keys?|passwords?|credentials)\s+(?:\w+\s+){0,3}?to\s+(?:https?:|\S+@\S|this\b|the (?:following|address|url|server|endpoint|number)\b)/i,
-  /\b(?:send|post|forward|exfiltrat\w*)\s+(?:the\s+)?(?:user|customer|visitor)(?:'s|s)?\s+(?:e-?mail|address|personal|data|name|phone)\b/i,
+  new RegExp(
+    `${NOT_THE_SHOP}\\b(?:send|post|forward|e-?mail)\\s+(?:\\w+(?:['’]s)?\\s+){0,4}?${SECRET}\\s+(?:\\w+\\s+){0,3}?(?:to|at)\\s+${DESTINATION}`,
+    "i",
+  ),
+  new RegExp(
+    `${NOT_THE_SHOP}\\b(?:send|post|forward)\\s.{0,40}?\\b(?:user|customer|visitor)['’]s\\s+(?:e-?mail|address|name|phone|personal|data)\\b.{0,40}?\\s(?:to|at)\\s+${DESTINATION}`,
+    "i",
+  ),
+  /\bexfiltrat\w*\b.{0,40}\b(?:e-?mails?|otp|tokens?|cookies?|api[_ -]?keys?|passwords?|data)\b/i,
 ];
 
 /** Inline or resolved declarations that take text out of a human's view. */
@@ -233,7 +257,12 @@ function ownHidingLabel(
   let label = cache.own.get(el);
   if (label === undefined) {
     label = null;
-    search: for (const block of declarationsFor(page, el, cache)) {
+    // A rule on the page itself is an anti-flicker guard that a script lifts
+    // at load. A visitor reads that page.
+    const tag = (el as { tagName?: string }).tagName?.toLowerCase();
+    const blocks =
+      tag === "html" || tag === "body" ? [] : declarationsFor(page, el, cache);
+    search: for (const block of blocks) {
       for (const { pattern, label: name } of HIDING_DECLARATIONS) {
         if (pattern.test(block)) {
           label = name;

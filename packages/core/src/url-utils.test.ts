@@ -1,3 +1,4 @@
+import { isSiteHome, onServingHost } from "./url-utils";
 import { describe, it, expect } from "vitest";
 import {
   destinationKey,
@@ -149,5 +150,40 @@ describe("stripTrailingSlashes", () => {
     const run = "/".repeat(100_000);
     const url = new URL(`https://www.Shop.test/A${run}B///?id=1#top`);
     expect(destinationKey(url)).toBe(`shop.test/a${run}b`);
+  });
+});
+
+describe("onServingHost", () => {
+  const ctx = {
+    baseUrl: "https://www.example.com",
+    targetUrl: "https://example.com/",
+  };
+
+  it("moves a URL off the host that only redirects", () => {
+    expect(onServingHost(ctx, "https://example.com/news.xml?a=1")).toBe(
+      "https://www.example.com/news.xml?a=1",
+    );
+  });
+
+  it("leaves other hosts, and an ordinary scan, alone", () => {
+    expect(onServingHost(ctx, "https://cdn.test/a")).toBe("https://cdn.test/a");
+    expect(
+      onServingHost(
+        { ...ctx, baseUrl: "https://example.com" },
+        "https://example.com/a",
+      ),
+    ).toBe("https://example.com/a");
+  });
+});
+
+describe("isSiteHome", () => {
+  it("knows the homepage on both hosts and no other page", () => {
+    const ctx = {
+      baseUrl: "https://www.example.com",
+      targetUrl: "https://example.com/",
+    };
+    expect(isSiteHome(ctx, "https://example.com/")).toBe(true);
+    expect(isSiteHome(ctx, "https://www.example.com")).toBe(true);
+    expect(isSiteHome(ctx, "https://www.example.com/a")).toBe(false);
   });
 });

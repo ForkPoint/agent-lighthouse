@@ -22,6 +22,7 @@ import {
   EvidenceGrade,
   EvidenceKey,
   FixEffort,
+  PageType,
   ScoreDisplayMode,
 } from "#core/types";
 import { SCRIPT_ELEMENTS, STYLE_ELEMENTS } from "#core/raw-html";
@@ -166,9 +167,13 @@ export class CartHandoffReachabilityAudit extends Audit {
   }
 
   async audit(ctx: CheckContext): Promise<AuditResult> {
-    const store = ctx.pages.find(
+    // A brand homepage can embed one asset of its store's platform, so a
+    // product page is the better witness of where the store is.
+    const stores = ctx.pages.filter(
       (page) => platformFingerprint(page) !== undefined,
     );
+    const store =
+      stores.find((page) => page.pageType === PageType.Product) ?? stores[0];
     const platform = store && platformFingerprint(store);
     const paths = platform ? CANDIDATES[platform] : GENERIC;
 
