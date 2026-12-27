@@ -1,3 +1,4 @@
+import { siteHosts } from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
@@ -168,12 +169,8 @@ function classify(
  * failing a WordPress site for not disallowing an `/admin/` it does not have.
  */
 async function collectCandidateUrls(ctx: CheckContext): Promise<Candidate[]> {
-  let origin: string;
-  try {
-    origin = new URL(ctx.baseUrl).host;
-  } catch {
-    return [];
-  }
+  const hosts = siteHosts(ctx);
+  if (hosts.size === 0) return [];
 
   // Keyed by the recommended rule, not by the segment: `/en-gb/checkout` and
   // `/de/checkout` are the same family but need a rule each, and collapsing
@@ -188,7 +185,7 @@ async function collectCandidateUrls(ctx: CheckContext): Promise<Candidate[]> {
       return;
     }
     if (url.protocol !== "http:" && url.protocol !== "https:") return;
-    if (url.host !== origin) return;
+    if (!hosts.has(url.host)) return;
 
     const hit = classify(url.pathname);
     if (!hit || byRule.has(hit.prefix)) return;

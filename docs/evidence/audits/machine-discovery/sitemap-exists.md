@@ -82,6 +82,12 @@ Google narrows the cost of absence for its own crawler. A sitemap may be unneces
   kept, so content audits can report them.
 - **A sibling-only sitemap does not count** as this site's sitemap.
 
+- **A bare domain that redirects every path to a homepage on another host**
+  is not where the site keeps its files. The scan reads robots.txt, the
+  sitemap and the other root files from the host that serves the homepage.
+- **A bot wall answering 200 in place of the sitemap** is no answer. The
+  audit reports that presence could not be established.
+
 ## Limits
 
 A content-page scan does not infer a subpath site root. Declare the mount's homepage when automatic detection cannot identify it. The walk reads at most ten child sitemaps and collects at most 500 retained entries. If the child limit or unreadable children in a shared index prevent a verdict on sitemap presence, this audit returns not applicable rather than failing absence. The same holds when every location tried answers a server error or no response: a 5xx is not evidence that no sitemap exists. A sitemap submitted only in Google Search Console or Bing Webmaster Tools, and not declared in robots.txt or served at a conventional path, is invisible to the scan; the failure text says so. Origin robots.txt remains authoritative for crawler rules.
@@ -97,6 +103,9 @@ A content-page scan does not infer a subpath site root. Declare the mount's home
 
 ## Review history
 
+- 2026-12-27: a homepage served in place of the file by a redirecting bare
+  domain no longer fails as a malformed sitemap. In a 684-site run this was
+  28 failures, and several of those sites publish a sitemap on `www`.
 - 2026-12-26: grade A confirmed. Bing's July 2025 post, re-fetched, still
   recommends XML sitemaps for "AI-powered experiences like Copilot" with no
   site-size limit. Google's "about 500 pages or fewer" line narrows the cost

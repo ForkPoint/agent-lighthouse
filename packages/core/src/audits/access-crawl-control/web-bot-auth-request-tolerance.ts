@@ -194,6 +194,16 @@ export class WebBotAuthRequestToleranceAudit extends Audit {
       );
     }
 
+    // A 429 limits how often this scanner asks. It says nothing about the
+    // signature headers, and its short body is not a truncated page.
+    if (signed.status === 429) {
+      return this.notApplicable(
+        "The signed request was answered HTTP 429, a rate limit on the scanner, so the two answers cannot be compared.",
+        "A signed request answered without a rate limit",
+        `HTTP ${baseline.status} unsigned; HTTP 429 signed`,
+      );
+    }
+
     const acceptSignature = signed.headers["accept-signature"];
     const vary = (signed.headers["vary"] ?? "").toLowerCase();
     const ratio =

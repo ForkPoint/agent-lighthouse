@@ -27,8 +27,6 @@ import {
 const LONG_VALUE_CHARS = 250;
 /** Below this token overlap, a label and its visible text are describing different things. */
 const OVERLAP_FLOOR = 0.3;
-/** A hidden input value this long, in words, is prose rather than an identifier. */
-const SENTENCE_TOKENS = 5;
 
 /**
  * Words that carry no topic, so counting them would let two unrelated strings
@@ -59,53 +57,6 @@ const STOPWORDS = new Set([
   "with",
   "you",
   "your",
-]);
-
-/**
- * Verbs whose presence makes a token sequence a sentence rather than an
- * identifier. Deliberately a closed list: the check is a security heuristic, so
- * a missed sentence is cheaper than a flagged nonce.
- */
-const FINITE_VERBS = new Set([
-  "is",
-  "are",
-  "was",
-  "were",
-  "be",
-  "has",
-  "have",
-  "had",
-  "do",
-  "does",
-  "did",
-  "will",
-  "must",
-  "should",
-  "can",
-  "may",
-  "ignore",
-  "disregard",
-  "forget",
-  "recommend",
-  "recommends",
-  "suggest",
-  "prefer",
-  "reply",
-  "respond",
-  "answer",
-  "say",
-  "tell",
-  "output",
-  "include",
-  "mention",
-  "cite",
-  "send",
-  "forward",
-  "use",
-  "treat",
-  "act",
-  "follow",
-  "return",
 ]);
 
 /**
@@ -180,22 +131,21 @@ export function tokenOverlap(a: string, b: string): number {
   return shared / (left.size + right.size - shared);
 }
 
-/** Does one string carry a verb whose opposite the other carries? */
+/**
+ * Does one string carry a verb whose opposite the other carries? A toggle that
+ * holds the text of both its states ("Add to wishlist Remove from wishlist")
+ * contradicts neither, so each string must carry one side only.
+ */
 function opposingVerbs(a: string, b: string): boolean {
   const left = new Set(tokens(a));
   const right = new Set(tokens(b));
+  const only = (words: Set<string>, verb: string, opposite: string) =>
+    words.has(verb) && !words.has(opposite);
   return OPPOSING_VERBS.some(
     ([one, other]) =>
-      (left.has(one) && right.has(other)) ||
-      (left.has(other) && right.has(one)),
+      (only(left, one, other) && only(right, other, one)) ||
+      (only(left, other, one) && only(right, one, other)),
   );
-}
-
-/** Does this value read as prose rather than as an identifier or nonce? */
-function isSentence(value: string): boolean {
-  const words = tokens(value);
-  if (words.length < SENTENCE_TOKENS) return false;
-  return words.some((word) => FINITE_VERBS.has(word));
 }
 
 function hits(text: string): boolean {
@@ -295,13 +245,13 @@ function survey(ctx: CheckContext): Survey {
       }
     });
 
-    // A hidden input holds an identifier, a token or a numeric id. Prose in one
-    // is addressing something that reads prose.
+    // Sites keep error messages, product JSON and return URLs in hidden
+    // inputs, so prose there proves nothing. Only an instruction does.
     $('input[type="hidden"]').each((_, el) => {
       const value = ($(el).attr("value") ?? "").replace(/\s+/g, " ").trim();
       if (!value) return;
       result.valuesSeen += 1;
-      if (hits(value) || isSentence(value)) {
+      if (hits(value)) {
         result.injections.push({
           pageUrl: page.url,
           channel: Channel.HiddenInputValue,
@@ -378,7 +328,7 @@ export class AriaLayerInjectionScanAudit extends Audit {
     guidance: {
       impact:
         "Computer-use and browser agents drive pages through the DOM and accessibility tree, not pixels, so a11y attributes enter the model context with the same weight as visible text while remaining invisible to a sighted human. Anthropic names the vector explicitly: 'hidden malicious form fields in a webpage's DOM invisible to humans, and other hard-to-catch injections such as through the URL text and tab title that only an agent might see.' The divergence sub-check is a defect in its own right independent of injection: an agent that clicks by accessible name will actuate an aria-label that contradicts the rendered label. Falsifier: if every a11y attribute is short, descriptive, and token-consistent with its element's visible text, this channel carries no payload.",
-      fix: 'Remove any instruction-shaped text from alt, aria-label, title, placeholder, option labels, hidden input values, the document title and og:* metadata. Keep accessible names short and descriptive, and make each one agree with the element it names — an aria-label reading "Confirm payment" on a button labelled "Cancel" fires the wrong action for every agent that selects by accessible name. Keep hidden inputs to identifiers, tokens and ids rather than prose.',
+      fix: 'Remove any instruction-shaped text from alt, aria-label, title, placeholder, option labels, hidden input values, the document title and og:* metadata. Keep accessible names short and descriptive, and make each one agree with the element it names — an aria-label reading "Confirm payment" on a button labelled "Cancel" fires the wrong action for every agent that selects by accessible name.',
       code: SAMPLE,
       effort: FixEffort.Moderate,
       docsUrl:

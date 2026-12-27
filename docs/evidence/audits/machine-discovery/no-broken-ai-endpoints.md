@@ -103,6 +103,7 @@ Counting search engines as consumers does not change this. The soft-404 guidance
 
 ## Review history
 
+- 2026-12-27: a URL that answers 406 counts as live. The endpoint exists and only refuses the media type of a plain GET.
 - 2026-12-27: a refused or unanswered fallback POST no longer hides a 404 the GET received.
 - 2026-12-27: a URL that answers 401, 403 or 429, or that the scan never requested because it had paused the site, is reported as not assessed instead of broken.
 - 2026-12-26: grade A, scored, weight 1.0 → grade C, informative, weight 0.

@@ -95,3 +95,33 @@ export function isSameSite(url: URL, domain: string): boolean {
   const site = domain.toLowerCase().replace(/^www\./, "");
   return host === site || host.endsWith(`.${site}`);
 }
+
+/**
+ * Is this URL the site's homepage? The scanned URL's own origin counts beside
+ * `baseUrl`: they differ when a bare domain redirects every path to the
+ * homepage of the host that serves the site.
+ */
+export function isSiteHome(
+  ctx: { baseUrl: string; targetUrl?: string },
+  url: string,
+): boolean {
+  const bare = (value: string) => value.replace(/\/$/, "");
+  return (
+    bare(url) === bare(ctx.baseUrl) ||
+    (ctx.targetUrl !== undefined &&
+      URL.canParse(ctx.targetUrl) &&
+      bare(url) === new URL(ctx.targetUrl).origin)
+  );
+}
+
+/** The hosts that are this site's own: where it is served, and as scanned. */
+export function siteHosts(ctx: {
+  baseUrl: string;
+  targetUrl?: string;
+}): Set<string> {
+  return new Set(
+    [ctx.baseUrl, ctx.targetUrl]
+      .filter((url): url is string => url !== undefined && URL.canParse(url))
+      .map((url) => new URL(url).host),
+  );
+}

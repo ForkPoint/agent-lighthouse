@@ -33,7 +33,7 @@ Tests whether the storefront cart is reachable without an account and without a 
 
 The audit reads the platform's cart paths with a browser User-Agent and with ChatGPT-User. A Shopify store gets `/cart`, WooCommerce `/cart` and `/checkout`, BigCommerce `/cart.php`, Magento `/checkout/cart`. An unrecognised store gets `/cart` and `/checkout`. Every request is a GET. Nothing is added to a cart.
 
-It fails on a 403 or 429 to the browser, a redirect to a login path, a challenge page in place of the cart, or a challenge widget on a document with almost no readable text. A 403, a 429, a challenge page or a challenge widget that only the ChatGPT-User request gets, while the browser gets the cart, warns: the request comes from the scanner's address, so it is never the verified agent. It also warns when the cart renders nothing without JavaScript. A path that robots.txt disallows for ChatGPT-User is not fetched.
+It fails on a 403 to the browser, a redirect to a login path, a challenge page in place of the cart, or a challenge widget on a document with almost no readable text. A 403, a 429, a challenge page or a challenge widget that only the ChatGPT-User request gets, while the browser gets the cart, warns: the request comes from the scanner's address, so it is never the verified agent. It also warns when the cart renders nothing without JavaScript. A path that robots.txt disallows for ChatGPT-User is not fetched.
 
 The ACP `continue_url` itself is not probed. The Cart API returns it only from an authenticated `POST /carts`, which a read-only scan cannot make.
 
@@ -74,7 +74,7 @@ A store's /cart renders fine but /checkout issues a 302 to /account/login?checko
 
 Tier per evidence policy: **scored** — grade B meets the A/B bar required for scored audits.
 
-A login redirect, a 403 or 429 to the browser, or a challenge the browser gets as well fails at High. A refusal or challenge only the ChatGPT-User request gets warns, as does a JavaScript-only cart. A fingerprinted store with no answering cart path fails.
+A login redirect, a 403 to the browser, or a challenge the browser gets as well fails at High. A refusal or challenge only the ChatGPT-User request gets warns, as does a JavaScript-only cart. A fingerprinted store with no answering cart path fails.
 
 ## Implementation deviations
 
@@ -108,6 +108,9 @@ A login redirect, a 403 or 429 to the browser, or a challenge the browser gets a
 - Since 2026-10-19 messages, titles and `details` strings say how the site answers a request whose User-Agent names a bot, never that the bot itself is blocked or sees a page. The verdicts did not change.
 - Before 2026-10-20 a 403 or 429 to the ChatGPT-User request failed, also where the browser got no cart at all, and so did a 200 challenge served only to it. Since 2026-10-20 both warn, and the refusal is compared only against a browser 2xx. A store with no cart for the browser either is judged on the browser answer alone. The warnings go first in `details.warnings`, before any JavaScript-only warning. When the audit fails on something else, the message counts them as ambiguous.
 
+- A 429 to the browser request leaves the cart unassessed. It limits how often the scanner asks, not who may buy.
+- The cart is asked for on the host whose page showed the platform. A brand site can keep its store on another host, and that host's robots.txt governs the cart.
+
 ## Deferred
 
 - The ACP `continue_url` is never probed. Reaching it needs a Cart API
@@ -121,6 +124,7 @@ A login redirect, a 403 or 429 to the browser, or a challenge the browser gets a
 
 ## Review history
 
+- 2026-12-27: a cart that answers 429 to the browser request is `notApplicable`, and a store on another host is asked for its cart there. Two stores on a subdomain failed because the brand host has no cart.
 - 2026-12-27: a known storefront whose cart path robots.txt disallows is `notApplicable`. The scanner never requests that path, so it cannot say that there is no cart. In a 684-site run this was 8 of 32 failures. A Demandware store with a leftover Magento asset URL is no longer read as Magento.
 - 2026-12-27: a cart request that got no HTTP response, because the scan had paused the site, or on a timeout or a connection error, is `notApplicable`. Since the change of 2026-12-26 it counted as a store with no cart. In a 684-site run, 17 of 32 failures were requests that were never sent. A 404 or a 5xx still fails a fingerprinted store. A pass now needs an answer to both requests, and a refusal of the ChatGPT-User request is not judged when the browser request got no answer to compare it with.
 - 2026-12-26: a cart path that answers 5xx, or fails at the transport layer, no longer counts as answering. Only a 404 was skipped before, so an empty 500 body warned that the cart renders nothing without JavaScript. An unfingerprinted store with no answering cart is now `notApplicable`, and a fingerprinted one fails as having no cart surface, as Scoring already says. Grade, tier and sources are unchanged.

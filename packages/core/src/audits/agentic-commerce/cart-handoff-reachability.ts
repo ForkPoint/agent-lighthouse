@@ -1,7 +1,7 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
-import type { CheckContext } from "#core/check-context";
+import type { CheckContext, PageContext } from "#core/check-context";
 import type { FetchResult } from "#core/fetcher";
 import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
 import {
@@ -99,6 +99,17 @@ export function challengeIn(html: string): string | undefined {
 const AMBIGUITY =
   "That can be the edge's defence against an unverified request naming the agent; the real agent, from OpenAI's published ranges, may be answered differently";
 
+/** The origin that served this storefront page, or the scanned site's own. */
+function storeOrigin(page: PageContext, baseUrl: string): string {
+  const bare = (url: URL) => url.hostname.replace(/^www\./, "");
+  try {
+    const served = new URL(page.fetchResult.finalUrl || page.url);
+    return bare(served) === bare(new URL(baseUrl)) ? baseUrl : served.origin;
+  } catch {
+    return baseUrl;
+  }
+}
+
 /** True when the shared detector reads this 2xx response as a challenge page. */
 function isWall(url: string, result: FetchResult): boolean {
   if (result.status < 200 || result.status >= 300) return false;
@@ -150,17 +161,25 @@ export class CartHandoffReachabilityAudit extends Audit {
     return this.notApplicable(
       `The cart was not assessed: ${causes.join("; ")}.`,
       EXPECTED,
-      `${probed} path(s) probed, ${causes.length} without an HTTP response`,
+      `${probed} path(s) probed, ${causes.length} without a usable answer`,
     );
   }
 
   async audit(ctx: CheckContext): Promise<AuditResult> {
-    const platform = ctx.pages
-      .map((page) => platformFingerprint(page))
-      .find((p) => p !== undefined);
+    const store = ctx.pages.find(
+      (page) => platformFingerprint(page) !== undefined,
+    );
+    const platform = store && platformFingerprint(store);
     const paths = platform ? CANDIDATES[platform] : GENERIC;
 
-    const robotsFile = ctx.rootFiles["/robots.txt"];
+    // A brand site can keep its store on another host, such as
+    // shop.example.com. The cart is on the host that showed the platform, and
+    // that host's own robots.txt governs it.
+    const origin = store ? storeOrigin(store, ctx.baseUrl) : ctx.baseUrl;
+    const robotsFile =
+      origin === ctx.baseUrl
+        ? ctx.rootFiles["/robots.txt"]
+        : await sharedUaFetch(ctx, `${origin}/robots.txt`, BASELINE_UA);
     const groups =
       robotsFile && robotsFile.status === 200
         ? parseRobots(robotsFile.body)
@@ -180,7 +199,7 @@ export class CartHandoffReachabilityAudit extends Audit {
     let probed = 0;
 
     for (const path of paths) {
-      const url = `${ctx.baseUrl}${path}`;
+      const url = `${origin}${path}`;
 
       // A Disallow is reported, never overridden: fetching it anyway would make
       // this audit the thing the site asked agents not to do.
@@ -232,7 +251,14 @@ export class CartHandoffReachabilityAudit extends Audit {
 
       const browserOk =
         browser !== undefined && browser.status >= 200 && browser.status < 300;
-      if (browser && (browser.status === 403 || browser.status === 429)) {
+      // A 429 limits how often this scanner asks. A shopper is not refused.
+      if (browser?.status === 429) {
+        unassessed.push(
+          `${path} answered HTTP 429, a rate limit on the scanner`,
+        );
+        continue;
+      }
+      if (browser?.status === 403) {
         failures.push(
           `${path} answers ${browser.status} to ${BROWSER}, so the handoff is blocked outright`,
         );

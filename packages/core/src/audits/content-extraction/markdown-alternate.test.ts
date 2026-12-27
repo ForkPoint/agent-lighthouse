@@ -493,3 +493,19 @@ describe("MarkdownAlternateAudit boundaries and hostile responses", () => {
     await expect(audit.audit(onMd(junk).ctx)).resolves.toBeDefined();
   });
 });
+
+describe("an HTML page behind a preamble", () => {
+  it("is not a mistyped Markdown alternate", async () => {
+    const ctx = mockCheckContext([
+      mockPageContext("https://example.com/kettles", HTML, 1),
+    ]);
+    ctx.fetch = async () =>
+      mockFetchResult(
+        `<!-- rendered -->\n<!DOCTYPE html>${HTML}\n# not a heading`,
+        200,
+        "text/html; charset=utf-8",
+      );
+    const result = await new MarkdownAlternateAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+});

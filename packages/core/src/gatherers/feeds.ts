@@ -1,3 +1,4 @@
+import { siteHosts } from "#core/url-utils";
 import { cacheOwner } from "./cache-owner";
 import * as cheerio from "cheerio";
 import type { AnyNode } from "domhandler";
@@ -99,6 +100,7 @@ export interface FeedDocument {
 interface FeedContext {
   fetch: (options: FetchOptions) => Promise<FetchResult>;
   baseUrl: string;
+  targetUrl?: string;
   pages: Array<{
     url: string;
     headLinks: Array<{ rel: string; type: string; href: string }>;
@@ -197,13 +199,7 @@ function resolve(href: string, base: string): string {
  */
 export function discoverFeedHeadUrls(ctx: FeedContext): string[] {
   const urls: string[] = [];
-  const host = (() => {
-    try {
-      return new URL(ctx.baseUrl).host;
-    } catch {
-      return "";
-    }
-  })();
+  const hosts = siteHosts(ctx);
 
   for (const page of ctx.pages) {
     for (const link of page.headLinks) {
@@ -220,7 +216,7 @@ export function discoverFeedHeadUrls(ctx: FeedContext): string[] {
   return urls.filter((url) => {
     if (url === "" || seen.has(url)) return false;
     try {
-      if (new URL(url).host !== host) return false;
+      if (!hosts.has(new URL(url).host)) return false;
     } catch {
       return false;
     }

@@ -1,3 +1,4 @@
+import { isSiteHome } from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -31,6 +32,19 @@ const MARKDOWN_TYPE = /^text\/markdown\s*(;|$)/i;
  * must fail. Only the body separates them.
  */
 const HTML_DOCUMENT = /^\s*(<!doctype\s+html|<html[\s>])/i;
+
+/**
+ * An HTML document whose doctype sits behind a comment or other preamble. Read
+ * only when the server also types the body as HTML: a Markdown page can quote
+ * an HTML document near its top.
+ */
+function isTypedHtml(contentType: string, body: string): boolean {
+  return (
+    /html/i.test(contentType) &&
+    /<(?:!doctype\s+html|html[\s>])/i.test(body.slice(0, 2048)) &&
+    /<body[\s>]/i.test(body)
+  );
+}
 
 /** Markdown that a body carries even when the server types it as something else. */
 const MARKDOWN_SHAPE = /^#{1,6}\s+\S|^```|^---\s*$/m;
@@ -274,10 +288,7 @@ export class MarkdownAlternateAudit extends Audit {
       ctx.pages.find(
         (candidate) => declaredAlternate(candidate) !== undefined,
       ) ??
-      ctx.pages.find(
-        (candidate) =>
-          candidate.url.replace(/\/$/, "") !== ctx.baseUrl.replace(/\/$/, ""),
-      ) ??
+      ctx.pages.find((candidate) => !isSiteHome(ctx, candidate.url)) ??
       ctx.pages[0];
     if (!page) {
       return this.notApplicable(
@@ -324,7 +335,11 @@ export class MarkdownAlternateAudit extends Audit {
       if (result.status !== 200 || result.body.trim() === "") continue;
       // The HTML document answering again is a catch-all route, not an
       // alternate — whatever content type it carries.
-      if (HTML_DOCUMENT.test(result.body)) continue;
+      if (
+        HTML_DOCUMENT.test(result.body) ||
+        isTypedHtml(result.contentType, result.body)
+      )
+        continue;
       // A 200 that is neither typed nor shaped as markdown is a soft 404.
       if (
         !MARKDOWN_TYPE.test(result.contentType) &&

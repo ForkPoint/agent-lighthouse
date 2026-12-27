@@ -4,6 +4,7 @@ import type { FetchOptions, FetchResult } from "#core/fetcher";
 import { isSafeUrl } from "#core/fetcher";
 import { parseRobotsFile } from "./robots";
 import { PageType } from "#core/types";
+import { detectWafProtection } from "#core/waf-detector";
 import { LogField, withLogContext } from "#core/logger";
 
 /**
@@ -196,7 +197,7 @@ export async function collectSitemapEntries(
   const fetched = new Set<string>();
   /** Fetched files that yielded no sitemap: failed, unsafe or unparseable. */
   const unread = new Set<string>();
-  /** Fetched files that answered 5xx or produced no response. */
+  /** Fetched files that answered 5xx, a bot wall or nothing at all. */
   const unavailable = new Set<string>();
   /** Roots walked, declared or conventional, in order. */
   const rootsTried: string[] = [];
@@ -258,7 +259,12 @@ export async function collectSitemapEntries(
       return undefined;
     }
     const result = await fetch({ url, signal: opts.signal });
-    if (result.status === 0 || result.status >= 500) unavailable.add(url);
+    // A bot wall answering 200 in place of the file is no answer either.
+    const walled =
+      result.status === 200 &&
+      detectWafProtection(url, result, {}, 1)?.isBlocked === true;
+    if (result.status === 0 || result.status >= 500 || walled)
+      unavailable.add(url);
     const parsed = parseSitemap(result);
     if (parsed.kind === SitemapKind.None) unread.add(url);
     parsed.entries = parsed.entries.filter((entry) => keepEntry(entry, url));
@@ -267,7 +273,12 @@ export async function collectSitemapEntries(
     // present and broken. That is a finding, not an absence, so it is kept
     // apart from a 404 for `readSitemap` to name.
     if (relevant && parsed.kind !== SitemapKind.None) readableFiles.push(url);
-    else if (relevant && result.status === 200 && result.body.trim()) {
+    else if (
+      relevant &&
+      !walled &&
+      result.status === 200 &&
+      result.body.trim()
+    ) {
       malformedFiles.push(url);
     }
     return { ...parsed, relevant };
@@ -523,7 +534,7 @@ export async function readSitemap(
                 ? "The sitemap walk reached its limit before establishing coverage of this site."
                 : tree.scopeIncomplete
                   ? "A shared sitemap index has unreadable children, so coverage of this site could not be established."
-                  : "Every sitemap location answered a server error or no response, so whether a sitemap exists could not be established.",
+                  : "Every sitemap location answered a server error, a bot wall or no response, so whether a sitemap exists could not be established.",
               incomplete: true,
             }
           : { kind: "absent", reason: NO_SITEMAP };

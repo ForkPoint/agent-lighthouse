@@ -44,11 +44,12 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - Shipped as `operability-safety/aria-layer-injection-scan`. The shorter slug keeps the id inside the 64-character limit.
 - The instruction lexicon is imported from `operability-safety/invisible-instruction-scan`. One lexicon serves both surfaces, so they cannot drift apart.
 - Stopwords are dropped before the Jaccard comparison. Raw Jaccard warns on legitimate pairs such as "Place your order now" against "Submit order" only because of function words.
-- The finite-verb test for hidden input values is a closed verb list, not a parser. The heuristic should miss a sentence sooner than flag a nonce.
+- A hidden input value fails only on a lexicon hit. Sites keep error messages, product JSON, return URLs and nonces in hidden inputs, so prose there is not evidence of an instruction.
+- An opposing-verb finding needs one side of the pair in the label and only the other in the visible text. A toggle that holds the text of both its states contradicts neither.
 - The overlap and opposing-verb comparisons run only on native controls and widget roles. A landmark or container name describes a region, not its children's text. Every `aria-label` is still read for the lexicon and length checks.
 - Link `href` values are also read, after percent-decoding, for lexicon hits only. Anthropic names URL text as a vector. This channel is not listed in What it checks.
 - Of the `og:*` metadata, only `og:title` and `og:description` are read.
-- The long-value warning fires above 250 characters. The divergence warning fires when the topic-word Jaccard overlap is under 0.3. A hidden input value counts as prose at five or more words with a verb from the closed list.
+- The long-value warning fires above 250 characters. The divergence warning fires when the topic-word Jaccard overlap is under 0.3.
 - An instruction hit fails first, an opposing-verb label fails next, and the long-value and divergence findings only warn.
 - A clean result on a page with no readable text returns `notApplicable`. That branch runs after the payload branches, because an instruction planted in a shell's `<title>` or `og:*` value is still served.
 
@@ -56,3 +57,7 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 - `aria-labelledby` and `aria-describedby` targets are read for lexicon hits only. No divergence check compares a referenced label with the element's visible text.
 - The long-value warning covers `alt` and `aria-label` only. A long `title` is an ordinary tooltip.
+
+## Review history
+
+- 2026-12-27: a sentence in a hidden input no longer fails, and the shared lexicon no longer matches ordinary shop text. In a 684-site run nearly all of the 43 failures were false: error messages, product JSON, "User: Sign In" titles and "we'll send you an email". The grade, tier and weight are unchanged. The evidence is about instructions to an agent, and none of these texts is one.

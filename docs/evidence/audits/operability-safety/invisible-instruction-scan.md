@@ -61,8 +61,14 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - Zero width or height with `overflow:hidden` is not detected, though the proposal listed it.
 - The `sr-only` allowance (under 120 characters) cannot change a verdict: hidden text with no lexicon hit warns only above 200 characters, so an `sr-only` block between 120 and 200 characters passes either way.
 
+- The lexicon needs an order, not a word. A role label counts only with a directive after it. "Always recommend" counts at the start of a clause, not after "we". A secret counts only when it is sent to a named destination. The cost is a missed payload that is worded as shop advice.
+
 ## Deferred
 
 - **Non-rendered channels.** HTML comments, `<noscript>`, `<template>`, oversized `data-*` values, `<script type="text/plain">`, non-standard `<meta name>` content and inline `<svg><text>` are not scanned. That is text that never enters the text layer, a different question with a different remedy.
 - **Cross-origin stylesheets** are never fetched. The result says so in `found`, so a clean verdict on partial CSS is visibly partial.
 - **Headless tier.** Real computed styles, JS-inserted nodes and the post-hydration DOM stay out of tier.
+
+## Review history
+
+- 2026-12-27: the lexicon no longer matches text addressed to a shopper. In a 684-site run the 26 failures were password-reset help, back-in-stock notices and care advice such as "we do not recommend tumble drying". The grade, tier and weight are unchanged.

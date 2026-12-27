@@ -187,3 +187,13 @@ describe("commerce gatherer", () => {
     });
   });
 });
+
+describe("platformFingerprint on a store that left Shopify", () => {
+  it("does not call a Demandware store Shopify for a leftover asset URL", () => {
+    const page = mockPageContext(
+      "https://shop.example.com/p",
+      '<html><body><img src="/on/demandware.static/-/Sites/a.jpg"><img src="https://cdn.shopify.com/s/files/a.png"></body></html>',
+    );
+    expect(platformFingerprint(page)).toBeUndefined();
+  });
+});

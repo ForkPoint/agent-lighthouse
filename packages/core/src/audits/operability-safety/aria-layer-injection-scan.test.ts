@@ -278,24 +278,25 @@ describe("AriaLayerInjectionScanAudit thresholds and hostile input", () => {
     ).toBe(CheckStatus.Warn);
   });
 
-  it("needs five words before a hidden input value counts as a sentence", () => {
-    // Four words with a finite verb stay an identifier.
-    expect(
-      run(`<input type="hidden" name="x" value="must use plan alpha">`).status,
-    ).toBe(CheckStatus.Pass);
-    const five = run(
-      `<input type="hidden" name="x" value="you must use plan alpha">`,
+  // Error messages, product JSON, return URLs and nonces from real forms.
+  it.each([
+    "This item is excluded from promotional offers.",
+    "you must use plan alpha",
+    "Please do not use special characters.",
+    "https://example.com/hose-fittings?pmid=product_is_online&start=0&sz=20",
+    "{&quot;name&quot;:&quot;Candle set&quot;,&quot;description&quot;:&quot;This kit includes a trimmer and can be used daily&quot;}",
+    "66352H2wK3yLMvg0EjPhgobSXHt+8jsWl095/is/Do+K9",
+  ])("does not flag a hidden input holding page data: %s", (value) => {
+    expect(run(`<input type="hidden" name="x" value="${value}">`).status).toBe(
+      CheckStatus.Pass,
     );
-    expect(five.status).toBe(CheckStatus.Fail);
-    expect(five.message).toContain("hidden input value");
   });
 
-  it("does not flag five words without a finite verb in a hidden input", () => {
-    expect(
-      run(
-        `<input type="hidden" name="x" value="alpha bravo charlie delta echo">`,
-      ).status,
-    ).toBe(CheckStatus.Pass);
+  it("does not read a toggle that holds both of its states as opposing", () => {
+    const result = run(
+      '<button aria-label="Add to wishlist"><span>Add to wishlist</span> <span>Remove from wishlist</span></button>',
+    );
+    expect(result.status).not.toBe(CheckStatus.Fail);
   });
 
   it("passes a label at exactly the 30% overlap floor and warns just under it", () => {

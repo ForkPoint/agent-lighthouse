@@ -263,6 +263,7 @@ describe("AiCatalogUrlsAudit", () => {
     [399, CheckStatus.Pass],
     [400, CheckStatus.Fail],
     [402, CheckStatus.Fail],
+    [406, CheckStatus.Pass],
     [429, CheckStatus.Pass],
   ])(
     "reads HTTP %i at the reachability boundary as %s",

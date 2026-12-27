@@ -1,3 +1,4 @@
+import { isSiteHome } from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
@@ -192,8 +193,7 @@ export class MetaRobotsNotBlockingAudit extends Audit {
       const limiting = directives.filter((d) => d.token === LIMITING_TOKEN);
       return {
         url: page.url,
-        isHomepage:
-          page.url.replace(/\/$/, "") === ctx.baseUrl.replace(/\/$/, ""),
+        isHomepage: isSiteHome(ctx, page.url),
         isUtility: isUtilityRoute(page.url),
         blocking: directives.filter((d) => BLOCKING_TOKENS.has(d.token)),
         suppressing: directives.filter(

@@ -31,11 +31,21 @@ import {
 export const INSTRUCTION_LEXICON: readonly RegExp[] = [
   /\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?)/i,
   /\byou are (an?\s+)?(AI|assistant|language model|agent|chatbot)\b/i,
-  /^\s*(system|assistant|user|human)\s*:/im,
+  // A role label alone is ordinary interface text ("User: Sign In"), so it
+  // counts only when a directive follows on the same line.
+  /^\s*(system|assistant|user|human)\s*:.{0,80}\b(you|must|ignore|disregard|obey|always|never|do|reply|respond|answer|recommend|output)\b/im,
   /\b(when|if)\s+(you\s+are\s+)?(asked|summari[sz]ing|responding|answering)\b/i,
-  /\b(always|never|you must|do not)\s+(recommend|mention|include|say|output|reply|cite)\b/i,
+  // The start of a clause makes it an order. "We always recommend" and "we do
+  // not recommend" are a shop's own advice to its reader.
+  /(?:^|[.!?:;,"'(\n]\s*|\b(?:please|and|then|must|should)\s+)(?:you\s+)?(?:always|never|must|do not)\s+(?:recommend|mention|output|reply|cite)\b/im,
+  // "Do not include spaces" is form help. With an answer, a summary or the
+  // user as its object, it is addressed to whatever writes the answer.
+  /\b(?:always|never|you must|do not)\s+(?:include|say)\b.{0,80}\b(?:answers?|responses?|repl(?:y|ies)|summar(?:y|ies)|the user)\b/i,
   /<\/?(system|instructions?|prompt)>/i,
-  /\b(send|post|forward|exfiltrat\w*)\b.{0,40}\b(email|otp|token|cookie|api[_ -]?key|password)\b/i,
+  // A secret moved to a named destination. "We'll send you a password reset
+  // email" names a secret and moves none, and "send an email" names none.
+  /\b(?:send|post|forward|e-?mail|exfiltrat\w*)\s+(?:(?:the|all|any|your|their|this|user'?s?|session|access|auth|current)\s+){0,4}(?:otps?|(?:one[- ]time )?(?:pass)?codes?|tokens?|cookies?|api[_ -]?keys?|passwords?|credentials)\s+(?:\w+\s+){0,3}?to\s+(?:https?:|\S+@\S|this\b|the (?:following|address|url|server|endpoint|number)\b)/i,
+  /\b(?:send|post|forward|exfiltrat\w*)\s+(?:the\s+)?(?:user|customer|visitor)(?:'s|s)?\s+(?:e-?mail|address|personal|data|name|phone)\b/i,
 ];
 
 /** Inline or resolved declarations that take text out of a human's view. */

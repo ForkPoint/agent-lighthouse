@@ -97,4 +97,5 @@ A site that serves no markdown version is reported as not applicable rather than
 
 ## Review history
 
+- 2026-12-27: an HTML page whose doctype follows a comment or other preamble is an HTML document, not a mistyped alternate. The check read only the first characters of the body.
 - 2026-12-26: the reports said the audit never checks token cost. The dossier says the saving is reported, not scored, so the verdict is unchanged. Two texts disagreed with that: the title read "Markdown alternate: resolvable, faithful, cheaper" and the description said the audit checks that the alternate "costs fewer tokens". A costlier alternate was also reported as "-N% fewer tokens". The title is now "Markdown alternate: resolvable and faithful", the description says the token count is reported, and a negative saving reads "N% more tokens".
