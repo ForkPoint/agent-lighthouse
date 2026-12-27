@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/openapi-servers.ts
 slug: openapi-servers
 evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 sources:
   - openai-gpt-actions-openapi
   - ms-copilot-api-plugins
@@ -78,4 +78,5 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 ## Review history
 
+- 2026-12-27: a server url the scan never requested, because it had paused the host, is `notApplicable` instead of a warning with "HTTP 0".
 - 2026-12-26: the reachability leg now follows the Counter-evidence. A 4xx answer passes instead of warning, and relative and templated urls pass without a request instead of warning as unreachable. The dossier already called that leg unsupported and listed this as required. A 5xx or no answer still warns. Grade, tier and sources are unchanged.

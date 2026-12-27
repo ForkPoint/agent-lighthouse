@@ -17,6 +17,11 @@ import {
   ScoreDisplayMode,
   HttpMethod,
 } from "#core/types";
+import {
+  hasHttpResponse,
+  missingResponseCause,
+  wasNotSent,
+} from "#core/probe-evidence";
 
 export class OpenApiServersAudit extends Audit {
   static override meta: AuditMeta = {
@@ -141,7 +146,14 @@ export class OpenApiServersAudit extends Audit {
         `${serverUrl} -> HTTP ${result.status}`,
       );
     }
-    if (result) {
+    if (wasNotSent(result)) {
+      return this.notApplicable(
+        `The server URL was not assessed: ${serverUrl} ${missingResponseCause(result)}.`,
+        "servers array has at least one entry with a reachable url",
+        `${serverUrl} -> not sent`,
+      );
+    }
+    if (hasHttpResponse(result)) {
       return this.warn(
         `Server URL ${serverUrl} returned HTTP ${result.status}.`,
         "servers array has at least one entry with a reachable url",

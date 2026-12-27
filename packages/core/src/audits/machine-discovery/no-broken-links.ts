@@ -15,6 +15,7 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
+import { REFUSAL_STATUSES } from "#core/probe-evidence";
 
 const SAMPLE_LIMIT = 20;
 
@@ -152,17 +153,19 @@ export class NoBrokenLinksAudit extends Audit {
       .filter(
         (result) =>
           result.redirectFailure !== undefined ||
-          (result.status >= 100 && result.status <= 599),
+          (result.status >= 100 &&
+            result.status <= 599 &&
+            !REFUSAL_STATUSES.has(result.status)),
       );
     const unavailable = urlsToCheck.length - observed.length;
     const coverage =
       exclusions +
       (unavailable > 0
-        ? ` Incomplete coverage: ${unavailable}/${urlsToCheck.length} sampled link(s) could not be assessed.`
+        ? ` Incomplete coverage: ${unavailable}/${urlsToCheck.length} sampled link(s) could not be assessed: refused, or without an HTTP response.`
         : "");
     if (observed.length === 0) {
       return this.notApplicable(
-        `Incomplete evidence: none of the ${urlsToCheck.length} sampled internal links had an HTTP response.${exclusions}`,
+        `Incomplete evidence: none of the ${urlsToCheck.length} sampled internal links could be assessed: each was refused or got no HTTP response.${exclusions}`,
         "Observed HTTP responses for sampled internal links",
         `0/${urlsToCheck.length} HTTP responses; links were not assessed`,
       );

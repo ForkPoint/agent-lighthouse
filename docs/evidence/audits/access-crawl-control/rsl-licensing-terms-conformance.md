@@ -6,7 +6,7 @@ slug: rsl-licensing-terms-conformance
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 graduated: 2026-08-23
 sources:
   - rsl-1-0-spec
@@ -62,4 +62,5 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Review history
 
+- 2026-12-27: a licence URL the scan never requested, because it had paused the site, is no longer a conformance problem. The result is `notApplicable` unless a document that was read has one.
 - 2026-12-26: `<payment type="training">` and `<payment type="contribution">` failed as non-conformant. The RSL 1.0 specification's `paymentToken` lists both, beside purchase, subscription, crawl, use, attribution and free. The audit now accepts all eight. Verdict correction; grade and tier unchanged.

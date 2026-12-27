@@ -26,6 +26,8 @@ import {
   type UaProbe,
   BlockClass,
   probeChallenge,
+  BASELINE_UA,
+  sharedUaFetch,
 } from "#core/gatherers/ua-parity";
 import {
   AuditTier,
@@ -36,6 +38,8 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 import { isRootArtifact } from "#core/gatherers/root-files";
+import { HOST_STOPPED_MESSAGE } from "#core/request-scheduler";
+import { wasNotSent } from "#core/probe-evidence";
 
 /** How many sitemap URLs join the probe set, beyond `/` and `/llms.txt`. */
 const MAX_SITEMAP_PROBES = 2;
@@ -182,7 +186,22 @@ export class AiCrawlerEdgeParityAudit extends Audit {
     if (isRootArtifact(llms)) urls.push(`${ctx.baseUrl}/llms.txt`);
 
     const tokens = AI_CRAWLER_UAS.map((agent) => agent.token);
-    const probes = await sharedUaProbes(ctx, urls, tokens);
+    const attempted = await sharedUaProbes(ctx, urls, tokens);
+    // A probe the paused scan never sent has no answer to compare. Its
+    // transport error is ours, not the edge treating the crawler differently.
+    const probes = attempted.filter(
+      (probe) => !probe.evidence.startsWith(HOST_STOPPED_MESSAGE),
+    );
+    let unsent = attempted.length - probes.length;
+    // A URL whose browser baseline was never sent yields no probe at all, so
+    // its crawler requests are missing from the list above. The baseline is
+    // cached: asking again sends nothing.
+    const compared = new Set(probes.map((probe) => probe.url)).size;
+    for (const url of urls) {
+      if (attempted.some((probe) => probe.url === url)) continue;
+      if (wasNotSent(await sharedUaFetch(ctx, url, BASELINE_UA)))
+        unsent += tokens.length;
+    }
 
     if (probes.length === 0) {
       return this.notApplicable(
@@ -256,7 +275,7 @@ export class AiCrawlerEdgeParityAudit extends Audit {
       unreadable.size > 0
         ? `; ${unreadable.size} URL(s) not compared, because the browser got a non-2xx there too: ${[...unreadable].slice(0, MAX_SHOWN).join(", ")}`
         : "";
-    const found = `${urls.length} URL(s) probed with ${tokens.length} crawler UA(s) from the scanner's address; ${summary}${skipped}`;
+    const found = `${urls.length} URL(s) probed with ${tokens.length} crawler UA(s) from the scanner's address; ${summary}${skipped}${unsent > 0 ? `; ${unsent} probe(s) not sent, because the scan paused the site after HTTP 403, 429 or repeated 503` : ""}`;
 
     const hard = lines(hardGroups);
     const ambiguous = lines(ambiguousGroups);
@@ -290,8 +309,17 @@ export class AiCrawlerEdgeParityAudit extends Audit {
       consistent.length > 0
         ? ` ${consistent.length} probe(s) naming crawlers robots.txt also turns away were refused, which is a consistent posture rather than a defect.`
         : "";
+    // A pass says every request got the browser's response, which an unsent
+    // probe cannot support.
+    if (unsent > 0) {
+      return this.notApplicable(
+        `${unsent} crawler probe(s) were not sent, because the scan paused the site after HTTP 403, 429 or repeated 503. The ${probes.length} that were answered show no difference.${consistentNote}`,
+        EXPECTED,
+        found,
+      );
+    }
     return this.pass(
-      `Every request naming a crawler robots.txt admits got the same response a browser got across ${urls.length} URL(s).${consistentNote}`,
+      `Every request naming a crawler robots.txt admits got the same response a browser got across ${compared} URL(s).${consistentNote}`,
       EXPECTED,
       found,
     );

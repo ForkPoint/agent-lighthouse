@@ -229,8 +229,113 @@ describe("NativeControlSubstitutionAudit — evidence pass 2026-12-24", () => {
     }
   });
 
-  it("fails a standalone listbox with no options", () => {
-    const result = run('<div role="listbox"><a href="/s">Small</a></div>');
+  // Each of these was reported as a broken select on a live storefront.
+  it.each([
+    [
+      "a navigation menu with a search field",
+      '<div class="main-menu multilevel-dropdown"><nav><ul><li><a href="/m">Men</a></li><li><a href="/w">Women</a></li></ul></nav><input type="hidden" name="t"></div>',
+    ],
+    [
+      "a carousel that carries role=listbox",
+      '<div class="carousel-inner" role="listbox"><div class="carousel-item"><img src="/1.jpg" alt=""></div></div>',
+    ],
+    [
+      "an empty listbox panel a script fills",
+      '<ul role="listbox"><div>Sorry, no results</div></ul>',
+    ],
+    [
+      "a search panel of loading placeholders",
+      '<ul role="listbox"><li role="presentation"><img src="/i.svg" alt=""></li><li role="presentation"></li></ul>',
+    ],
+    [
+      "a state class that only contains the word",
+      '<div class="selected-variant"><input type="hidden" value="1"><ul><li>a</li><li>b</li></ul></div>',
+    ],
+    [
+      "a quantity stepper",
+      '<div class="qty select-custom"><button>-</button><input type="hidden" value="1"><button>+</button></div>',
+    ],
+    [
+      "a language list of links",
+      '<div class="country-selector"><input type="hidden" name="l"><ul><li><a href="/es">ES</a></li><li><a href="/pt">PT</a></li></ul></div>',
+    ],
+    [
+      "color swatches that wrap native radios",
+      '<div class="swatch-picker"><input type="hidden" name="c"><ul><li><input type="radio" name="s"></li><li><input type="radio" name="s"></li></ul></div>',
+    ],
+    [
+      "an add-to-cart button that asks for a size",
+      '<div><input type="hidden" name="pid"><button class="add-to-cart select-size">Select size</button></div>',
+    ],
+  ])("does not count %s", (_name, html) => {
+    expect(run(html).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it.each([
+    [
+      "a product card with a hidden id and a benefits list",
+      '<div class="product-selector"><input type="hidden" name="product_id" value="1"><ul><li>Free shipping</li><li>30-day returns</li></ul><button>Add to cart</button></div>',
+    ],
+    [
+      "an events calendar with a token field",
+      '<div class="calendar"><input type="hidden" name="csrf"><ul><li>Fair, 3 May</li><li>Talk, 9 May</li></ul></div>',
+    ],
+    [
+      "one item that a link inside repeats",
+      '<div class="select"><input type="hidden" name="s"><ul><li data-value="S"><a data-value="S">S</a></li></ul></div>',
+    ],
+    [
+      "a toggle that opens a list of links",
+      '<div><input type="hidden" name="t"><button class="dropdown-toggle">Account</button><ul><li><a href="/orders">Orders</a></li></ul></div>',
+    ],
+  ])("does not count %s", (_name, html) => {
+    expect(run(html).status).toBe(CheckStatus.NotApplicable);
+  });
+
+  it.each([
+    [
+      "a toggle button beside its hidden value",
+      '<div><input type="hidden" name="size"><button class="dropdown-toggle">Size</button></div>',
+    ],
+    [
+      "a dropdown whose options are buttons",
+      '<div class="dropdown"><input type="hidden" name="size"><button class="dropdown-toggle">Size</button><div><button>S</button><button>M</button></div></div>',
+    ],
+    [
+      "a focusable box with unmarked options",
+      '<div class="custom-select"><input type="hidden" name="size"><div tabindex="0">Size</div><div class="opt">S</div><div class="opt">M</div></div>',
+    ],
+    [
+      "a select whose popup matches the class rule itself",
+      '<div class="custom-select"><input type="hidden" name="size"><button aria-expanded="false" aria-controls="opts">Size</button><div id="opts" class="select-dropdown" tabindex="-1"><div data-value="S">S</div><div data-value="M">M</div></div></div>',
+    ],
+  ])("fails %s, counted once", (_name, html) => {
+    const result = run(html);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("1 substituted");
+  });
+
+  it("counts a listbox of swatches named by a label or an image", () => {
+    for (const html of [
+      '<ul role="listbox"><li role="option" aria-label="Red"></li><li role="option" aria-label="Blue"></li></ul>',
+      '<ul role="listbox"><li role="option"><img src="/r.png" alt="Red"></li></ul>',
+    ])
+      expect(run(html).status).toBe(CheckStatus.Warn);
+  });
+
+  it("counts a dropdown that holds its value and its items once", () => {
+    const result = run(`
+      <div class="size-dropdown">
+        <input type="hidden" name="size">
+        <button aria-expanded="false">Size</button>
+        <div class="dropdown-menu"><ul><li>S</li><li>M</li></ul></div>
+      </div>`);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("1 substituted");
+  });
+
+  it("fails a standalone listbox whose items are not options", () => {
+    const result = run('<ul role="listbox"><li>Small</li></ul>');
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.message).toContain("nothing to select");
   });

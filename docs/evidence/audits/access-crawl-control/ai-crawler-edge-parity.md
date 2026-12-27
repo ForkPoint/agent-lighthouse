@@ -6,7 +6,7 @@ slug: ai-crawler-edge-parity
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 graduated: 2026-08-22
 sources:
   - duckduckgo-duckassistbot
@@ -146,6 +146,7 @@ Only a crawler robots.txt admits is judged. A pay-per-crawl 402 with a price, or
 
 ## Review history
 
+- 2026-12-27: a crawler probe the scan never sent, because the site had already answered HTTP 403, 429 or repeated 503, is no longer reported as the edge answering that crawler differently. It is counted as not sent, and so are the crawler probes of a URL whose browser request was not sent. When no difference was seen and some probes were not sent, the result is `notApplicable` instead of a pass.
 - **2026-10-20:** a Cloudflare challenge, a proof-of-work wall, a 200 challenge
   page and a generic non-2xx where a browser got 200 moved from fail to warn.
   The grade-A signal already said an opaque block cannot be told apart from

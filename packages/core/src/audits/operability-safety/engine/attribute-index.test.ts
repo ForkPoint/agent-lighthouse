@@ -115,7 +115,7 @@ it("preserves label order and unusual attribute values", () => {
 
 it("rebuilds the index between runs on the same edited document", () => {
   const doc = new JSDOM(
-    '<span id="x">a</span><span id="x">b</span><button aria-labelledby="x">Go</button>',
+    '<span id="x">a</span><span id="x">b</span><button aria-labelledby="x">Go</button><button aria-labelledby="x">Stop</button>',
   ).window.document;
   expect(
     runRules(doc, ["duplicate-id-aria"])["duplicate-id-aria"]?.status,

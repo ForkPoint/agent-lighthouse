@@ -204,6 +204,21 @@ describe("DuplicateIdAudit over real markup", () => {
     expect(AuditResultSchema.safeParse(result).success).toBe(true);
   });
 
+  it("fails when an element holds a duplicate the reference does not reach", () => {
+    // Two cards, each labelled by its own title: the second reads the first.
+    expect(
+      scan(
+        '<a aria-labelledby="c"><h2 id="c">Diapers</h2></a><a aria-labelledby="c"><h2 id="c">Wipes</h2></a>',
+      ).status,
+    ).toBe(CheckStatus.Fail);
+    // A dialog that repeats its title's id labels itself with all of its text.
+    expect(
+      scan(
+        '<div id="m" aria-labelledby="m"><h2 id="m">Remove?</h2><p>Are you sure?</p></div>',
+      ).status,
+    ).toBe(CheckStatus.Fail);
+  });
+
   it("still fails when another sampled page is clean", () => {
     expect(scan(CLEAN, WRONG_NAME).status).toBe(CheckStatus.Fail);
   });
@@ -224,6 +239,18 @@ describe("DuplicateIdAudit over real markup", () => {
     [
       "an aria-controls target, which never feeds a name",
       '<button aria-controls="m">Menu</button><ul id="m"><li>A</li></ul><ul id="m"><li>B</li></ul>',
+    ],
+    [
+      "one reference whose first match can be the one it means",
+      '<a id="p">Offers</a><ul aria-labelledby="p"></ul><a id="p"></a><div id="p">All offers</div>',
+    ],
+    [
+      "a dialog that holds the title it reads",
+      '<div aria-labelledby="d"><h2 id="d">Saved cards</h2></div><h2 id="d">Card details</h2>',
+    ],
+    [
+      "one description reference beside a button that only controls the id",
+      '<button aria-controls="tip">?</button><input aria-label="Email" aria-describedby="tip"><div id="tip">Use work email</div><div id="tip">Unrelated</div>',
     ],
     [
       "a second field that names itself",

@@ -6,7 +6,7 @@ slug: cart-handoff-reachability
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 graduated: 2026-08-23
 sources:
   - acp-openapi-cart
@@ -92,8 +92,9 @@ A login redirect, a 403 or 429 to the browser, or a challenge the browser gets a
   `/checkout/cart`). Their checkout paths need a non-empty cart.
 - Without a platform fingerprint, `/cart` and `/checkout` are still probed.
   When neither answers, the result is `notApplicable`. With a fingerprint, no
-  answering path is a failure. A 404, a 5xx and a transport failure all count
-  as not answering, so a broken cart is never read as a JavaScript-only one.
+  answering path is a failure. A 404 and a 5xx count as not answering, so a
+  broken cart is never read as a JavaScript-only one. A request with no HTTP
+  response leaves the cart unassessed.
 - The JS-only warning needs both halves: under 200 characters of visible text
   and no `<noscript>` content.
 - A challenge fails only when it is the document. The shared
@@ -119,4 +120,5 @@ A login redirect, a 403 or 429 to the browser, or a challenge the browser gets a
 
 ## Review history
 
+- 2026-12-27: a cart request that got no HTTP response, because the scan had paused the site, or on a timeout or a connection error, is `notApplicable`. Since the change of 2026-12-26 it counted as a store with no cart. In a 684-site run, 17 of 32 failures were requests that were never sent. A 404 or a 5xx still fails a fingerprinted store. A pass now needs an answer to both requests, and a refusal of the ChatGPT-User request is not judged when the browser request got no answer to compare it with.
 - 2026-12-26: a cart path that answers 5xx, or fails at the transport layer, no longer counts as answering. Only a 404 was skipped before, so an empty 500 body warned that the cart renders nothing without JavaScript. An unfingerprinted store with no answering cart is now `notApplicable`, and a fingerprinted one fails as having no cart surface, as Scoring already says. Grade, tier and sources are unchanged.

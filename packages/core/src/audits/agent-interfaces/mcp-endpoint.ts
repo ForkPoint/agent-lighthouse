@@ -20,6 +20,11 @@ import {
   ScoreDisplayMode,
   HttpMethod,
 } from "#core/types";
+import {
+  hasHttpResponse,
+  missingResponseCause,
+  wasNotSent,
+} from "#core/probe-evidence";
 
 const CAPABILITY_KEYS = ["tools", "resources", "prompts"];
 
@@ -117,6 +122,13 @@ export class McpEndpointAudit extends Audit {
       );
     }
 
+    if (endpoint.source === "card-unsent") {
+      return this.notApplicable(
+        `The declared MCP Server Card was not read: ${endpoint.found}.`,
+        EXPECTED,
+        endpoint.found,
+      );
+    }
     if (endpoint.source === "card-unreadable") {
       return this.fail(
         `The MCP Server Card declared in ai-catalog.json at ${endpoint.cardUrl} could not be read.`,
@@ -161,6 +173,22 @@ export class McpEndpointAudit extends Audit {
     } catch {
       return this.fail(
         `MCP endpoint at ${url} is not reachable.`,
+        EXPECTED,
+        `${url} -> unreachable`,
+        this.recommendation(),
+      );
+    }
+
+    if (wasNotSent(response)) {
+      return this.notApplicable(
+        `The MCP endpoint was not assessed: ${url} ${missingResponseCause(response)}.`,
+        EXPECTED,
+        `${url} -> not sent`,
+      );
+    }
+    if (!hasHttpResponse(response)) {
+      return this.fail(
+        `MCP endpoint at ${url} is not reachable: it ${missingResponseCause(response)}.`,
         EXPECTED,
         `${url} -> unreachable`,
         this.recommendation(),

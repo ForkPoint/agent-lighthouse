@@ -12,6 +12,13 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
+import {
+  causeOfError,
+  hasHttpResponse,
+  missingResponseCause,
+  wasNotSent,
+} from "#core/probe-evidence";
+import { HOST_STOPPED_MESSAGE } from "#core/request-scheduler";
 
 /** Feeds inspected. The same cap the other Wave C feed audits use. */
 const MAX_FEEDS = 2;
@@ -86,6 +93,7 @@ export class WebsubHubAdvertisementAudit extends Audit {
     }
 
     const observations: string[] = [];
+    const unsent: string[] = [];
     const hubProbes: string[] = [];
     let feedsWithHub = 0;
     let feedsWithValidSelf = 0;
@@ -143,6 +151,17 @@ export class WebsubHubAdvertisementAudit extends Audit {
           observations.push(`${where}: hub ${raw} answered with no response`);
           continue;
         }
+        if (wasNotSent(result)) {
+          unsent.push(raw);
+          continue;
+        }
+        if (!hasHttpResponse(result)) {
+          hubProbes.push(`${raw} -> no response`);
+          observations.push(
+            `${where}: hub ${raw} ${missingResponseCause(result)}, so the push path is advertised but not reachable`,
+          );
+          continue;
+        }
         const alive =
           (result.status >= 200 && result.status < 300) ||
           HUB_ALIVE.has(result.status);
@@ -167,6 +186,14 @@ export class WebsubHubAdvertisementAudit extends Audit {
       "On each feed with a rel=hub: exactly one rel=self resolving to an http(s) URL, and reachable hubs";
     const found = `${feeds.length} feed(s); ${feedsWithHub} advertise a hub, ${feedsWithValidSelf} carry a valid rel=self. ${observations.length} observation(s).`;
     const displayValue = `${feedsWithHub}/${feeds.length} feeds advertise a hub`;
+
+    if (observations.length === 0 && unsent.length > 0) {
+      return this.notApplicable(
+        `The advertised hub was not assessed: ${unsent.join(", ")} ${causeOfError(HOST_STOPPED_MESSAGE)}.`,
+        expected,
+        found,
+      );
+    }
 
     // Never a failure. A broken advertisement degrades push to polling; it
     // does not remove the feed, so the strongest verdict is a warning.

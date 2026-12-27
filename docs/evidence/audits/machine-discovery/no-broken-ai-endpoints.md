@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/no-broken-ai-endpoints.t
 slug: no-broken-ai-endpoints
 evidence_grade: C
 disposition: "informative — no documented consumer for manifest links (2026-12-26)"
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 recommended_tier: informative
 consumers:
   - Cloudflare AI Crawl Control / Bot Management
@@ -88,9 +88,8 @@ Counting search engines as consumers does not change this. The soft-404 guidance
 
 ## Implementation deviations
 
-- **Refusals count as broken.** A 401, 403 or 429 is counted as broken,
-  unlike `llms-txt-links-valid`, which treats those as unverifiable. A WAF
-  that refuses the scanner can therefore fail this audit.
+- **Refusals are not broken links.** A 401, 403 or 429 refuses the scanner. It
+  does not show that the URL is dead, so it is reported as not assessed.
 - **Relative llms.txt links are not checked.** The shared markdown-link
   parser and the bare-URL regex read absolute URLs only.
 - **The `ai-catalog.json` shape is `services[].url`.** The ARD file at
@@ -104,6 +103,8 @@ Counting search engines as consumers does not change this. The soft-404 guidance
 
 ## Review history
 
+- 2026-12-27: a refused or unanswered fallback POST no longer hides a 404 the GET received.
+- 2026-12-27: a URL that answers 401, 403 or 429, or that the scan never requested because it had paused the site, is reported as not assessed instead of broken.
 - 2026-12-26: grade A, scored, weight 1.0 → grade C, informative, weight 0.
   The grade came from two signals the audit does not test: soft 404s in
   Google Search and WAF blocking. The dossier already said no source

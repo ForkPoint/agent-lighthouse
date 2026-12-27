@@ -3,6 +3,7 @@ import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
 import type { FetchResult } from "#core/fetcher";
+import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
 import {
   platformFingerprint,
   type CommercePlatform,
@@ -145,6 +146,14 @@ export class CartHandoffReachabilityAudit extends Audit {
     },
   };
 
+  private unassessed(causes: string[], probed: number): AuditResult {
+    return this.notApplicable(
+      `The cart was not assessed: ${causes.join("; ")}.`,
+      EXPECTED,
+      `${probed} path(s) probed, ${causes.length} without an HTTP response`,
+    );
+  }
+
   async audit(ctx: CheckContext): Promise<AuditResult> {
     const platform = ctx.pages
       .map((page) => platformFingerprint(page))
@@ -164,6 +173,9 @@ export class CartHandoffReachabilityAudit extends Audit {
     const ambiguous: string[] = [];
     const disallowed: string[] = [];
     const reachable: string[] = [];
+    // Paths no request of ours got an HTTP answer from. They say nothing about
+    // the cart, so they never support "this store has no cart".
+    const unassessed: string[] = [];
     let answered = 0;
     let probed = 0;
 
@@ -180,7 +192,28 @@ export class CartHandoffReachabilityAudit extends Audit {
       const browser = await sharedUaFetch(ctx, url, BASELINE_UA);
       const agent = await sharedUaFetch(ctx, url, AGENT_UA);
       probed += 1;
-      if (!browser && !agent) continue;
+      if (!hasHttpResponse(browser) && !hasHttpResponse(agent)) {
+        unassessed.push(`${path} ${missingResponseCause(browser ?? agent)}`);
+        continue;
+      }
+
+      // The browser is the reference. Without its answer, a refusal or a wall
+      // in the ChatGPT-User answer cannot be told from a rule about that name.
+      if (
+        !hasHttpResponse(browser) &&
+        agent !== undefined &&
+        (agent.status !== 200 || isWall(url, agent) || isWidgetWall(agent.body))
+      ) {
+        unassessed.push(
+          `${path} ${missingResponseCause(browser)} for a browser`,
+        );
+        continue;
+      }
+      if (!hasHttpResponse(agent)) {
+        unassessed.push(
+          `${path} ${missingResponseCause(agent)} for a request naming ChatGPT-User`,
+        );
+      }
 
       const seen: Array<[string, FetchResult | undefined]> = [
         [BROWSER, browser],
@@ -192,7 +225,7 @@ export class CartHandoffReachabilityAudit extends Audit {
         )
         .map(
           ([label, result]) =>
-            `${label === BROWSER ? "a browser" : "ChatGPT-User UA"} ${result.status}`,
+            `${label === BROWSER ? "a browser" : "ChatGPT-User UA"} ${hasHttpResponse(result) ? result.status : "no answer"}`,
         );
       if (statuses.length > 0)
         reachable.push(`${path}: ${statuses.join(", ")}`);
@@ -293,6 +326,7 @@ export class CartHandoffReachabilityAudit extends Audit {
     }
 
     if (answered === 0 && failures.length === 0 && ambiguous.length === 0) {
+      if (unassessed.length > 0) return this.unassessed(unassessed, probed);
       if (!platform) {
         return this.notApplicable(
           `No storefront platform was fingerprinted and neither ${GENERIC.join(" nor ")} answers, so there is no cart surface to reach.`,
@@ -368,6 +402,10 @@ export class CartHandoffReachabilityAudit extends Audit {
         details,
       };
     }
+
+    // A pass says the cart answers a shopping agent, so every request for it
+    // must have had an answer.
+    if (unassessed.length > 0) return this.unassessed(unassessed, probed);
 
     return {
       ...this.pass(

@@ -276,13 +276,11 @@ describe("McpOriginValidationCorsAudit", () => {
     expect(r.found).toContain("preflight no answer");
   });
 
-  it("passes with no CORS headers at all when neither probe beyond the baseline answers", async () => {
+  it("declines when neither probe beyond the baseline answers", async () => {
     const r = AuditResultSchema.parse(await audit.audit(partial(undefined)));
-    expect(r.status).toBe(CheckStatus.Pass);
-    expect(r.displayValue).toBe("no CORS headers");
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(r.message).toContain("was not assessed");
     expect(r.found).toContain("with-Origin no answer, preflight no answer");
-    expect(r.found).toContain('Access-Control-Allow-Origin "absent"');
-    expect(r.details?.["originDifferentiates"]).toBe(false);
   });
 
   it("registers as a scored grade-B audit", () => {

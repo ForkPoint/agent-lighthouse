@@ -21,6 +21,17 @@ export function hasHttpResponse(
 }
 
 /**
+ * Statuses that refuse this client rather than describe the URL. A page that
+ * needs a login, or an edge that turns the scanner away, is not a dead link.
+ */
+export const REFUSAL_STATUSES: ReadonlySet<number> = new Set([401, 403, 429]);
+
+/** True when the scan paused the site, so this request was never sent. */
+export function wasNotSent(result: FetchResult | undefined): boolean {
+  return result?.error?.startsWith(HOST_STOPPED_MESSAGE) ?? false;
+}
+
+/**
  * Why a probe has no HTTP response, as a predicate phrase for a report:
  * "<url> was not sent: …". Only meaningful when {@link hasHttpResponse} is
  * false.

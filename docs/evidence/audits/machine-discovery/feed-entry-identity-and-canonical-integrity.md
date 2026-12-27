@@ -6,7 +6,7 @@ slug: feed-entry-identity-and-canonical-integrity
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 graduated: 2026-08-23
 sources:
   - rfc4287
@@ -82,3 +82,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - **Item links are compared after URL parsing.** The feed gatherer stores
   each link parsed, so host case and a missing root slash do not cause a
   canonical mismatch.
+
+## Review history
+
+- 2026-12-27: an item link the scan never requested, because it had paused the site, no longer fails as "HTTP 0". It is counted as not compared, and a feed with no other problem is then `notApplicable`.

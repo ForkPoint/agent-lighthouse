@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/duplicate-id.ts
 slug: duplicate-id
 evidence_grade: A
 disposition: "keep — fix required"
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 sources:
   - mdn-getelementbyid
   - w3c-accname-11
@@ -70,5 +70,6 @@ Text is compared as `aria-label`, or else text content plus image `alt`, ignorin
 
 ## Review history
 
+- 2026-12-27: a text reference fails only when it provably reads the wrong duplicate: the referring element holds another duplicate with different text, or two references share the id and the texts differ. A single reference, or a dialog that holds the title it reads, stays for review. Only `aria-labelledby` and `aria-describedby` are counted as text references. Two of 12 failing pages checked by hand were false for this reason; the other ten were real.
 - 2026-12-26: grade A held. IDREF resolution and the accname LabelledBy step are ratified behaviour, and Playwright MCP documents that it acts on "structured accessibility snapshots" whose nodes carry the accessible name. The grade is sound; the wiring is not. `duplicate-id-aria` is a review rule in `engine/rules.ts`, so the audit can never return `fail`, and a pass on any other page overrides the warning. That is a verdict that disagrees with its own A-grade dossier: turning a referenced duplicate id into a failure is a patch, left open here because this review changes grades, not verdicts.
 - 2026-12-26 (13.1.1): the open patch above is done. A referenced duplicate that misnames a control now fails, and a clean page elsewhere no longer hides it. Duplicates that change no name still do not fail. A survey of 39 storefront home pages found eight with a referenced duplicate id, and in five of them no name was wrong.

@@ -29,6 +29,7 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
+import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
 
 /** A revision no server can support, so the rejection path is unambiguous. */
 const IMPOSSIBLE = "1900-01-01";
@@ -143,7 +144,7 @@ export class McpVersionDowngradeAudit extends Audit {
         "MCP-Protocol-Version": IMPOSSIBLE,
       },
     );
-    if (!probeA) {
+    if (!hasHttpResponse(probeA)) {
       return this.notApplicable(
         `${url} did not answer, so its rejection behaviour cannot be probed. Reachability is scored by agent-interfaces/mcp-modern-era-reachability.`,
         EXPECTED,
@@ -221,7 +222,7 @@ export class McpVersionDowngradeAudit extends Audit {
         "MCP-Protocol-Version": MCP_PROTOCOL_VERSION,
       },
     );
-    if (probeB) {
+    if (hasHttpResponse(probeB)) {
       const errorB = errorOf(probeB);
       // As with probe A, read the body first: a 200 that carries the
       // HeaderMismatch error did reject the request, with the wrong status.
@@ -249,7 +250,7 @@ export class McpVersionDowngradeAudit extends Audit {
       "server/discover",
       discoverParams(HEADERLESS_DEFAULT),
     );
-    if (probeC) {
+    if (hasHttpResponse(probeC)) {
       const parsedC = parseRpcResponse(probeC);
       const negotiated =
         parsedC.ok && typeof parsedC.value["protocolVersion"] === "string"
@@ -273,8 +274,8 @@ export class McpVersionDowngradeAudit extends Audit {
     const found = [
       url,
       `probe A HTTP ${probeA.status}${errorA ? ` / ${errorA.code}` : ""}`,
-      `probe B HTTP ${probeB ? probeB.status : "no answer"}`,
-      `probe C HTTP ${probeC ? probeC.status : "no answer"}`,
+      `probe B HTTP ${hasHttpResponse(probeB) ? probeB.status : "no answer"}`,
+      `probe C HTTP ${hasHttpResponse(probeC) ? probeC.status : "no answer"}`,
       `supported ${supported.length > 0 ? supported.join(", ") : "not advertised in the rejection"}`,
     ].join("; ");
 
@@ -302,6 +303,14 @@ export class McpVersionDowngradeAudit extends Audit {
         EXPECTED,
         found,
         CheckPriority.Medium,
+      );
+    }
+    // A pass certifies the mismatch rejection too, so probe B must have answered.
+    if (!hasHttpResponse(probeB)) {
+      return this.notApplicable(
+        `An unsupported revision is rejected with ${UNSUPPORTED}, but the header/body mismatch was not assessed: that request ${missingResponseCause(probeB)}.`,
+        EXPECTED,
+        found,
       );
     }
     return this.pass(

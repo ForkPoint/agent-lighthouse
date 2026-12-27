@@ -29,9 +29,43 @@ import {
 const NATIVE_SELECTOR =
   'select, input[type="date"], input[type="month"], input[type="week"], input[type="time"], input[type="datetime-local"], input[type="file"], input[type="color"], input[type="range"]';
 
-/** Class names sites give a div that stands in for a choice control. */
-const SUBSTITUTE_CLASS =
-  /select|dropdown|picker|calendar|datepicker|chooser|combobox/i;
+/**
+ * Words in a class name that call the element a choice control. Compared as
+ * whole words, so state and layout names such as `selected`, `selectable` or
+ * `selection-attributes` do not count.
+ */
+const SUBSTITUTE_WORDS = new Set([
+  "select",
+  "selectbox",
+  "selector",
+  "dropdown",
+  "picker",
+  "datepicker",
+  "calendar",
+  "chooser",
+  "combobox",
+]);
+
+/** Items that carry a value or a selection state. */
+const VALUE_ITEM =
+  '[data-value], [role="option"], [role="menuitemradio"], [aria-selected]';
+
+/** Items of a listbox, where the role already says that they are chosen. */
+const LISTBOX_ITEM = `li, ${VALUE_ITEM}`;
+
+/** Something inside or beside the value that opens a list of choices. */
+const OPENER =
+  '[aria-haspopup="listbox"], [aria-haspopup="dialog"], [aria-haspopup="grid"], [aria-haspopup="tree"], [aria-haspopup="true"], [aria-expanded], .dropdown-toggle, div[tabindex]:not([tabindex^="-"]), span[tabindex]:not([tabindex^="-"])';
+
+/** Where the chosen value goes when no native control holds it. */
+const VALUE_CARRIER = 'input[type="hidden"], input[readonly]';
+
+/**
+ * Fields an agent sets directly: a radio, a checkbox, or an input it can type
+ * in. With one of these inside, the element decorates a native control.
+ */
+const DIRECT_FIELD =
+  'input[type="radio"], input[type="checkbox"], input:not([type]):not([readonly]), input[type="text"]:not([readonly]), input[type="search"]:not([readonly]), input[type="number"]:not([readonly]), input[type="tel"]:not([readonly]), input[type="email"]:not([readonly]), textarea';
 
 /** Class names sites give a div that stands in for a file input. */
 const DROP_ZONE_CLASS = /drop.?zone|file.?drop|upload.?area/i;
@@ -239,6 +273,97 @@ function contractDefect(
   return undefined;
 }
 
+type Selection = ReturnType<PageContext["$"]>;
+
+/** The words of a class attribute: `sizeDropdown-menu` is size, dropdown, menu. */
+function classWords(className: string): string[] {
+  return className
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/);
+}
+
+const PLACEHOLDER_HREF = /^(?:#|javascript:|$)/i;
+
+/** What an item reads as: its text, or the name an icon or swatch carries. */
+function itemText($item: Selection): string {
+  return [
+    $item.text(),
+    $item.attr("aria-label") ?? "",
+    $item.attr("title") ?? "",
+    $item.find("[aria-label]").attr("aria-label") ?? "",
+    $item.find("img[alt]").attr("alt") ?? "",
+  ]
+    .join("")
+    .trim();
+}
+
+/** Links that open a page, so whatever holds them navigates. */
+function realLinks($: PageContext["$"], $el: Selection): number {
+  return $el
+    .find("a[href]")
+    .add($el.filter("a[href]"))
+    .filter(
+      (_, link) => !PLACEHOLDER_HREF.test(($(link).attr("href") ?? "").trim()),
+    ).length;
+}
+
+/** The outermost matching items that choose a value rather than open a page. */
+function choiceItems(
+  $: PageContext["$"],
+  $el: Selection,
+  selector: string,
+): number {
+  const $items = $el.find(selector);
+  const all = new Set<unknown>($items.toArray());
+  return $items.filter((_, item) => {
+    const $item = $(item);
+    // An item inside an item is the same choice, counted once.
+    if (
+      $item
+        .parents()
+        .toArray()
+        .some((parent) => all.has(parent))
+    )
+      return false;
+    // A loading placeholder has nothing to read, so nothing to choose.
+    return itemText($item) !== "" && realLinks($, $item) === 0;
+  }).length;
+}
+
+/**
+ * Is this styled element a choice control built without a native one?
+ *
+ * The class name alone proves nothing: navigation menus, language links,
+ * quantity steppers and product cards share it. So a hidden or readonly input
+ * must hold the value, and the element must show that a visitor picks it:
+ * at least two items that carry a value, one opener with no links behind it,
+ * or a class that names a date picker.
+ */
+function isStyledChoice($: PageContext["$"], $el: Selection): boolean {
+  const words = classWords($el.attr("class") ?? "");
+  if (!words.some((word) => SUBSTITUTE_WORDS.has(word))) return false;
+  if ($el.closest('nav, [role="navigation"]').length > 0) return false;
+  if ($el.find('nav, [role="navigation"], form').length > 0) return false;
+  if ($el.find(DIRECT_FIELD).length > 0) return false;
+  // A role inside is judged on its own, as a declared widget.
+  if ($el.find('[role="combobox"], [role="listbox"]').length > 0) return false;
+
+  const inside = $el.find(VALUE_CARRIER).length > 0;
+  if (!inside && $el.siblings(VALUE_CARRIER).length === 0) return false;
+  if (inside && choiceItems($, $el, VALUE_ITEM) >= 2) return true;
+  if (
+    words.includes("datepicker") ||
+    (words.includes("date") && words.includes("picker"))
+  )
+    return true;
+
+  // Beside the value, the element must be the opener. Around it, one opener
+  // makes one control; several make a container of controls.
+  const opens = inside ? $el.find(OPENER).length === 1 : $el.is(OPENER);
+  return opens && realLinks($, inside ? $el : $el.parent()) === 0;
+}
+
 function survey(ctx: CheckContext): Survey {
   const result: Survey = { controlsSeen: 0, native: 0, substitutions: [] };
 
@@ -266,6 +391,8 @@ function survey(ctx: CheckContext): Survey {
     });
 
     const seen = new Set<unknown>();
+    // One search per region: a large page repeats it for every control.
+    const nativeRegions = new Map<unknown, boolean>();
     const consider = (el: unknown, kind: Substitution["kind"]) => {
       if (seen.has(el)) return;
       seen.add(el);
@@ -277,7 +404,13 @@ function survey(ctx: CheckContext): Survey {
       // it means the div is decoration around a real element, not a stand-in.
       const $form = $el.closest("form");
       const $region = $form.length > 0 ? $form : $el.parent();
-      if ($region.find(NATIVE_SELECTOR).length > 0) return;
+      const region = $region.get(0);
+      let decorated = nativeRegions.get(region);
+      if (decorated === undefined) {
+        decorated = $region.find(NATIVE_SELECTOR).length > 0;
+        nativeRegions.set(region, decorated);
+      }
+      if (decorated) return;
 
       result.controlsSeen += 1;
       const weight = pathWeight($form.attr("action") ?? "");
@@ -306,21 +439,37 @@ function survey(ctx: CheckContext): Survey {
       ) {
         return;
       }
+      // A listbox that names no popup and holds nothing to choose is the role
+      // used for something else, such as an image carousel, or an empty panel
+      // a script fills. Neither shows that a native control was replaced.
+      if (
+        ($(el).attr("role") ?? "").toLowerCase() === "listbox" &&
+        !["aria-expanded", "aria-controls", "aria-owns"].some(
+          (attr) => $(el).attr(attr) !== undefined,
+        ) &&
+        choiceItems($, $(el), LISTBOX_ITEM) === 0
+      ) {
+        return;
+      }
       consider(el, ReplacedControl.Choice);
     });
 
-    // (b) A clickable styled div carrying its value in a hidden or readonly input.
-    $("div, span, button, a").each((_, el) => {
-      const $el = $(el);
-      const className = $el.attr("class") ?? "";
-      if (!SUBSTITUTE_CLASS.test(className)) return;
-      if (DROP_ZONE_CLASS.test(className)) return;
-      const $form = $el.closest("form");
-      const $region = $form.length > 0 ? $form : $el.parent();
-      const carrier = $region.find('input[type="hidden"], input[readonly]');
-      if (carrier.length === 0) return;
-      consider(el, ReplacedControl.Choice);
-    });
+    // (b) A styled element that holds its own value and its own items. Of two
+    // nested matches the inner one is the control and the outer its wrapper.
+    const styled = $("div, span, button, a, ul")
+      .filter(
+        (_, el) =>
+          !DROP_ZONE_CLASS.test($(el).attr("class") ?? "") &&
+          // A popup belongs to the control that names it.
+          !popupIds.has($(el).attr("id") ?? "") &&
+          isStyledChoice($, $(el)),
+      )
+      .toArray();
+    const wrappers = new Set<unknown>(
+      styled.flatMap((el) => $(el).parents().toArray()),
+    );
+    for (const el of styled)
+      if (!wrappers.has(el)) consider(el, ReplacedControl.Choice);
 
     // (c) A drop zone standing in for a file input.
     $("[class]").each((_, el) => {

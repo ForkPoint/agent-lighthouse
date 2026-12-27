@@ -15,6 +15,7 @@ import {
   ScoreDisplayMode,
   HttpMethod,
 } from "#core/types";
+import { hasHttpResponse } from "#core/probe-evidence";
 
 /** The public registry clients resolve "the MCP server for this domain" against. */
 const REGISTRY = "https://registry.modelcontextprotocol.io/v0.1/servers";
@@ -263,7 +264,7 @@ export class McpRegistryListingOwnershipAudit extends Audit {
           .find((candidate) => candidate.trim() !== "") ?? "";
       proof = PROOF_GRAMMAR.test(line.trim()) ? "valid" : "malformed";
     } else {
-      proof = "absent";
+      proof = hasHttpResponse(proofResult) ? "absent" : "not checked";
     }
 
     if (listings.length === 0) {
