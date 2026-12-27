@@ -118,6 +118,16 @@ describe("A2aAgentCardAudit", () => {
 
   // ── Broken ──
 
+  it("treats a text the site answers every well-known path with as absent", () => {
+    const ctx = withCard("Not available");
+    ctx.rootFiles["/.well-known/ucp"] = mockFetchResult(
+      "Not available",
+      200,
+      "text/plain",
+    );
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+  });
+
   it("fails a card that does not parse as JSON", () => {
     const result = audit.audit(withCard("{ name: oops"));
     expect(result.status).toBe(CheckStatus.Fail);

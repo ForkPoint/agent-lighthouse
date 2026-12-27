@@ -181,15 +181,14 @@ export class CartHandoffReachabilityAudit extends Audit {
     // A brand site can keep its store on another host, such as
     // shop.example.com. The cart is on the host that showed the platform, and
     // that host's own robots.txt governs it.
-    const origin = store ? storeOrigin(store, ctx.baseUrl) : ctx.baseUrl;
-    const robotsFile =
-      origin === ctx.baseUrl
-        ? ctx.rootFiles["/robots.txt"]
-        : await sharedUaFetch(ctx, `${origin}/robots.txt`, BASELINE_UA);
-    const groups =
-      robotsFile && robotsFile.status === 200
-        ? parseRobots(robotsFile.body)
-        : [];
+    const origins = [store ? storeOrigin(store, ctx.baseUrl) : ctx.baseUrl];
+    // The scan can also reach a sister brand's store. When the site's own pages
+    // show a platform too, its own host is asked before "no cart" is claimed.
+    if (
+      origins[0] !== ctx.baseUrl &&
+      stores.some((page) => storeOrigin(page, ctx.baseUrl) === ctx.baseUrl)
+    )
+      origins.push(ctx.baseUrl);
 
     const failures: string[] = [];
     const warnings: string[] = [];
@@ -204,156 +203,173 @@ export class CartHandoffReachabilityAudit extends Audit {
     let answered = 0;
     let probed = 0;
 
-    for (const path of paths) {
-      const url = `${origin}${path}`;
+    for (const origin of origins) {
+      if (answered > 0 || failures.length > 0 || ambiguous.length > 0) break;
+      const robotsFile =
+        origin === ctx.baseUrl
+          ? ctx.rootFiles["/robots.txt"]
+          : await sharedUaFetch(ctx, `${origin}/robots.txt`, BASELINE_UA);
+      const groups =
+        robotsFile && robotsFile.status === 200
+          ? parseRobots(robotsFile.body)
+          : [];
+      for (const path of paths) {
+        const url = `${origin}${path}`;
 
-      // A Disallow is reported, never overridden: fetching it anyway would make
-      // this audit the thing the site asked agents not to do.
-      if (!isPathAllowed(groups, AGENT_TOKEN, path)) {
-        disallowed.push(path);
-        continue;
-      }
+        // A Disallow is reported, never overridden: fetching it anyway would make
+        // this audit the thing the site asked agents not to do.
+        if (!isPathAllowed(groups, AGENT_TOKEN, path)) {
+          disallowed.push(path);
+          continue;
+        }
 
-      const browser = await sharedUaFetch(ctx, url, BASELINE_UA);
-      const agent = await sharedUaFetch(ctx, url, AGENT_UA);
-      probed += 1;
-      if (!hasHttpResponse(browser) && !hasHttpResponse(agent)) {
-        unassessed.push(`${path} ${missingResponseCause(browser ?? agent)}`);
-        continue;
-      }
+        const browser = await sharedUaFetch(ctx, url, BASELINE_UA);
+        const agent = await sharedUaFetch(ctx, url, AGENT_UA);
+        probed += 1;
+        if (!hasHttpResponse(browser) && !hasHttpResponse(agent)) {
+          unassessed.push(`${path} ${missingResponseCause(browser ?? agent)}`);
+          continue;
+        }
 
-      // The browser is the reference. Without its answer, a refusal or a wall
-      // in the ChatGPT-User answer cannot be told from a rule about that name.
-      if (
-        !hasHttpResponse(browser) &&
-        agent !== undefined &&
-        (agent.status !== 200 || isWall(url, agent) || isWidgetWall(agent.body))
-      ) {
-        unassessed.push(
-          `${path} ${missingResponseCause(browser)} for a browser`,
-        );
-        continue;
-      }
-      if (!hasHttpResponse(agent)) {
-        unassessed.push(
-          `${path} ${missingResponseCause(agent)} for a request naming ChatGPT-User`,
-        );
-      }
+        // The browser is the reference. Without its answer, a refusal or a wall
+        // in the ChatGPT-User answer cannot be told from a rule about that name.
+        if (
+          !hasHttpResponse(browser) &&
+          agent !== undefined &&
+          (agent.status !== 200 ||
+            isWall(url, agent) ||
+            isWidgetWall(agent.body))
+        ) {
+          unassessed.push(
+            `${path} ${missingResponseCause(browser)} for a browser`,
+          );
+          continue;
+        }
+        if (!hasHttpResponse(agent)) {
+          unassessed.push(
+            `${path} ${missingResponseCause(agent)} for a request naming ChatGPT-User`,
+          );
+        }
 
-      const seen: Array<[string, FetchResult | undefined]> = [
-        [BROWSER, browser],
-        ["a request naming ChatGPT-User", agent],
-      ];
-      const statuses = seen
-        .filter(
-          (entry): entry is [string, FetchResult] => entry[1] !== undefined,
+        const seen: Array<[string, FetchResult | undefined]> = [
+          [BROWSER, browser],
+          ["a request naming ChatGPT-User", agent],
+        ];
+        const statuses = seen
+          .filter(
+            (entry): entry is [string, FetchResult] => entry[1] !== undefined,
+          )
+          .map(
+            ([label, result]) =>
+              `${label === BROWSER ? "a browser" : "ChatGPT-User UA"} ${hasHttpResponse(result) ? result.status : "no answer"}`,
+          );
+        if (statuses.length > 0)
+          reachable.push(`${path}: ${statuses.join(", ")}`);
+
+        const browserOk =
+          browser !== undefined &&
+          browser.status >= 200 &&
+          browser.status < 300;
+        // A 429 limits how often this scanner asks. A shopper is not refused.
+        if (browser?.status === 429) {
+          unassessed.push(
+            `${path} answered HTTP 429, a rate limit on the scanner`,
+          );
+          continue;
+        }
+        if (browser?.status === 403) {
+          failures.push(
+            `${path} answers ${browser.status} to ${BROWSER}, so the handoff is blocked outright`,
+          );
+        }
+        // The ChatGPT-User request is not the verified agent, and an edge can
+        // refuse it while it admits the real one, so its refusal warns. It is
+        // compared only against a cart the browser could read.
+        if (
+          agent &&
+          browserOk &&
+          (agent.status === 403 || agent.status === 429)
+        ) {
+          ambiguous.push(
+            `${path} answers ${agent.status} to a request naming ChatGPT-User from the scanner's address, while a browser got ${browser.status}. ${AMBIGUITY}`,
+          );
+        }
+
+        const document = agent && agent.status === 200 ? agent : browser;
+        // A 404, a 5xx or a transport failure (status 0) is not a cart that
+        // answered: an empty 500 body must not read as a JavaScript-only cart.
+        if (
+          !document ||
+          document.status === 404 ||
+          document.status === 0 ||
+          document.status >= 500
         )
-        .map(
-          ([label, result]) =>
-            `${label === BROWSER ? "a browser" : "ChatGPT-User UA"} ${hasHttpResponse(result) ? result.status : "no answer"}`,
-        );
-      if (statuses.length > 0)
-        reachable.push(`${path}: ${statuses.join(", ")}`);
+          continue;
+        answered += 1;
+        // The checks below read the ChatGPT-User response whenever it is a 200,
+        // so each finding names whose response it read.
+        const reader =
+          document === agent ? "a request naming ChatGPT-User" : "a browser";
+        // A wall in the ChatGPT-User response that the browser response does not
+        // carry is served to the unverified request only, so it warns.
+        const agentOnly = (
+          blocked: (result: FetchResult) => boolean,
+        ): boolean =>
+          document === agent &&
+          browser !== undefined &&
+          browserOk &&
+          !blocked(browser);
 
-      const browserOk =
-        browser !== undefined && browser.status >= 200 && browser.status < 300;
-      // A 429 limits how often this scanner asks. A shopper is not refused.
-      if (browser?.status === 429) {
-        unassessed.push(
-          `${path} answered HTTP 429, a rate limit on the scanner`,
-        );
-        continue;
-      }
-      if (browser?.status === 403) {
-        failures.push(
-          `${path} answers ${browser.status} to ${BROWSER}, so the handoff is blocked outright`,
-        );
-      }
-      // The ChatGPT-User request is not the verified agent, and an edge can
-      // refuse it while it admits the real one, so its refusal warns. It is
-      // compared only against a cart the browser could read.
-      if (
-        agent &&
-        browserOk &&
-        (agent.status === 403 || agent.status === 429)
-      ) {
-        ambiguous.push(
-          `${path} answers ${agent.status} to a request naming ChatGPT-User from the scanner's address, while a browser got ${browser.status}. ${AMBIGUITY}`,
-        );
-      }
-
-      const document = agent && agent.status === 200 ? agent : browser;
-      // A 404, a 5xx or a transport failure (status 0) is not a cart that
-      // answered: an empty 500 body must not read as a JavaScript-only cart.
-      if (
-        !document ||
-        document.status === 404 ||
-        document.status === 0 ||
-        document.status >= 500
-      )
-        continue;
-      answered += 1;
-      // The checks below read the ChatGPT-User response whenever it is a 200,
-      // so each finding names whose response it read.
-      const reader =
-        document === agent ? "a request naming ChatGPT-User" : "a browser";
-      // A wall in the ChatGPT-User response that the browser response does not
-      // carry is served to the unverified request only, so it warns.
-      const agentOnly = (blocked: (result: FetchResult) => boolean): boolean =>
-        document === agent &&
-        browser !== undefined &&
-        browserOk &&
-        !blocked(browser);
-
-      const finalPath = (() => {
-        try {
-          return new URL(document.finalUrl || url).pathname;
-        } catch {
-          return path;
+        const finalPath = (() => {
+          try {
+            return new URL(document.finalUrl || url).pathname;
+          } catch {
+            return path;
+          }
+        })();
+        if (LOGIN_PATH.test(finalPath)) {
+          failures.push(
+            `${path} ends at ${finalPath} for ${reader}, an account wall on the buy path: a shopper with no account cannot get past it`,
+          );
+          continue;
         }
-      })();
-      if (LOGIN_PATH.test(finalPath)) {
-        failures.push(
-          `${path} ends at ${finalPath} for ${reader}, an account wall on the buy path: a shopper with no account cannot get past it`,
-        );
-        continue;
-      }
 
-      // A challenge page in place of the cart is a wall. The shared detector
-      // owns what a challenge page looks like, so this reads its verdict
-      // rather than keeping a second list of markers.
-      const wall =
-        document.status >= 200 && document.status < 300
-          ? detectWafProtection(url, document, {}, 1)
-          : null;
-      if (wall?.isBlocked && !wall.isRateLimit) {
-        const message = `${path} answers ${reader} with ${wall.name} instead of the cart (${wall.reason}), so that request never reaches the cart document`;
-        if (agentOnly((result) => isWall(url, result))) {
-          ambiguous.push(`${message}. A browser got the cart. ${AMBIGUITY}`);
-        } else {
-          failures.push(message);
+        // A challenge page in place of the cart is a wall. The shared detector
+        // owns what a challenge page looks like, so this reads its verdict
+        // rather than keeping a second list of markers.
+        const wall =
+          document.status >= 200 && document.status < 300
+            ? detectWafProtection(url, document, {}, 1)
+            : null;
+        if (wall?.isBlocked && !wall.isRateLimit) {
+          const message = `${path} answers ${reader} with ${wall.name} instead of the cart (${wall.reason}), so that request never reaches the cart document`;
+          if (agentOnly((result) => isWall(url, result))) {
+            ambiguous.push(`${message}. A browser got the cart. ${AMBIGUITY}`);
+          } else {
+            failures.push(message);
+          }
+          continue;
         }
-        continue;
-      }
 
-      // A widget on a readable cart guards a form on it, which is where the
-      // guidance asks a site to put its challenge. Only a widget on a document
-      // with nothing else to read stands between the agent and the cart.
-      const challenge = challengeIn(document.body);
-      if (challenge && textLength(document.body) < MIN_TEXT) {
-        const message = `${path} mounts ${challenge} on the document served to ${reader}, which has no readable cart content, so the challenge is the page that request has to read`;
-        if (agentOnly((result) => isWidgetWall(result.body))) {
-          ambiguous.push(`${message}. A browser got the cart. ${AMBIGUITY}`);
-        } else {
-          failures.push(message);
+        // A widget on a readable cart guards a form on it, which is where the
+        // guidance asks a site to put its challenge. Only a widget on a document
+        // with nothing else to read stands between the agent and the cart.
+        const challenge = challengeIn(document.body);
+        if (challenge && textLength(document.body) < MIN_TEXT) {
+          const message = `${path} mounts ${challenge} on the document served to ${reader}, which has no readable cart content, so the challenge is the page that request has to read`;
+          if (agentOnly((result) => isWidgetWall(result.body))) {
+            ambiguous.push(`${message}. A browser got the cart. ${AMBIGUITY}`);
+          } else {
+            failures.push(message);
+          }
+          continue;
         }
-        continue;
-      }
 
-      if (jsOnlyDocument(document.body)) {
-        warnings.push(
-          `${path} renders nothing without JavaScript and carries no <noscript> fallback, so an agent that does not execute scripts sees an empty page`,
-        );
+        if (jsOnlyDocument(document.body)) {
+          warnings.push(
+            `${path} renders nothing without JavaScript and carries no <noscript> fallback, so an agent that does not execute scripts sees an empty page`,
+          );
+        }
       }
     }
 

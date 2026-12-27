@@ -70,6 +70,22 @@ describe("UcpProfileAudit", () => {
     ).toBe(CheckStatus.NotApplicable);
   });
 
+  it("treats a text the site answers every well-known path with as absent", () => {
+    const ctx = withUcp("Not available");
+    ctx.rootFiles["/.well-known/agents.json"] = mockFetchResult(
+      "Not available",
+      200,
+      "text/plain",
+    );
+    expect(audit.audit(ctx).status).toBe(CheckStatus.NotApplicable);
+    ctx.rootFiles["/.well-known/agents.json"] = mockFetchResult(
+      "Something else",
+      200,
+      "text/plain",
+    );
+    expect(audit.audit(ctx).status).toBe(CheckStatus.Fail);
+  });
+
   it("fails a body that does not parse as JSON", () => {
     expect(audit.audit(withUcp("{ ucp: ")).status).toBe(CheckStatus.Fail);
   });

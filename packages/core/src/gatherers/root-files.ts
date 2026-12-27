@@ -60,6 +60,27 @@ export function isRootArtifact<T extends Pick<FetchResult, "status" | "body">>(
 }
 
 /**
+ * True when another well-known path answered with the same body. Some origins
+ * answer every `/.well-known/` path with one fixed text, which is a stand-in and
+ * not a broken file. Asked only about a body that failed to parse: two valid
+ * files may well be copies of each other.
+ */
+export function isWellKnownStandIn(
+  rootFiles: Record<string, FetchResult>,
+  path: string,
+): boolean {
+  const body = rootFiles[path]?.body.trim();
+  if (!body) return false;
+  return Object.entries(rootFiles).some(
+    ([other, file]) =>
+      other !== path &&
+      other.startsWith("/.well-known/") &&
+      file.status === 200 &&
+      file.body.trim() === body,
+  );
+}
+
+/**
  * What the scan got instead of the artifact, for an audit's `found` text.
  * Names the HTML stand-in, because "HTTP 200" alone reads as a served file.
  */

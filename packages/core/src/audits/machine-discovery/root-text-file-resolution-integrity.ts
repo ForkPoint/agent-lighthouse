@@ -17,6 +17,8 @@ import {
 
 /** Statuses that prove the origin resolves a missing root .txt as missing. */
 const ABSENT = new Set([404, 410]);
+/** Statuses that turn the request away without reading the path. */
+const NO_ANSWER = new Set([405, 429, 503]);
 
 /** Bytes of the body read when classifying a 2xx answer. */
 const SNIFF_BYTES = 512;
@@ -125,7 +127,11 @@ export class RootTextFileResolutionIntegrityAudit extends Audit {
     });
     // A transport failure or an unsent request is not an HTTP answer.
     // Keep observed defects, but never infer a defect (or a pass) from gaps.
-    const observed = probes.filter((probe) => probe.result.status > 0);
+    // A 405, 429 or 503 refuses or postpones the request, so it does not say
+    // what the origin does with a missing file either.
+    const observed = probes.filter(
+      (probe) => probe.result.status > 0 && !NO_ANSWER.has(probe.result.status),
+    );
     const incomplete = observed.length < 2 || !robots || robots.status === 0;
 
     const failures: string[] = [];
@@ -246,7 +252,7 @@ export class RootTextFileResolutionIntegrityAudit extends Audit {
     if (incomplete) {
       return {
         ...this.notApplicable(
-          "Root .txt resolution is unverified because one or more probes returned no HTTP response.",
+          "Root .txt resolution is unverified because one or more probes got no usable answer: no HTTP response, or a 405, 429 or 503.",
           expected,
           found,
         ),

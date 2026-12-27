@@ -78,6 +78,8 @@ A login redirect, a 403 to the browser, or a challenge the browser gets as well 
 
 ## Implementation deviations
 
+- 2026-12-27: when the first store host has no answering cart and the site's own pages show a platform too, the site's own host is asked before the audit fails. A scan can reach a sister brand's store on another domain, and that store's missing cart is not this site's.
+
 - Read-only. Every request is a GET. The audit never adds to cart, submits a
   form or follows a checkout button. It measures whether the cart document can
   be read, not whether a purchase completes.

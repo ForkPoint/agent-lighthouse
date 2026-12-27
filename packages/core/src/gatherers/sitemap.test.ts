@@ -88,6 +88,31 @@ describe("collectSitemapEntries", () => {
     },
   );
 
+  it.each([403, 405, 429, 307, 503])(
+    "leaves existence open when the declared sitemap answers %i",
+    async (status) => {
+      const f = fetcher({
+        "https://a.test/declared.xml": mockFetchResult("", status),
+      });
+      const tree = await collectSitemapEntries(
+        f.fetch,
+        ["https://a.test/declared.xml"],
+        { fallbackRoots: ["https://a.test/sitemap.xml"] },
+      );
+      expect(tree.unavailable).toBe(true);
+    },
+  );
+
+  it("reads a 404 on every location as no sitemap", async () => {
+    const f = fetcher({});
+    const tree = await collectSitemapEntries(
+      f.fetch,
+      ["https://a.test/declared.xml"],
+      { fallbackRoots: ["https://a.test/sitemap.xml"] },
+    );
+    expect(tree.unavailable).toBeUndefined();
+  });
+
   it("marks a child that already failed as a root incomplete", async () => {
     const f = fetcher({
       "https://a.test/sitemap-posts.xml": mockFetchResult("", 503),

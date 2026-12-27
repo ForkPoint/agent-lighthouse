@@ -28,7 +28,11 @@ import { isObject, tryParseJson } from "#core/json-utils";
  */
 
 import type { CheckContext } from "#core/check-context";
-import { isRootArtifact, rootArtifactMiss } from "#core/gatherers/root-files";
+import {
+  isRootArtifact,
+  rootArtifactMiss,
+  isWellKnownStandIn,
+} from "#core/gatherers/root-files";
 
 /** A2A 1.0 §8.2 discovery path, IANA permanent. */
 export const AGENT_CARD_PATH = "/.well-known/agent-card.json";
@@ -104,6 +108,15 @@ export function readAgentCard(
   const current = ctx.rootFiles[AGENT_CARD_PATH];
   if (isRootArtifact(current) && current.body.trim()) {
     const parsed = tryParseJson(current.body);
+    if (
+      parsed === undefined &&
+      isWellKnownStandIn(ctx.rootFiles, AGENT_CARD_PATH)
+    ) {
+      return {
+        kind: "absent",
+        found: `${AGENT_CARD_PATH}: the same text the site answers other /.well-known/ paths with, not a card`,
+      };
+    }
     if (!isObject(parsed)) {
       return {
         kind: "broken",

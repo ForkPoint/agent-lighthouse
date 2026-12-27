@@ -368,6 +368,33 @@ describe("CartHandoffReachabilityAudit", () => {
     );
   });
 
+  it("asks its own host when a linked store on another host has no cart", async () => {
+    const ctx = mockCheckContext(
+      [
+        mockPageContext(
+          "https://example.com/",
+          `<html><body>${SHOPIFY}</body></html>`,
+        ),
+        mockPageContext(
+          "https://shop.example.com/products/mug",
+          `<html><body>${SHOPIFY}<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Mug"}</script></body></html>`,
+        ),
+      ],
+      {},
+    );
+    let ownStatus = 200;
+    ctx.fetch = async (o: FetchOptions) =>
+      o.url === "https://example.com/cart"
+        ? mockFetchResult(CART_BODY, ownStatus, "text/html")
+        : mockFetchResult("", 404);
+    const passed = await new CartHandoffReachabilityAudit().audit(ctx);
+    expect(passed.status).toBe(CheckStatus.Pass);
+
+    ownStatus = 404;
+    const failed = await new CartHandoffReachabilityAudit().audit({ ...ctx });
+    expect(failed.status).toBe(CheckStatus.Fail);
+  });
+
   it("warns on a cart rendered only by JavaScript", async () => {
     const { result } = run({
       markup: SHOPIFY,

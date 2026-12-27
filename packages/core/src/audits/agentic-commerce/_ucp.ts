@@ -25,7 +25,11 @@ import { isObject, tryParseJson } from "#core/json-utils";
  */
 
 import type { CheckContext } from "#core/check-context";
-import { isRootArtifact, rootArtifactMiss } from "#core/gatherers/root-files";
+import {
+  isRootArtifact,
+  rootArtifactMiss,
+  isWellKnownStandIn,
+} from "#core/gatherers/root-files";
 
 /** Google Merchant UCP profile path. */
 export const UCP_PATH = "/.well-known/ucp";
@@ -66,6 +70,12 @@ export function readUcpProfile(ctx: Pick<CheckContext, "rootFiles">): UcpRead {
     };
   }
   const parsed = tryParseJson(result.body);
+  if (parsed === undefined && isWellKnownStandIn(ctx.rootFiles, UCP_PATH)) {
+    return {
+      kind: "absent",
+      found: `${UCP_PATH}: the same text the site answers other /.well-known/ paths with, not a profile`,
+    };
+  }
   if (!isObject(parsed)) {
     return {
       kind: "broken",
