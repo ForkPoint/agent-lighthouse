@@ -35,7 +35,7 @@ const MAX_LISTED = 3;
  * our GET, and both are correctly deployed. Demanding 200 reported healthy
  * catalogs as broken.
  */
-const REACHABLE_NON_2XX = new Set([401, 403, 405, 429]);
+const REACHABLE_NON_2XX = new Set([401, 403, 405, 406, 429]);
 
 function isReachable(status: number): boolean {
   if (status >= 200 && status < 400) return true;
@@ -84,7 +84,7 @@ async function pooled<T, R>(
 }
 
 const EXPECTED =
-  "Every entries[].url in the AI catalog resolves to a live endpoint (2xx/3xx, or an auth-gated 401/403/405)";
+  "Every entries[].url in the AI catalog resolves to a live endpoint (2xx/3xx, or a 401/403/405/406 from an endpoint that wants another request)";
 
 const SAMPLE = `// /.well-known/ai-catalog.json — each entry links or embeds its artifact
 {

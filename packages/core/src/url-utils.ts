@@ -95,3 +95,54 @@ export function isSameSite(url: URL, domain: string): boolean {
   const site = domain.toLowerCase().replace(/^www\./, "");
   return host === site || host.endsWith(`.${site}`);
 }
+
+/**
+ * Is this URL the site's homepage? The scanned URL's own origin counts beside
+ * `baseUrl`: they differ when a bare domain redirects every path to the
+ * homepage of the host that serves the site.
+ */
+export function isSiteHome(
+  ctx: { baseUrl: string; targetUrl?: string },
+  url: string,
+): boolean {
+  const bare = (value: string) => value.replace(/\/$/, "");
+  return (
+    bare(url) === bare(ctx.baseUrl) ||
+    (ctx.targetUrl !== undefined &&
+      URL.canParse(ctx.targetUrl) &&
+      bare(url) === new URL(ctx.targetUrl).origin)
+  );
+}
+
+/**
+ * The same URL on the host that serves the site, when it names the host that
+ * only redirects there. That host drops the path, so the URL would answer with
+ * the homepage.
+ */
+export function onServingHost(
+  ctx: { baseUrl: string; targetUrl?: string },
+  url: string,
+): string {
+  if (ctx.targetUrl === undefined || !URL.canParse(url)) return url;
+  if (!URL.canParse(ctx.targetUrl) || !URL.canParse(ctx.baseUrl)) return url;
+  const parsed = new URL(url);
+  const serving = new URL(ctx.baseUrl);
+  if (
+    parsed.host !== new URL(ctx.targetUrl).host ||
+    parsed.host === serving.host
+  )
+    return url;
+  return new URL(`${parsed.pathname}${parsed.search}`, serving).href;
+}
+
+/** The hosts that are this site's own: where it is served, and as scanned. */
+export function siteHosts(ctx: {
+  baseUrl: string;
+  targetUrl?: string;
+}): Set<string> {
+  return new Set(
+    [ctx.baseUrl, ctx.targetUrl]
+      .filter((url): url is string => url !== undefined && URL.canParse(url))
+      .map((url) => new URL(url).host),
+  );
+}

@@ -265,6 +265,10 @@ export function platformFingerprint(
     return CommercePlatform.Shopify;
 
   const html = page.fetchResult.body;
+  // A store that moved to Salesforce Commerce Cloud can keep an old Shopify or
+  // Magento asset URL in its content. That platform has no entry here, so the
+  // store is unfingerprinted.
+  if (/\/on\/demandware\.(?:static|store)\//.test(html)) return undefined;
   if (/cdn\.shopify\.com|Shopify\.theme|window\.ShopifyAnalytics/.test(html))
     return CommercePlatform.Shopify;
   if (
@@ -275,7 +279,7 @@ export function platformFingerprint(
     return CommercePlatform.Woocommerce;
   if (/cdn11\.bigcommerce\.com|bigcommerce\.com\/s-/.test(html))
     return CommercePlatform.Bigcommerce;
-  if (/\/static\/version\d+|Magento_|mage\/cookies/.test(html))
+  if (/\/static\/version\d+\/frontend\/|Magento_|mage\/cookies/.test(html))
     return CommercePlatform.Magento;
   return undefined;
 }

@@ -20,7 +20,8 @@ vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
   return {
     ...actual,
-    isSafeUrl: async (url: string) => url.startsWith("https://example.com"),
+    isSafeUrl: async (url: string) =>
+      /^https:\/\/(shop\.)?example\.com/.test(url),
   };
 });
 
@@ -322,12 +323,49 @@ describe("CartHandoffReachabilityAudit", () => {
     expect((await result).status).toBe(CheckStatus.NotApplicable);
   });
 
-  it("fails a 429 under the browser user agent", async () => {
-    const { result } = run({
+  it("does not judge a cart that rate limits the scanner", async () => {
+    const result = await run({
       markup: SHOPIFY,
       paths: { "/cart": { status: 429, body: "" } },
-    });
-    expect(strings(await result, "failures")[0]).toContain("429");
+    }).result;
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("rate limit");
+  });
+
+  it("asks the store host for its cart when the storefront is on a subdomain", async () => {
+    const page = (url: string, body: string) => {
+      const context = mockPageContext(url, body);
+      context.fetchResult.finalUrl = url;
+      return context;
+    };
+    const ctx = mockCheckContext(
+      [
+        page(
+          "https://example.com/",
+          `<html><body>Brand ${SHOPIFY}</body></html>`,
+        ),
+        page(
+          "https://shop.example.com/products/mug",
+          `<html><body>${SHOPIFY}<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Mug"}</script></body></html>`,
+        ),
+      ],
+      {},
+    );
+    const asked: string[] = [];
+    ctx.fetch = async (o: FetchOptions) => {
+      asked.push(o.url);
+      return o.url.endsWith("/robots.txt")
+        ? mockFetchResult("", 404)
+        : mockFetchResult(CART_BODY, 200, "text/html");
+    };
+    const result = await new CartHandoffReachabilityAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(new Set(asked)).toEqual(
+      new Set([
+        "https://shop.example.com/robots.txt",
+        "https://shop.example.com/cart",
+      ]),
+    );
   });
 
   it("warns on a cart rendered only by JavaScript", async () => {
@@ -353,7 +391,7 @@ describe("CartHandoffReachabilityAudit", () => {
     const r = await result;
     expect(strings(r, "disallowedByRobots")).toEqual(["/cart"]);
     expect(requests).toHaveLength(0);
-    expect(r.status).toBe(CheckStatus.Fail);
+    expect(r.status).toBe(CheckStatus.NotApplicable);
   });
 
   it("names each challenge widget it knows", () => {
@@ -457,6 +495,18 @@ describe("CartHandoffReachabilityAudit: verdict branches", () => {
       paths: { "/cart": { finalUrl: "http://[" } },
     }).result;
     expect(r.status).toBe(CheckStatus.Pass);
+  });
+
+  it("does not say a known store has no cart when robots.txt closes the path", async () => {
+    const { result, requests } = run({
+      markup: SHOPIFY,
+      robots: "User-agent: *\nDisallow: /cart\n",
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(r.message).toContain("robots.txt disallows /cart");
+    expect(requests).toHaveLength(0);
+    expect(AuditResultSchema.safeParse(r).success).toBe(true);
   });
 
   it("is notApplicable when every generic path is disallowed for ChatGPT-User", async () => {

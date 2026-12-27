@@ -9,7 +9,7 @@ import {
   sitemapSiteRoot,
 } from "./sitemap";
 
-import { mockFetchResult } from "#core/__tests__/test-utils";
+import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import { PageType } from "#core/types";
 
@@ -827,4 +827,19 @@ it("does not prove absence from unreadable children of a shared index", async ()
     rootFiles: {},
   });
   expect(result).toMatchObject({ kind: "absent", incomplete: true });
+});
+
+describe("readSitemap behind a bot wall", () => {
+  it("does not call a challenge page served as the sitemap malformed", async () => {
+    const wall = mockFetchResult(
+      '<html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>',
+      200,
+      "text/html",
+    );
+    wall.headers["cf-mitigated"] = "challenge";
+    const ctx = mockCheckContext([], { "/sitemap.xml": wall });
+    ctx.fetch = async () => wall;
+    const result = await readSitemap(ctx);
+    expect(result).toMatchObject({ kind: "absent", incomplete: true });
+  });
 });

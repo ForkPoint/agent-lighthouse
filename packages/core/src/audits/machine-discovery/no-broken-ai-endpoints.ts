@@ -187,7 +187,12 @@ export class NoBrokenAiEndpointsAudit extends Audit {
 
     let unassessed = 0;
     for (const result of results) {
-      if (result.status >= 200 && result.status < 400) {
+      // A 406 comes from a live endpoint that does not serve the media type
+      // asked for, which is how an MCP endpoint answers a plain GET.
+      if (
+        (result.status >= 200 && result.status < 400) ||
+        result.status === 406
+      ) {
         valid.push(result.url);
       } else if (result.unsent || REFUSAL_STATUSES.has(result.status)) {
         unassessed += 1;

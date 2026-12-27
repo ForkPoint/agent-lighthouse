@@ -1,3 +1,4 @@
+import { isSiteHome } from "#core/url-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
@@ -91,8 +92,7 @@ export class ContentWithoutClickthroughAudit extends Audit {
       // homepages legitimately render little server-side text, so a word-count
       // warning there is noise. Evaluate a non-homepage page instead.
       const checkPage = ctx.pages.find((p) => {
-        if (p.url.replace(/\/$/, "") === ctx.baseUrl.replace(/\/$/, ""))
-          return false;
+        if (isSiteHome(ctx, p.url)) return false;
         let pathname = "";
         try {
           pathname = new URL(p.url).pathname.toLowerCase();

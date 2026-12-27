@@ -598,3 +598,28 @@ describe("CssHiddenGhostContentAudit", () => {
     ).toBe(CheckStatus.NotApplicable);
   });
 });
+
+describe("a rule that hides the whole page", () => {
+  // Anti-flicker guards hide the body until a script lifts them. Visitors
+  // read this text, and counting it reported 100% of the page as hidden.
+  it.each(["body { visibility: hidden }", "html { display: none }"])(
+    "is not ghost content: %s",
+    async (css) => {
+      const result = await run(
+        `<main>${VISIBLE}</main>`,
+        SHEET_LINK,
+        sheet(css),
+      );
+      expect(result.status).toBe(CheckStatus.Pass);
+    },
+  );
+
+  it("does not excuse a hidden block inside that page", async () => {
+    const result = await run(
+      `<main>${VISIBLE}</main><div class="ghost">${BULK}</div>`,
+      SHEET_LINK,
+      sheet("body { visibility: hidden } .ghost { display: none }"),
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+});

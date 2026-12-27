@@ -23,7 +23,7 @@ sources:
 
 ## What it checks
 
-Whether every `entries[].url` in the site's ARD or AI Catalog manifest answers. A url is live when it returns 2xx or 3xx, or 401, 403, 405 or 429, which an auth-gated or POST-only endpoint answers to a GET. Entries that embed their artifact in `data` are skipped.
+Whether every `entries[].url` in the site's ARD or AI Catalog manifest answers. A url is live when it returns 2xx or 3xx, or 401, 403, 405, 406 or 429, which an auth-gated, POST-only or media-type-strict endpoint answers to a GET. Entries that embed their artifact in `data` are skipped.
 
 Some urls dead warns; all dead fails. A client that follows a dead url gets nothing, and a dead nested-catalog url cuts off every entry behind it.
 
@@ -47,7 +47,7 @@ Some urls dead warns; all dead fails. A client that follows a dead url gets noth
 
 - The manifest comes from the shared `_ard.ts` reader: `/.well-known/ard.json` or `/.well-known/ai-catalog.json`, with only `entries` required (ARD v1.0, verified 2026-12-26). Before 2026-10-18 a manifest without `host` or `specVersion` was rejected upstream and this audit returned `notApplicable`.
 
-- Reachable means 2xx, 3xx, or 401, 403, 405 or 429. Catalog entries often point at auth-gated or POST-only endpoints.
+- Reachable means 2xx, 3xx, or 401, 403, 405, 406 or 429. Catalog entries often point at auth-gated or POST-only endpoints.
 - 429 counts as reachable. Counting it as broken would let the audit's own probing cause the failure it reports.
 - Entries that embed `data` are skipped. ARD §4.2 requires exactly one of `url` or `data`.
 - No manifest, a non-ARD manifest, or a manifest with only inline entries is `na`.
@@ -61,5 +61,6 @@ Some urls dead warns; all dead fails. A client that follows a dead url gets noth
 
 ## Review history
 
+- 2026-12-27: HTTP 406 counts as reachable. It comes from a live endpoint that does not serve the media type a plain GET asks for, as an MCP endpoint does.
 - 2026-12-27: an entry url the scan never requested, because it had paused the host, is not counted as broken. When every requested url answers and some were not requested, the result is `notApplicable`.
 - 2026-12-26: grade B held. hf-discover's `navigate()` still dereferences catalog- and registry-typed entry urls and hands other entry urls to the user, and ARD is now a v1.0 Release. Not A: the one consumer is a command a person runs, and no vendor documents a penalty. Two unsourced Evidence bullets were dropped: the third-party implementations (a 0-star crawler and a 5-star registry, too small to carry a grade) and the bullet naming scanned sites' live manifests. `hf-discover-fields` is cited for the code claim.

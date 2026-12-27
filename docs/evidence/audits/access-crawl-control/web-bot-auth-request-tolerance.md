@@ -65,6 +65,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - A 401 or 403 carrying `Accept-Signature` passes. An origin asking for a signature is the opposite of one refusing it.
 - 400, 403 and 421 fail. 431 fails with its own message, because a header-size limit is fixed differently. A 2xx whose body falls under 40% of the baseline fails. A differing answer with no `Vary` naming the signature headers warns.
 
+- A 429 to the signed request is `notApplicable`. It limits how often the scanner asks, and its short body is not a truncated page.
+
 ## Deferred
 
 - **Verifying our own signature end to end.** `signedHeaders` throws the private
@@ -73,3 +75,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   scoped to another path is not seen.
 - **`Signature-Agent` directory resolution.** An origin that tries to fetch the
   agent's key directory finds a repository page.
+
+## Review history
+
+- 2026-12-27: a rate-limited signed request no longer fails as a shrunken body.

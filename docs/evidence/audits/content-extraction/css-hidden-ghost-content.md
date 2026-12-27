@@ -70,6 +70,8 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - Each text counts once, through the outermost block that counts it. A collapsed submenu inside a counted mobile-only copy is part of that copy. Inside a mobile-only copy that repeats nothing, it counts on its own.
 - Contradiction risk (prices, availability, dated claims in hidden text) is reported as a signal, not adjudicated against the visible copy.
 
+- A rule on `html` or `body` is not counted. It is an anti-flicker guard that a script lifts at load, so a visitor reads the page. Hidden blocks inside that page still count.
+
 ## Deferred
 
 - Exact resolution through `getComputedStyle` in a headless browser. It would replace the scanner.
@@ -77,5 +79,6 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 ## Review history
 
+- 2026-12-27: a rule that hides the whole page no longer counts. Eight sites in a 684-site run were reported with up to 100% of their text hidden because of an anti-flicker rule on `body`.
 - 2026-12-27: hidden text above 1,000 tokens warns instead of failing when it is at most 15% of the page text. No source ties a fixed token count to a cost, and the cited study is about irrelevant context relative to the rest. In a 684-site run, 158 of 260 failures rested on that count alone, some at under 1% of the page text. The 15% share and the duplicate rule still fail.
 - 2026-12-26 (13.1.1): two false findings removed. `<template>` contents no longer count as hidden text, and a hidden label under 120 characters no longer fails as a duplicate. In a 40-site scan, one page failed on 27 tokens because of a single repeated label.

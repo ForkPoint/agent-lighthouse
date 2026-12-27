@@ -412,6 +412,10 @@ async function survey(ctx: CheckContext): Promise<Survey> {
           tag === "script" ||
           tag === "style" ||
           tag === "noscript" ||
+          // A rule that hides the whole page is an anti-flicker guard a script
+          // lifts at load. A visitor reads this text, so it is not hidden.
+          tag === "html" ||
+          tag === "body" ||
           // Inert by definition: its contents are a separate fragment, not
           // page text, whatever the stylesheet says about it.
           $el($, el).closest("template").length > 0

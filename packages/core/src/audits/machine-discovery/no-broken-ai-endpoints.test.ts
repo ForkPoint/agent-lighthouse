@@ -318,3 +318,14 @@ describe("NoBrokenAiEndpointsAudit caps and parsing", () => {
     expect(result.priority).toBe(CheckPriority.High);
   });
 });
+
+describe("an endpoint that answers HTTP 406", () => {
+  it("is live: it only refuses the media type a plain GET asks for", async () => {
+    const ctx = mockCheckContext([], {
+      "/llms.txt": mockFetchResult(`${OK_URL}\n`, 200, "text/plain"),
+    });
+    ctx.fetch = async () => mockFetchResult("", 406);
+    const result = await new NoBrokenAiEndpointsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+});

@@ -99,6 +99,7 @@ vi.mock("./audit-runner", async (importOriginal) => {
   };
 });
 
+import { PageType } from "./types";
 import { runScan } from "./orchestrator";
 import { runAudits } from "./audit-runner";
 import type { CheckContext } from "./check-context";
@@ -366,5 +367,97 @@ describe("runScan — hosts that refused a connection", () => {
 
     expect(h.calls).toContain(`${landing}a`);
     expect(h.calls).toContain(`${landing}b`);
+  });
+});
+
+describe("runScan — a host that redirects every path to another host's homepage", () => {
+  const WWW = "https://www.example.com";
+
+  /** The bare domain answers `path` with the homepage of the www host. */
+  function dropPath(path: string, landing = `${WWW}/en/`, body = HOME) {
+    const url = `https://example.com${path}`;
+    h.map.set(url, { ...result(url, 200, body), finalUrl: landing });
+  }
+
+  it("reads the root files from the host that serves the site", async () => {
+    dropPath("/");
+    dropPath("/robots.txt");
+    dropPath("/sitemap.xml");
+    const robots = "User-agent: *\nDisallow: /cart";
+    h.map.set(`${WWW}/robots.txt`, result(`${WWW}/robots.txt`, 200, robots));
+
+    const report = await runScan(SITE);
+
+    const ctx = auditContext();
+    expect(ctx.baseUrl).toBe(WWW);
+    expect(ctx.targetUrl).toBe(SITE);
+    expect(ctx.rootFiles["/robots.txt"]?.body).toBe(robots);
+    expect(rootPhase()).toContain(`${WWW}/sitemap.xml`);
+    expect(rootPhase()).not.toContain("https://example.com/sitemap.xml");
+    expect(report.url).toBe(SITE);
+  });
+
+  it("keeps the serving host when a later scan reuses the cached files", async () => {
+    dropPath("/");
+    dropPath("/robots.txt");
+    await runScan(SITE);
+    h.calls.length = 0;
+    h.auditsAt = undefined;
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe(WWW);
+    expect(rootPhase()).toEqual([]);
+  });
+
+  it("stays when the redirect keeps the path", async () => {
+    dropPath("/", `${WWW}/`);
+    dropPath("/robots.txt", `${WWW}/robots.txt`, "User-agent: *");
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe("https://example.com");
+    expect(robotsRequests()).toBe(1);
+  });
+
+  it("stays when the scanned page did not land on that host", async () => {
+    h.map.set(SITE, result(SITE, 200, HOME));
+    dropPath("/robots.txt", "https://login.example.net/");
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe("https://example.com");
+  });
+
+  it("does not follow the site to a bot wall on another host", async () => {
+    const wall =
+      '<html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>';
+    dropPath("/", "https://wall.example.net/", wall);
+    dropPath("/robots.txt", "https://wall.example.net/", wall);
+    for (const url of [SITE, `${SITE}robots.txt`])
+      h.map.get(url)!.headers["cf-mitigated"] = "challenge";
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe("https://example.com");
+    expect(rootPhase().filter((url) => url.includes("wall."))).toEqual([]);
+  });
+
+  it("does not keep the wrong root files when the page answered an error", async () => {
+    dropPath("/robots.txt");
+    h.map.set(SITE, result(SITE, 503));
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe("https://example.com");
+
+    dropPath("/");
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe(WWW);
+  });
+
+  it("does not follow the site to a sign-in page", async () => {
+    const landing = "https://login.example.com/signin";
+    dropPath("/", landing);
+    dropPath("/robots.txt", landing);
+    await runScan(SITE);
+    expect(auditContext().baseUrl).toBe("https://example.com");
+  });
+
+  it("moves the sitemap scope of a mounted homepage too", async () => {
+    dropPath("/en/");
+    dropPath("/robots.txt");
+    await runScan("https://example.com/en/", { pageType: PageType.Homepage });
+    expect(auditContext().siteRootUrl).toBe(`${WWW}/en/`);
   });
 });

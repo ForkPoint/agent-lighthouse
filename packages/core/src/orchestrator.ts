@@ -1,3 +1,4 @@
+import { onServingHost } from "./url-utils";
 import {
   HOST_STOPPED_MESSAGE,
   schedulerHostKey,
@@ -368,6 +369,47 @@ function redirectedTo(requested: string, finalUrl: string): string | undefined {
     : answered;
 }
 
+/**
+ * The other origin a robots.txt request ended at, when the redirect dropped
+ * the path. Such a host answers every root file with a page, so none of its
+ * answers is the file asked for.
+ */
+function droppedPathOrigin(
+  robots: FetchResult,
+  requestedOrigin: string,
+): string | undefined {
+  if (robots.status !== 200 || !robots.finalUrl) return undefined;
+  const landed = new URL(robots.finalUrl);
+  return landed.host === new URL(requestedOrigin).host ||
+    landed.pathname.endsWith("/robots.txt")
+    ? undefined
+    : landed.origin;
+}
+
+/** A host or a path that asks a visitor to sign in. */
+const LOGIN_LANDING =
+  /^(?:login|signin|auth|sso|accounts?|id)\.|\/(?:login|log-in|signin|sign-in|sso)(?:[/.]|$)/i;
+
+/**
+ * The origin that serves the site, when the requested host only redirects to
+ * it. The scanned page must have landed there too and be readable: a bot wall
+ * or a login on another host is not the site.
+ */
+function relocatedOrigin(
+  robots: FetchResult,
+  page: FetchResult | undefined,
+  url: string,
+): string | undefined {
+  const origin = droppedPathOrigin(robots, new URL(url).origin);
+  if (origin === undefined || page?.status !== 200 || !page.finalUrl)
+    return undefined;
+  const landed = new URL(page.finalUrl);
+  if (landed.origin !== origin) return undefined;
+  if (LOGIN_LANDING.test(`${landed.hostname}${landed.pathname}`))
+    return undefined;
+  return detectWafProtection(url, page, {}, 1)?.isBlocked ? undefined : origin;
+}
+
 export async function runScan(
   url: string,
   options?: ScanOptions,
@@ -491,7 +533,10 @@ async function scanWithinBudget(
     onEvent?.(event);
   });
   const start = scanNow();
-  const baseUrl = new URL(url).origin;
+  const requestedOrigin = new URL(url).origin;
+  // The origin that serves the site. It moves once, below, when the requested
+  // host redirects every path to the homepage of another host.
+  let baseUrl = requestedOrigin;
   // Exchanges of the origin evidence (root files and origin homepage), kept
   // with the cached evidence: a later scan that reuses it reports them.
   // Redirect hops share their fetch's id, so a hop follows its first request.
@@ -636,10 +681,15 @@ async function scanWithinBudget(
   let originReadAt: string;
   // True when this scan read the origin itself and owes the cache a write.
   let originFresh = false;
+  // True when the root files are another host's homepage and the scanned page
+  // could not show which host serves the site. The next scan may have a page
+  // that can, so this reading is not kept for it.
+  let pathDropped = false;
   const reused = reusableTargetPage(url, options?.targetPage);
   let earlyPage: Promise<FetchResult> | undefined;
 
   if (cachedEvidence) {
+    baseUrl = cachedEvidence.origin;
     rootFiles = cachedEvidence.rootFiles;
     originHomepageResult = cachedEvidence.originHomepage;
     originCached = true;
@@ -698,9 +748,29 @@ async function scanWithinBudget(
       earlyPage.catch(() => {});
     }
 
+    pathDropped = droppedPathOrigin(robots, requestedOrigin) !== undefined;
+    const servedFrom = pathDropped
+      ? relocatedOrigin(robots, reused ?? (await earlyPage), url)
+      : undefined;
+    if (servedFrom !== undefined) {
+      pathDropped = false;
+      log.debug(
+        { from: requestedOrigin, to: servedFrom },
+        "The requested host redirects every path to another host's homepage; reading root files there",
+      );
+      baseUrl = servedFrom;
+      originUrls.add(`${baseUrl}/`);
+      for (const path of rootFilePaths) originUrls.add(`${baseUrl}${path}`);
+      robots = await fetcher.fetch({
+        url: `${baseUrl}/robots.txt`,
+        signal: fetchSignal,
+      });
+    }
+
     // Ready admission completes essential evidence before optional probes can
     // stop the host. Await the entire redirect chain, not only its first hop.
-    const isHomepageScan = url === `${baseUrl}/` || url === baseUrl;
+    const isHomepageScan =
+      url === `${requestedOrigin}/` || url === requestedOrigin;
     const homepageFirst = options?.readyRequestScheduling === true;
     // A homepage scan is about to fetch the origin homepage as its page, so
     // it is not fetched twice here; the page result fills the slot below.
@@ -758,7 +828,10 @@ async function scanWithinBudget(
       fetchPageWithRetry(fetcher, url, fetchSignal, signal)));
   tracker.unitDone(displayUrl);
 
-  if (!originHomepageResult && (url === `${baseUrl}/` || url === baseUrl)) {
+  if (
+    !originHomepageResult &&
+    (url === `${requestedOrigin}/` || url === requestedOrigin)
+  ) {
     originHomepageResult = pageResult;
   }
 
@@ -766,7 +839,7 @@ async function scanWithinBudget(
   // origin homepage slot from its own page fetch. Written earlier, a homepage
   // scan stored `undefined` and every later scan of the origin inherited it,
   // so the evidence depended on which URL happened to be scanned first.
-  if (originFresh && !bypassCache) {
+  if (originFresh && !pathDropped && !bypassCache) {
     originCache.set(originCacheKey, {
       origin: baseUrl,
       version: ORIGIN_EVIDENCE_VERSION,
@@ -1027,8 +1100,12 @@ async function scanWithinBudget(
     url,
     pageResult.finalUrl || url,
   ]);
+  const scannedPage = pages.find((page) => page.url === displayUrl);
   const siteRootUrl = sitemapSiteRoot(
-    pages.find((page) => page.url === displayUrl),
+    scannedPage && {
+      url: onServingHost({ baseUrl, targetUrl: displayUrl }, scannedPage.url),
+      pageType: scannedPage.pageType,
+    },
   );
   const ctx: CheckContext = {
     ...(Object.keys(pageAnalysisErrors).length ? { pageAnalysisErrors } : {}),

@@ -296,3 +296,11 @@ describe("WebBotAuthRequestToleranceAudit edge cases", () => {
     }
   });
 });
+
+describe("a rate-limited signed request", () => {
+  it("is not read as a refusal of the signature or a shrunken body", async () => {
+    const result = await run({ signed: answer(429, {}, "slow down") }).result;
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("rate limit");
+  });
+});
