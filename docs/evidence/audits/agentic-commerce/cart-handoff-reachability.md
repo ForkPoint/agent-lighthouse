@@ -109,7 +109,7 @@ A login redirect, a 403 to the browser, or a challenge the browser gets as well 
 - Before 2026-10-20 a 403 or 429 to the ChatGPT-User request failed, also where the browser got no cart at all, and so did a 200 challenge served only to it. Since 2026-10-20 both warn, and the refusal is compared only against a browser 2xx. A store with no cart for the browser either is judged on the browser answer alone. The warnings go first in `details.warnings`, before any JavaScript-only warning. When the audit fails on something else, the message counts them as ambiguous.
 
 - A 429 to the browser request leaves the cart unassessed. It limits how often the scanner asks, not who may buy.
-- The cart is asked for on the host whose page showed the platform, a product page first. A brand site can keep its store on another host, and that host's robots.txt governs the cart.
+- The cart is asked for on the host whose page showed the platform, a page that marks up a product first. A brand site can keep its store on another host, and that host's robots.txt governs the cart.
 
 ## Deferred
 

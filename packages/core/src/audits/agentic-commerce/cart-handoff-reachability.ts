@@ -3,6 +3,7 @@ import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext, PageContext } from "#core/check-context";
 import type { FetchResult } from "#core/fetcher";
+import { resolveProducts } from "#core/product-schema";
 import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
 import {
   platformFingerprint,
@@ -22,7 +23,6 @@ import {
   EvidenceGrade,
   EvidenceKey,
   FixEffort,
-  PageType,
   ScoreDisplayMode,
 } from "#core/types";
 import { SCRIPT_ELEMENTS, STYLE_ELEMENTS } from "#core/raw-html";
@@ -168,12 +168,13 @@ export class CartHandoffReachabilityAudit extends Audit {
 
   async audit(ctx: CheckContext): Promise<AuditResult> {
     // A brand homepage can embed one asset of its store's platform, so a
-    // product page is the better witness of where the store is.
+    // page that marks up a product is the better witness of where the store is.
     const stores = ctx.pages.filter(
       (page) => platformFingerprint(page) !== undefined,
     );
     const store =
-      stores.find((page) => page.pageType === PageType.Product) ?? stores[0];
+      stores.find((page) => resolveProducts(page.jsonLd).length > 0) ??
+      stores[0];
     const platform = store && platformFingerprint(store);
     const paths = platform ? CANDIDATES[platform] : GENERIC;
 

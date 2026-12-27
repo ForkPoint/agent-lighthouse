@@ -346,7 +346,7 @@ describe("CartHandoffReachabilityAudit", () => {
         ),
         page(
           "https://shop.example.com/products/mug",
-          `<html><body>${SHOPIFY}</body></html>`,
+          `<html><body>${SHOPIFY}<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Mug"}</script></body></html>`,
         ),
       ],
       {},
