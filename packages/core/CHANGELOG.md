@@ -1,5 +1,18 @@
 # @forkpoint/agent-lighthouse-core
 
+## 13.1.4
+
+### Patch Changes
+
+- 9993630: `agent-ua-commerce-parity` no longer fails a site because robots.txt keeps shopping agents out of the cart. The rule is named in the message and not scored. A rule that covers a product page still fails.
+- 9993630: A Shopify store that kept an old Salesforce Commerce Cloud asset URL in its content is identified as Shopify again.
+- 9993630: Findings that the scan could not prove are gone:
+
+  - `sitemap-exists` no longer reports a missing sitemap when the declared file answered with a refusal, a rate limit or an unfinished redirect.
+  - `root-text-file-resolution-integrity` no longer fails when a probe got a 405, 429 or 503.
+  - `cart-handoff-reachability` asks the site's own host before it reports a missing cart, when a linked store on another host answered and has none.
+  - `ucp-profile` and `a2a-agent-card` no longer fail when the site answers every `/.well-known/` path with the same text.
+
 ## 13.1.3
 
 ### Patch Changes
