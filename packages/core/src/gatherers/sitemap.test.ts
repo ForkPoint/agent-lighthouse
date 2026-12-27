@@ -836,6 +836,7 @@ describe("readSitemap behind a bot wall", () => {
       200,
       "text/html",
     );
+    wall.headers["cf-mitigated"] = "challenge";
     const ctx = mockCheckContext([], { "/sitemap.xml": wall });
     ctx.fetch = async () => wall;
     const result = await readSitemap(ctx);

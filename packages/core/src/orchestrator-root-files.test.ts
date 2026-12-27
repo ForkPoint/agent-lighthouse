@@ -427,6 +427,8 @@ describe("runScan — a host that redirects every path to another host's homepag
       '<html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>';
     dropPath("/", "https://wall.example.net/", wall);
     dropPath("/robots.txt", "https://wall.example.net/", wall);
+    for (const url of [SITE, `${SITE}robots.txt`])
+      h.map.get(url)!.headers["cf-mitigated"] = "challenge";
     await runScan(SITE);
     expect(auditContext().baseUrl).toBe("https://example.com");
     expect(rootPhase().filter((url) => url.includes("wall."))).toEqual([]);

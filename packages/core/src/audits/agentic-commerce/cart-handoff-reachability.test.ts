@@ -20,7 +20,8 @@ vi.mock("#core/fetcher", async (importOriginal) => {
   const actual = await importOriginal<typeof import("#core/fetcher")>();
   return {
     ...actual,
-    isSafeUrl: async (url: string) => url.startsWith("https://example.com"),
+    isSafeUrl: async (url: string) =>
+      /^https:\/\/(shop\.)?example\.com/.test(url),
   };
 });
 
