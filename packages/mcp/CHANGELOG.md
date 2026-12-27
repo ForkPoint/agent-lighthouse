@@ -1,5 +1,14 @@
 # @forkpoint/agent-lighthouse-mcp
 
+## 13.1.3
+
+### Patch Changes
+
+- Updated dependencies [f29bbee]
+- Updated dependencies [f29bbee]
+  - @forkpoint/agent-lighthouse-core@13.1.3
+  - @forkpoint/agent-lighthouse-report@13.1.3
+
 ## 13.1.2
 
 ### Patch Changes
