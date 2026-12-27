@@ -82,6 +82,9 @@ A robots.txt rule that disallows either agent on a sampled page, a stub page, or
   by URL, ignoring a trailing slash. A scan of the homepage alone samples the
   homepage, so its robots.txt rules still count. The audit does
   not filter them by page type.
+- Only policy links on the registrable domain of the site or of a scanned page
+  are probed. A page can link a vendor's terms, and that vendor's answer to an
+  agent says nothing about the site (2026-12-28).
 - OAI-SearchBot and ChatGPT-User are probed. GPTBot is read from robots.txt
   only. OAI-AdsBot is out of scope: ad landing-page validation is not on the
   organic commerce path.

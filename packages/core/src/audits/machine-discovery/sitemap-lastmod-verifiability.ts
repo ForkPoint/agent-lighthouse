@@ -41,6 +41,14 @@ const DAY_MS = 86_400_000;
 const SAMPLE_SIZE = 6;
 /** Clock skew allowed before a lastmod counts as future-dated. */
 const FUTURE_SKEW_MS = 60 * 60 * 1000;
+/** The earliest time zone is UTC+14, so a calendar day starts there first. */
+const EARLIEST_ZONE_MS = 14 * 60 * 60 * 1000;
+
+/** The earliest instant a W3C Datetime can mean. A date alone has no zone. */
+function earliestInstant(lastmod: string): number {
+  const parsed = Date.parse(lastmod);
+  return lastmod.includes("T") ? parsed : parsed - EARLIEST_ZONE_MS;
+}
 /**
  * One run on this share of the sample has the shape of a build stamp. The
  * shape alone is not a defect; it stops a deploy-time header vouching for it.
@@ -247,7 +255,7 @@ export class SitemapLastmodVerifiabilityAudit extends Audit {
     const malformed = withLastmod.length - valid.length;
     const now = scanNow();
     const future = valid.filter(
-      (entry) => Date.parse(entry.lastmod) > now + FUTURE_SKEW_MS,
+      (entry) => earliestInstant(entry.lastmod) > now + FUTURE_SKEW_MS,
     );
 
     const sample = sampleEntries(valid, SAMPLE_SIZE) as Array<

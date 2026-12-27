@@ -395,4 +395,33 @@ describe("UnicodeCovertChannelScanAudit — verdict fixes 2026-12-26", () => {
     const result = audit.audit(page("<p>Edited by \u2068Alice today</p>"));
     expect(result.status).toBe(CheckStatus.Fail);
   });
+
+  it.each(["\u202C", "\u2069"])(
+    "passes a closing bidi control with nothing to close (%j)",
+    (closer) => {
+      const result = audit.audit(page(`<p>Total${closer} due</p>`));
+      expect(result.status).toBe(CheckStatus.Pass);
+    },
+  );
+
+  it("fails an override that a stray closer earlier in the text cannot close", () => {
+    const result = audit.audit(page("<p>a\u202Cb \u202Eabc due</p>"));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("\\u{202E}");
+  });
+
+  it("closes an embedding left open inside a closed isolate", () => {
+    const result = audit.audit(
+      page("<p>\u2067\u202B\u0634\u0627\u2069 Cairo</p>"),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("reads a long run of unclosed openers and stray closers in linear time", () => {
+    const text = "\u202B".repeat(200_000) + "\u2069".repeat(200_000);
+    const started = performance.now();
+    const result = audit.audit(page(`<p>${text}</p>`));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
 });

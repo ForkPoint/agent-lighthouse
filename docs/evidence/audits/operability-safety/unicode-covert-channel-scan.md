@@ -48,7 +48,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - No charset decode of its own. The fetcher decodes the response, so the scanner reads the same string as every other audit.
 - Every payload is printed as `\u{XXXX}` escapes, so a quoted report does not carry the channel. A Tags-block run also prints its decoded ASCII, because that sentence is the finding.
 - Zero-width characters count only between two letters or digits. One next to an emoji, or to Arabic or Indic script, is skipped.
-- Bidi controls are a finding when pushes and pops do not balance. A balanced override, embedding or RLI around text with no right-to-left script is also a finding. Balanced FSI and LRI isolates are not: they resolve left-to-right around Latin text and cannot reorder it, and i18n libraries insert FSI/PDI around interpolated values. Trojan Source's reordering needs an override, an RTL scope or an unclosed one.
+- An opening bidi control that is never closed is a finding. Openers and closers are matched as the Unicode Bidirectional Algorithm matches them (UAX #9, BD9 and X6a to X7), where a closer with no opener has no effect, so a stray closer is not a finding. The match runs over the whole text of a page. UAX #9 also ends every scope at the end of a paragraph, which this check does not model, so an opener closed in a later paragraph is not reported. A balanced override, embedding or RLI around text with no right-to-left script is also a finding. Balanced FSI and LRI isolates are not: they resolve left-to-right around Latin text and cannot reorder it, and i18n libraries insert FSI/PDI around interpolated values. Trojan Source's reordering needs an override, an RTL scope or an unclosed one.
 - The no-hits branch returns `notApplicable` when no page text was read. It sits after the hit branches, so a Tags-block run in a root file beside a JS shell still fails. A test pins that case.
 - Any Tags-block run fails except the three flag emoji tag sequences recommended for general interchange (UTS #51 ED-14a, emoji-sequences.txt): England (`gbeng`), Scotland (`gbsct`) and Wales (`gbwls`). Each is U+1F3F4, the subdivision code in tag letters, then U+E007F CANCEL TAG, and the run must follow U+1F3F4 directly. Any other well-formed subdivision still fails: accepting them all would let a page chain six-letter chunks, each dressed as a flag, into a payload of any length.
 - Over 20 mid-word zero-width characters fail; 1 to 20, or any number of fillers, warn.
@@ -60,6 +60,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   longer fails as a Tags-block payload. A balanced FSI or LRI isolate around
   Latin text no longer fails as a bidi finding. Overrides, embeddings, RLI and
   unbalanced scopes still fail.
+- **2026-12-28:** a closing control with no opener no longer fails. It cannot
+  reorder text. An opener that a stray closer elsewhere used to offset now fails.
 - **2026-12-26 (review):** Review of the combined fix: only the three RGI flag sequences (gbeng, gbsct, gbwls) are exempt. Accepting any well-formed subdivision let a page chain flag-shaped chunks into a payload of any length.
 
 ## Deferred

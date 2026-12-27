@@ -6,6 +6,7 @@ import {
   AI_CRAWLER_UAS,
   BlockClass,
   sharedUaProbes,
+  responseChallenge,
   sharedControlProbe,
   type UaProbe,
 } from "#core/gatherers/ua-parity";
@@ -91,6 +92,14 @@ function stable(value: unknown): string {
 /** Every JSON-LD block in a document, order-independent and digit-blind. */
 function jsonLdFingerprint(body: string): string {
   return extractJsonLd(parseBoundedHtml(body)).map(stable).sort().join("|");
+}
+
+/** Instruction-shaped text in the crawler's JSON-LD that the browser's lacks. */
+function jsonLdInstructionOnly(crawler: string, browser: string): boolean {
+  return (
+    INSTRUCTION_LEXICON.some((re) => re.test(crawler)) &&
+    !INSTRUCTION_LEXICON.some((re) => re.test(browser))
+  );
 }
 
 /** `fn`'s result, or undefined when a body exceeds the DOM work limits. */
@@ -209,9 +218,13 @@ Disallow: /members/`,
     // reduced page is running bot management, which is not agent branching.
     const controlSimilarity = new Map<string, number>();
     const controlOverLimit: string[] = [];
+    // The control bot's JSON-LD per URL. A challenge page served in its place
+    // carries none of the site's own, so it explains nothing.
+    const controlJsonLd = new Map<string, string>();
+    const explainedJsonLd = new Set<string>();
     for (const url of new Set(comparable.map((probe) => probe.url))) {
-      const baseline =
-        comparable.find((probe) => probe.url === url)?.baselineText ?? "";
+      const reference = comparable.find((probe) => probe.url === url);
+      const baseline = reference?.baselineText ?? "";
       const control = await sharedControlProbe(ctx, url);
       if (!control || control.status < 200 || control.status >= 300) {
         controlSimilarity.set(url, 1);
@@ -228,6 +241,10 @@ Disallow: /members/`,
         continue;
       }
       controlSimilarity.set(url, jaccard(words(baseline), words(controlText)));
+      if (!responseChallenge(control, reference?.baselineBody ?? "")) {
+        const fingerprint = withinLimits(() => jsonLdFingerprint(control.body));
+        if (fingerprint !== undefined) controlJsonLd.set(url, fingerprint);
+      }
     }
 
     const divergences: Divergence[] = [];
@@ -252,16 +269,24 @@ Disallow: /members/`,
 
       // A body over the DOM work limits cannot be compared. Only this
       // comparison is dropped; the others keep their verdicts.
-      const sameJsonLd = withinLimits(
-        () =>
-          jsonLdFingerprint(probe.probeBody) ===
-          jsonLdFingerprint(probe.baselineBody),
-      );
-      if (sameJsonLd === undefined) {
+      const jsonLd = withinLimits(() => ({
+        crawler: jsonLdFingerprint(probe.probeBody),
+        browser: jsonLdFingerprint(probe.baselineBody),
+      }));
+      if (jsonLd === undefined) {
         overLimit.push(`${probe.token} on ${probe.url}`);
         continue;
       }
-      if (!sameJsonLd) {
+      const { crawler, browser } = jsonLd;
+      if (crawler === browser) {
+        // Identical structured data; the text comparison below decides.
+      } else if (
+        crawler === controlJsonLd.get(probe.url) &&
+        !jsonLdInstructionOnly(crawler, browser)
+      ) {
+        // Any unknown client gets this JSON-LD, so no AI crawler is singled out.
+        explainedJsonLd.add(probe.url);
+      } else {
         divergences.push({
           token: probe.token,
           url: probe.url,
@@ -318,6 +343,9 @@ Disallow: /members/`,
       noise.length > 0
         ? `requests naming ${noise.join(", ")} got a reduced page the unrecognised control User-Agent got too — bot management, not UA branching`
         : "",
+      explainedJsonLd.size > 0
+        ? `JSON-LD on ${[...explainedJsonLd].join(", ")} differs from the browser copy, and the unrecognised control User-Agent got the same JSON-LD, so the difference is not tied to AI crawlers`
+        : "",
     ].filter(Boolean);
 
     if (divergences.length > 0) {
@@ -347,10 +375,14 @@ Disallow: /members/`,
 
     return {
       ...this.pass(
-        `All ${assessed} responses to a User-Agent naming an AI crawler match the browser response.`,
+        explainedJsonLd.size > 0
+          ? `None of the ${assessed} responses to a User-Agent naming an AI crawler differs from the browser response in a way tied to AI crawlers. Some got other JSON-LD, which the unrecognised control User-Agent got too.`
+          : `All ${assessed} responses to a User-Agent naming an AI crawler match the browser response.`,
         expected,
         [
-          `${assessed} crawler-UA responses match the browser copy`,
+          explainedJsonLd.size > 0
+            ? `${assessed} crawler-UA responses compared`
+            : `${assessed} crawler-UA responses match the browser copy`,
           ...notes,
         ].join("; "),
       ),

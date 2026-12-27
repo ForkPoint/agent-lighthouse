@@ -67,6 +67,9 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
   corroborated batch passes.
 - **One hour of clock skew is tolerated** before a value counts as
   future-dated.
+- **A bare date is read in the earliest time zone.** `YYYY-MM-DD` carries no
+  zone, and a day begins at UTC+14 first. A value counts as future-dated only
+  when the day has begun nowhere (2026-12-28).
 - **Contributed dates are skipped.** Dates on a nested `Review`, `Comment`,
   `Answer` or `Question` are not page signals. A top-level `Review` keeps its
   dates.

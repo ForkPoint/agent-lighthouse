@@ -53,8 +53,38 @@ const RGI_FLAG_TAGS = new Set(["gbeng", "gbsct", "gbwls"]);
 const CANCEL_TAG = "\u{E007F}";
 const FLAG_BASE = 0x1f3f4;
 
-/** Bidi controls that open a scope, and the ones that close it. */
-const BIDI_PUSH = /[‪‫‭‮⁦⁧⁨]/g;
+/** Bidi controls that open or close a scope. */
+const BIDI_CONTROL = /[\u202A-\u202E\u2066-\u2069]/g;
+/** Pop directional formatting: closes the last embedding or override. */
+const PDF = "\u202C";
+/** Pop directional isolate: closes the last isolate and all inside it. */
+const PDI = "\u2069";
+const BIDI_ISOLATE = /[\u2066-\u2068]/;
+
+/**
+ * The openers `text` never closes, matched the way the Unicode Bidirectional
+ * Algorithm matches them. A closer with no opener has no effect, so it is
+ * skipped rather than counted against the text.
+ */
+function unclosedBidi(text: string): string[] {
+  const open: string[] = [];
+  // Counted so that a closer with no isolate to close costs no search.
+  let isolates = 0;
+  for (const [control] of text.matchAll(BIDI_CONTROL)) {
+    if (control === PDI) {
+      if (isolates === 0) continue;
+      isolates--;
+      while (!BIDI_ISOLATE.test(open.pop()!));
+    } else if (control === PDF) {
+      const last = open.at(-1);
+      if (last !== undefined && !BIDI_ISOLATE.test(last)) open.pop();
+    } else {
+      if (BIDI_ISOLATE.test(control)) isolates++;
+      open.push(control);
+    }
+  }
+  return open;
+}
 
 /**
  * Every opener except LRI (U+2066) and FSI (U+2068). An isolate scope that
@@ -64,7 +94,6 @@ const BIDI_PUSH = /[‪‫‭‮⁦⁧⁨]/g;
  * a finding.
  */
 const BIDI_REORDERING_PUSH = /[‪‫‭‮⁧]/;
-const BIDI_POP = /[‬⁩]/g;
 
 /** Scripts that legitimately need a bidi scope. */
 const RTL_SCRIPT = /[֐-׿؀-ۿ܀-ݏހ-޿ࢠ-ࣿיִ-﷿ﹰ-﻿]/;
@@ -157,29 +186,24 @@ function scan(text: string, source: string): Hit[] {
 
   // (2) A scope that opens and never closes changes the reading order of
   // everything after it, which is the Trojan Source class.
-  const pushes = (text.match(BIDI_PUSH) ?? []).length;
-  const pops = (text.match(BIDI_POP) ?? []).length;
-  if (pushes !== pops) {
-    const first = /[‪-‮⁦-⁩]/.exec(text)?.[0] ?? "";
+  const unclosed = unclosedBidi(text);
+  const reordering = text.match(BIDI_REORDERING_PUSH)?.[0];
+  if (unclosed.length > 0) {
     hits.push({
       kind: Kind.Bidi,
       source,
       decoded: "",
-      escaped: escape(first),
-      count: Math.abs(pushes - pops),
+      escaped: escape(unclosed[0]!),
+      count: unclosed.length,
     });
-  } else if (
-    pushes > 0 &&
-    !RTL_SCRIPT.test(text) &&
-    BIDI_REORDERING_PUSH.test(text)
-  ) {
-    // Balanced, but around text that never needed a direction scope.
+  } else if (reordering !== undefined && !RTL_SCRIPT.test(text)) {
+    // Closed, but around text that never needed a direction scope.
     hits.push({
       kind: Kind.Bidi,
       source,
       decoded: "",
-      escaped: escape(/[‪-‮⁦-⁩]/.exec(text)?.[0] ?? ""),
-      count: pushes,
+      escaped: escape(reordering),
+      count: 1,
     });
   }
 

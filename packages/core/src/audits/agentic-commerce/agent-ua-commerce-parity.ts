@@ -23,6 +23,7 @@ import {
   BlockClass,
   probeChallenge,
 } from "#core/gatherers/ua-parity";
+import { registrableOf } from "#core/gatherers/domains";
 import { BotToken } from "#core/bot-registry";
 import { causeOfError } from "#core/probe-evidence";
 import { RedirectFailure } from "#core/types";
@@ -192,7 +193,14 @@ export class AgentUaCommerceParityAudit extends Audit {
     const first = ctx.pages[0];
     if (pdps.length === 0 && first) pdps.push(first.url);
     const cartUrl = `${ctx.baseUrl}/cart`;
-    const policies = resolvePolicyLinks(ctx);
+    // A page can link a vendor's terms, such as a text-message provider's. How
+    // that vendor answers an agent says nothing about this site.
+    const ownDomains = new Set(
+      [ctx.baseUrl, ...ctx.pages.map((page) => page.url)].map(registrableOf),
+    );
+    const policies = resolvePolicyLinks(ctx, (url) =>
+      ownDomains.has(registrableOf(url)),
+    );
 
     const targets: string[] = [];
     const add = (url: string | undefined): void => {
