@@ -6,6 +6,7 @@ import type { FetchResult } from "#core/fetcher";
 import { weightForGrade } from "#core/scorer";
 import { isSafeUrl } from "#core/url-utils";
 import { sharedProbeUrl } from "#core/gatherers/discovery";
+import { responseChallenge } from "#core/gatherers/ua-parity";
 import {
   AuditTier,
   CheckPriority,
@@ -19,6 +20,26 @@ import {
 const ABSENT = new Set([404, 410]);
 /** Statuses that turn the request away without reading the path. */
 const NO_ANSWER = new Set([405, 429, 503]);
+
+/**
+ * True when the response comes from a bot wall, or is a redirect status that
+ * names no target. Neither says how the origin resolves the path.
+ *
+ * A challenge page is markup, so a `text/plain` body is never read for one: a
+ * robots.txt can name a bot wall's path. Akamai and Imperva also add their
+ * scripts to ordinary pages, so on a 2xx those markers do not make a challenge.
+ */
+function isDeflected(result: FetchResult, homepageBody: string): boolean {
+  const { status, headers, contentType } = result;
+  if (status >= 300 && status < 400 && !headers["location"]) return true;
+  if (ABSENT.has(status)) return false;
+  const body = /^text\/plain/i.test(contentType) ? "" : result.body;
+  const ordinary =
+    status >= 200 && status < 300
+      ? `${homepageBody} /akam/ _Incapsula_`
+      : homepageBody;
+  return responseChallenge({ ...result, body }, ordinary) !== undefined;
+}
 
 /** Bytes of the body read when classifying a 2xx answer. */
 const SNIFF_BYTES = 512;
@@ -128,11 +149,18 @@ export class RootTextFileResolutionIntegrityAudit extends Audit {
     // A transport failure or an unsent request is not an HTTP answer.
     // Keep observed defects, but never infer a defect (or a pass) from gaps.
     // A 405, 429 or 503 refuses or postpones the request, so it does not say
-    // what the origin does with a missing file either.
+    // what the origin does with a missing file either. Neither does a bot
+    // challenge, nor a redirect status that names no target.
+    const homepageBody = ctx.pages[0]?.fetchResult.body ?? "";
     const observed = probes.filter(
-      (probe) => probe.result.status > 0 && !NO_ANSWER.has(probe.result.status),
+      (probe) =>
+        probe.result.status > 0 &&
+        !NO_ANSWER.has(probe.result.status) &&
+        !isDeflected(probe.result, homepageBody),
     );
-    const incomplete = observed.length < 2 || !robots || robots.status === 0;
+    const robotsDeflected = robots ? isDeflected(robots, homepageBody) : false;
+    const incomplete =
+      observed.length < 2 || !robots || robots.status === 0 || robotsDeflected;
 
     const failures: string[] = [];
     const redirected = observed.filter((probe) =>
@@ -193,7 +221,9 @@ export class RootTextFileResolutionIntegrityAudit extends Audit {
     // positive control simply did not run, which is a different thing from an
     // origin that mislabels the file it does serve.
     const warnings: string[] = [];
-    if (robots && robots.status > 0 && robots.status !== 200) {
+    if (robotsDeflected) {
+      // The bot wall answered, so the positive control did not run at all.
+    } else if (robots && robots.status > 0 && robots.status !== 200) {
       warnings.push(
         `/robots.txt answered HTTP ${robots.status}, so the positive control did not run`,
       );
@@ -252,7 +282,7 @@ export class RootTextFileResolutionIntegrityAudit extends Audit {
     if (incomplete) {
       return {
         ...this.notApplicable(
-          "Root .txt resolution is unverified because one or more probes got no usable answer: no HTTP response, or a 405, 429 or 503.",
+          "Root .txt resolution is unverified because one or more probes got no usable answer: no HTTP response, a 405, 429 or 503, a bot challenge, or a redirect with no target.",
           expected,
           found,
         ),

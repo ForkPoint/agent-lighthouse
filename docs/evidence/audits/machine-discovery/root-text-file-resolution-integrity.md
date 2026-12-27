@@ -49,6 +49,13 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   postpones it, so it does not show what the origin does with a missing file.
   The probe set is then incomplete and the audit is not applicable. A 500, or a
   403, still fails (2026-12-27).
+- **A bot challenge to a probe or to `/robots.txt` is no answer.** A challenge page can carry any
+  status, including a 307 with no `Location`. It comes from the bot wall, not
+  from the handler for missing files. A redirect status that names no target is
+  no answer for the same reason. A
+  `text/plain` body is never read as a challenge, because a robots.txt can name
+  a bot wall's path. Akamai and Imperva add their scripts to ordinary pages, so
+  those markers do not excuse a 2xx answer (2026-12-28).
 
 - **No HTTP response means unverified, not a site defect.** Status zero and
   failed fetches leave the check unverified (`na`) unless another received

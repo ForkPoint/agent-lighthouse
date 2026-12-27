@@ -451,6 +451,34 @@ describe("SitemapLastmodVerifiabilityAudit boundaries", () => {
     expect(result.found).toContain("0 future-dated");
   });
 
+  it("accepts a bare date that has already begun in the earliest time zone", async () => {
+    // At 12:00 UTC it is already tomorrow at UTC+14.
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: new Date("2026-12-27T12:00:00Z"),
+    });
+    try {
+      const day = "2026-12-28";
+      const result = await run([
+        { loc: "https://example.com/f3", lastmod: day, dateModified: day },
+      ]);
+      expect(result.found).toContain("0 future-dated");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fails a bare date that has begun in no time zone", async () => {
+    const day = new Date(Date.now() + 48 * 3_600_000)
+      .toISOString()
+      .slice(0, 10);
+    const result = await run([
+      { loc: "https://example.com/f4", lastmod: day, dateModified: day },
+    ]);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("dated in the future");
+  });
+
   it("fails a lastmod two hours in the future", async () => {
     const later = new Date(Date.now() + 2 * 3_600_000).toISOString();
     const result = await run([

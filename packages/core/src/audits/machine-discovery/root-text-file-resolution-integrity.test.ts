@@ -31,6 +31,7 @@ const strings = (result: AuditResult, key: string): string[] =>
   (result.details?.[key] ?? []) as string[];
 
 interface Origin {
+  robotsBody?: string;
   /** What a root .txt path that does not exist answers. */
   probe?: (url: string, index: number) => FetchResult;
   robotsThrows?: boolean;
@@ -63,7 +64,7 @@ function run(origin: Origin = {}) {
     if (new URL(o.url).pathname === "/robots.txt") {
       if (origin.robotsThrows) throw new Error("request not sent");
       return mockFetchResult(
-        "User-agent: *\nAllow: /\n",
+        origin.robotsBody ?? "User-agent: *\nAllow: /\n",
         origin.robotsStatus ?? 200,
         origin.robotsType ?? "text/plain",
       );
@@ -231,6 +232,60 @@ describe("RootTextFileResolutionIntegrityAudit", () => {
       expect(r.details?.["discoveryProbeReliable"]).toBe(false);
     },
   );
+
+  it.each([200, 307, 403])(
+    "does not judge the origin when a bot challenge answers the probes with %i",
+    async (status) => {
+      const { result } = run({
+        probe: () =>
+          mockFetchResult(
+            '<html><head><meta name="description" content="px-captcha"></head></html>',
+            status,
+            "text/html",
+          ),
+      });
+      const r = await result;
+      expect(r.status).toBe(CheckStatus.NotApplicable);
+      expect(r.details?.["discoveryProbeReliable"]).toBe(false);
+    },
+  );
+
+  it("does not judge a robots.txt that a bot challenge replaced", async () => {
+    const { result } = run({
+      robotsBody: '<meta name="description" content="px-captcha">',
+      robotsType: "text/html",
+    });
+    const r = await result;
+    expect(r.status).toBe(CheckStatus.NotApplicable);
+    expect(r.message).toContain("a bot challenge");
+  });
+
+  it("reads a robots.txt that names a bot wall's path as a robots.txt", async () => {
+    const { result } = run({
+      robotsBody: "User-agent: *\nDisallow: /_Incapsula_Resource\n",
+    });
+    expect((await result).status).toBe(CheckStatus.Pass);
+  });
+
+  it.each(["/akam/13/x", "/_Incapsula_Resource?x"])(
+    "still fails a catch-all page that carries the ordinary script %s",
+    async (src) => {
+      const { result } = run({
+        probe: () =>
+          mockFetchResult(
+            `<html><script src="${src}"></script></html>`,
+            200,
+            "text/html",
+          ),
+      });
+      expect((await result).status).toBe(CheckStatus.Fail);
+    },
+  );
+
+  it("does not judge the origin on a redirect status with no target", async () => {
+    const { result } = run({ probe: () => mockFetchResult("", 302) });
+    expect((await result).status).toBe(CheckStatus.NotApplicable);
+  });
 
   it("still fails an origin that answers a missing file with a 500", async () => {
     const { result } = run({

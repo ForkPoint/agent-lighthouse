@@ -52,6 +52,8 @@ interface RunOptions {
   product?: boolean;
   /** A second scanned product page. */
   secondProduct?: string;
+  /** The homepage markup. Defaults to HOME. */
+  home?: string;
   /** The body the browser gets. Defaults to BODY. */
   browserBody?: string;
 }
@@ -62,7 +64,7 @@ function run(options: RunOptions = {}) {
     options.product === false
       ? []
       : [
-          mockPageContext("https://example.com/", HOME),
+          mockPageContext("https://example.com/", options.home ?? HOME),
           mockPageContext(PDP_URL, PDP, 1),
           ...(options.secondProduct
             ? [mockPageContext(options.secondProduct, PDP, 1)]
@@ -310,6 +312,21 @@ describe("AgentUaCommerceParityAudit", () => {
     });
     expect(result.status).toBe(CheckStatus.Warn);
     expect(result.message).toContain("/terms");
+  });
+
+  it("probes the site's own policy, not a vendor's terms linked before it", async () => {
+    const result = await run({
+      robots: ALLOW_ALL,
+      home: `<html><body><main><p>Shop.</p>
+        <a href="https://vendor.test/terms">Terms</a>
+        <a href="https://help.example.com/terms">Terms of Service</a>
+      </main></body></html>`,
+      probe: (url) =>
+        url.endsWith("/terms") ? mockFetchResult("", 403) : undefined,
+    });
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("https://help.example.com/terms");
+    expect(result.message).not.toContain("vendor.test");
   });
 
   it("reports each target and each agent", async () => {

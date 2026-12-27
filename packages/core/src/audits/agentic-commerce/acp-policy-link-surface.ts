@@ -80,10 +80,12 @@ const PDF_SIGNATURE = "%PDF-";
  * The first same-page candidate URL for each ACP link type, in document order.
  *
  * Classification is by URL path first, anchor text second, so a link whose path
- * is opaque (`/p/12345`) is still classified when its label is not.
+ * is opaque (`/p/12345`) is still classified when its label is not. A caller
+ * that needs the site's own policies passes `accept` to skip other links.
  */
 export function resolvePolicyLinks(
   ctx: CheckContext,
+  accept: (url: string) => boolean = () => true,
 ): Map<AcpLinkType, string> {
   const resolved = new Map<AcpLinkType, string>();
 
@@ -100,6 +102,7 @@ export function resolvePolicyLinks(
       }
       if (absolute.protocol !== "https:" && absolute.protocol !== "http:")
         return;
+      if (!accept(absolute.href)) return;
       const path = absolute.pathname.toLowerCase();
       const text = $(el).text().replace(/\s+/g, " ").trim().toLowerCase();
       for (const type of ACP_LINK_TYPES) {
