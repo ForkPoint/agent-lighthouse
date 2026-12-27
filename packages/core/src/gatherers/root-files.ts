@@ -59,11 +59,20 @@ export function isRootArtifact<T extends Pick<FetchResult, "status" | "body">>(
   );
 }
 
+/** How many unrelated paths must repeat a body before it is a stand-in. */
+const STAND_IN_WITNESSES = 2;
+
+/** One file under two names: a broken card is often published at both. */
+const AGENT_CARD_ALIASES = [
+  "/.well-known/agent-card.json",
+  "/.well-known/agent.json",
+];
+
 /**
- * True when another well-known path answered with the same body. Some origins
- * answer every `/.well-known/` path with one fixed text, which is a stand-in and
- * not a broken file. Asked only about a body that failed to parse: two valid
- * files may well be copies of each other.
+ * True when at least two unrelated well-known paths answered with the same
+ * body. Some origins answer every `/.well-known/` path with one fixed text,
+ * which is a stand-in and not a broken file. Asked only about a body that
+ * failed to parse: two valid files may well be copies of each other.
  */
 export function isWellKnownStandIn(
   rootFiles: Record<string, FetchResult>,
@@ -71,13 +80,15 @@ export function isWellKnownStandIn(
 ): boolean {
   const body = rootFiles[path]?.body.trim();
   if (!body) return false;
-  return Object.entries(rootFiles).some(
+  const own = AGENT_CARD_ALIASES.includes(path) ? AGENT_CARD_ALIASES : [path];
+  const witnesses = Object.entries(rootFiles).filter(
     ([other, file]) =>
-      other !== path &&
+      !own.includes(other) &&
       other.startsWith("/.well-known/") &&
       file.status === 200 &&
       file.body.trim() === body,
   );
+  return witnesses.length >= STAND_IN_WITNESSES;
 }
 
 /**

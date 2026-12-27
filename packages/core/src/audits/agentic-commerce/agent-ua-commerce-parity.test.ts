@@ -449,12 +449,30 @@ describe("AgentUaCommerceParityAudit", () => {
       expect(result.message).not.toContain("admits them there");
     });
 
-    it("does not score a disallowed cart that was also a sampled page", async () => {
+    it.each([
+      "/cart/",
+      "/cart?ref=1",
+      "/en/cart",
+      "/en-gb/basket",
+      "/checkout/cart",
+    ])(
+      "does not score a disallowed cart page %s in the sample",
+      async (path) => {
+        const result = await run({
+          robots:
+            "User-agent: *\nDisallow: /*cart\nDisallow: /*basket\nDisallow: /checkout\n",
+          secondProduct: `https://example.com${path}`,
+        });
+        expect(result.status).toBe(CheckStatus.Pass);
+      },
+    );
+
+    it("still scores a product whose slug is cart", async () => {
       const result = await run({
-        robots: "User-agent: *\nDisallow: /cart\n",
-        secondProduct: "https://example.com/cart/",
+        robots: "User-agent: *\nDisallow: /garden/cart\n",
+        secondProduct: "https://example.com/garden/cart",
       });
-      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.status).toBe(CheckStatus.Fail);
     });
 
     it("fails a product page disallowed beside the cart", async () => {
@@ -473,7 +491,7 @@ describe("AgentUaCommerceParityAudit", () => {
       });
       expect(result.status).toBe(CheckStatus.Fail);
       expect(result.message).toContain(
-        "disallows ChatGPT-User at https://example.com/",
+        "disallows ChatGPT-User at https://example.com/ —",
       );
     });
 

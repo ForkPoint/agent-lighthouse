@@ -44,6 +44,12 @@ const TOKENS = [BotToken.ChatGPTUser, BotToken.OAISearchBot].map((token) =>
 const MAX_PDPS = 2;
 /** Below this share of the browser text, the agent got a stub of the page. */
 const TEXT_FLOOR = 0.6;
+/**
+ * A cart or checkout document, at the root or behind a locale prefix. Anchored,
+ * so a product or a category whose slug is `cart` stays an offer page.
+ */
+const CART_PATH =
+  /^(?:\/[a-z]{2}(?:[-_][a-z]{2})?){0,2}\/(?:cart|cart\.php|basket|checkout(?:\/.*)?)\/?$/i;
 /** How many findings a message lists before it summarises. */
 const MAX_SHOWN = 4;
 
@@ -276,7 +282,8 @@ export class AgentUaCommerceParityAudit extends Audit {
       robots && robots.status === 200 ? robots.body : "",
     );
     const isCart = (url: string): boolean =>
-      stripTrailingSlashes(url) === stripTrailingSlashes(cartUrl);
+      stripTrailingSlashes(url) === stripTrailingSlashes(cartUrl) ||
+      CART_PATH.test(new URL(url).pathname);
     const offerPages = pdps.filter((url) => !isCart(url));
     // With no other page to read, the homepage still shows a site-wide block.
     if (offerPages.length === 0) offerPages.push(homeUrl);
@@ -288,10 +295,11 @@ export class AgentUaCommerceParityAudit extends Audit {
         );
       }
     }
-    const cartOptOut = cartReachable
+    const cartPage = cartReachable ? cartUrl : pdps.find(isCart);
+    const cartOptOut = cartPage
       ? TOKENS.filter(
           (token) =>
-            !isPathAllowed(groups, token, probePath(cartUrl)) &&
+            !isPathAllowed(groups, token, probePath(cartPage)) &&
             // A wider block is a finding of its own, not a cart rule.
             offerPages.every((url) =>
               isPathAllowed(groups, token, probePath(url)),
@@ -300,7 +308,7 @@ export class AgentUaCommerceParityAudit extends Audit {
       : [];
     const cartNote =
       cartOptOut.length > 0
-        ? ` robots.txt disallows ${cartOptOut.join(" and ")} at ${cartUrl}: keeping crawlers out of the cart is common practice, and this audit scores nothing against it.`
+        ? ` robots.txt disallows ${cartOptOut.join(" and ")} at ${cartPage}: keeping crawlers out of the cart is common practice, and this audit scores nothing against it.`
         : "";
 
     // Opting out of training while staying in search is a policy, and a common

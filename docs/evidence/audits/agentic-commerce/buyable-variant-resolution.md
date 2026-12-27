@@ -57,6 +57,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Implementation deviations
 
+- 2026-12-27: Shopify variants are counted on a page that runs Shopify theme scripts, also when its content keeps an old Demandware asset URL.
 - No network calls. The audit does not fetch `/products/{handle}.js`. Shopify
   variants are counted from the inline `"variants"` array. WooCommerce
   variants are counted from `data-product_variations`. Other platforms are

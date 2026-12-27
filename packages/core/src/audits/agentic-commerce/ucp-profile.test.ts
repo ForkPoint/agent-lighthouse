@@ -72,6 +72,11 @@ describe("UcpProfileAudit", () => {
 
   it("treats a text the site answers every well-known path with as absent", () => {
     const ctx = withUcp("Not available");
+    ctx.rootFiles["/.well-known/ard.json"] = mockFetchResult(
+      "Not available",
+      200,
+      "text/plain",
+    );
     ctx.rootFiles["/.well-known/agents.json"] = mockFetchResult(
       "Not available",
       200,

@@ -106,18 +106,13 @@ export function readAgentCard(
   ctx: Pick<CheckContext, "rootFiles">,
 ): AgentCardRead {
   const current = ctx.rootFiles[AGENT_CARD_PATH];
+  let standIn = false;
   if (isRootArtifact(current) && current.body.trim()) {
     const parsed = tryParseJson(current.body);
-    if (
+    standIn =
       parsed === undefined &&
-      isWellKnownStandIn(ctx.rootFiles, AGENT_CARD_PATH)
-    ) {
-      return {
-        kind: "absent",
-        found: `${AGENT_CARD_PATH}: the same text the site answers other /.well-known/ paths with, not a card`,
-      };
-    }
-    if (!isObject(parsed)) {
+      isWellKnownStandIn(ctx.rootFiles, AGENT_CARD_PATH);
+    if (!standIn && !isObject(parsed)) {
       return {
         kind: "broken",
         path: AGENT_CARD_PATH,
@@ -127,7 +122,10 @@ export function readAgentCard(
             : "HTTP 200, but the JSON is not an object",
       };
     }
-    if (looksLikeA2aCard(parsed) || looksLikeMinimalCard(parsed)) {
+    if (
+      isObject(parsed) &&
+      (looksLikeA2aCard(parsed) || looksLikeMinimalCard(parsed))
+    ) {
       return {
         kind: "card",
         path: AGENT_CARD_PATH,
@@ -150,6 +148,13 @@ export function readAgentCard(
         card: parsed,
       };
     }
+  }
+
+  if (standIn) {
+    return {
+      kind: "absent",
+      found: `${AGENT_CARD_PATH}: the same text the site answers other /.well-known/ paths with, not a card`,
+    };
   }
 
   return {

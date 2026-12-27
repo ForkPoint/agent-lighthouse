@@ -175,20 +175,28 @@ export class CartHandoffReachabilityAudit extends Audit {
     const store =
       stores.find((page) => resolveProducts(page.jsonLd).length > 0) ??
       stores[0];
-    const platform = store && platformFingerprint(store);
-    const paths = platform ? CANDIDATES[platform] : GENERIC;
 
     // A brand site can keep its store on another host, such as
     // shop.example.com. The cart is on the host that showed the platform, and
     // that host's own robots.txt governs it.
-    const origins = [store ? storeOrigin(store, ctx.baseUrl) : ctx.baseUrl];
+    const hosts = [
+      {
+        origin: store ? storeOrigin(store, ctx.baseUrl) : ctx.baseUrl,
+        platform: store && platformFingerprint(store),
+      },
+    ];
     // The scan can also reach a sister brand's store. When the site's own pages
     // show a platform too, its own host is asked before "no cart" is claimed.
-    if (
-      origins[0] !== ctx.baseUrl &&
-      stores.some((page) => storeOrigin(page, ctx.baseUrl) === ctx.baseUrl)
-    )
-      origins.push(ctx.baseUrl);
+    const own = stores.find(
+      (page) => storeOrigin(page, ctx.baseUrl) === ctx.baseUrl,
+    );
+    if (own && hosts[0]!.origin !== ctx.baseUrl)
+      hosts.push({ origin: ctx.baseUrl, platform: platformFingerprint(own) });
+    // The platform, paths and host of the last cart asked for. Each host is
+    // asked for the paths of its own platform.
+    let platform = hosts[0]!.platform;
+    let paths = platform ? CANDIDATES[platform] : GENERIC;
+    let asked = hosts[0]!.origin;
 
     const failures: string[] = [];
     const warnings: string[] = [];
@@ -203,8 +211,20 @@ export class CartHandoffReachabilityAudit extends Audit {
     let answered = 0;
     let probed = 0;
 
-    for (const origin of origins) {
-      if (answered > 0 || failures.length > 0 || ambiguous.length > 0) break;
+    for (const { origin, platform: hostPlatform } of hosts) {
+      // Only a host that showed it has no cart hands over to the next one. A
+      // cart closed by robots.txt, or one that gave no usable answer, may exist.
+      if (
+        answered > 0 ||
+        failures.length > 0 ||
+        ambiguous.length > 0 ||
+        disallowed.length > 0 ||
+        unassessed.length > 0
+      )
+        break;
+      asked = origin;
+      platform = hostPlatform;
+      paths = platform ? CANDIDATES[platform] : GENERIC;
       const robotsFile =
         origin === ctx.baseUrl
           ? ctx.rootFiles["/robots.txt"]
@@ -419,6 +439,7 @@ export class CartHandoffReachabilityAudit extends Audit {
       disallowed.length > 0
         ? `${disallowed.length} disallowed by robots.txt`
         : "none disallowed",
+      ...(hosts.length > 1 ? [`cart asked for on ${asked}`] : []),
     ].join("; ");
     const displayValue = `${answered}/${paths.length} cart path(s) reachable`;
 

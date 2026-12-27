@@ -109,7 +109,7 @@ A robots.txt rule that disallows either agent on a sampled page, a stub page, or
 - Since 2026-10-19 the probe strings are read from the bot registry (`packages/core/src/bot-registry.ts`) rather than kept in the gatherer. The strings this audit sends are unchanged.
 - Since 2026-10-19 messages, titles and `details` strings say how the site answers a request whose User-Agent names a bot, never that the bot itself is blocked or sees a page. The verdicts did not change.
 
-- 2026-12-27: a robots.txt rule on `/cart` stopped failing the audit. In a 684-site run it was the only finding on 74 of 84 failing sites. `agentic-commerce/cart-handoff-reachability` already returns not applicable on such a rule, and `access-crawl-control/sensitive-paths` recommends it. The cart is still probed, so a stub or a priced 402 there fails. When the cart is the only page compared, the homepage is read against robots.txt, so a site-wide block still fails.
+- 2026-12-27: a robots.txt rule on `/cart` stopped failing the audit. The same holds for a sampled page that is a cart, a basket or a checkout document, at the root or behind a locale prefix. A page with `cart` as a product or category slug is still an offer page. In a 684-site run it was the only finding on 74 of 84 failing sites. `agentic-commerce/cart-handoff-reachability` already returns not applicable on such a rule, and `access-crawl-control/sensitive-paths` recommends it. The cart is still probed, so a stub or a priced 402 there fails. When the cart is the only page compared, the homepage is read against robots.txt, so a site-wide block still fails.
 
 ## Deferred
 

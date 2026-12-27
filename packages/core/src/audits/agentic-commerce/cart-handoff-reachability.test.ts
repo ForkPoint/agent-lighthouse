@@ -395,6 +395,83 @@ describe("CartHandoffReachabilityAudit", () => {
     expect(failed.status).toBe(CheckStatus.Fail);
   });
 
+  describe("with a linked store on another host and a platform on its own", () => {
+    const PRODUCT =
+      '<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Mug"}</script>';
+    const OWN = "https://example.com/cart";
+    const LINKED = "https://shop.example.com";
+
+    async function twoHosts(
+      responses: Record<string, FetchResult>,
+      linkedMarkup = SHOPIFY,
+    ) {
+      const requested: string[] = [];
+      const ctx = mockCheckContext(
+        [
+          mockPageContext(
+            "https://example.com/",
+            `<html><body>${SHOPIFY}</body></html>`,
+          ),
+          mockPageContext(
+            `${LINKED}/products/mug`,
+            `<html><body>${linkedMarkup}${PRODUCT}</body></html>`,
+          ),
+        ],
+        {},
+      );
+      ctx.fetch = async (o: FetchOptions) => {
+        requested.push(o.url);
+        return responses[o.url] ?? mockFetchResult("", 404);
+      };
+      const result = await new CartHandoffReachabilityAudit().audit(ctx);
+      return { result, requested };
+    }
+
+    const silent = (): FetchResult => ({
+      ...mockFetchResult("", 0, ""),
+      error: "Request timeout",
+    });
+
+    it.each([
+      ["answers", mockFetchResult(CART_BODY, 200, "text/html")],
+      ["refuses", mockFetchResult("", 403)],
+    ])(
+      "does not ask its own host, which %s, when robots.txt closes the linked cart",
+      async (_, own) => {
+        const { result, requested } = await twoHosts({
+          [`${LINKED}/robots.txt`]: mockFetchResult(
+            "User-agent: *\nDisallow: /cart",
+            200,
+            "text/plain",
+          ),
+          [OWN]: own,
+        });
+        expect(result.status).toBe(CheckStatus.NotApplicable);
+        expect(requested).not.toContain(OWN);
+      },
+    );
+
+    it("does not ask its own host when the linked cart gave no answer", async () => {
+      const { result, requested } = await twoHosts({
+        [`${LINKED}/cart`]: silent(),
+        [OWN]: mockFetchResult("", 403),
+      });
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(requested).not.toContain(OWN);
+    });
+
+    it("asks each host for the cart path of its own platform", async () => {
+      const { result, requested } = await twoHosts(
+        { [OWN]: mockFetchResult(CART_BODY, 200, "text/html") },
+        '<img src="https://cdn11.bigcommerce.com/s-abc/logo.png">',
+      );
+      expect(requested).toContain(`${LINKED}/cart.php`);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.details?.["platform"]).toBe("shopify");
+      expect(result.found).toContain("cart asked for on https://example.com");
+    });
+  });
+
   it("warns on a cart rendered only by JavaScript", async () => {
     const { result } = run({
       markup: SHOPIFY,

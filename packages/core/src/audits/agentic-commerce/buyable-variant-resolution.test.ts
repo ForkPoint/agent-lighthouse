@@ -85,6 +85,13 @@ describe("BuyableVariantResolutionAudit", () => {
     expect(r.status).toBe(CheckStatus.NotApplicable);
   });
 
+  it("counts the variants of a Shopify theme that kept an old Demandware asset URL", () => {
+    const page = product(
+      '<script>Shopify.theme = {}; var p = {"variants":[{"id":1},{"id":2},{"id":3}]}</script><img src="/on/demandware.static/-/Sites/a.jpg">',
+    );
+    expect(detectVariants(page)?.count).toBe(3);
+  });
+
   it("passes a ProductGroup that resolves every variant it shows", () => {
     const r = run(
       SIZE_SELECT +

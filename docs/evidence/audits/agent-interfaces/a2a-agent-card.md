@@ -93,7 +93,7 @@ The reference A2A client, given a domain, sends a GET to `/.well-known/agent-car
 
 ## Implementation deviations
 
-- 2026-12-27: a body that is not JSON and equals the body of another `/.well-known/` path is `notApplicable`. Some origins answer every path there with one fixed text, which is a stand-in, not a broken file. Copies that parse are read as usual.
+- 2026-12-27: a body that is not JSON and equals the body of at least two other `/.well-known/` paths is `notApplicable`. The older card path does not count as one of them, because one broken card is often published at both. A readable card at the older path is still used. Some origins answer every path there with one fixed text, which is a stand-in, not a broken file. Copies that parse are read as usual.
 
 - Either path counts as a card when its JSON object carries an A2A-only key (`skills`, `capabilities`, `protocolVersion`, `supportedInterfaces`, `defaultInputModes`, `defaultOutputModes` or `preferredTransport`). At `/.well-known/agent-card.json`, a path only A2A uses, a string `name` beside one more card field (`description`, `version`, `url` or an A2A-only key) is also enough, so a minimal card is judged for its missing Required fields instead of read as absent. The legacy path is shared with other formats and keeps the stricter test. A JSON file from another convention reads as absent.
 - An empty 200 body reads as absent, matching the other root-file readers.
