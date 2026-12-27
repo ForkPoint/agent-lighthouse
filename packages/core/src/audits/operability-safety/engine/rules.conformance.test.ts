@@ -131,7 +131,7 @@ const CASES: Case[] = [
   {
     rule: "duplicate-id-aria",
     pass: '<span id="lab-a">A</span><span id="lab-b">B</span><div role="button" aria-labelledby="lab-a">x</div>',
-    fail: '<span id="dup">A</span><span id="dup">B</span><div role="button" aria-labelledby="dup">x</div>',
+    fail: '<span id="dup">A</span><div role="button" aria-labelledby="dup">x</div><span id="dup">B</span><div role="button" aria-labelledby="dup">y</div>',
   },
   {
     rule: "frame-title",

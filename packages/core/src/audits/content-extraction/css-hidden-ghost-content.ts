@@ -40,7 +40,11 @@ import {
 const CHARS_PER_TOKEN = 4;
 /** Class-hidden text above this share of page text fails. */
 const HIDDEN_SHARE_FLOOR = 0.15;
-/** Class-hidden text above this absolute size fails regardless of share. */
+/**
+ * Class-hidden text above this absolute size is called large in the warning.
+ * It does not fail: no source ties a fixed size to a cost, and on a long page
+ * this much hidden text can be under 1% of what an extractor reads.
+ */
 const HIDDEN_TOKEN_FLOOR = 1000;
 /** The sr-only clip idiom is legitimate assistive text below this length. */
 const SR_ONLY_CHARS = 120;
@@ -531,7 +535,7 @@ export class CssHiddenGhostContentAudit extends Audit {
     title: "Ghost content: CSS-hidden text ingested as visible",
     failureTitle: "Ghost content: CSS-hidden text ingested as visible",
     description:
-      "Find text that is hidden from human readers by an external stylesheet class but is invisible-as-hidden to every extractor an agent uses, and size it in tokens. Fail if class-hidden text exceeds 15% of the page's total text tokens or 1,000 tokens absolute; separately fail on near-duplicate hidden blocks (a mobile nav or tab-panel set duplicating visible content). Report contradiction risk when hidden text contains prices, availability, or dated claims.",
+      "Find text that is hidden from human readers by an external stylesheet class but is invisible-as-hidden to every extractor an agent uses, and size it in tokens. Fail if class-hidden text exceeds 15% of the page's total text tokens; warn below that; separately fail on near-duplicate hidden blocks (a mobile nav or tab-panel set duplicating visible content). Report contradiction risk when hidden text contains prices, availability, or dated claims.",
     scoreDisplayMode: ScoreDisplayMode.Ternary,
     weight: weightForGrade(EvidenceGrade.A, AuditTier.Scored),
     evidenceGrade: EvidenceGrade.A,
@@ -607,11 +611,7 @@ export class CssHiddenGhostContentAudit extends Audit {
         ? ` ${contradictory.length} block(s) carry prices, availability or dated claims that can contradict the visible copy.`
         : "";
 
-    if (
-      duplicates.length > 0 ||
-      hiddenTokens > HIDDEN_TOKEN_FLOOR ||
-      share > HIDDEN_SHARE_FLOOR
-    ) {
+    if (duplicates.length > 0 || share > HIDDEN_SHARE_FLOOR) {
       return this.fail(
         `${hiddenTokens} est. tokens (${pct} of page text) are hidden only by stylesheet rules, which no non-rendering extractor evaluates. ${detail}${dupeClause}${riskClause}`,
         EXPECTED,
@@ -622,7 +622,7 @@ export class CssHiddenGhostContentAudit extends Audit {
     }
 
     return this.warn(
-      `${hiddenTokens} est. tokens (${pct} of page text) are hidden only by stylesheet rules, below the 15% and ${HIDDEN_TOKEN_FLOOR}-token thresholds but still ingested. ${detail}${riskClause}`,
+      `${hiddenTokens} est. tokens (${pct} of page text) are hidden only by stylesheet rules, ${hiddenTokens > HIDDEN_TOKEN_FLOOR ? `above ${HIDDEN_TOKEN_FLOOR} tokens but below the 15% share that fails` : `below the 15% share and ${HIDDEN_TOKEN_FLOOR} tokens`}, and still ingested. ${detail}${riskClause}`,
       EXPECTED,
       found,
       this.recommendation(),

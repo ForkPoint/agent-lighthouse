@@ -381,7 +381,7 @@ describe("McpVersionDowngradeAudit", () => {
     );
   });
 
-  it("records probes B and C that get no answer without a finding", async () => {
+  it("declines rather than passes when probes B and C get no answer", async () => {
     const ctx: CheckContext = mockCheckContext([], servers());
     ctx.fetch = async (o: FetchOptions) => {
       const probe = probeOf(o);
@@ -391,7 +391,7 @@ describe("McpVersionDowngradeAudit", () => {
       throw new Error("socket hang up");
     };
     const result = (await audit.audit(ctx)) as Result;
-    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.found).toContain("probe B HTTP no answer");
     expect(result.found).toContain("probe C HTTP no answer");
     expect(result.message).not.toContain("Also:");
@@ -410,7 +410,7 @@ describe("McpVersionDowngradeAudit", () => {
     expect(result.found).toContain("supported not advertised in the rejection");
   });
 
-  it("still judges probe A when probes B and C get no answer", async () => {
+  it("reports probe A beside a mismatch probe that got no answer", async () => {
     const ctx: CheckContext = mockCheckContext([], servers());
     ctx.fetch = async (o: FetchOptions) => {
       const probe = probeOf(o);
@@ -421,7 +421,7 @@ describe("McpVersionDowngradeAudit", () => {
       return DISCOVER_OK;
     };
     const result = (await audit.audit(ctx)) as Result;
-    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.found).toContain("probe B HTTP no answer");
     expect(result.found).toContain("probe C HTTP no answer");
   });

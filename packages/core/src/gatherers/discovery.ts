@@ -4,6 +4,7 @@ import type { FetchResult } from "#core/fetcher";
 import { isSafeUrl } from "#core/fetcher";
 import { HttpMethod } from "#core/types";
 import { LogField, withLogContext } from "#core/logger";
+import { hasHttpResponse, wasNotSent } from "#core/probe-evidence";
 
 export interface DiscoveryContext {
   fetch: CheckContext["fetch"];
@@ -66,7 +67,7 @@ export function sharedProbeUrl(
 export async function checkEndpointStatus(
   ctx: DiscoveryContext,
   url: string,
-): Promise<{ url: string; status: number }> {
+): Promise<{ url: string; status: number; unsent?: boolean }> {
   if (!(await isSafeUrl(url))) return { url, status: 0 };
   let result = await sharedProbeUrl(ctx, url, { method: HttpMethod.Head });
   if (!result || result.status >= 400) {
@@ -77,7 +78,7 @@ export async function checkEndpointStatus(
     (result.status >= 400 && (url.includes("/mcp") || url.includes("/api/")))
   ) {
     try {
-      result = await ctx.fetch({
+      const posted = await ctx.fetch({
         url,
         method: HttpMethod.Post,
         body: JSON.stringify({
@@ -91,9 +92,19 @@ export async function checkEndpointStatus(
           },
         }),
       });
+      // A POST that works shows a POST-only endpoint. One that is refused or
+      // unanswered must not hide what the GET already showed, such as a 404.
+      const gone = result?.status === 404 || result?.status === 410;
+      const works = posted.status >= 200 && posted.status < 400;
+      if (works || (!gone && hasHttpResponse(posted)) || !result)
+        result = posted;
     } catch {
       // ignore
     }
   }
-  return { url, status: result?.status ?? 0 };
+  return {
+    url,
+    status: result?.status ?? 0,
+    ...(wasNotSent(result) ? { unsent: true } : {}),
+  };
 }

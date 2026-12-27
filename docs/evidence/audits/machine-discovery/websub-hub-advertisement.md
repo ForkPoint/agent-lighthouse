@@ -6,7 +6,7 @@ slug: websub-hub-advertisement
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23; re-graded C/informative to B/scored 2026-10-18"
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 graduated: 2026-08-23
 sources:
   - websub
@@ -103,4 +103,5 @@ Tier per evidence policy: **scored (weight 0.6)**, ternary. A broken advertiseme
 
 ## Review history
 
+- 2026-12-27: a hub the scan never requested, because it had paused the host, is `notApplicable` instead of a warning. A hub that times out or refuses the connection still warns, and the message names the cause instead of "HTTP 0".
 - 2026-12-26: a relative `rel=self` warned with "WebSub requires an absolute URL", and a relative hub warned as "not an absolute URL". The W3C Recommendation has no such rule, and its own examples send a relative self link. Both hrefs now resolve against the feed URL; only a value that resolves to no http(s) URL warns. The Example failure, which assumed a relative self cannot resolve, now describes a missing self link. Title reworded to drop "absolute". Verdict correction; grade and tier unchanged.

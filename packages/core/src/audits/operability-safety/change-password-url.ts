@@ -11,6 +11,7 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
+import { missingResponseCause, wasNotSent } from "#core/probe-evidence";
 
 const PATH = "/.well-known/change-password";
 
@@ -151,6 +152,13 @@ export class ChangePasswordUrlAudit extends Audit {
     }
 
     const landed = await sharedProbeUrl(ctx, target, { followRedirects: true });
+    if (wasNotSent(landed)) {
+      return this.notApplicable(
+        `${PATH} redirects to ${target}, but that page was not assessed: it ${missingResponseCause(landed)}.`,
+        EXPECTED,
+        "Redirect target not requested",
+      );
+    }
     if (!landed || landed.status === 0) {
       return this.warn(
         `${PATH} redirects to ${target}, but that page could not be fetched.`,

@@ -422,7 +422,7 @@ describe("McpRegistryListingOwnershipAudit", () => {
     expect(r.details?.["firstPartyListings"]).toBe(1);
   });
 
-  it("does not fetch a proof file on an apex the safety gate refuses, and reports it absent", async () => {
+  it("does not fetch a proof file on an apex the safety gate refuses, and reports it unchecked", async () => {
     const audit = new McpRegistryListingOwnershipAudit();
     const ctx = mockCheckContext([], {
       "/.well-known/mcp/servers.json": mockFetchResult(
@@ -449,7 +449,7 @@ describe("McpRegistryListingOwnershipAudit", () => {
     };
     const r = AuditResultSchema.parse(await audit.audit(ctx));
     expect(r.status).toBe(CheckStatus.Pass);
-    expect(r.details?.["ownershipProof"]).toBe("absent");
+    expect(r.details?.["ownershipProof"]).toBe("not checked");
     expect(requests.some((u) => u.includes("mcp-registry-auth"))).toBe(false);
   });
 

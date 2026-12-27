@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/operability-safety/change-password-url.ts
 slug: change-password-url
 evidence_grade: C
 disposition: "new 2026-10-18 — consumer-evidence review, IANA well-known gap"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 public_extra:
   - Limits
 recommended_tier: informative
@@ -80,4 +80,5 @@ Counting search engines as consumers does not raise the grade. The documented co
 
 ## Review history
 
+- 2026-12-27: a redirect target the scan never requested, because it had paused the host, is `notApplicable` instead of a warning.
 - 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). No search engine documents reading the URL, and Chrome's automated consumer is still a preview, so the grade holds at C, informative.

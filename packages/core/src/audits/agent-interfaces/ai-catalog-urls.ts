@@ -14,6 +14,7 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
+import { wasNotSent } from "#core/probe-evidence";
 
 /**
  * How many probes run at once.
@@ -46,6 +47,8 @@ interface Probe {
   url: string;
   /** HTTP status, 0 for a transport failure, -1 when the URL was refused. */
   status: number;
+  /** The scan paused the host, so this url was never requested. */
+  unsent: boolean;
 }
 
 function describeProbe(probe: Probe): string {
@@ -169,7 +172,7 @@ export class AiCatalogUrlsAudit extends Audit {
       );
     }
 
-    const probes = await pooled(
+    const attempted = await pooled(
       linked,
       MAX_CONCURRENCY,
       async (entry): Promise<Probe> => {
@@ -179,27 +182,52 @@ export class AiCatalogUrlsAudit extends Audit {
         try {
           url = new URL(entry.url, ctx.baseUrl).href;
         } catch {
-          return { label: entryLabel(entry), url: entry.url, status: -1 };
+          return {
+            label: entryLabel(entry),
+            url: entry.url,
+            status: -1,
+            unsent: false,
+          };
         }
 
         // The url comes out of a site-controlled file and we are about to fetch
         // it, which is SSRF-adjacent. Validate the target first.
         if (!(await isSafeUrl(url))) {
-          return { label: entryLabel(entry), url, status: -1 };
+          return { label: entryLabel(entry), url, status: -1, unsent: false };
         }
 
         const response = await sharedProbeUrl(ctx, url);
-        return { label: entryLabel(entry), url, status: response?.status ?? 0 };
+        return {
+          label: entryLabel(entry),
+          url,
+          status: response?.status ?? 0,
+          unsent: wasNotSent(response),
+        };
       },
     );
 
+    const probes = attempted.filter((p) => !p.unsent);
+    const unsent = attempted.length - probes.length;
     const broken = probes.filter((p) => !isReachable(p.status));
     const live = probes.length - broken.length;
     const inlineNote =
       inline.length > 0
         ? `; ${inline.length} inline entr${inline.length === 1 ? "y" : "ies"} skipped`
         : "";
-    const found = `${live}/${probes.length} entry urls reachable${inlineNote}`;
+    const unsentNote =
+      unsent > 0
+        ? `; ${unsent} not assessed, because the scan paused the host after HTTP 403, 429 or repeated 503`
+        : "";
+    const found = `${live}/${probes.length} entry urls reachable${inlineNote}${unsentNote}`;
+
+    // A pass covers every entry, and an unsent request covers none.
+    if (unsent > 0 && broken.length === 0) {
+      return this.notApplicable(
+        `${unsent} of ${attempted.length} catalog entry url(s) were not requested, because the scan paused the host after HTTP 403, 429 or repeated 503.`,
+        EXPECTED,
+        found,
+      );
+    }
 
     if (broken.length === 0) {
       return this.pass(

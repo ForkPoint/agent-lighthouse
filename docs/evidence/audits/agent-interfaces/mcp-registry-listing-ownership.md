@@ -6,7 +6,7 @@ slug: mcp-registry-listing-ownership
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 graduated: 2026-08-23
 sources:
   - mcp-registry-authentication
@@ -72,4 +72,5 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Review history
 
+- 2026-12-27: an ownership proof file that could not be requested is reported as not checked instead of absent. The verdict does not depend on it.
 - 2026-12-26: a subdomain namespace such as `com.example.mcp/server` now reads as first-party. The authentication guide binds domain authentication to `com.example.*/*`, and the code had accepted only the `com.example/` prefix, so a site listed only under a subdomain namespace failed as aggregator-only. Grade, tier and sources are unchanged.

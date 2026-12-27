@@ -6,7 +6,7 @@ slug: mcp-oauth-discovery-chain
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 graduated: 2026-08-22
 sources:
   - mcp-spec-2026-07-28-authorization
@@ -63,3 +63,7 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 ## Deferred
 
 - Requesting a token, dynamic client registration, or testing the authorization endpoint. The chain stops before the first authorization request.
+
+## Review history
+
+- 2026-12-27: metadata the scan never requested, because it had paused the site, is no longer called missing. The result is `notApplicable` unless another link of the chain is broken. A document that answers with an error still fails.

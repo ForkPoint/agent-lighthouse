@@ -28,7 +28,7 @@ import { createRequestScheduler } from "#core/request-scheduler";
 import { mockCheckContext, mockPageContext } from "#core/__tests__/test-utils";
 import { probeSecurityUrl } from "#core/gatherers/security";
 import { AuditResultSchema } from "#core/schemas";
-import { CheckStatus } from "#core/types";
+import { CheckStatus, HttpMethod } from "#core/types";
 import type { CheckContext } from "#core/check-context";
 import type { AuditResult } from "#core/types";
 import { AcpPolicyLinkSurfaceAudit } from "#core/audits/agentic-commerce/acp-policy-link-surface";
@@ -42,6 +42,19 @@ import { AgentCommerceFeedParityAudit } from "#core/audits/machine-discovery/age
 import { AiCatalogExistsAudit } from "#core/audits/agent-interfaces/ai-catalog-exists";
 import { AuthorPageAudit } from "#core/audits/answer-readiness/author-page";
 import { HOST_STOPPED_MESSAGE } from "#core/request-scheduler";
+import { McpOauthDiscoveryChainAudit } from "#core/audits/agent-interfaces/mcp-oauth-discovery-chain";
+import { RslLicensingTermsConformanceAudit } from "#core/audits/access-crawl-control/rsl-licensing-terms-conformance";
+import { FeedEntryIdentityAndCanonicalIntegrityAudit } from "#core/audits/machine-discovery/feed-entry-identity-and-canonical-integrity";
+import { CartHandoffReachabilityAudit } from "#core/audits/agentic-commerce/cart-handoff-reachability";
+import { AiCrawlerEdgeParityAudit } from "#core/audits/access-crawl-control/ai-crawler-edge-parity";
+import { McpVersionDowngradeAudit } from "#core/audits/agent-interfaces/mcp-version-downgrade";
+import { McpOriginValidationCorsAudit } from "#core/audits/agent-interfaces/mcp-origin-validation-cors";
+import { McpEndpointAudit } from "#core/audits/agent-interfaces/mcp-endpoint";
+import { McpModernEraReachabilityAudit } from "#core/audits/agent-interfaces/mcp-modern-era-reachability";
+import { AiCatalogUrlsAudit } from "#core/audits/agent-interfaces/ai-catalog-urls";
+import { OpenApiServersAudit } from "#core/audits/agent-interfaces/openapi-servers";
+import { NoBrokenAiEndpointsAudit } from "#core/audits/machine-discovery/no-broken-ai-endpoints";
+import { NoBrokenLinksAudit } from "#core/audits/machine-discovery/no-broken-links";
 
 const mockRequest = vi.mocked(request);
 const mockLookup = vi.mocked(dns.lookup);
@@ -814,5 +827,315 @@ describe("answer-readiness/author-page", () => {
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
     expectValid(result);
+  });
+});
+
+const SHOPIFY_PAGE = `<html><head><script src="https://cdn.shopify.com/s/files/shop.js"></script></head><body><main><p>Shop.</p></main></body></html>`;
+
+describe("agentic-commerce/cart-handoff-reachability", () => {
+  const audit = new CartHandoffReachabilityAudit();
+
+  it("does not say a store has no cart when the request was never sent", async () => {
+    const { ctx, fetcher } = liveContext(rateLimit, SHOPIFY_PAGE);
+    await stopHost(fetcher);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("/cart was not sent");
+    expectValid(result);
+  });
+
+  it.each([
+    ["timeout", "timed out before any HTTP response"],
+    ["reset", "read ECONNRESET"],
+  ] as const)("leaves the cart unassessed on a %s", async (fail, cause) => {
+    const { ctx } = liveContext(() => ({ fail }), SHOPIFY_PAGE);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain(cause);
+  });
+
+  const cartRoute =
+    (browser: Outcome, agent: Outcome): Route =>
+    (_url, headers) =>
+      (headers["User-Agent"] ?? "").includes("ChatGPT-User") ? agent : browser;
+  const CART = `<html><body><h1>Your cart</h1><p>${"One item in your basket. ".repeat(12)}</p></body></html>`;
+
+  it("does not pass when only the browser got the cart", async () => {
+    const { ctx } = liveContext(
+      cartRoute({ status: 200, body: CART }, { fail: "timeout" }),
+      SHOPIFY_PAGE,
+    );
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("for a request naming ChatGPT-User");
+  });
+
+  it.each([403, 503])(
+    "does not fail on an agent %i when the browser request timed out",
+    async (status) => {
+      const { ctx } = liveContext(
+        cartRoute({ fail: "timeout" }, { status }),
+        SHOPIFY_PAGE,
+      );
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain("for a browser");
+    },
+  );
+
+  it("still fails a store whose cart answers 404", async () => {
+    const { ctx } = liveContext(() => ({ status: 404 }), SHOPIFY_PAGE);
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Fail);
+  });
+});
+
+describe("access-crawl-control/ai-crawler-edge-parity", () => {
+  it("does not report the scan's own pause as a crawler refusal", async () => {
+    // The first crawler is rate limited, which stops the host. The others are
+    // never sent, so only the first may be reported.
+    const { ctx } = liveContext(
+      (_url, headers) =>
+        (headers["User-Agent"] ?? "").includes("GPTBot")
+          ? { status: 429 }
+          : { status: 200, body: PAGE },
+      PAGE,
+    );
+    const result = await new AiCrawlerEdgeParityAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("GPTBot");
+    expect(result.message).not.toContain("ClaudeBot");
+    expect(result.message).not.toContain(HOST_STOPPED_MESSAGE);
+    expect(result.found).toContain("not sent");
+    expectValid(result);
+  });
+});
+
+describe("access-crawl-control/ai-crawler-edge-parity, unsent URLs", () => {
+  it("does not pass for a URL whose baseline was never sent", async () => {
+    const { ctx } = liveContext(() => ({ status: 200, body: PAGE }), PAGE);
+    const live = ctx.fetch;
+    // The homepage answers everyone; the scan is paused before /llms.txt.
+    ctx.fetch = async (options) => {
+      const result = await live(options);
+      return options.url.endsWith("/llms.txt")
+        ? { ...result, status: 0, body: "", error: HOST_STOPPED_MESSAGE }
+        : result;
+    };
+    ctx.rootFiles["/llms.txt"] = {
+      ...(await live({ url: `${SITE}/llms.txt` })),
+      body: "# Shop",
+      contentType: "text/plain",
+    };
+    const result = await new AiCrawlerEdgeParityAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("were not sent");
+  });
+});
+
+describe("agent-interfaces/mcp-oauth-discovery-chain", () => {
+  const scan = async (metadata: Outcome) => {
+    // The endpoint challenges; what its metadata answers is the case.
+    const { ctx } = liveContext(
+      (url) =>
+        url.endsWith("/mcp")
+          ? { status: 401, headers: { "www-authenticate": "Bearer" } }
+          : metadata,
+      PAGE,
+    );
+    ctx.rootFiles["/.well-known/mcp/servers.json"] = {
+      ...(await ctx.fetch({ url: `${SITE}/files` })),
+      status: 200,
+      body: JSON.stringify({ servers: [{ url: `${SITE}/mcp` }] }),
+      contentType: "application/json",
+    };
+    return { ctx, audit: new McpOauthDiscoveryChainAudit() };
+  };
+
+  it("does not call metadata missing when it was never requested", async () => {
+    const { ctx, audit } = await scan({ status: 404 });
+    const live = ctx.fetch;
+    ctx.fetch = async (options) => {
+      const result = await live(options);
+      return options.url.includes("oauth-protected-resource")
+        ? { ...result, status: 0, error: HOST_STOPPED_MESSAGE }
+        : result;
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("was not sent");
+    expectValid(result);
+  });
+
+  it("still fails when the metadata answers 404", async () => {
+    const { ctx, audit } = await scan({ status: 404 });
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Fail);
+  });
+});
+
+describe("access-crawl-control/rsl-licensing-terms-conformance", () => {
+  it("does not fail a licence URL that was never requested", async () => {
+    const { ctx, fetcher } = liveContext(rateLimit, PAGE);
+    ctx.rootFiles["/robots.txt"] = {
+      ...(await fetcher.fetch({ url: `${SITE}/robots.txt` })),
+      status: 200,
+      body: `User-agent: *\nAllow: /\nLicense: ${SITE}/license.xml\n`,
+      contentType: "text/plain",
+    };
+    await stopHost(fetcher);
+    const result = await new RslLicensingTermsConformanceAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("was not sent");
+    expectValid(result);
+  });
+});
+
+describe("machine-discovery/feed-entry-identity-and-canonical-integrity", () => {
+  it("does not fail an item link that was never requested", async () => {
+    const feed = `<?xml version="1.0"?><rss version="2.0"><channel><title>Shop</title><link>${SITE}</link><description>d</description><item><title>A</title><guid isPermaLink="false">a-1</guid><link>${SITE}/a</link><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>`;
+    const html = `<html><head><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head><body><main><p>Shop.</p></main></body></html>`;
+    const { ctx } = liveContext(
+      (url) =>
+        url.endsWith("/feed.xml")
+          ? { status: 200, body: feed, type: "application/rss+xml" }
+          : url.endsWith("/a")
+            ? { status: 200, body: PAGE }
+            : { status: 404 },
+      html,
+    );
+    const live = ctx.fetch;
+    ctx.fetch = async (options) => {
+      const result = await live(options);
+      return options.url.endsWith("/a")
+        ? { ...result, status: 0, body: "", error: HOST_STOPPED_MESSAGE }
+        : result;
+    };
+    const result =
+      await new FeedEntryIdentityAndCanonicalIntegrityAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain("was not sent");
+    expectValid(result);
+  });
+});
+
+describe("machine-discovery/no-broken-ai-endpoints", () => {
+  it("keeps a 404 that a refused fallback POST would hide", async () => {
+    const { ctx } = liveContext(() => ({ status: 404 }), PAGE);
+    const live = ctx.fetch;
+    ctx.fetch = async (options) => {
+      const result = await live(options);
+      return options.method === HttpMethod.Post
+        ? { ...result, status: 403 }
+        : result;
+    };
+    ctx.rootFiles["/llms.txt"] = {
+      ...(await live({ url: `${SITE}/llms.txt` })),
+      status: 200,
+      body: `# Shop\n- [API](${SITE}/api/docs)\n`,
+      contentType: "text/plain",
+    };
+    const result = await new NoBrokenAiEndpointsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.message).toContain("(404)");
+  });
+});
+
+describe("audits of a declared endpoint after a host stop", () => {
+  const json = (value: unknown) => ({
+    url: SITE,
+    finalUrl: SITE,
+    status: 200,
+    headers: {},
+    body: JSON.stringify(value),
+    ttfbMs: 1,
+    totalMs: 1,
+    contentType: "application/json",
+    contentLength: 1,
+  });
+  const MCP = {
+    "/.well-known/mcp/servers.json": json({
+      servers: [{ url: `${SITE}/mcp` }],
+    }),
+  };
+  const CATALOG = (type: string) => ({
+    "/.well-known/ai-catalog.json": json({
+      specVersion: "1.0",
+      host: { displayName: "Shop" },
+      entries: [
+        {
+          identifier: "urn:air:example.com:server:shop",
+          displayName: "Shop",
+          type,
+          url: `${SITE}/card.json`,
+        },
+      ],
+    }),
+  });
+
+  it.each<
+    [
+      string,
+      { audit(ctx: CheckContext): AuditResult | Promise<AuditResult> },
+      CheckContext["rootFiles"],
+    ]
+  >([
+    ["mcp-version-downgrade", new McpVersionDowngradeAudit(), MCP],
+    ["mcp-origin-validation-cors", new McpOriginValidationCorsAudit(), MCP],
+    ["mcp-endpoint", new McpEndpointAudit(), MCP],
+    ["mcp-modern-era-reachability", new McpModernEraReachabilityAudit(), MCP],
+    [
+      "mcp-endpoint, through an unread server card",
+      new McpEndpointAudit(),
+      CATALOG("application/mcp-server-card+json"),
+    ],
+    ["ai-catalog-urls", new AiCatalogUrlsAudit(), CATALOG("text/markdown")],
+    [
+      "openapi-servers",
+      new OpenApiServersAudit(),
+      {
+        "/openapi.json": json({
+          openapi: "3.1.0",
+          info: { title: "Shop", version: "1" },
+          servers: [{ url: `${SITE}/api` }],
+          paths: {},
+        }),
+      },
+    ],
+    [
+      "no-broken-ai-endpoints",
+      new NoBrokenAiEndpointsAudit(),
+      { "/llms.txt": { ...json(""), body: `# Shop\n- [A](${SITE}/a)\n` } },
+    ],
+  ])("leaves %s unassessed", async (_name, audit, files) => {
+    const { ctx, fetcher } = liveContext(rateLimit, PAGE);
+    Object.assign(ctx.rootFiles, files);
+    await stopHost(fetcher);
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(`${result.message} ${result.found}`).not.toContain("HTTP 0");
+    expectValid(result);
+  });
+});
+
+describe("machine-discovery/no-broken-links", () => {
+  const LINKS = `<html><body><main><a href="/a">A</a><a href="/b">B</a></main></body></html>`;
+  const scan = async (route: Route) => {
+    const { ctx } = liveContext(route, LINKS);
+    ctx.rootFiles["/robots.txt"] = {
+      ...(await ctx.fetch({ url: `${SITE}/robots.txt` })),
+      status: 404,
+    };
+    return new NoBrokenLinksAudit().audit(ctx);
+  };
+
+  it.each([401, 403])("does not call a %i to the scanner broken", async (s) => {
+    const result = await scan((url) =>
+      url.endsWith("/robots.txt") ? { status: 404 } : { status: s },
+    );
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expectValid(result);
+  });
+
+  it("still fails links that answer 404", async () => {
+    expect((await scan(() => ({ status: 404 }))).status).toBe(CheckStatus.Fail);
   });
 });

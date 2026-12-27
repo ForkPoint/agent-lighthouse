@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/no-broken-links.ts
 slug: no-broken-links
 evidence_grade: B
 disposition: "keep — graded on the broken-links signal (2026-12-26)"
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 recommended_tier: scored
 consumers:
   - GPTBot / ChatGPT-User / OAI-SearchBot
@@ -79,13 +79,14 @@ Relative links use the first HTML base URL, falling back to the final document U
 - **Graded on the broken-links signal since 2026-12-26.** The audit judges
   status codes on linked URLs. Before 2026-12-26 it carried the grade A of
   the soft-404 signal, which it does not test.
-- **Refusals count as broken.** A 401, 403 or 429 is broken here, so a link
-  to a login page, or a WAF that refuses the scanner, counts against the site.
+- **Refusals are not broken links.** A 401, 403 or 429 refuses the scanner. It
+  does not show that the URL is dead, so it is reported as not assessed.
 - **Subdomains count as internal** but are probed only when robots evidence
   for that host exists; otherwise they are excluded and named.
 
 ## Review history
 
+- 2026-12-27: a 401, 403 or 429 no longer counts as a broken link. The evidence is about links that lead to a 404, and a refusal of the scanner is not one. A 404, 410, 5xx or a redirect loop still counts.
 - 2026-12-26: grade A, scored, weight 1.0 → grade B, scored, weight 0.6.
   The dossier's own deviations already said the A came from the soft-404
   signal, which this audit does not test, and graded the broken-links signal

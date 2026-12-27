@@ -6,7 +6,7 @@ slug: mcp-modern-era-reachability
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 graduated: 2026-08-22
 sources:
   - mcp-spec-2026-07-28-streamable-http
@@ -64,3 +64,7 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 - Re-probing after a 401 challenge with a token. Acquiring credentials is out of scope for an unauthenticated scanner.
 - Judging the quality of `instructions`.
+
+## Review history
+
+- 2026-12-27: a discover request the scan never sent, because it had paused the site, is `notApplicable`. A timeout or a connection error still fails as unreachable.

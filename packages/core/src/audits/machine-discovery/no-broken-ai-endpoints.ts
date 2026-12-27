@@ -14,6 +14,7 @@ import {
   ScoreDisplayMode,
 } from "#core/types";
 import { isRootArtifact } from "#core/gatherers/root-files";
+import { REFUSAL_STATUSES } from "#core/probe-evidence";
 
 export class NoBrokenAiEndpointsAudit extends Audit {
   static override meta: AuditMeta = {
@@ -184,12 +185,29 @@ export class NoBrokenAiEndpointsAudit extends Audit {
       urls.map((url) => checkEndpointStatus(ctx, url)),
     );
 
+    let unassessed = 0;
     for (const result of results) {
       if (result.status >= 200 && result.status < 400) {
         valid.push(result.url);
+      } else if (result.unsent || REFUSAL_STATUSES.has(result.status)) {
+        unassessed += 1;
       } else {
         broken.push(result);
       }
+    }
+
+    const checked = urls.length - unassessed;
+    const coverage =
+      unassessed > 0
+        ? ` ${unassessed} more could not be assessed: the site refused the scanner, or the scan had paused it.`
+        : "";
+    if (broken.length === 0 && unassessed > 0) {
+      return this.notApplicable(
+        `No broken AI endpoint URL among ${checked} checked.${coverage}`,
+        "All URLs from AI-related files return 200",
+        `${checked} URL(s) checked; ${unassessed} not assessed`,
+        page?.url,
+      );
     }
 
     if (broken.length === 0) {
@@ -206,9 +224,9 @@ export class NoBrokenAiEndpointsAudit extends Audit {
       .map((b) => `${b.url} (${b.status || "error"})`)
       .join("; ");
 
-    if (broken.length === urls.length) {
+    if (broken.length === checked) {
       return this.fail(
-        `${broken.length} of ${urls.length} AI endpoint URL(s) are broken or unreachable: ${brokenDetails}`,
+        `${broken.length} of ${checked} AI endpoint URL(s) are broken or unreachable: ${brokenDetails}.${coverage}`,
         "All URLs from AI-related files return 200",
         `Broken: ${broken.length}; Valid: ${valid.length}`,
         {
@@ -222,7 +240,7 @@ export class NoBrokenAiEndpointsAudit extends Audit {
     }
 
     return this.warn(
-      `${broken.length} of ${urls.length} AI endpoint URL(s) are broken or unreachable: ${brokenDetails}`,
+      `${broken.length} of ${checked} AI endpoint URL(s) are broken or unreachable: ${brokenDetails}.${coverage}`,
       "All URLs from AI-related files return 200",
       `Broken: ${broken.length}; Valid: ${valid.length}`,
       {

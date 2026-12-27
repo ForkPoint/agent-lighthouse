@@ -109,11 +109,40 @@ function referencedText(el: Element): string {
 }
 
 /**
+ * Does some text reference to this id read a duplicate it does not mean?
+ *
+ * An element that holds one duplicate means that one: a dialog and its own
+ * title. References that hold none are only provably wrong as a pair, since
+ * both read the first text while a duplicate says something else. A single
+ * such reference may well mean the first.
+ */
+function namesWrongText(
+  refs: Element[],
+  first: Element,
+  later: Element[],
+): boolean {
+  const text = referencedText(first);
+  const differs = (el: Element) => {
+    const own = referencedText(el);
+    return own !== "" && own !== text;
+  };
+  let unanchored = 0;
+  for (const ref of refs) {
+    // It holds the element its reference resolves to, so the text is right.
+    if (ref !== first && ref.contains(first)) continue;
+    const own = later.find((el) => ref.contains(el));
+    if (own && differs(own)) return true;
+    if (!own && ref !== first) unanchored += 1;
+  }
+  return unanchored > 1 && later.some(differs);
+}
+
+/**
  * Does this duplicated id give some control a wrong or missing name?
  *
  * An IDREF resolves to the first element with the id. So the repeat does harm
- * in two cases: a name or description reference whose duplicates say different
- * things, and a `<label for>` whose later duplicate is a field with no other
+ * in two cases: a name or description reference that reads another duplicate's
+ * text, and a `<label for>` whose later duplicate is a field with no other
  * name. Repeated icons whose `<title>` texts are equal still resolve to the
  * right name, and `aria-controls` or `aria-owns` never feed a name.
  */
@@ -124,16 +153,14 @@ const duplicateIdMisnames: MatchFn = (node) => {
   const later = (same as Element[]).filter((el) => el !== first);
   const refs = getAccessibleRefs(node) as unknown as Element[];
 
-  const namesByText = refs.some((ref) =>
+  // Only these two attributes read text. A button whose aria-controls names
+  // the same id never takes a name from it.
+  const textRefs = refs.filter((ref) =>
     ["aria-labelledby", "aria-describedby"].some((attr) =>
       (ref.getAttribute(attr) ?? "").split(/\s+/).includes(id),
     ),
   );
-  if (namesByText) {
-    const text = referencedText(first);
-    if (later.some((el) => referencedText(el) !== text)) return true;
-  }
-
+  if (namesWrongText(textRefs, first, later)) return true;
   const namesByLabel = refs.some(
     (ref) => ref.localName === "label" && ref.getAttribute("for") === id,
   );

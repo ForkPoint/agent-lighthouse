@@ -19,6 +19,13 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
+import {
+  causeOfError,
+  hasHttpResponse,
+  missingResponseCause,
+  wasNotSent,
+} from "#core/probe-evidence";
+import { HOST_STOPPED_MESSAGE } from "#core/request-scheduler";
 
 /** Entries whose identity is checked. The newest twenty is what a consumer reads. */
 const MAX_ENTRIES = 20;
@@ -185,6 +192,7 @@ export class FeedEntryIdentityAndCanonicalIntegrityAudit extends Audit {
 
     // Canonical comparison, for the newest few items only: each one is a fetch.
     const canonicalChecks: string[] = [];
+    let unsent = 0;
     const newest = feeds
       .flatMap((feed: FeedDocument) =>
         feed.entries.map((entry) => ({ feed: feed.url, entry })),
@@ -196,9 +204,19 @@ export class FeedEntryIdentityAndCanonicalIntegrityAudit extends Audit {
     for (const item of newest) {
       const link = item.entry.link;
       const result = await sharedCanonicalCheck(ctx, link);
-      if (!result || result.status < 200 || result.status >= 300) {
+      if (wasNotSent(result)) {
+        unsent += 1;
+        continue;
+      }
+      if (!hasHttpResponse(result)) {
         failures.push(
-          `${link}: the feed links to a URL that answered HTTP ${result?.status ?? 0}`,
+          `${link}: the feed links to a URL that ${missingResponseCause(result)}`,
+        );
+        continue;
+      }
+      if (result.status < 200 || result.status >= 300) {
+        failures.push(
+          `${link}: the feed links to a URL that answered HTTP ${result.status}`,
         );
         continue;
       }
@@ -247,7 +265,7 @@ export class FeedEntryIdentityAndCanonicalIntegrityAudit extends Audit {
     const displayValue = `${entriesChecked} entries, ${failures.length} problem(s)`;
     const expected =
       "Every entry carries the id and timestamp its format requires, no id repeats, and item links are absolute HTTPS URLs equal to the page’s canonical";
-    const found = `${feeds.length} feed(s), ${entriesChecked} entries checked, ${canonicalChecks.length} item URL(s) compared against their canonical; ${failures.length} failure(s), ${warnings.length} media-type note(s).`;
+    const found = `${feeds.length} feed(s), ${entriesChecked} entries checked, ${canonicalChecks.length} item URL(s) compared against their canonical; ${failures.length} failure(s), ${warnings.length} media-type note(s).${unsent > 0 ? ` ${unsent} item URL(s) ${causeOfError(HOST_STOPPED_MESSAGE)}.` : ""}`;
     const details = {
       feeds: feeds.map((feed) => feed.url),
       entriesChecked,
@@ -267,6 +285,13 @@ export class FeedEntryIdentityAndCanonicalIntegrityAudit extends Audit {
         displayValue,
         details,
       };
+    }
+    if (unsent > 0) {
+      return this.notApplicable(
+        `The entries carry stable identities, but ${unsent} item link(s) could not be compared with their canonical: each ${causeOfError(HOST_STOPPED_MESSAGE)}.`,
+        expected,
+        found,
+      );
     }
 
     return {

@@ -335,7 +335,7 @@ export class AgentUaCommerceParityAudit extends Audit {
     }
 
     return this.pass(
-      `Requests naming both shopping agents got the same response a browser got across ${targets.length} commerce target(s), and robots.txt admits them there.${posture}`,
+      `Requests naming both shopping agents got the same response a browser got across ${new Set(comparable.map((probe) => probe.url)).size} commerce target(s), and robots.txt admits them there.${posture}`,
       EXPECTED,
       found,
     );

@@ -12,6 +12,11 @@ import {
   readUcpProfile,
   ucpBindings,
 } from "#core/audits/agentic-commerce/_ucp";
+import {
+  hasHttpResponse,
+  missingResponseCause,
+  wasNotSent,
+} from "#core/probe-evidence";
 
 /**
  * MCP's current specification revision. Pinning an older one makes servers that
@@ -43,7 +48,7 @@ export type McpEndpoint =
   | { url: ""; source: "no-array" | "no-url" }
   | {
       url: "";
-      source: "card-unreadable" | "card-no-remote";
+      source: "card-unreadable" | "card-no-remote" | "card-unsent";
       cardUrl: string;
       found: string;
     };
@@ -173,7 +178,15 @@ async function resolveServerCard(
   const card = await sharedProbe(ctx, `card|${cardUrl}`, () =>
     mcpFetch(ctx, cardUrl, { method: HttpMethod.Get }),
   );
-  if (!card) return unreadable(`${cardUrl} -> unreachable`);
+  if (wasNotSent(card)) {
+    return {
+      url: "",
+      source: "card-unsent",
+      cardUrl,
+      found: `${cardUrl} ${missingResponseCause(card)}`,
+    };
+  }
+  if (!hasHttpResponse(card)) return unreadable(`${cardUrl} -> unreachable`);
   if (card.status !== 200)
     return unreadable(`${cardUrl} -> HTTP ${card.status}`);
   const parsed = tryParseJson(card.body);

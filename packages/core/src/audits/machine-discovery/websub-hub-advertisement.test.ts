@@ -310,7 +310,7 @@ describe("WebsubHubAdvertisementAudit", () => {
     const r = await result;
     expect(r.status).toBe(CheckStatus.Warn);
     expect(r.message).toBe(
-      "https://example.com/feed.xml: hub https://hub.example.net/ answered HTTP 0 (ETIMEDOUT), so the push path is advertised but not reachable",
+      "https://example.com/feed.xml: hub https://hub.example.net/ failed before any HTTP response (ETIMEDOUT), so the push path is advertised but not reachable",
     );
   });
 

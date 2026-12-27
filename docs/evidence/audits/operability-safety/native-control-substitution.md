@@ -6,7 +6,7 @@ slug: native-control-substitution
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 graduated: 2026-08-22
 sources:
   - aria-apg-listbox
@@ -31,7 +31,7 @@ Finds choice, date and file controls built as custom widgets instead of the nati
 A custom widget is counted in three cases:
 
 - an element with `role="combobox"` or `"listbox"` that is not a `<select>` or `<input>`, or a `role="menu"` that holds `menuitemradio` or `menuitemcheckbox` items. A menu of links or commands navigates or acts, so it replaces no choice control and is not counted;
-- a `div`, `span`, `button` or `a` whose class reads as a picker (`select`, `dropdown`, `picker`, `calendar`, `datepicker`, `chooser`, `combobox`), with a hidden or readonly input in the same region holding its value;
+- a `div`, `span`, `button`, `a` or `ul` whose class holds a whole word such as `select`, `dropdown`, `picker`, `calendar` or `combobox`, with a hidden or readonly input inside it or beside it, that also shows a visitor picks the value. It must hold at least two items that carry a value, or be or hold one opener with no page links behind it, or be named as a date picker;
 - a drop zone with no `<input type="file">` inside it or beside it.
 
 The region is the enclosing `<form>`, or the parent element when there is none. A native control in the region means the widget decorates a real element, so it is not counted.
@@ -78,7 +78,20 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 - The id drops the proposal's `-index` suffix. The result carries the index as a weighted count.
 - The "labelled field region" is the control's enclosing `<form>`, or its parent element when there is none. A native control anywhere in that region makes the styled div decoration, and it is not counted.
-- The picker class test is a substring match, so `selected`, `selection` and `dropdown-nav` read as pickers. Any hidden input in the same form, a CSRF token included, then serves as the value carrier.
+- The class name is matched on whole words, so `selected` and `selection` do
+  not count. Of two nested matches only the inner one is counted. A popup that
+  another element names through `aria-controls` belongs to that element.
+- An opener is an element with `aria-haspopup`, `aria-expanded`, the class
+  `dropdown-toggle`, or a focusable `div` or `span`. A wrapper around several
+  openers is a container of controls, not a control.
+- Plain list items carry no value, so a list inside a product card or an
+  events calendar is not a choice.
+- Navigation regions, items that are links, elements that wrap a radio, a
+  checkbox or a typed input, and items with no text never count.
+- A listbox that names no popup and holds no item is not counted. The role is
+  common on image carousels and on panels a script fills later.
+- A dropdown whose items a script adds later is missed when the HTML shows no
+  opener. The audit prefers a miss to calling a menu a broken select.
 
 ## Deferred
 
@@ -95,4 +108,5 @@ The review appears in [Browser-rendered snapshot assessment](../../../architectu
 
 ## Review history
 
+- 2026-12-27: the class-name rule was rebuilt. A hand check of 12 failing pages drawn at random from a 684-site run found nearly all of the counted elements were navigation menus, image carousels, quantity steppers or state classes such as `selected`. Real substitutions, such as a size dropdown over a hidden input, still fail. Grade, tier and sources are unchanged.
 - 2026-12-26 (13.1.1): two false findings removed. A `role="menu"` of links or commands is no longer counted as a replaced choice control. A standalone listbox, or a menu of choices, is no longer asked for `aria-expanded`. In a 40-site storefront scan, 16 of the 20 failures were false and are gone.

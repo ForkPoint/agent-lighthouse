@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/ai-catalog-urls.ts
 slug: ai-catalog-urls
 evidence_grade: B
 disposition: "kept — rewritten to ARD entries[].url liveness 2026-08-22 (Plan 4, Task 10)"
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 signals:
   - name: "ARD `entries[].url` dereferenced by real clients"
     grade: B
@@ -61,4 +61,5 @@ Some urls dead warns; all dead fails. A client that follows a dead url gets noth
 
 ## Review history
 
+- 2026-12-27: an entry url the scan never requested, because it had paused the host, is not counted as broken. When every requested url answers and some were not requested, the result is `notApplicable`.
 - 2026-12-26: grade B held. hf-discover's `navigate()` still dereferences catalog- and registry-typed entry urls and hands other entry urls to the user, and ARD is now a v1.0 Release. Not A: the one consumer is a command a person runs, and no vendor documents a penalty. Two unsourced Evidence bullets were dropped: the third-party implementations (a 0-star crawler and a 5-star registry, too small to carry a grade) and the bullet naming scanned sites' live manifests. `hf-discover-fields` is cited for the code claim.

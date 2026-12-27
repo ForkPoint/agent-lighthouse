@@ -22,6 +22,7 @@ import {
   ScoreDisplayMode,
   HttpMethod,
 } from "#core/types";
+import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
 
 /** A domain that cannot belong to anyone: `.example` is reserved by RFC 2606. */
 function throwawayOrigin(): string {
@@ -76,7 +77,7 @@ export class McpOriginValidationCorsAudit extends Audit {
     const origin = throwawayOrigin();
 
     const baseline = await discoverProbe(ctx, url);
-    if (!baseline) {
+    if (!hasHttpResponse(baseline)) {
       return this.notApplicable(
         `${url} did not answer, so its Origin policy could not be probed. Whether the endpoint answers at all is scored by agent-interfaces/mcp-modern-era-reachability.`,
         "A declared MCP endpoint answering the discover call",
@@ -102,7 +103,12 @@ export class McpOriginValidationCorsAudit extends Audit {
         })
       : undefined;
 
-    const cors = preflight?.headers ?? withOrigin?.headers ?? {};
+    const originAnswered = hasHttpResponse(withOrigin);
+    const preflightAnswered = hasHttpResponse(preflight);
+    const cors =
+      (preflightAnswered ? preflight.headers : undefined) ??
+      (originAnswered ? withOrigin.headers : undefined) ??
+      {};
     const allowOrigin = (cors["access-control-allow-origin"] ?? "").trim();
     const allowCredentials =
       (cors["access-control-allow-credentials"] ?? "").trim().toLowerCase() ===
@@ -120,7 +126,7 @@ export class McpOriginValidationCorsAudit extends Audit {
     const reflected = allowOrigin === origin;
     const wildcard = allowOrigin === "*";
     const differentiates =
-      withOrigin !== undefined && withOrigin.status !== baseline.status;
+      originAnswered && withOrigin.status !== baseline.status;
 
     const findings: string[] = [];
     const notes: string[] = [];
@@ -135,7 +141,12 @@ export class McpOriginValidationCorsAudit extends Audit {
       );
     }
 
-    if (!differentiates && credentialAccepting && findings.length === 0) {
+    if (
+      originAnswered &&
+      !differentiates &&
+      credentialAccepting &&
+      findings.length === 0
+    ) {
       findings.push(
         `${url} answers a request carrying a throwaway Origin exactly as it answers one with no Origin, so it applies no Origin policy — the transport spec makes that validation a MUST`,
       );
@@ -146,7 +157,7 @@ export class McpOriginValidationCorsAudit extends Audit {
         `${url} allows any Origin, but presents no authentication surface, so there is no session for a page to borrow. Reported, not scored.`,
       );
     }
-    if (!differentiates && !credentialAccepting) {
+    if (originAnswered && !differentiates && !credentialAccepting) {
       notes.push(
         `${url} applies no Origin differentiation, on an endpoint with no authentication surface`,
       );
@@ -171,11 +182,22 @@ export class McpOriginValidationCorsAudit extends Audit {
     };
     const expected =
       "The endpoint validates Origin, and never pairs a reflected or wildcard Access-Control-Allow-Origin with credentials";
-    const found = `Baseline ${baseline.status}, with-Origin ${withOrigin?.status ?? "no answer"}, preflight ${preflight?.status ?? "no answer"}; Access-Control-Allow-Origin "${allowOrigin || "absent"}", credentials ${allowCredentials}.`;
+    const found = `Baseline ${baseline.status}, with-Origin ${originAnswered ? withOrigin.status : "no answer"}, preflight ${preflightAnswered ? preflight.status : "no answer"}; Access-Control-Allow-Origin "${allowOrigin || "absent"}", credentials ${allowCredentials}.`;
     const displayValue =
       reflected && allowCredentials
         ? "Reflected origin + credentials"
         : allowOrigin || "no CORS headers";
+
+    // A pass says what the endpoint does with an arbitrary Origin. Without an
+    // answer to both requests that carry one, that is unknown.
+    if (findings.length === 0 && (!originAnswered || !preflightAnswered)) {
+      const missing = originAnswered ? preflight : withOrigin;
+      return this.notApplicable(
+        `The Origin policy of ${url} was not assessed: the ${originAnswered ? "preflight" : "request carrying an Origin"} ${missingResponseCause(missing)}.`,
+        expected,
+        found,
+      );
+    }
 
     if (findings.length > 0) {
       const critical = reflected && allowCredentials;

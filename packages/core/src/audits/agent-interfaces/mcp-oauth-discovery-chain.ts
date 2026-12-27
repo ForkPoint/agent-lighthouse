@@ -26,6 +26,12 @@ import {
   ScoreDisplayMode,
   HttpMethod,
 } from "#core/types";
+import {
+  causeOfError,
+  hasHttpResponse,
+  wasNotSent,
+} from "#core/probe-evidence";
+import { HOST_STOPPED_MESSAGE } from "#core/request-scheduler";
 
 /** How many authorization servers are probed. */
 const MAX_AS = 2;
@@ -99,12 +105,14 @@ interface JsonDoc {
 async function getJson(
   ctx: CheckContext,
   url: string,
+  unsent: string[],
 ): Promise<JsonDoc | undefined> {
   if (!(await isSafeUrl(url))) return undefined;
   let res = await mcpFetch(ctx, url, {
     method: HttpMethod.Get,
     headers: { Accept: "application/json" },
   });
+  if (wasNotSent(res)) unsent.push(url);
   if (!res) return undefined;
   if (res.status !== 200) return undefined;
   const parsed = tryParseJson(res.body);
@@ -114,13 +122,17 @@ async function getJson(
 async function firstJson(
   ctx: CheckContext,
   urls: string[],
+  /** Collects the URLs the paused scan never requested. */
+  unsent: string[],
 ): Promise<JsonDoc | undefined> {
   for (const url of urls) {
-    const doc = await getJson(ctx, url);
+    const doc = await getJson(ctx, url, unsent);
     if (doc) return doc;
   }
   return undefined;
 }
+
+const NOT_SENT = causeOfError(HOST_STOPPED_MESSAGE);
 
 const EXPECTED =
   "A 401 from the MCP endpoint carries a Bearer WWW-Authenticate with resource_metadata, the Protected Resource Metadata document's `resource` is string-identical to the canonical server URI, and every `authorization_servers` entry is a public https issuer whose metadata document echoes that same issuer";
@@ -196,7 +208,7 @@ export class McpOauthDiscoveryChainAudit extends Audit {
     const url = endpoint.url;
     const server = canonical(url);
     const discover = await discoverProbe(ctx, url);
-    if (!discover) {
+    if (!hasHttpResponse(discover)) {
       return this.notApplicable(
         `${url} did not answer at all, so no challenge and no metadata can be read. Reachability is scored by agent-interfaces/mcp-modern-era-reachability.`,
         EXPECTED,
@@ -238,9 +250,17 @@ export class McpOauthDiscoveryChainAudit extends Audit {
       ...(advertised ? [advertised] : []),
       ...prmFallbacks(url),
     ];
-    const prm = await firstJson(ctx, candidates);
+    const unsentPrm: string[] = [];
+    const prm = await firstJson(ctx, candidates, unsentPrm);
 
     if (!prm) {
+      if (unsentPrm.length > 0) {
+        return this.notApplicable(
+          `The authorization chain of ${url} was not assessed: ${unsentPrm.join(", ")} ${NOT_SENT}.`,
+          EXPECTED,
+          `${server}; Protected Resource Metadata not requested`,
+        );
+      }
       if (discover.status === 401) {
         return this.fail(
           `${url} challenges for authorization but publishes no Protected Resource Metadata: ${candidates.join(", ")} answered nothing usable. A client has no way to learn which authorization server to use, so it stops here.`,
@@ -331,10 +351,16 @@ export class McpOauthDiscoveryChainAudit extends Audit {
 
     // Step 5 — the authorization servers themselves.
     let probed = 0;
+    const unassessed: string[] = [];
     for (const issuer of servers.slice(0, MAX_AS)) {
       const urls = asWellKnown(issuer);
       if (urls.length === 0) continue;
-      const doc = await firstJson(ctx, urls);
+      const unsentAs: string[] = [];
+      const doc = await firstJson(ctx, urls, unsentAs);
+      if (!doc && unsentAs.length > 0) {
+        unassessed.push(issuer);
+        continue;
+      }
       if (!doc) {
         musts.push(
           `authorization server "${issuer}" publishes no metadata at ${urls.join(" or ")}, so the chain ends before the client can start an authorization request`,
@@ -387,6 +413,14 @@ export class McpOauthDiscoveryChainAudit extends Audit {
         EXPECTED,
         found,
         CheckPriority.Critical,
+      );
+    }
+    // Both results below say the chain resolves end to end.
+    if (unassessed.length > 0) {
+      return this.notApplicable(
+        `The authorization chain of ${url} was not walked to its end: the metadata of ${unassessed.join(", ")} ${NOT_SENT}.`,
+        EXPECTED,
+        found,
       );
     }
     if (shoulds.length > 0) {

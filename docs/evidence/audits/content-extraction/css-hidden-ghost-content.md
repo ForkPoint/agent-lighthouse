@@ -6,7 +6,7 @@ slug: css-hidden-ghost-content
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 graduated: 2026-08-22
 sources:
   - readability-src
@@ -22,7 +22,7 @@ sources:
 
 ## What it checks
 
-Find text that is hidden from human readers by an external stylesheet class but is invisible-as-hidden to every extractor an agent uses, and size it in tokens. Fail if class-hidden text exceeds 15% of the page's total text tokens or 1,000 tokens absolute; separately fail on near-duplicate hidden blocks (a mobile nav or tab-panel set duplicating visible content). Report contradiction risk when hidden text contains prices, availability, or dated claims.
+Find text that is hidden from human readers by an external stylesheet class but is invisible-as-hidden to every extractor an agent uses, and size it in tokens. Fail if class-hidden text exceeds 15% of the page's total text tokens; warn below that; separately fail on near-duplicate hidden blocks (a mobile nav or tab-panel set duplicating visible content). Report contradiction risk when hidden text contains prices, availability, or dated claims.
 
 Hidden means hidden at every reference width: 375, 768, 1024, 1280, 1440 and 1920 pixels, which straddle the breakpoints of Bootstrap and Tailwind. Text a media query shows at any of them is a responsive variant some human does see. It counts only when it is hidden at desktop width (1280px) and repeats text visible there, which is the mobile copy of a navigation.
 
@@ -53,6 +53,7 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 ## Implementation deviations
 
+- The 15% share is this audit's own threshold. The evidence documents the mechanism, not a cut-off. The 1,000-token count only changes the wording of the warning.
 - No `postcss`, `linkedom` or `css-select`. Stylesheets are read by the local `gatherers/css-rules.ts` scanner, and selectors are matched with cheerio.
 - No tokenizer. Token counts are `characters / 4`, labelled `est. tokens`.
 - `display` follows a small cascade in `packages/core/src/css-cascade.ts`: `!important` first, then cascade layer (unlayered rules beat `@layer` rules, and the reverse for `!important`), then selector specificity, then document order. An inline `display` beats every plain rule, and an inline `!important` beats every rule. Layer order between named layers is not modelled. Declaration-only at-rules (`@font-face`, `@keyframes`, `@page`) are skipped. Statement at-rules (`@import`, `@charset`, `@layer a, b;`) are dropped. The matched selector is reported so a human can adjudicate.
@@ -76,4 +77,5 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 ## Review history
 
+- 2026-12-27: hidden text above 1,000 tokens warns instead of failing when it is at most 15% of the page text. No source ties a fixed token count to a cost, and the cited study is about irrelevant context relative to the rest. In a 684-site run, 158 of 260 failures rested on that count alone, some at under 1% of the page text. The 15% share and the duplicate rule still fail.
 - 2026-12-26 (13.1.1): two false findings removed. `<template>` contents no longer count as hidden text, and a hidden label under 120 characters no longer fails as a duplicate. In a 40-site scan, one page failed on 27 tokens because of a single repeated label.

@@ -28,6 +28,11 @@ import {
   ScoreDisplayMode,
   HttpMethod,
 } from "#core/types";
+import {
+  hasHttpResponse,
+  missingResponseCause,
+  wasNotSent,
+} from "#core/probe-evidence";
 
 /** The audit that owns the challenge this one can only report. */
 const OAUTH_AUDIT = "agent-interfaces/mcp-oauth-discovery-chain";
@@ -172,7 +177,14 @@ export class McpModernEraReachabilityAudit extends Audit {
       );
     }
 
-    if (!discover) {
+    if (wasNotSent(discover)) {
+      return this.notApplicable(
+        `The declared MCP endpoint was not assessed: ${url} ${missingResponseCause(discover)}.`,
+        EXPECTED,
+        `${where}; not sent`,
+      );
+    }
+    if (!hasHttpResponse(discover)) {
       return this.fail(
         `${url} did not answer a server/discover probe — the endpoint is unreachable, or it was refused before any request because it is not an HTTP(S) URL on a public address.`,
         EXPECTED,
@@ -265,12 +277,12 @@ export class McpModernEraReachabilityAudit extends Audit {
       mcpFetch(ctx, url, { method: HttpMethod.Delete }),
     );
     const residue: string[] = [];
-    if (get && get.status !== METHOD_NOT_ALLOWED) {
+    if (hasHttpResponse(get) && get.status !== METHOD_NOT_ALLOWED) {
       residue.push(
         `GET returns HTTP ${get.status} rather than ${METHOD_NOT_ALLOWED}`,
       );
     }
-    if (del && del.status !== METHOD_NOT_ALLOWED) {
+    if (hasHttpResponse(del) && del.status !== METHOD_NOT_ALLOWED) {
       residue.push(
         `DELETE returns HTTP ${del.status} rather than ${METHOD_NOT_ALLOWED}`,
       );

@@ -535,6 +535,18 @@ describe("CssHiddenGhostContentAudit", () => {
     expect(result.message).not.toContain("duplicat");
   });
 
+  it("warns, not fails, on over 1,000 hidden tokens that are a small share", async () => {
+    const words = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => `word${from + i}`).join(" ");
+    const result = await run(
+      `<main>${words(0, 9000)}</main><div class="ghost">${words(90000, 600)}</div>`,
+      SHEET_LINK,
+      sheet(".ghost { display: none }"),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+    expect(result.message).toContain("above 1000 tokens but below the 15%");
+  });
+
   it("warns on a small class-hidden block below both thresholds", async () => {
     const result = await run(
       `<main><p>${BULK}</p><p>${BULK}</p></main><div class="ghost">a short hidden aside about shipping times and returns</div>`,

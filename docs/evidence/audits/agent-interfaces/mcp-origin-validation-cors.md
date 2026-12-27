@@ -6,7 +6,7 @@ slug: mcp-origin-validation-cors
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 graduated: 2026-08-23
 sources:
   - mcp-spec-2026-07-28-streamable-http
@@ -55,3 +55,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 - SSE-specific probing. `X-Accel-Buffering` is read from whatever response carries it, not from a held-open stream.
 - Checking that an invalid Origin gets exactly 403. The audit scores differentiation, since a 400 or 401 also proves the header is read.
+
+## Review history
+
+- 2026-12-27: a pass needs an HTTP answer to both the request that carries an Origin and the preflight. Without one the result is `notApplicable`. It used to pass.

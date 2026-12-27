@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/agent-interfaces/mcp-endpoint.ts
 slug: mcp-endpoint
 evidence_grade: C
 disposition: "merged 2026-08-22 (Plan 4, Task 7) — absorbs mcp-capabilities (5.14) and webmcp-tool-annotations (5.24)"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 recommended_tier: informative
 consumers:
   - "MCP clients pointed at the instance's endpoint"
@@ -71,6 +71,7 @@ One MCP endpoint audit, over one connection: find the endpoint the site _declare
 
 ## Review history
 
+- 2026-12-27: an endpoint or Server Card request the scan never sent, because it had paused the site, is `notApplicable`. A timeout or a connection error still fails as unreachable.
 - 2026-10-19 — re-grade considered after the proposal evidence review and not made. The review documents consumers for the boolean `readOnlyHint` this audit warns on: Anthropic's connector review criteria, VS Code's `mcpLanguageModelToolContribution.ts` and OpenAI's plugin guidelines. That evidence covers one `warn` branch. The audit's other verdicts — the `fail` on a malformed `servers.json`, an unreadable Server Card, a non-200 or unreachable endpoint, and the `warn` on a handshake with no capabilities — rest on the declared-endpoint and NLWeb evidence above, which stays at C. The grade is the strongest proven consumer path for what the audit scores, so it stays C, informative. The annotation evidence is reported instead by the new `agent-interfaces/mcp-tool-annotation-coverage` (grade A, informative).
 - 2026-12-26 — a malformed `servers.json` no longer masks a valid UCP or catalog declaration. `discoverMcpEndpoint` had returned `no-array` or `no-url` before reading the other sources, so a site with a working catalog Server Card failed. The malformed file now fails only when nothing else declares a server. The same gatherer change reaches every MCP audit that reads `discoverMcpEndpoint`. An empty `tools` list still passes, and its message now says no tool was listed. Grade, tier and sources are unchanged.
 - 2026-12-26: re-read under the policy change that counts a documented Google Search or Bing consumer toward a grade. Grade C holds. The dossier cites no search-engine consumer, and no Google Search Central or Bing Webmaster page describes probing or reading an MCP endpoint. Microsoft's NLWeb work is a protocol project, not Bing Search behaviour.

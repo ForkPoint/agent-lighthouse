@@ -16,6 +16,13 @@ import {
   FixEffort,
   ScoreDisplayMode,
 } from "#core/types";
+import {
+  causeOfError,
+  hasHttpResponse,
+  missingResponseCause,
+  wasNotSent,
+} from "#core/probe-evidence";
+import { HOST_STOPPED_MESSAGE } from "#core/request-scheduler";
 
 /** The namespace the RSL 1.0 specification defines. */
 const RSL_NAMESPACE = "https://rslstandard.org/rsl";
@@ -214,6 +221,7 @@ export class RslLicensingTermsConformanceAudit extends Audit {
     }
 
     const seen = new Set<string>();
+    const unsent: string[] = [];
     const documents: Array<{
       candidate: Candidate;
       xml: string;
@@ -239,9 +247,13 @@ export class RslLicensingTermsConformanceAudit extends Audit {
       const result = await probeRsl(ctx, candidate.url, {
         followRedirects: true,
       });
-      if (!result || result.status !== 200) {
+      if (wasNotSent(result)) {
+        unsent.push(candidate.url);
+        continue;
+      }
+      if (!hasHttpResponse(result) || result.status !== 200) {
         errors.push(
-          `${candidate.channel}: ${candidate.url} answered HTTP ${result?.status ?? 0}`,
+          `${candidate.channel}: ${candidate.url} ${hasHttpResponse(result) ? `answered HTTP ${result.status}` : missingResponseCause(result)}`,
         );
         continue;
       }
@@ -400,6 +412,13 @@ export class RslLicensingTermsConformanceAudit extends Audit {
       };
     }
 
+    if (unsent.length > 0) {
+      return this.notApplicable(
+        `The RSL licence was not fully read: ${unsent.join(", ")} ${causeOfError(HOST_STOPPED_MESSAGE)}.`,
+        expected,
+        found,
+      );
+    }
     if (notes.length > 0) {
       return {
         ...this.warn(

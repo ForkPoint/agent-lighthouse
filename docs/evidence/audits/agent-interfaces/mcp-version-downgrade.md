@@ -6,7 +6,7 @@ slug: mcp-version-downgrade
 evidence_grade: A
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-22"
-reviewed: 2026-12-24
+reviewed: 2026-12-27
 graduated: 2026-08-22
 sources:
   - mcp-spec-2026-07-28-streamable-http
@@ -55,5 +55,6 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 ## Review history
 
+- 2026-12-27: a probe with no HTTP response is no longer read as a rejection with "HTTP 0". No HTTP response says nothing about the site, so the result is `notApplicable` and names the cause. A pass now needs an answer to the header/body mismatch probe as well.
 - 2026-12-26: a `-32022` rejection sent with HTTP 200 is no longer reported as "accepted". The code checked the status before the body, so a server that sent the correct error and `supported` list failed at critical as validating no version. It now warns about the status, as a `-32022` on any other non-400 status already did. Grade, tier and sources are unchanged.
 - **2026-12-26 (review):** Review of the combined fix: probe B reads the body first too, so a -32020 HeaderMismatch on HTTP 200 is a status review, not a high finding.
