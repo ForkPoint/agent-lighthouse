@@ -255,4 +255,81 @@ describe("SiteWidePassageUniquenessRatioAudit", () => {
     expect(result.status).toBe(CheckStatus.NotApplicable);
     expect(result.found).toBe("0 usable page(s)");
   });
+
+  describe("pages whose extracted article is a shared template block", () => {
+    /** Listing text in short links, which Readability skips, and a footer. */
+    const listing = (seed: string, items: number, footer = SHARED) => ({
+      url: `https://example.com/${seed}`,
+      html: `<html><body><main><h1>${seed}</h1><ul>${Array.from(
+        { length: items },
+        (_v, i) =>
+          `<li><a href="/${seed}/${i}">${own(seed, items)[i]}</a></li>`,
+      ).join("")}</ul></main><div class="about"><div>${[...footer, ...footer]
+        .map((s) => `<p>${s}</p>`)
+        .join("")}</div></div></body></html>`,
+    });
+    const run = (pages: { url: string; html: string }[]) =>
+      audit.audit(
+        mockCheckContext(
+          pages.map((page, index) =>
+            mockPageContext(page.url, page.html, index),
+          ),
+        ),
+      );
+
+    it("compares such pages on their whole text", () => {
+      const result = run([
+        listing("mens", 40),
+        listing("womens", 40),
+        listing("kids", 40),
+      ]);
+      expect(result.status).toBe(CheckStatus.Pass);
+      expect(result.details?.["nearDuplicateClusters"]).toBe(0);
+    });
+
+    it("still fails pages whose whole text is the same", () => {
+      const copy = listing("mens", 40);
+      const result = run([
+        copy,
+        { ...copy, url: "https://example.com/copy" },
+        listing("kids", 40),
+      ]);
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+
+    it("counts a block outside <main> against the whole page", () => {
+      const result = run([
+        listing("mens", 40),
+        listing("womens", 14),
+        listing("kids", 14),
+      ]);
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("still fails one article published twice beside other links", () => {
+      const article = own("story", 12)
+        .map((s) => `<p>${s}</p>`)
+        .join("");
+      const page = (seed: string) => ({
+        url: `https://example.com/${seed}`,
+        html: `<html><body><main><h1>One story</h1><article>${article}</article><ul>${own(
+          seed,
+          50,
+        )
+          .map((s) => `<li><a href="/x">${s}</a></li>`)
+          .join("")}</ul></main></body></html>`,
+      });
+      const result = run([page("first"), page("second"), listing("kids", 40)]);
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+
+    it("still fails when the shared article is most of each page", () => {
+      const result = run([
+        listing("mens", 2),
+        listing("womens", 2),
+        listing("kids", 2),
+      ]);
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+  });
 });

@@ -240,13 +240,26 @@ const CHALLENGE_ROUTES: ReadonlyArray<{
  * with little text.
  */
 export function isChallengePage(url: string, res: FetchResult): boolean {
-  if (challengeRoute(res)) return true;
-  if (!detectWafProtection(url, res, {}, 1)?.isBlocked) return false;
-  const headers = res.headers || {};
   return (
+    isProvenChallenge(res) ||
+    (textOf(res.body || "").length < BLOCK_PAGE_MAX_CHARS &&
+      detectWafProtection(url, res, {}, 1)?.isBlocked === true)
+  );
+}
+
+/**
+ * Whether the redirect route or the vendor's challenge header alone proves a
+ * challenge. For a reader that must tell a challenge from a real error page:
+ * vendor headers such as `x-iinfo` and a plain refusal status prove nothing.
+ */
+export function isProvenChallenge(res: FetchResult): boolean {
+  const headers = res.headers || {};
+  const awsAction = (headers["x-amzn-waf-action"] || "").toLowerCase();
+  return (
+    challengeRoute(res) !== null ||
     headers["cf-mitigated"] === "challenge" ||
-    headers["x-amzn-waf-action"] !== undefined ||
-    textOf(res.body || "").length < BLOCK_PAGE_MAX_CHARS
+    awsAction === "challenge" ||
+    awsAction === "captcha"
   );
 }
 

@@ -306,6 +306,36 @@ describe("AcpPolicyLinkSurfaceAudit", () => {
       expect(result.found).toContain("1 not assessed");
     });
 
+    it("is notApplicable when a hard-gate link leads to a bot challenge", async () => {
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/terms": redirect("https://example.com/on/shop/default/PX-Show?url=x"),
+        "/on/shop/default/PX-Show": mockFetchResult(
+          "<html><head><title>Sites-Shop-Site</title></head><body><h1>Page not found</h1></body></html>",
+          200,
+          "text/html",
+        ),
+      });
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain("bot challenge");
+    });
+
+    it.each([
+      ["a 404 behind a vendor", 404, "x-iinfo"],
+      ["a soft 404 behind a vendor", 200, "x-iinfo"],
+      ["a rate limit", 429, "retry-after"],
+    ])("still fails on %s", async (_name, status, header) => {
+      const missing = mockFetchResult(
+        "<html><head><title>Page not found</title></head><body></body></html>",
+        status,
+        "text/html",
+      );
+      missing.headers[header] = "1";
+      const result = await run(`<footer>${ALL_LINKS}</footer>`, {
+        "/terms": missing,
+      });
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+
     it("is notApplicable when only a non-gate link gets no HTTP response", async () => {
       const result = await run(`<footer>${ALL_LINKS}</footer>`, {
         "/support": noResponse("ECONNRESET"),

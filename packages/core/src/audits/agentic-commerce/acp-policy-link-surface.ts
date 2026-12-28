@@ -11,6 +11,7 @@ import { isSafeUrl } from "#core/url-utils";
 import { probeSecurityUrl } from "#core/gatherers/security";
 import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
 import { parseHtml } from "#core/parser";
+import { isProvenChallenge } from "#core/waf-detector";
 import {
   AuditTier,
   CheckPriority,
@@ -129,7 +130,7 @@ interface Check {
   url: string;
   ok: boolean;
   reason?: string;
-  /** No HTTP response: the link was not assessed, so it is neither usable nor broken. */
+  /** No HTTP response, or a bot challenge: neither usable nor broken. */
   unassessed?: boolean;
 }
 
@@ -200,6 +201,17 @@ async function validate(
       continue;
     }
     break;
+  }
+
+  // A bot challenge in place of the policy says nothing about the policy.
+  if (isProvenChallenge({ ...result, finalUrl: current.href })) {
+    return {
+      type,
+      url,
+      ok: false,
+      unassessed: true,
+      reason: "was answered with a bot challenge",
+    };
   }
 
   if (result.status !== 200) {
@@ -384,7 +396,7 @@ export class AcpPolicyLinkSurfaceAudit extends Audit {
     if (unassessed.length > 0) {
       return this.notApplicable(
         gateUnknown
-          ? `Checkout eligibility was not assessed because a hard-gate policy link got no HTTP response.${coverage}`
+          ? `Checkout eligibility was not assessed because a hard-gate policy link could not be read.${coverage}`
           : `Both hard gates resolve and no assessed link is defective, but the surface is incomplete.${coverage}`,
         EXPECTED,
         found,

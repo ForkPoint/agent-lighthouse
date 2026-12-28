@@ -34,6 +34,9 @@ const UNIQUE_FRACTION_FLOOR = 0.3;
 /** Five-gram overlap at or above this makes two pages near-duplicates. */
 const NEAR_DUPLICATE_JACCARD = 0.9;
 
+/** A Readability block below this share of the page's text may be template. */
+const MIN_ARTICLE_SHARE = 0.5;
+
 /** Clusters named in the report. The rest are counted, not listed. */
 const REPORTED_CLUSTERS = 3;
 
@@ -64,6 +67,90 @@ function canonicalOf(page: PageContext): string {
   } catch {
     return page.url;
   }
+}
+
+/** What names a page: its first heading, or else its title. */
+function nameOf(page: PageContext): string {
+  return normalizeText(
+    page.$("h1").first().text() || page.$("title").first().text(),
+  );
+}
+
+/** The length of all text in the body, menus and footers included. */
+function bodyTextLength(page: PageContext): number {
+  const body = page.$("body").clone();
+  body.find("script, style, noscript, template").remove();
+  return body.text().replace(/\s+/g, " ").trim().length;
+}
+
+/**
+ * The text each page is compared on.
+ *
+ * Readability returns one block. On a listing or a page without an article that
+ * block can be the site's own footer or "popular posts" list, the same on every
+ * page, and pages with different content then look identical. A block two pages
+ * share is read as template when the pages have different names, the block is
+ * less than half of the text on each, and their main content does not match.
+ * Both pages are then compared on their main content. Pages with one name are
+ * left alone: one article published twice beside other links is a duplicate.
+ */
+function comparedTexts(
+  pages: PageContext[],
+): { page: PageContext; text: string }[] {
+  const read = pages.map((page) => {
+    const html = page.$.html() ?? "";
+    const article = readabilityArticle(html, page.url)?.text;
+    return {
+      page,
+      html,
+      article,
+      block: shingles(article ?? ""),
+      text: article ?? semanticText(html).text,
+    };
+  });
+  type Read = (typeof read)[number];
+
+  // Only pages that share a block pay for these readings.
+  const partial = new Map<Read, boolean>();
+  const isPartial = (entry: Read): boolean => {
+    const known =
+      partial.get(entry) ??
+      (entry.article ?? "").length <
+        bodyTextLength(entry.page) * MIN_ARTICLE_SHARE;
+    partial.set(entry, known);
+    return known;
+  };
+  const main = new Map<Read, { text: string; shingles: Set<string> }>();
+  const mainOf = (entry: Read) => {
+    const known = main.get(entry);
+    if (known) return known;
+    const { text } = semanticText(entry.html);
+    const fresh = { text, shingles: shingles(text) };
+    main.set(entry, fresh);
+    return fresh;
+  };
+
+  const template = new Set<Read>();
+  for (const [index, a] of read.entries()) {
+    for (const b of read.slice(index + 1)) {
+      if (
+        a.article !== undefined &&
+        b.article !== undefined &&
+        jaccard(a.block, b.block) >= NEAR_DUPLICATE_JACCARD &&
+        nameOf(a.page) !== nameOf(b.page) &&
+        isPartial(a) &&
+        isPartial(b) &&
+        jaccard(mainOf(a).shingles, mainOf(b).shingles) < NEAR_DUPLICATE_JACCARD
+      ) {
+        template.add(a);
+        template.add(b);
+      }
+    }
+  }
+  return read.map((entry) => ({
+    page: entry.page,
+    text: template.has(entry) ? mainOf(entry).text : entry.text,
+  }));
 }
 
 /** Two URLs pointing at the same document, ignoring the trailing slash. */
@@ -156,11 +243,8 @@ export class SiteWidePassageUniquenessRatioAudit extends Audit {
 
   audit(ctx: CheckContext): AuditResult {
     const measures: PageMeasure[] = [];
-    for (const page of ctx.pages) {
-      const html = page.$.html() ?? "";
-      const extracted =
-        readabilityArticle(html, page.url) ?? semanticText(html);
-      const own = sentences(extracted.text)
+    for (const { page, text } of comparedTexts(ctx.pages)) {
+      const own = sentences(text)
         .map((s) => normalizeText(s))
         .filter((s) => s !== "");
       if (own.length === 0) continue;
@@ -168,7 +252,7 @@ export class SiteWidePassageUniquenessRatioAudit extends Audit {
         url: page.url,
         sentences: own,
         chars: own.reduce((sum, s) => sum + s.length, 0),
-        shingles: shingles(extracted.text),
+        shingles: shingles(text),
         canonical: canonicalOf(page),
         uniqueFraction: 0,
       });
