@@ -68,6 +68,22 @@ describe("AboutCredentialsAudit", () => {
     expect(result.message).toContain("credential signals");
   });
 
+  it("follows a redirect when it retries a path the root fetch did not answer", async () => {
+    const ctx = mockCheckContext([], {});
+    ctx.fetch = async ({ url, followRedirects }) => {
+      if (!url.endsWith("/about-us/")) return mockFetchResult("", 404);
+      return followRedirects
+        ? mockFetchResult(
+            "Our team has years of experience in software.",
+            200,
+            "text/html",
+          )
+        : mockFetchResult("", 301);
+    };
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
   it("continues to next path when fetch throws for a path", async () => {
     const ctx = mockCheckContext([], {});
     ctx.fetch = async ({ url }: { url: string }) => {

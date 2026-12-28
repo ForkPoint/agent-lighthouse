@@ -106,7 +106,11 @@ export class AboutCredentialsAudit extends Audit {
         let result = hasHttpResponse(known) ? known : undefined;
         if (!result) {
           try {
-            const probed = await probeAuthorUrl(ctx, `${ctx.baseUrl}${path}`);
+            // The root fetch follows redirects, so this retry must too: a
+            // bare domain that redirects to www still has its about page.
+            const probed = await probeAuthorUrl(ctx, `${ctx.baseUrl}${path}`, {
+              followRedirects: true,
+            });
             if (!hasHttpResponse(probed)) {
               unassessed.push(`${path} ${missingResponseCause(probed)}`);
               continue;
