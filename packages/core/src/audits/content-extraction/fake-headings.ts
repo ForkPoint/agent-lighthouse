@@ -1,5 +1,5 @@
-import type { CheerioAPI } from "cheerio";
-import type { AnyNode } from "domhandler";
+import type { Cheerio, CheerioAPI } from "cheerio";
+import { isComment, isText, type AnyNode } from "domhandler";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
@@ -21,6 +21,30 @@ import {
  */
 const FAKE_HEADING_CLASS =
   /(text-(xl|2xl|3xl|4xl|5xl)|font-(bold|semibold|extrabold)|heading|headline)/i;
+
+/** The part of that pattern that says "bold" and nothing about a title. */
+const BOLD_CLASS =
+  /^!?(?:[a-z0-9-]+:)*!?(?:tw-)?font-(?:bold|semibold|extrabold)$/i;
+
+/** Class tokens for the text beside a title: an eyebrow, a counter, a button. */
+const BESIDE_A_TITLE =
+  /eyebrow|sub-?title|[-_](?:count|counter|button|btn)(?:[-_]wrapper)?$/i;
+
+/** A line under a title. Without a title before it, it is the title itself. */
+const SUBHEADING = /sub-?head/i;
+
+/** Inline elements, which can be one emphasised part of a line of text. */
+const INLINE_TAGS = new Set(["span", "b", "strong"]);
+const INLINE_ELEMENT = "span, b, strong, em, i, a";
+/** Elements whose inline children read as one line. */
+const LINE_OF_TEXT = "p, li, dt, dd, td";
+/** An inline element that a class or style puts on a line of its own. */
+const OWN_LINE_CLASS = /(?:^|\s)(?:tw-)?(?:d-)?(?:block|flex|grid)(?:\s|$)/i;
+const OWN_LINE_STYLE = /display\s*:\s*(?:block|flex|grid)/i;
+
+/** How long an article takes to read. */
+const READING_TIME =
+  /^\d+\s*-?\s*min(?:ut\p{L}*)?\.?(?:\s+(?:read|reading time|de lectura|di lettura|de lecture|de leitura|lesezeit|leestijd))?$/iu;
 
 /** Inline-style thresholds that suggest heading-like visual emphasis. */
 const MIN_FONT_SIZE_PX = 20;
@@ -47,9 +71,11 @@ const EXCLUDED_ANCESTORS =
   'nav, footer, header, aside, button, a, label, figcaption, summary, dialog, [role="dialog"], [role="navigation"], [role="banner"]';
 
 /**
- * Text made only of figures and punctuation: a statistic, a rating, a price.
- * It is an emphasised value, not a section title.
+ * Text without a letter: a statistic, a rating, a price, a bullet. It is an
+ * emphasised value or a separator, not a section title.
  */
+const HAS_LETTER = /\p{L}/u;
+/** Figures and punctuation, with an "x" as in "10x" or "3 x $20.00". */
 const NUMERIC_ONLY = /^[\d\s.,:;%+/×x*~≈<>$€£¥–—-]+$/i;
 
 /** Sectioning elements whose own heading already titles the bold text inside. */
@@ -62,13 +88,47 @@ interface FakeHeading {
   text: string;
 }
 
+/** Whether an inline element stands in one line with other text. */
+function isPartOfLine(
+  $: CheerioAPI,
+  $el: Cheerio<AnyNode>,
+  tag: string,
+): boolean {
+  if (
+    !INLINE_TAGS.has(tag) ||
+    OWN_LINE_CLASS.test($el.attr("class") ?? "") ||
+    OWN_LINE_STYLE.test($el.attr("style") ?? "")
+  )
+    return false;
+  const inLine = $el.parent().is(LINE_OF_TEXT);
+  const beside = (step: (from: AnyNode) => AnyNode | null): boolean => {
+    let node = $el[0] ? step($el[0]) : null;
+    while (node && (isComment(node) || (isText(node) && !node.data.trim())))
+      node = step(node);
+    if (!node) return false;
+    if (isText(node)) return /[\p{L}\p{N}]/u.test(node.data);
+    return inLine && $(node).is(INLINE_ELEMENT) && $(node).text().trim() !== "";
+  };
+  return beside((from) => from.prev) || beside((from) => from.next);
+}
+
+/** Whether the element right before this one is a title, real or styled. */
+function followsTitle($el: Cheerio<AnyNode>): boolean {
+  const before = $el.prev();
+  return (
+    before.is("h1, h2, h3, h4, h5, h6") ||
+    /heading|headline|title/i.test(before.attr("class") ?? "")
+  );
+}
+
 function looksLikeHeading(el: AnyNode, $: CheerioAPI): FakeHeading | null {
   const $el = $(el);
   const tag = (el as { tagName?: string }).tagName?.toLowerCase() ?? "";
 
   const text = $el.text().replace(/\s+/g, " ").trim();
   if (text.length === 0 || text.length > MAX_HEADING_TEXT_LENGTH) return null;
-  if (NUMERIC_ONLY.test(text)) return null;
+  if (!HAS_LETTER.test(text) || NUMERIC_ONLY.test(text)) return null;
+  if (READING_TIME.test(text)) return null;
 
   // A real heading nested inside means this is a wrapper, not an impersonator.
   if ($el.find("h1, h2, h3, h4, h5, h6").length > 0) return null;
@@ -91,7 +151,17 @@ function looksLikeHeading(el: AnyNode, $: CheerioAPI): FakeHeading | null {
   const className = $el.attr("class") ?? "";
   const style = $el.attr("style") ?? "";
 
-  const classHit = FAKE_HEADING_CLASS.test(className);
+  const tokens = className
+    .split(/\s+/)
+    .filter(
+      (token) =>
+        FAKE_HEADING_CLASS.test(token) &&
+        !BESIDE_A_TITLE.test(token) &&
+        !(SUBHEADING.test(token) && followsTitle($el)),
+    );
+  const classHit = tokens.some((token) => !BOLD_CLASS.test(token));
+  // Bold alone is a title only when it is not one part of a line of text.
+  let isBold = tokens.some((token) => BOLD_CLASS.test(token));
 
   let styleHit = false;
   if (style) {
@@ -103,11 +173,12 @@ function looksLikeHeading(el: AnyNode, $: CheerioAPI): FakeHeading | null {
     if (weight !== undefined) {
       const w = weight.toLowerCase();
       if (w === "bold" || w === "bolder" || parseInt(w, 10) >= MIN_FONT_WEIGHT)
-        styleHit = true;
+        isBold = true;
     }
   }
 
-  if (!classHit && !styleHit) return null;
+  if (!classHit && !styleHit && !(isBold && !isPartOfLine($, $el, tag)))
+    return null;
 
   return {
     tag,

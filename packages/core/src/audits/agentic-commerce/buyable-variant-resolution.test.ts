@@ -92,6 +92,113 @@ describe("BuyableVariantResolutionAudit", () => {
     expect(detectVariants(page)?.count).toBe(3);
   });
 
+  const select = (attributes: string, options = ["A", "B", "C"]) =>
+    `<select ${attributes}>${options.map((o) => `<option value="${o}">${o}</option>`).join("")}</select>`;
+
+  it.each([
+    ["a country picker", 'id="country" class="form-control selectOption"'],
+    ["a country option", 'name="preHome_countryOption" id="countryOption"'],
+    ["a delivery area", 'id="commune" class="custom-select font-size-14"'],
+    ["a full-width zone picker", 'name="zone" class="required full-width"'],
+    ["a page menu", 'class="anchor-select show-mobile fullwidth"'],
+    ["a quantity", 'id="quantitySelector" class="formDefaultStyles"'],
+    ["a size chart unit", 'name="size-chart__select"'],
+    ["a paid extra", 'id="membershipPlans" class="options-select"'],
+    ["a delivery option", 'name="delivery_option"'],
+    ["a results per page picker", 'id="pageSize"'],
+    ["a styled control", 'class="color-secondary select--size-md resize-none"'],
+    ["a gift hint", 'name="dwfrm_hint_ringSize" id="ringSize"'],
+    ["a ring sizer address", 'name="ringSizer_states" id="state"'],
+  ])("does not take %s for a variant choice", (_name, attributes) => {
+    expect(detectVariants(product(select(attributes)))).toBeUndefined();
+  });
+
+  it.each([
+    'id="size-1" class="custom-select select-size"',
+    'name="sticky-option1" class="visually-hidden"',
+    'id="ringSize"',
+    'id="throwingHand-1" class="individual-option-select"',
+    'name="dwvar_1_color" class="variation-select"',
+    'class="native-size-select"',
+    'name="variante"',
+    'id="varianten"',
+    'name="attribute_pa_colorway"',
+    'id="sizeselect"',
+    'id="size-1" class="select-size js-size-chart"',
+    'name="options[Pack Quantity]"',
+  ])("takes <select %s> for a variant choice", (attributes) => {
+    expect(detectVariants(product(select(attributes)))?.count).toBe(3);
+  });
+
+  it("does not count a translated prompt or a lone default as a variant", () => {
+    const options = ["Seleziona taglia", "40", "42"];
+    expect(detectVariants(product(select('id="size"', options)))?.count).toBe(
+      2,
+    );
+    expect(
+      detectVariants(
+        product(select('id="option-1"', ["Available", "Default Title"])),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("ignores the options of other products and of the cart", () => {
+    let post = 0;
+    const card = () =>
+      `<div class="product-card post-${++post}">${select('id="size-9"')}<i data-variant-id="${post}"></i></div>`;
+    for (const block of [
+      card() + card(),
+      `<div class="recommendations">${select('id="size-9"')}</div>`,
+      '<div class="cart-drawer"><i data-variant-id="1"></i><i data-variant-id="2"></i></div>',
+    ])
+      expect(detectVariants(product(block))).toBeUndefined();
+  });
+
+  it("reads the sizes of this product shown in the card of a dialog", () => {
+    expect(
+      detectVariants(
+        product(`<div class="fis-product-card">${select('id="size"')}</div>`),
+      )?.count,
+    ).toBe(3);
+  });
+
+  it("reads option rows and size advice inside the main product", () => {
+    const row = `<div class="product-item__option">${select('id="size"')}</div>`;
+    const swatch = (id: number) =>
+      `<button class="product-item__swatch" data-variant-id="${id}"></button>`;
+    expect(detectVariants(product(row + row))?.count).toBe(3);
+    expect(detectVariants(product(swatch(1) + swatch(2)))?.count).toBe(2);
+    expect(
+      detectVariants(
+        product(
+          `<div class="has-size-recommendation">${select('id="size"')}</div>`,
+        ),
+      )?.count,
+    ).toBe(3);
+  });
+
+  it.each(["data-product-variant", 'data-product-variant="true"'])(
+    "counts each element marked with %s",
+    (mark) => {
+      const button = `<button ${mark}></button>`;
+      expect(detectVariants(product(button + button))?.count).toBe(2);
+    },
+  );
+
+  it("does not take a colour that starts like a prompt for one", () => {
+    const options = ["Kieselgrau", "Bittersweet"];
+    expect(detectVariants(product(select('id="color"', options)))?.count).toBe(
+      2,
+    );
+  });
+
+  it("counts a data attribute value once when a label and its input share it", () => {
+    const option = (id: number) =>
+      `<label data-variant-id="${id}"><input data-variant-id="${id}"></label>`;
+    expect(detectVariants(product(option(1) + option(2)))?.count).toBe(2);
+    expect(detectVariants(product(option(1)))).toBeUndefined();
+  });
+
   it("passes a ProductGroup that resolves every variant it shows", () => {
     const r = run(
       SIZE_SELECT +
