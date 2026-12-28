@@ -86,6 +86,62 @@ describe("FakeHeadingsAudit", () => {
     expect(result.status).toBe(CheckStatus.Pass);
   });
 
+  it.each([
+    ["a bullet", '<span style="font-size: 20px">•</span>'],
+    ["a multiplier", '<div class="font-bold">10x</div>'],
+    ["a reading time", '<div class="font-bold">7 min read</div>'],
+    ["an eyebrow", '<span class="heading-wrapper__eyebrow">New in</span>'],
+    [
+      "a subheading under its title",
+      '<h2>Coats</h2><p class="b-subheading">Made for the cold</p>',
+    ],
+    ["a multiplied price", '<div class="font-bold">3 x $20.00</div>'],
+    [
+      "a translated reading time",
+      '<b class="font-bold">5 minutos de lectura</b>',
+    ],
+    [
+      "prefixed bold words in a sentence",
+      '<p>We offer <span class="md:tw-font-bold">free delivery</span> daily.</p>',
+    ],
+    [
+      "a bold label before an inline value",
+      '<p><b class="font-bold">Material:</b> <span>wool</span></p>',
+    ],
+    ["a counter", '<span class="results__headline-count">12 items</span>'],
+    [
+      "bold words in a sentence",
+      '<p>We offer <span style="font-weight: 600">free delivery</span> daily.</p>',
+    ],
+    [
+      "a bold label before its value",
+      '<p><b class="font-bold">Material:</b> wool</p>',
+    ],
+  ])("does not flag %s", (_name, markup) => {
+    const html = `<html><body><h1>Title</h1>${markup}</body></html>`;
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com/", html, 0)]),
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it.each([
+    '<p><span style="font-weight: bold">Before you order</span></p>',
+    '<div class="font-bold">Product details</div>',
+    '<p>Intro <span style="font-size: 36px">What are they?</span></p>',
+    '<div class="section-heading">3 ways to wear it</div>',
+    '<p>Intro</p><div class="range-info-subheading">Benefits</div><ul><li>Soft</li></ul>',
+    '<div class="b-message__heading">A note from us</div>',
+    '<div class="font-bold">30 Minute Meals</div>',
+    '<div><span class="block font-bold">Shipping</span>Free over fifty.</div>',
+  ])("still flags %s", (markup) => {
+    const html = `<html><body><h1>Title</h1>${markup}</body></html>`;
+    const result = audit.audit(
+      mockCheckContext([mockPageContext("https://example.com/", html, 0)]),
+    );
+    expect(result.status).toBe(CheckStatus.Warn);
+  });
+
   // Hidden subtrees are not in the outline an agent reads, fake or real.
   it("does not flag text inside a hidden dialog", () => {
     const html = `<html><body><h1>Title</h1>

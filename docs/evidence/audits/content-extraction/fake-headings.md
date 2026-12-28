@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/content-extraction/fake-headings.ts
 slug: fake-headings
 evidence_grade: B
 disposition: "keep — fix required"
-reviewed: 2026-12-24
+reviewed: 2026-12-28
 recommended_tier: scored
 consumers:
   - LangChain HTMLHeaderTextSplitter / HTMLSectionSplitter
@@ -41,7 +41,7 @@ Looks for generic elements that are styled like a heading but are not one. It
 reads every `div`, `span`, `p`, `b` and `strong` on each sampled page. An
 element counts as a fake heading when all of these hold:
 
-- Its text is 1 to 120 characters and is not only figures and punctuation.
+- Its text is 1 to 120 characters, holds a letter and is not a reading time.
 - It holds no real heading and no block-level child.
 - It does not sit inside navigation, header, footer, aside, a link, a button,
   a label, a caption, a summary or a dialog, and it is not hidden from readers.
@@ -50,6 +50,11 @@ element counts as a fake heading when all of these hold:
   `font-bold`, `font-semibold`, `font-extrabold`, `heading`, `headline`), or
   its inline style sets `font-size` of 20px or more, or `font-weight` of 600,
   `bold` or `bolder`.
+- A class that names the text beside a title (an eyebrow, a subtitle, a counter
+  or a button) does not count as heading-like. A subheading does not count when
+  it directly follows a title.
+- When boldness is the only sign, a `span`, `b` or `strong` in one line with
+  other text is an emphasised part of that line, not a title.
 
 The count runs across the whole sample. No finding passes. One to four
 findings warn. Five or more fail. A sample that served no readable text is
@@ -76,7 +81,7 @@ headings.
 ## Implementation deviations
 
 - With no findings, the audit consults `scanReadPageText()`. A page that served no readable text returns `notApplicable`, not a pass.
-- Text made only of figures and punctuation (a statistic, a rating, a price) is a value, not a title, and is skipped.
+- Text without a letter other than a multiplying "x" (a statistic, a rating, a price, a bullet, "10x") is a value or a separator, not a title, and is skipped. So is a reading time such as "7 min read" (2026-12-28).
 - Excluded ancestors: `nav`, `footer`, `header`, `aside`, `button`, `a`, `label`, `figcaption`, `summary`, `dialog`, `[role=dialog]`, `[role=navigation]`, `[role=banner]`.
 - Subtrees hidden from readers are skipped through the shared `hiddenFromReaders()` helper.
 - Bold text inside a `section` or `article` that already has a real heading is emphasis, and is skipped.

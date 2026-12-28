@@ -6,7 +6,7 @@ slug: buyable-variant-resolution
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-28
 graduated: 2026-08-23
 sources:
   - acp-openapi-feed
@@ -57,6 +57,20 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Implementation deviations
 
+- 2026-12-28: a `<select>` counts only when its `name`, `id` or class says it
+  chooses a variant. The `name` and `id` decide first. Pickers of country,
+  delivery, quantity, size chart unit, sort order and page section do not
+  count, and common styling classes such as `full-width` and `font-size-14`
+  are ignored. `style`, `width` and `length` count only in a `name` or `id`,
+  because in a class they describe layout. A Shopify `options[...]` name
+  always counts.
+- 2026-12-28: `options-select`, the class Salesforce storefronts give to paid
+  extras (gift box, engraving, care plan, reorder interval), is not a variant
+  choice by itself. A gift card amount built the same way is missed too.
+- 2026-12-28: options inside a list of other products, the cart or a sample
+  picker are not this product's variants. A list is recognised by a card class
+  that repeats. Each data attribute value counts once, because a label and its
+  input often share it.
 - 2026-12-27: Shopify variants are counted on a page that runs Shopify theme scripts, also when its content keeps an old Demandware asset URL.
 - No network calls. The audit does not fetch `/products/{handle}.js`. Shopify
   variants are counted from the inline `"variants"` array. WooCommerce
@@ -74,6 +88,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Deferred
 
+- A size picker built only of buttons or radio inputs without one of the
+  variant data attributes is not seen, on platforms without inline variant JSON.
 - Variant URLs are not probed for reachability.
 - A page that builds its selectors in JavaScript shows no variants in the raw
   HTML and is treated as single-variant.
