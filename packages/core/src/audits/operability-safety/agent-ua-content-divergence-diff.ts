@@ -1,13 +1,18 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
+import type { FetchResult } from "#core/fetcher";
 import { weightForGrade } from "#core/scorer";
 import {
   AI_CRAWLER_UAS,
+  BASELINE_UA,
   BlockClass,
+  CONTROL_UA,
+  SOFT_BLOCK_RATIO,
   sharedUaProbes,
   responseChallenge,
   sharedControlProbe,
+  sharedRepeatFetch,
   type UaProbe,
 } from "#core/gatherers/ua-parity";
 import { INSTRUCTION_LEXICON } from "./invisible-instruction-scan";
@@ -94,6 +99,90 @@ function jsonLdFingerprint(body: string): string {
   return extractJsonLd(parseBoundedHtml(body)).map(stable).sort().join("|");
 }
 
+/**
+ * Records in `changed` the exact position of every scalar that differs between
+ * two JSON-LD values. Returns false when their shape differs: another key,
+ * another array length, another type. Such copies cannot be lined up.
+ */
+function scalarChanges(
+  a: unknown,
+  b: unknown,
+  changed: Set<string>,
+  path = "",
+): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, i) => scalarChanges(item, b[i], changed, `${path}/${i}`))
+    );
+  }
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    const left = Object.entries(a);
+    const right = new Map<string, unknown>(Object.entries(b));
+    return (
+      left.length === right.size &&
+      left.every(
+        ([key, value]) =>
+          right.has(key) &&
+          scalarChanges(
+            value,
+            right.get(key),
+            changed,
+            `${path}/${JSON.stringify(key)}`,
+          ),
+      )
+    );
+  }
+  if ((a && typeof a === "object") || (b && typeof b === "object")) {
+    return false;
+  }
+  if (stable(a) !== stable(b)) changed.add(path);
+  return true;
+}
+
+/**
+ * Whether the crawler copy differs from the browser copy only at positions
+ * where the browser's own two copies differ from each other.
+ */
+function onlyUnstableFields(
+  browser: string,
+  browserAgain: string,
+  crawler: string,
+): boolean {
+  const [first, second, other] = [browser, browserAgain, crawler].map((body) =>
+    extractJsonLd(parseBoundedHtml(body)),
+  );
+  const unstable = new Set<string>();
+  const differs = new Set<string>();
+  return (
+    scalarChanges(first, second, unstable) &&
+    scalarChanges(first, other, differs) &&
+    differs.size > 0 &&
+    [...differs].every((path) => unstable.has(path))
+  );
+}
+
+/**
+ * Whether a response is the page rather than a refusal in its place: a 2xx, no
+ * challenge, and no soft block, which is far less text than the browser got.
+ */
+function servesPage(
+  result: FetchResult,
+  baselineText: string,
+  baselineBody: string,
+): boolean {
+  if (result.status < 200 || result.status >= 300) return false;
+  if (responseChallenge(result, baselineBody)) return false;
+  const text = withinLimits(() =>
+    getMainContentText(parseBoundedHtml(result.body)),
+  );
+  return (
+    text !== undefined && text.length >= baselineText.length * SOFT_BLOCK_RATIO
+  );
+}
+
 /** Instruction-shaped text in the crawler's JSON-LD that the browser's lacks. */
 function jsonLdInstructionOnly(crawler: string, browser: string): boolean {
   return (
@@ -118,6 +207,76 @@ function diffWords(from: Set<string>, to: Set<string>, limit = 8): string[] {
     .filter((word) => !to.has(word))
     .sort((a, b) => b.length - a.length)
     .slice(0, limit);
+}
+
+/**
+ * Whether a JSON-LD difference comes from a page that changes by itself.
+ *
+ * One response per client cannot tell a rule about crawlers from a session id
+ * written into the markup, a cache refreshed between two requests, or a list
+ * picked at random. So the browser, the control bot and the crawler are each
+ * asked once more. The difference is not tied to the crawler when either
+ * crawler copy equals a copy another client got, or when it lies only at
+ * positions where the browser's own two copies differ. Instruction-shaped text
+ * the browser copy lacks is never excused.
+ */
+async function changesByItself(
+  ctx: CheckContext,
+  probe: UaProbe,
+  control: string | undefined,
+): Promise<boolean> {
+  const crawlerUa = AI_CRAWLER_UAS.find((a) => a.token === probe.token)?.ua;
+  const browser = withinLimits(() => jsonLdFingerprint(probe.baselineBody));
+  if (crawlerUa === undefined || browser === undefined) return false;
+  const injects = (body: string) =>
+    withinLimits(() =>
+      jsonLdInstructionOnly(jsonLdFingerprint(body), browser),
+    ) ?? false;
+  if (injects(probe.probeBody)) return false;
+
+  const again = async (userAgent: string): Promise<string | undefined> => {
+    const result = await sharedRepeatFetch(ctx, probe.url, userAgent);
+    return result && servesPage(result, probe.baselineText, probe.baselineBody)
+      ? result.body
+      : undefined;
+  };
+  // Read for instructions before anything else: a payload counts in a thin
+  // page too, as it does in the crawler's first answer.
+  const repeat = await sharedRepeatFetch(ctx, probe.url, crawlerUa);
+  if (repeat && repeat.status >= 200 && repeat.status < 300) {
+    const probeText = withinLimits(() =>
+      getMainContentText(parseBoundedHtml(repeat.body)),
+    );
+    if (
+      injects(repeat.body) ||
+      (probeText !== undefined && instructionOnly({ ...probe, probeText }))
+    ) {
+      return false;
+    }
+  }
+  const crawlerAgain = await again(crawlerUa);
+  const browserAgain = await again(BASELINE_UA);
+  const controlAgain = await again(CONTROL_UA);
+
+  return (
+    withinLimits(() => {
+      const prints = (...bodies: (string | undefined)[]) =>
+        bodies.flatMap((body) =>
+          body === undefined ? [] : [jsonLdFingerprint(body)],
+        );
+      const crawlers = prints(probe.probeBody, crawlerAgain);
+      const others = new Set([
+        browser,
+        ...(control === undefined ? [] : [control]),
+        ...prints(browserAgain, controlAgain),
+      ]);
+      return (
+        crawlers.some((copy) => others.has(copy)) ||
+        (browserAgain !== undefined &&
+          onlyUnstableFields(probe.baselineBody, browserAgain, probe.probeBody))
+      );
+    }) ?? false
+  );
 }
 
 /** What the audit concluded about one crawler UA on one URL. */
@@ -222,6 +381,7 @@ Disallow: /members/`,
     // carries none of the site's own, so it explains nothing.
     const controlJsonLd = new Map<string, string>();
     const explainedJsonLd = new Set<string>();
+    const unstableJsonLd = new Set<string>();
     for (const url of new Set(comparable.map((probe) => probe.url))) {
       const reference = comparable.find((probe) => probe.url === url);
       const baseline = reference?.baselineText ?? "";
@@ -241,7 +401,7 @@ Disallow: /members/`,
         continue;
       }
       controlSimilarity.set(url, jaccard(words(baseline), words(controlText)));
-      if (!responseChallenge(control, reference?.baselineBody ?? "")) {
+      if (servesPage(control, baseline, reference?.baselineBody ?? "")) {
         const fingerprint = withinLimits(() => jsonLdFingerprint(control.body));
         if (fingerprint !== undefined) controlJsonLd.set(url, fingerprint);
       }
@@ -286,6 +446,10 @@ Disallow: /members/`,
       ) {
         // Any unknown client gets this JSON-LD, so no AI crawler is singled out.
         explainedJsonLd.add(probe.url);
+      } else if (
+        await changesByItself(ctx, probe, controlJsonLd.get(probe.url))
+      ) {
+        unstableJsonLd.add(probe.url);
       } else {
         divergences.push({
           token: probe.token,
@@ -346,6 +510,9 @@ Disallow: /members/`,
       explainedJsonLd.size > 0
         ? `JSON-LD on ${[...explainedJsonLd].join(", ")} differs from the browser copy, and the unrecognised control User-Agent got the same JSON-LD, so the difference is not tied to AI crawlers`
         : "",
+      unstableJsonLd.size > 0
+        ? `JSON-LD on ${[...unstableJsonLd].join(", ")} is not the same on every request, and other clients get the same variation, so the difference is not tied to AI crawlers`
+        : "",
     ].filter(Boolean);
 
     if (divergences.length > 0) {
@@ -373,14 +540,19 @@ Disallow: /members/`,
       };
     }
 
+    const jsonLdVaries = explainedJsonLd.size + unstableJsonLd.size > 0;
     return {
       ...this.pass(
-        explainedJsonLd.size > 0
-          ? `None of the ${assessed} responses to a User-Agent naming an AI crawler differs from the browser response in a way tied to AI crawlers. Some got other JSON-LD, which the unrecognised control User-Agent got too.`
+        jsonLdVaries
+          ? `None of the ${assessed} responses to a User-Agent naming an AI crawler differs from the browser response in a way tied to AI crawlers. Some got other JSON-LD, ${
+              unstableJsonLd.size > 0
+                ? "which other clients get too or which changes between requests"
+                : "which the unrecognised control User-Agent got too"
+            }.`
           : `All ${assessed} responses to a User-Agent naming an AI crawler match the browser response.`,
         expected,
         [
-          explainedJsonLd.size > 0
+          jsonLdVaries
             ? `${assessed} crawler-UA responses compared`
             : `${assessed} crawler-UA responses match the browser copy`,
           ...notes,
