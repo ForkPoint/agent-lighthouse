@@ -73,6 +73,16 @@ export class SitemapLastmodAudit extends Audit {
 
     const ratio = withLastmod / total;
 
+    // Too few dates in a small part says nothing about the files that did not
+    // answer. A dead or malformed child does not excuse the part that was read.
+    if (ratio < 0.8 && sitemap.tree.mostlyUnanswered) {
+      return this.notApplicable(
+        `At least half of the sitemap files gave no usable answer, so the share of dated entries was not established. The part that was read has <lastmod> on ${withLastmod} of ${total}.`,
+        "At least 80% of <url> entries have <lastmod>",
+        `${withLastmod}/${total} in a partial read`,
+      );
+    }
+
     if (ratio < 0.8) {
       return this.fail(
         `Only ${Math.round(ratio * 100)}% of URL entries have <lastmod> (${withLastmod}/${total}).`,

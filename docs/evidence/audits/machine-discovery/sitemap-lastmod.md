@@ -42,6 +42,8 @@ sources:
 
 The share of `<url>` entries in the site's sitemap that carry a non-empty `<lastmod>`. At least 80% passes; less fails at medium priority. No sitemap, or one with no entries, is not applicable. A sitemap file with no `<urlset>` or `<sitemapindex>` fails.
 
+Too few dates is not applicable when at least as many declared or child sitemap files gave no usable answer (a refusal, a rate limit, a server error or nothing) as files that listed URLs: the unread files may carry the dates. A missing or malformed child does not excuse the rest, and a read that reached the entry cap is judged as it stands.
+
 Bing calls `<lastmod>` "a key signal" for recrawl priority, and Google uses it "if it's consistently and verifiably accurate" ([Google](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap), verified 2026-12-24). The date is not checked here; `sitemap-lastmod-verifiability` compares it with the page.
 
 ## Evidence

@@ -232,6 +232,24 @@ const CHALLENGE_ROUTES: ReadonlyArray<{
   },
 ];
 
+/**
+ * Whether an answer is a challenge page and not the site's own page. Stricter
+ * than `detectWafProtection`, which accepts a vendor phrase anywhere in the
+ * HTML: a product page can say "press & hold" too. The redirect route or the
+ * vendor's challenge header proves it alone; a phrase counts only on a page
+ * with little text.
+ */
+export function isChallengePage(url: string, res: FetchResult): boolean {
+  if (challengeRoute(res)) return true;
+  if (!detectWafProtection(url, res, {}, 1)?.isBlocked) return false;
+  const headers = res.headers || {};
+  return (
+    headers["cf-mitigated"] === "challenge" ||
+    headers["x-amzn-waf-action"] !== undefined ||
+    textOf(res.body || "").length < BLOCK_PAGE_MAX_CHARS
+  );
+}
+
 /** A wall proven by the URL the redirect chain ended on. */
 function challengeRoute(res: FetchResult): WafProtection | null {
   let path: string;

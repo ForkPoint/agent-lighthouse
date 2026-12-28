@@ -84,7 +84,7 @@ import {
   skippedMassShare,
   GATED_MASS_UNSCORED_THRESHOLD,
 } from "./scorer";
-import { detectWafProtection } from "./waf-detector";
+import { detectWafProtection, isChallengePage } from "./waf-detector";
 import {
   buildScanEvidence,
   pageRendersText,
@@ -982,15 +982,21 @@ async function scanWithinBudget(
   const allPageUrls = [displayUrl, ...extraUrls];
 
   // ── Phase 2b: Parse pages + bounded jsdom a11y pass ─────────
-  tracker.phaseStart(
-    PhaseId.Analyze,
-    allPageResults.filter((r) => r.status === 200 && r.body).length,
+  // A bot wall can answer 200 on an inner page while the homepage is open. Its
+  // challenge page is not the site's content, so the page counts as unread.
+  // The homepage keeps its own path: a wall there decides the whole scan.
+  const hasContent = allPageResults.map(
+    (result, index) =>
+      result.status === 200 &&
+      Boolean(result.body) &&
+      (index === 0 || !isChallengePage(allPageUrls[index]!, result)),
   );
+  tracker.phaseStart(PhaseId.Analyze, hasContent.filter(Boolean).length);
 
   const pageAnalysisErrors: Record<string, string> = {};
   const pages: PageContext[] = allPageResults
     .map((r, i) => ({ result: r, url: allPageUrls[i]!, index: i }))
-    .filter((p) => p.result.status === 200 && p.result.body)
+    .filter((p) => hasContent[p.index])
     .flatMap((p) => {
       const isFirstPage = p.index === 0;
       if (isFirstPage && firstParse) {
@@ -1047,8 +1053,7 @@ async function scanWithinBudget(
     url,
     pageResult,
     rootFiles,
-    allPageResults.filter((result) => result.status === 200 && result.body)
-      .length,
+    hasContent.filter(Boolean).length,
   );
   if (wafProtection)
     log.debug(

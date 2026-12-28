@@ -78,6 +78,11 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Sale inversion compares the lowest live price to the highest struck-through
   price in the page, not to a `listPrice` field.
 - At most 3 product pages. The audit sends no request.
+- Several offers inside one Product node are its variants, unless two of them
+  give one SKU different prices or availability. Two nodes for one `url` or
+  `@id` conflict when they share no offer and do not name different SKUs. An
+  AggregateOffer is a price range and is not compared. Variant nodes that share
+  a URL and name no SKU can still be reported.
 
 ## Deferred
 

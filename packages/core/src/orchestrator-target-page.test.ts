@@ -138,3 +138,48 @@ describe("runScan — targetPage", () => {
     expect("pageIdentity" in report).toBe(false);
   });
 });
+
+describe("runScan — a challenge page on an inner page", () => {
+  const HOME = "https://shop.example/";
+  const challenge = (url: string): FetchResult => ({
+    ...response(url, 200, "<html><body><p>One moment</p></body></html>"),
+    finalUrl: "https://shop.example/on/shop.store/default/PX-Show?url=abc",
+  });
+
+  it("counts it as unread instead of grading it as content", async () => {
+    h.map.set(HOME, response(HOME, 200, PRODUCT));
+    h.map.set(TARGET, challenge(TARGET));
+    const report = await runScan(HOME, {
+      pages: [{ url: TARGET, pageType: PageType.Product }],
+    });
+    expect(report.pagesScanned.map((page) => page.url)).toEqual([HOME]);
+  });
+
+  it("still grades a full page that only mentions a vendor phrase", async () => {
+    h.map.set(HOME, response(HOME, 200, PRODUCT));
+    h.map.set(
+      TARGET,
+      response(
+        TARGET,
+        200,
+        PRODUCT.replace(
+          "</main>",
+          `<p>Press & hold. ${"Care. ".repeat(100)}</p></main>`,
+        ),
+      ),
+    );
+    const report = await runScan(HOME, {
+      pages: [{ url: TARGET, pageType: PageType.Product }],
+    });
+    expect(report.pagesScanned.map((page) => page.url)).toContain(TARGET);
+  });
+
+  it("still grades an inner page that answered with content", async () => {
+    h.map.set(HOME, response(HOME, 200, PRODUCT));
+    h.map.set(TARGET, response(TARGET, 200, PRODUCT));
+    const report = await runScan(HOME, {
+      pages: [{ url: TARGET, pageType: PageType.Product }],
+    });
+    expect(report.pagesScanned.map((page) => page.url)).toContain(TARGET);
+  });
+});
