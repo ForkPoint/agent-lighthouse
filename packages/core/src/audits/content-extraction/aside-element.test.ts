@@ -585,3 +585,72 @@ describe("AsideElementAudit counts and evidence", () => {
     expect(() => audit.audit(mockCheckContext(pages))).not.toThrow();
   });
 });
+
+describe("AsideElementAudit blocks that are not beside the content", () => {
+  const status = (body: string) =>
+    new AsideElementAudit().audit(mockCheckContext([contentPage(body)])).status;
+
+  it.each([
+    [
+      "an empty slot",
+      '<main><p>Body</p></main><div class="promo"><script>1</script></div>',
+    ],
+    [
+      "a footer block",
+      '<main><p>Body</p></main><div class="footer__newsletter">Join us</div>',
+    ],
+    [
+      "a header block",
+      '<div class="header-promo">Free delivery</div><main><p>Body</p></main>',
+    ],
+    [
+      "a named overlay",
+      '<main><p>Body</p></main><div class="newsletter-modal">Join us</div>',
+    ],
+    [
+      "a block in a dialog",
+      '<main><p>Body</p></main><div role="dialog"><div class="newsletter">Join us</div></div>',
+    ],
+  ])("skips %s", (_name, body) => {
+    expect(status(body)).toBe(CheckStatus.NotApplicable);
+  });
+
+  it("still reports a visible newsletter block next to a skipped one", () => {
+    expect(
+      status(
+        '<main><p>Body</p></main><div class="newsletter-modal">Join us</div><div class="newsletter">Join us</div>',
+      ),
+    ).toBe(CheckStatus.Fail);
+  });
+
+  it.each([
+    [
+      "an article's own footer",
+      '<article><p>Body</p><div class="entry-footer-related">Read next</div></article>',
+    ],
+    [
+      "a layout name",
+      '<main><p>Body</p></main><div class="has-header-sidebar">Links</div>',
+    ],
+  ])("still reports %s", (_name, body) => {
+    expect(status(body)).toBe(CheckStatus.Fail);
+  });
+
+  it("skips a block whose other token names an overlay", () => {
+    expect(
+      status(
+        '<main><p>Body</p></main><div class="popup newsletter">Join us</div>',
+      ),
+    ).toBe(CheckStatus.NotApplicable);
+  });
+
+  it.each([
+    "related-products popup-gallery",
+    "related-products js-modal-trigger",
+    "promo has-dialog",
+  ])("still reports a block that only opens an overlay: %s", (name) => {
+    expect(
+      status(`<main><p>Body</p></main><div class="${name}">Read next</div>`),
+    ).toBe(CheckStatus.Fail);
+  });
+});

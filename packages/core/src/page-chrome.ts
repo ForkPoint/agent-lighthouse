@@ -5,6 +5,10 @@ import { hiddenFromReaders } from "#core/dom-visibility";
 /** Supplementary regions extractors drop before the main text is read. */
 const SUPPLEMENTARY = 'aside, [role="complementary"]';
 
+/** Overlays: a bag message, a cookie notice, a sign-up pop-up. */
+export const OVERLAY_SELECTOR =
+  'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], .modal';
+
 /** Landmarks that are site chrome wherever they sit. */
 const ALWAYS_CHROME =
   'nav, [role="navigation"], [role="banner"], [role="contentinfo"]';

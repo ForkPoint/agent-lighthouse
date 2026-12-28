@@ -1,4 +1,4 @@
-import type { Element } from "domhandler";
+import { isTag, isText, type AnyNode, type Element } from "domhandler";
 import type { CheerioAPI } from "cheerio";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
@@ -11,6 +11,7 @@ import {
 import { normalizeText, sentences } from "#core/gatherers/text-metrics";
 import { parseHtml, allJsonLdNodes } from "#core/parser";
 import { hiddenFromReaders, readerText } from "#core/dom-visibility";
+import { inPageChrome, OVERLAY_SELECTOR } from "#core/page-chrome";
 import {
   AuditTier,
   CheckPriority,
@@ -86,6 +87,36 @@ const KIND_LABEL: Record<string, string> = {
  * that contains its main-content markers is kept.
  */
 const MOST_OF_PAGE = 0.5;
+
+/** Elements whose contents are code, not text on the page. */
+const CODE_TAGS = new Set(["script", "style", "noscript", "template"]);
+
+/** Elements that hold a link or a control. */
+const CONTROL_TAGS = new Set(["a", "button", "select", "option", "label"]);
+
+/** Words in the longest link or button text that is still only a label. */
+const LABEL_WORDS = 6;
+
+/** An element's text the way extractor output reads: code dropped, blocks fused. */
+function proseText(el: AnyNode): string {
+  if (isText(el)) return el.data;
+  if (!isTag(el) || CODE_TAGS.has(el.tagName)) return "";
+  return el.children.map(proseText).join("");
+}
+
+/**
+ * Whether the elements hold only short link and control labels: a menu, not a
+ * statement. A sentence inside a link or a button is still a fact.
+ */
+function onlyLabels(nodes: AnyNode[]): boolean {
+  return nodes.every((node) => {
+    if (isText(node)) return node.data.trim() === "";
+    if (!isTag(node) || CODE_TAGS.has(node.tagName)) return true;
+    if (!CONTROL_TAGS.has(node.tagName)) return onlyLabels(node.children);
+    const words = proseText(node).trim().split(/\s+/);
+    return words.length <= LABEL_WORDS;
+  });
+}
 
 /** The body's text without script, style, noscript or template contents. */
 function visibleText($: CheerioAPI): string {
@@ -174,6 +205,15 @@ function keySpans(page: PageContext): KeySpan[] {
     // A hidden panel is not on the page a reader sees, and Readability drops
     // it before scoring, so its text is not a fact an extractor lost.
     if (hiddenFromReaders($, el)) return;
+    // The same menu and footer stand on every page of the site, and extractors
+    // drop them on purpose. The title and the strings the page's own markup
+    // repeats are facts wherever they sit.
+    if (
+      kind !== "h1" &&
+      kind !== "json-ld" &&
+      (inPageChrome($, el) || $(el).closest(OVERLAY_SELECTOR).length > 0)
+    )
+      return;
     const clean = text.replace(/\s+/g, " ").trim();
     const needle = needleOf(clean);
     // Two words is the floor for prose, where a single word matches by accident.
@@ -193,14 +233,15 @@ function keySpans(page: PageContext): KeySpan[] {
   };
 
   const h1 = $("h1").first();
-  if (h1.length) push("h1", h1[0] as Element, h1.text());
+  if (h1.length) push("h1", h1[0] as Element, proseText(h1[0] as Element));
 
   for (const heading of $("h2, h3").toArray()) {
     const following = $(heading).nextUntil("h1, h2, h3").toArray();
     // The needle is matched against extractor output read with `.text()`,
     // which fuses adjacent blocks, so it is built the same way. The quoted
     // example keeps block boundaries: "+180%Social media" is not on the page.
-    const body = following.map((el) => $(el).text()).join(" ");
+    if (onlyLabels(following)) continue;
+    const body = following.map((el) => proseText(el)).join(" ");
     const opener = sentences(body).slice(0, 2).join(" ");
     const shown = sentences(following.map((el) => readerText($, el)).join(" "))
       .slice(0, 2)
@@ -211,7 +252,7 @@ function keySpans(page: PageContext): KeySpan[] {
 
   for (const selector of ["caption", "dt", "th"]) {
     for (const el of $(selector).toArray() as Element[])
-      push(selector, el, $(el).text());
+      push(selector, el, proseText(el));
   }
 
   // Script contents are not prose: a JSON-LD URL is in `.text()` only because

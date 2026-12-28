@@ -403,4 +403,84 @@ describe("ExtractorSurvivalRecallAudit", () => {
     );
     expect(Object.values(CheckStatus)).toContain(result.status);
   });
+
+  describe("text that is not a fact of the page", () => {
+    const kept = article();
+
+    it("takes no key spans from the site menu and footer", () => {
+      const result = audit.audit(
+        page(
+          `<nav><h2>Shop</h2><p>All our kettles by size.</p></nav>${kept}<footer><h3>Newsletter</h3><p>Get news about kettles every week.</p></footer>`,
+        ),
+      );
+      expect(result.details?.["keySpans"]).toBe(2);
+      expect(result.status).toBe(CheckStatus.Pass);
+    });
+
+    it("still counts a footer inside the article", () => {
+      const result = audit.audit(
+        page(
+          article(
+            "<footer><h3>Sources</h3><p>Measured by our own test lab.</p></footer>",
+          ),
+        ),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+
+    it("still counts a page title in the site header", () => {
+      const result = audit.audit(
+        page(`<header><h1>Copper kettle guide</h1></header><p>${PROSE}</p>`),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+
+    it("takes no key spans from an overlay", () => {
+      const result = audit.audit(
+        page(
+          `${kept}<div class="modal"><h2>Your bag</h2><p>Remove this item from the bag?</p></div>`,
+        ),
+      );
+      expect(result.details?.["keySpans"]).toBe(2);
+    });
+
+    it("does not read inline styles or scripts as the opening of a section", () => {
+      const result = audit.audit(
+        page(
+          `<main><article><h1>Copper kettle<svg><style>.a{fill:red}</style></svg></h1><h2>Boiling</h2><style>.b{color:red}</style><div><script>var a = 1;</script><p>${PROSE.repeat(4)}</p></div></article></main>`,
+        ),
+      );
+      expect(JSON.stringify(result.details)).not.toMatch(/fill:red|color:red/);
+      expect(result.details?.["aggressiveRecall"]).toBe(1);
+    });
+
+    it("takes no key span from a section made only of links", () => {
+      const result = audit.audit(
+        page(
+          `${kept}<aside><h2>Shop</h2><div><a href="/a">Shop adults</a> <a href="/b">Shop kids</a></div></aside>`,
+        ),
+      );
+      expect(result.details?.["keySpans"]).toBe(2);
+    });
+
+    it.each(["a", "button"])("still counts a sentence inside <%s>", (tag) => {
+      const result = audit.audit(
+        page(
+          `${kept}<aside><h2>Plans</h2><${tag}><p>The Pro plan costs twenty dollars a month and includes support.</p></${tag}></aside>`,
+        ),
+      );
+      expect(result.status).toBe(CheckStatus.Fail);
+    });
+
+    it("does not read style code in a table header", () => {
+      const result = audit.audit(
+        page(
+          article(
+            "<table><tr><th>Capacity<style>.a{fill:red}</style></th><td>2</td></tr></table>",
+          ),
+        ),
+      );
+      expect(result.details?.["aggressiveRecall"]).toBe(1);
+    });
+  });
 });
