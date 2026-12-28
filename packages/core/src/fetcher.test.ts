@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { vi } from "vitest";
 import {
   BASELINE_UA,
@@ -554,6 +555,32 @@ describe("fetcher.fetch — body and headers edge cases", () => {
     expect(result.body.length).toBe(MAX_RESPONSE_BODY_BYTES);
     expect(result.contentLength).toBe(MAX_RESPONSE_BODY_BYTES);
   });
+
+  // undici's `request` does not decompress, and some servers compress a
+  // response whether or not the request asked for it.
+  it.each([false, true])(
+    "decodes a compressed body the server sent unasked (binary: %s)",
+    async (binary) => {
+      const html = "<!doctype html><h1>Kettles</h1>";
+      mockRequest.mockResolvedValue(
+        mockBinaryResponse(new Uint8Array(gzipSync(html)), {
+          "content-type": "text/html",
+          "Content-Encoding": "gzip",
+        }) as any,
+      );
+
+      const result = await createFetcher().fetch({
+        url: "https://example.com/",
+        binary,
+      });
+
+      expect(
+        binary ? new TextDecoder().decode(result.bytes) : result.body,
+      ).toBe(html);
+      expect(result.contentLength).toBe(html.length);
+      expect(result.headers["content-encoding"]).toBe("gzip");
+    },
+  );
 
   // A UTF-8 decode replaces every invalid sequence with U+FFFD, which destroys
   // the binary metadata the provenance audits read.

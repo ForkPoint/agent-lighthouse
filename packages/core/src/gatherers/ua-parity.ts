@@ -96,7 +96,7 @@ export interface UaProbe {
 }
 
 /** Below this share of the baseline's text, a 200 is a block wearing a 200. */
-const SOFT_BLOCK_RATIO = 0.4;
+export const SOFT_BLOCK_RATIO = 0.4;
 
 /** Anubis serves this script path and this phrase on its interstitial. */
 const ANUBIS_MARKERS = [
@@ -362,6 +362,8 @@ interface ProbeCache {
   baselines: Map<string, Promise<FetchResult | undefined>>;
   probes: Map<string, Promise<UaProbe | undefined>>;
   controls: Map<string, Promise<FetchResult | undefined>>;
+  /** Second answers to a request already sent once, keyed by UA and URL. */
+  repeats: Map<string, Promise<FetchResult | undefined>>;
   /** Responses an audit needed the body of, keyed by UA and URL. */
   raw: Map<string, Promise<FetchResult | undefined>>;
 }
@@ -411,6 +413,7 @@ function cacheFor(ctx: object): ProbeCache {
       baselines: new Map(),
       probes: new Map(),
       controls: new Map(),
+      repeats: new Map(),
       raw: new Map(),
     };
     probeCache.set(cacheOwner(ctx), cache);
@@ -536,6 +539,32 @@ export function sharedControlProbe(
       );
     });
     cache.controls.set(url, pending);
+  }
+  return pending;
+}
+
+/**
+ * A second answer to a request this scan already sent, at most once per UA and
+ * URL. It never reads the first answer from a cache: the point is to tell a
+ * difference that comes back every time from one that a cache refresh, a
+ * session id or a random pick put into a single response.
+ */
+export function sharedRepeatFetch(
+  ctx: ProbeContext,
+  url: string,
+  userAgent: string,
+): Promise<FetchResult | undefined> {
+  const cache = cacheFor(ctx);
+  const key = `${userAgent}|${url}`;
+  let pending = cache.repeats.get(key);
+  if (!pending) {
+    pending = withLogContext({ [LogField.Gatherer]: "ua-parity" }, async () => {
+      if (!(await isSafeUrl(url))) return undefined;
+      return packBody(
+        await ctx.fetch({ url, userAgent, followRedirects: true }),
+      );
+    });
+    cache.repeats.set(key, pending);
   }
   return pending;
 }

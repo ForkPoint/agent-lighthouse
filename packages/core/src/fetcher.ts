@@ -17,6 +17,7 @@ import {
   REQUEST_TIMEOUT_MS,
   MAX_RESPONSE_BODY_BYTES,
 } from "./constants";
+import { decodeContent } from "./content-encoding";
 import { isPrivateIp } from "./url-utils";
 import { LogField, logger } from "./logger";
 import { scanLookup } from "./scan-environment";
@@ -425,6 +426,15 @@ export interface TransportResponse {
   body: AsyncIterable<Uint8Array> & { dump(): Promise<unknown> };
   /** A replayed response carries the clocks its capture reported. */
   timing?: { ttfbMs: number; totalMs: number };
+}
+
+/** The `Content-Encoding` field, whatever casing the transport reports. */
+function contentEncodingOf(
+  headers: TransportResponse["headers"],
+): string | string[] | undefined {
+  return Object.entries(headers).find(
+    ([name]) => name.toLowerCase() === "content-encoding",
+  )?.[1];
 }
 
 /** Sends one request. The default is undici's `request`. */
@@ -1059,7 +1069,11 @@ export function createFetcherWith(
           keepPartial,
           bodyLimit,
         );
-        bytes = read.bytes;
+        bytes = await decodeContent(
+          read.bytes,
+          contentEncodingOf(response.headers),
+          MAX_RESPONSE_BODY_BYTES,
+        );
       } else {
         // The body is cut to MAX_RESPONSE_BODY_BYTES UTF-16 units below. One
         // unit takes at most 3 UTF-8 bytes, so 3x that many bytes decode to the
@@ -1072,7 +1086,13 @@ export function createFetcherWith(
           keepPartial,
           bodyLimit,
         );
-        body = new TextDecoder().decode(read.bytes);
+        body = new TextDecoder().decode(
+          await decodeContent(
+            read.bytes,
+            contentEncodingOf(response.headers),
+            TEXT_READ_CAP_BYTES,
+          ),
+        );
       }
       const totalMs = replayedTiming?.totalMs ?? elapsed();
       if (open) {
