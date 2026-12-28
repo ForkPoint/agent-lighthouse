@@ -10,7 +10,7 @@ import { parsePageContext } from "#core/page-context";
 import { readerText } from "#core/dom-visibility";
 import {
   CURRENCY_SYMBOLS,
-  parseAmount,
+  parseRenderedAmount,
   productRegion,
 } from "#core/gatherers/commerce";
 
@@ -217,7 +217,7 @@ function renderedPrices($: CheerioAPI, currency: string): number[] {
       (marker !== currency && !CURRENCY_SYMBOLS[currency]?.includes(marker))
     )
       continue;
-    const parsed = parseAmount(match[2] ?? match[3] ?? "");
+    const parsed = parseRenderedAmount(match[2] ?? match[3] ?? "", currency);
     if (parsed !== undefined) out.push(parsed);
   }
   return out;

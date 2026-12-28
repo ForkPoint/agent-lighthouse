@@ -1,16 +1,22 @@
+import type { Cheerio, CheerioAPI } from "cheerio";
+import type { Element } from "domhandler";
 import { schemaText, declaredTypes } from "#core/schema-fields";
 import { isObject } from "#core/json-utils";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
-import { allJsonLdNodes } from "#core/parser";
+import { hiddenFromReaders } from "#core/dom-visibility";
+import { allJsonLdNodes, PRODUCT_CARD_SELECTOR } from "#core/parser";
 import {
   CURRENCY_SYMBOLS,
-  OUT_OF_STOCK_PHRASES,
+  amountsInText,
+  livePriceText,
+  markedPrices,
   offerNodes,
   priceCandidates,
   productRegion,
+  regionReaderText,
   type PriceCandidate,
 } from "#core/gatherers/commerce";
 import {
@@ -37,10 +43,95 @@ const IN_STOCK =
 /** schema.org availability values that mean "you cannot". */
 const NOT_IN_STOCK = /(^|\/)(OutOfStock|SoldOut|Discontinued|BackOrder)$/i;
 /** Prose that says the item is buyable. Narrower than the add-to-cart phrasing:
- * a disabled add-to-cart button is still an add-to-cart button. */
-const SAYS_IN_STOCK = /(in stock|available now)/i;
+ * a disabled add-to-cart button is still an add-to-cart button. "Not in stock",
+ * "0 left in stock" and "notify me when back in stock" say the opposite. */
+const SAYS_IN_STOCK =
+  /(?<!\b(?:not|no longer|0(?: left)?|back)\s+)(?<!\b(?:when|once|if|notify)\b[^.!?]{0,60})\bin stock\b|\bavailable now\b/i;
+/** Prose that says the item is sold out. A question ("Size sold out?"), a
+ * restock service ("Notify me when available") and a label on one option
+ * ("Variant sold out", "Your selection is no longer available") do not say
+ * so. */
+const SAYS_SOLD_OUT =
+  /(?<!\bvariant\s)(?<!\bselection is\s)\b(?:sold\s*out|out of stock|currently unavailable|no longer available)\b(?!\s*\?)/i;
 /** The control a shopper presses to buy. */
 const BUY_CONTROL = /(add to (cart|bag|basket)|buy now|add-to-cart)/i;
+/** Controls that choose a size or colour before the buy button is enabled. */
+const OPTION_CONTROL =
+  'select, input[type="radio"], [role="radio"], [role="listbox"], button, a, li';
+/** A class token that names an option, such as `size-selector` or `swatch`. */
+const OPTION_TOKEN =
+  /(?:^|[-_])(?:swatch(?:es)?|variations?|variants?|sizes?)(?:$|[-_])/i;
+/** Utility classes that set a dimension: `size-6`, `size-full`, `font-size-2`. */
+const DIMENSION_TOKEN = /(?:^|[-_:])size-(?:\[|\d|full|auto|px)/i;
+/** A quantity picker is no choice a buy button waits for. */
+const QUANTITY = /\b(?:qty|quantity)\b|quantity|qty/i;
+/** Labels of single options, whose stock text is about that option only. */
+const OPTION_LABEL = 'option, label, [role="option"], [role="radio"]';
+/** A rail of other products inside the region. */
+const OTHER_PRODUCTS = `aside, [class*="related" i], [class*="recommend" i], ${PRODUCT_CARD_SELECTOR}`;
+const OTHER_PRODUCTS_HEADING =
+  /you may also|also (?:like|bought|viewed)|related products|recommended|similar (?:items|products)|complete the look/i;
+/** How a disabled button says that a choice is missing. */
+const ASKS_FOR_CHOICE = /\b(?:select|choose|selections?)\b/i;
+/** A date with no time of day. */
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/** From UTC midnight to the end of that day in the last time zone. */
+const DAY_EVERYWHERE_MS = 36 * 60 * 60 * 1000;
+
+/** When a priceValidUntil ends. A bare date includes the whole day. */
+function endOf(until: string): number {
+  const time = new Date(until).getTime();
+  return DATE_ONLY.test(until.trim()) ? time + DAY_EVERYWHERE_MS : time;
+}
+
+/** Whether two amounts are the same price, within the tolerance. */
+function samePrice(rendered: number, declared: number): boolean {
+  return Math.abs(rendered - declared) <= Math.abs(declared) * TOLERANCE;
+}
+
+/** The attributes that name a control. */
+function namesOf(el: Cheerio<Element>): string {
+  return `${el.attr("name") ?? ""} ${el.attr("id") ?? ""} ${el.attr("class") ?? ""}`;
+}
+
+/** Whether the region offers a size, colour or other choice. */
+function offersChoice($: CheerioAPI, region: Cheerio<Element>): boolean {
+  return $(OPTION_CONTROL, region)
+    .toArray()
+    .some((element) => {
+      const el = $(element);
+      if (QUANTITY.test(namesOf(el))) return false;
+      if (!el.is("button, a, li")) return true;
+      const tokens = [element, ...el.parentsUntil(region).toArray()].flatMap(
+        (node) => ($(node).attr("class") ?? "").split(/\s+/),
+      );
+      return tokens.some(
+        (token) => OPTION_TOKEN.test(token) && !DIMENSION_TOKEN.test(token),
+      );
+    });
+}
+
+/** Whether a control belongs to a rail of other products. */
+function sellsAnotherProduct($: CheerioAPI, element: Element): boolean {
+  const el = $(element);
+  if (
+    el.parents(OTHER_PRODUCTS).filter((_, p) => $(p).find("h1").length === 0)
+      .length > 0
+  )
+    return true;
+  const section = el.closest("section, div:has(> h2), div:has(> h3)");
+  return (
+    section.find("h1").length === 0 &&
+    OTHER_PRODUCTS_HEADING.test(section.find("h2, h3").first().text())
+  );
+}
+
+/** Whether a control cannot be pressed. */
+function isDisabled(el: Cheerio<Element>): boolean {
+  return (
+    el.attr("disabled") !== undefined || el.attr("aria-disabled") === "true"
+  );
+}
 
 /** Currency tokens rendered next to a number, anywhere in `text`. */
 export function renderedCurrencies(text: string): string[] {
@@ -57,11 +148,18 @@ export function renderedCurrencies(text: string): string[] {
   return [...new Set((text.match(pattern) ?? []).map((token) => token.trim()))];
 }
 
-/** Can this rendered token stand for this ISO code? */
+/** Symbols that several currencies share. */
+const SHARED_SYMBOLS = new Set(["$", "£", "¥", "kr"]);
+
+/** Can this rendered token stand for this ISO code? A shared symbol can when
+ * the code's own symbols are not known here. */
 function tokenMatchesCurrency(token: string, code: string): boolean {
   const upper = code.toUpperCase();
   if (token.toUpperCase() === upper) return true;
-  return (CURRENCY_SYMBOLS[upper] ?? []).includes(token);
+  const known = CURRENCY_SYMBOLS[upper];
+  return known === undefined
+    ? SHARED_SYMBOLS.has(token)
+    : known.includes(token);
 }
 
 /** The prices this page renders, split into charged and struck-through. */
@@ -248,7 +346,7 @@ export class OfferTruthConsistencyAudit extends Audit {
       const priced = offers.find((offer) => offer.price !== undefined);
       const $ = page.$;
       const region = productRegion($);
-      const regionText = region.text();
+      const regionText = regionReaderText($, region);
       const label = page.url;
 
       const declaredCurrency =
@@ -270,32 +368,79 @@ export class OfferTruthConsistencyAudit extends Audit {
         );
         continue;
       }
+      const ranges = offers.flatMap((offer) => offer.aggregateRange ?? []);
+      const currency = declaredCurrency ?? rendered[0] ?? "USD";
+      const marked = markedPrices($, region, currency);
+      const charged = marked.find((value) => value > 0);
+      // A range from an AggregateOffer can be quoted.
+      const nothingDeclared = priced === undefined && ranges.length === 0;
+      if (nothingDeclared && charged === undefined) {
+        // The amounts left can be a shipping threshold or a gift offer.
+        warnings.push(
+          `${label} shows amounts of money but marks none as the product's price and declares none in its markup, so an agent cannot tell what the product costs`,
+        );
+        continue;
+      }
       pagesChecked += 1;
 
       // UNMACHINE-READABLE.
-      if (priced === undefined && live.length > 0) {
+      if (nothingDeclared && charged !== undefined) {
+        const text =
+          candidates.find((candidate) => candidate.value === charged)?.text ??
+          `${charged} ${currency}`;
         failures.push(
-          `${label} renders a price (${candidates[0]?.text ?? live[0]}) but declares no offers.price, so an agent has nothing to quote`,
+          `${label} renders a price (${text}) but declares no offers.price, so an agent has nothing to quote`,
         );
       }
 
-      // STOCK CONTRADICTION.
+      // STOCK CONTRADICTION. Templates ship the text of every stock state and
+      // let a stylesheet show one of them, so a page contradicts its markup
+      // only when nothing on it agrees with the markup.
       const availability = offers.find(
         (offer) => offer.availability,
       )?.availability;
-      const buyDisabled = $('button, input[type="submit"]', region)
+      const labelled = $('button, input[type="submit"]', region)
         .toArray()
-        .some((element) => {
+        .filter((element) => {
           const el = $(element);
           const name = `${el.text()} ${el.attr("name") ?? ""} ${el.attr("class") ?? ""} ${el.attr("value") ?? ""}`;
-          return BUY_CONTROL.test(name) && el.attr("disabled") !== undefined;
+          return BUY_CONTROL.test(name) && !hiddenFromReaders($, element);
         });
+      const buyControls = labelled.filter(
+        (element) => !sellsAnotherProduct($, element),
+      );
+      // One button can carry the label of every state, so a buy label counts
+      // as long as the button works.
+      const enabled = buyControls.filter((element) => {
+        const text = $(element).text();
+        return (
+          !isDisabled($(element)) &&
+          (BUY_CONTROL.test(text) || !SAYS_SOLD_OUT.test(text))
+        );
+      });
+      const canBuy =
+        enabled.length > 0 ||
+        (labelled.length === 0 && BUY_CONTROL.test(regionText));
+      const stockText = regionReaderText($, region, OPTION_LABEL);
+      const saysInStock = SAYS_IN_STOCK.test(stockText);
+      const saysSoldOut = SAYS_SOLD_OUT.test(stockText);
+      // A buy button waits for a size or colour before it is enabled.
+      const awaitsChoice =
+        buyControls.some((element) => {
+          const el = $(element);
+          return (
+            ASKS_FOR_CHOICE.test(`${el.text()} ${el.attr("title") ?? ""}`) ||
+            OPTION_TOKEN.test(el.attr("data-testid") ?? "")
+          );
+        }) || offersChoice($, region);
+      const buyDisabled =
+        buyControls.length > 0 && enabled.length === 0 && !awaitsChoice;
       if (availability && IN_STOCK.test(availability)) {
-        if (OUT_OF_STOCK_PHRASES.test(regionText)) {
+        if (saysSoldOut && !saysInStock && !canBuy) {
           failures.push(
             `${label} declares ${availability} while the product region says it is sold out`,
           );
-        } else if (buyDisabled) {
+        } else if (buyDisabled && !saysInStock) {
           failures.push(
             `${label} declares ${availability} while its add-to-cart control is disabled`,
           );
@@ -303,7 +448,8 @@ export class OfferTruthConsistencyAudit extends Audit {
       } else if (
         availability &&
         NOT_IN_STOCK.test(availability) &&
-        SAYS_IN_STOCK.test(regionText)
+        saysInStock &&
+        !saysSoldOut
       ) {
         failures.push(
           `${label} declares ${availability} while the product region says it is in stock`,
@@ -312,24 +458,43 @@ export class OfferTruthConsistencyAudit extends Audit {
 
       // STALE OFFER.
       if (priced?.priceValidUntil) {
-        const until = new Date(priced.priceValidUntil);
-        if (!Number.isNaN(until.getTime()) && until.getTime() < scanNow()) {
+        const until = endOf(priced.priceValidUntil);
+        if (!Number.isNaN(until) && until < scanNow()) {
           failures.push(
             `${label} carries priceValidUntil ${priced.priceValidUntil}, which has passed, so the quoted price is expired`,
           );
         }
       }
 
-      // PRICE DIVERGENCE. A struck-through candidate is an acceptable non-match.
-      if (priced?.price !== undefined && live.length > 0) {
-        const declared = priced.price;
-        const match = live.some(
-          (value) =>
-            Math.abs(value - declared) <= Math.abs(declared) * TOLERANCE,
-        );
+      // PRICE DIVERGENCE. The declared price may be any live amount in the
+      // region. Only an element marked as a price can show that the page
+      // charges something else. A former price is no match: markup that still
+      // declares it is stale.
+      if (!nothingDeclared && marked.length > 0) {
+        const shown = [
+          ...marked,
+          ...live,
+          ...amountsInText(livePriceText($, region), currency),
+        ];
+        const match =
+          offers.some(
+            (offer) =>
+              offer.price !== undefined &&
+              shown.some((value) => samePrice(value, offer.price!)),
+          ) ||
+          ranges.some(({ low, high }) =>
+            shown.some(
+              (value) =>
+                value >= (low ?? high ?? 0) * (1 - TOLERANCE) &&
+                value <= (high ?? Infinity) * (1 + TOLERANCE),
+            ),
+          );
         if (!match) {
+          const declared =
+            priced?.price ??
+            `${ranges[0]?.low ?? "?"} to ${ranges[0]?.high ?? "?"}`;
           failures.push(
-            `${label} declares ${declared} but the product region renders ${[...new Set(live)].slice(0, 3).join(", ")}, so an agent quotes a price the checkout will not honour`,
+            `${label} declares ${declared} but the product region renders ${[...new Set(marked)].slice(0, 3).join(", ")}, so an agent quotes a price the checkout will not honour`,
           );
         }
       }

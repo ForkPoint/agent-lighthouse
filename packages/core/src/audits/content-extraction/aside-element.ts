@@ -3,8 +3,8 @@ import type { Element } from "domhandler";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext, PageContext } from "#core/check-context";
-import { inPageChrome } from "#core/page-chrome";
-import { hiddenFromReaders } from "#core/dom-visibility";
+import { inPageChrome, OVERLAY_SELECTOR } from "#core/page-chrome";
+import { hiddenFromReaders, readerText } from "#core/dom-visibility";
 import { PRODUCT_CARD_SELECTOR } from "#core/parser";
 import { weightForGrade } from "#core/scorer";
 import {
@@ -39,6 +39,31 @@ const SUPPLEMENTARY_HINT =
  * whatever it holds.
  */
 const POSITIONAL_HINT = /(?:^|[^a-z])side-?bar(?:[^a-z]|$)/i;
+
+/**
+ * A class or id token that names a part of the site header or footer
+ * (`footer-newsletter`, `b-header_promo`, `newsletter-footer-form`). A prefix
+ * such as `entry-` or `has-` names something else: an article's own footer, or
+ * a layout.
+ */
+const SITE_CHROME_TOKEN =
+  /^(?:[a-z]{1,2}-|js-|site-|page-|newsletter-|promo-)*(?:header|footer)(?:$|[-_])/i;
+/** A token that names an overlay, which is a dialog and not page content. */
+const OVERLAY_TOKEN =
+  /(?:^|[-_])(?:modal|popup|pop-up|popin|dialog)(?:$|[-_])/i;
+
+/** Whether the block's own names place it in the site chrome or an overlay. */
+function namesChromeOrOverlay(attrs: string, inArticle: boolean): boolean {
+  const tokens = attrs.split(/\s+/);
+  return (
+    tokens.some((token) => OVERLAY_TOKEN.test(token)) ||
+    (!inArticle &&
+      tokens.some(
+        (token) =>
+          SUPPLEMENTARY_HINT.test(token) && SITE_CHROME_TOKEN.test(token),
+      ))
+  );
+}
 
 /** An `<aside>` or an explicit `role="complementary"` — the marked forms. */
 const MARKED_SELECTOR = 'aside, [role="complementary"]';
@@ -152,6 +177,10 @@ function findSupplementary(page: PageContext): PageFindings {
     // card, not beside the page's content.
     if (node.parents(PRODUCT_CARD_SELECTOR).length > 0) return;
     if (isBuyBox($, el)) return;
+    if (node.closest(OVERLAY_SELECTOR).length > 0) return;
+    if (namesChromeOrOverlay(attrs, node.closest("article").length > 0)) return;
+    // An empty slot puts no text into an extract, so there is nothing to mark.
+    if (readerText($, el).trim() === "") return;
 
     // Inside a marked landmark the block is already handled — Readability and
     // trafilatura drop the whole subtree.

@@ -1,6 +1,14 @@
-import { trimmedString } from "#core/json-utils";
+import { isObject, trimmedString } from "#core/json-utils";
+import { declaredTypes } from "#core/schema-fields";
+import {
+  hiddenFromReaders,
+  isElement,
+  readerHidingMarker,
+  readerText,
+} from "#core/dom-visibility";
+import { OVERLAY_SELECTOR } from "#core/page-chrome";
 import type { Cheerio, CheerioAPI } from "cheerio";
-import type { Element } from "domhandler";
+import { isText, type Element } from "domhandler";
 import { allJsonLdNodes } from "#core/parser";
 import type { PageContext } from "#core/check-context";
 
@@ -33,15 +41,19 @@ export const CURRENCY_SYMBOLS: Record<string, string[]> = {
   INR: ["₹"],
   BRL: ["R$"],
   MXN: ["$", "MX$"],
+  ARS: ["$", "AR$"],
+  CLP: ["$", "CLP$"],
+  COP: ["$", "COL$"],
+  UYU: ["$", "$U"],
+  SGD: ["$", "S$"],
+  HKD: ["$", "HK$"],
+  NZD: ["$", "NZ$"],
+  TWD: ["$", "NT$"],
 };
 
 /** Elements whose text is a former price rather than the price being charged. */
 const STRUCK_SELECTOR =
   'del, s, strike, .was-price, .compare-at, [class*="strikethrough"], [class*="compare-at"]';
-
-/** Phrases that say a product cannot be bought right now. */
-export const OUT_OF_STOCK_PHRASES =
-  /(sold\s*out|out of stock|notify me when|back in stock|currently unavailable|no longer available)/i;
 
 export interface PriceCandidate {
   /** The parsed amount. */
@@ -74,6 +86,28 @@ export const CommercePlatform = {
 
 export type CommercePlatform =
   (typeof CommercePlatform)[keyof typeof CommercePlatform];
+
+/** Elements a storefront marks as a price. */
+const PRICE_ELEMENT = '[itemprop="price"], [data-price], [class*="price" i]';
+
+/** Currencies written with three decimals, where "1.250" is not 1250. */
+const THREE_DECIMALS = new Set([
+  "BHD",
+  "IQD",
+  "JOD",
+  "KWD",
+  "LYD",
+  "OMR",
+  "TND",
+]);
+
+/** Items that carry offers of their own on a page about another product. */
+const NOT_THE_PRODUCT = new Set([
+  "SoftwareApplication",
+  "MobileApplication",
+  "WebApplication",
+  "MemberProgram",
+]);
 
 /** Collapse whitespace, including the non-breaking space a price often carries. */
 function flatten(text: string): string {
@@ -115,6 +149,26 @@ export function parseAmount(raw: string): number | undefined {
 }
 
 /**
+ * Parse an amount as a shopper reads it. A price has no third decimal in most
+ * currencies, so a lone separator before three digits groups thousands:
+ * "€ 1.299" is 1299. Markup is different, there "." is always the decimal
+ * point, so `parseAmount` keeps reading "49.990" as 49.99.
+ */
+export function parseRenderedAmount(
+  raw: string,
+  currency: string,
+): number | undefined {
+  const amount = /\d[\d.,]*\d|\d/.exec(raw.replace(/\s/g, ""))?.[0];
+  if (amount === undefined) return undefined;
+  if (
+    /^\d{1,3}\.\d{3}$/.test(amount) &&
+    !THREE_DECIMALS.has(currency.toUpperCase())
+  )
+    return Number(amount.replace(".", ""));
+  return parseAmount(amount);
+}
+
+/**
  * The region of the page that is about the product being sold.
  *
  * The nearest ancestor holding both the `<h1>` and the first price-bearing
@@ -123,9 +177,7 @@ export function parseAmount(raw: string): number | undefined {
  */
 export function productRegion($: CheerioAPI): Cheerio<Element> {
   const heading = $("h1").first();
-  const priced = $(
-    '[itemprop="price"], [data-price], [class*="price" i]',
-  ).first();
+  const priced = $(PRICE_ELEMENT).first();
 
   if (heading.length > 0 && priced.length > 0) {
     const ancestors = new Set(heading.parents().toArray());
@@ -140,6 +192,98 @@ export function productRegion($: CheerioAPI): Cheerio<Element> {
 }
 
 /**
+ * What the region says to a reader: no scripts, no hidden elements, no
+ * overlays such as a bag or restock dialog.
+ */
+export function regionReaderText(
+  $: CheerioAPI,
+  region: Cheerio<Element>,
+  drop = "",
+): string {
+  const copy = region.clone();
+  copy.find([OVERLAY_SELECTOR, drop].filter(Boolean).join(", ")).remove();
+  return copy
+    .toArray()
+    .map((el) => flatten(readerText($, el)))
+    .join(" ");
+}
+
+/** The region's text without former prices. */
+export function livePriceText($: CheerioAPI, region: Cheerio<Element>): string {
+  return regionReaderText($, region, STRUCK_SELECTOR);
+}
+
+/** An amount next to `currency`, on either side: "$49.00" and "49,00 €". */
+function amountPattern(currency: string): RegExp {
+  const code = currency.toUpperCase();
+  const symbols = [...(CURRENCY_SYMBOLS[code] ?? []), code]
+    .map((symbol) => symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|");
+  // A space belongs to the amount only as a thousands separator, so that
+  // "£1.299 24 months" does not read as one number.
+  const amount = "(?:\\d{1,3}(?: \\d{3})+(?![\\d.]*\\d)(?:,\\d+)?|\\d[\\d.,]*)";
+  return new RegExp(
+    `(?:${symbols})\\s*${amount}|(?<![\\d.,])${amount}\\s*(?:${symbols})`,
+    "g",
+  );
+}
+
+/** Every amount in a piece of text that reads as a price in `currency`. */
+export function amountsInText(text: string, currency: string): number[] {
+  return [...flatten(text).matchAll(amountPattern(currency))].flatMap(
+    (match) => parseRenderedAmount(match[0], currency) ?? [],
+  );
+}
+
+/** Two digits in an element of their own: the cents of "$49" "99". */
+const CENTS = /^\d{2}$/;
+
+/** The live text of a price element, with cents joined by a decimal point. */
+function priceText($: CheerioAPI, price: Element): string {
+  let text = "";
+  const walk = (el: Element): void => {
+    for (const child of el.children) {
+      if (isText(child)) {
+        const part = flatten(child.data);
+        const cents =
+          CENTS.test(part) && el !== price && /(?:^|[^\d.,])\d+$/.test(text);
+        text += cents ? `.${part}` : child.data;
+      } else if (
+        isElement(child) &&
+        !$(child).is(`${STRUCK_SELECTOR}, ${OVERLAY_SELECTOR}`) &&
+        !readerHidingMarker($(child), child.tagName)
+      ) {
+        walk(child);
+      }
+    }
+  };
+  walk(price);
+  return text;
+}
+
+/**
+ * The live amounts in elements marked as a price. An amount in other text can
+ * be a shipping threshold or a gift offer, so it cannot show that the page
+ * charges something else. Each element is read whole, because themes put the
+ * symbol and the digits in separate elements.
+ */
+export function markedPrices(
+  $: CheerioAPI,
+  region: Cheerio<Element>,
+  currency: string,
+): number[] {
+  return $(PRICE_ELEMENT, region)
+    .add(region.filter(PRICE_ELEMENT))
+    .toArray()
+    .filter(
+      (el) =>
+        $(el).closest(`${STRUCK_SELECTOR}, ${OVERLAY_SELECTOR}`).length === 0 &&
+        !hiddenFromReaders($, el),
+    )
+    .flatMap((el) => amountsInText(priceText($, el), currency));
+}
+
+/**
  * Every amount in `region` that reads as a price in `currency`.
  *
  * Anchored on the currency: a bare number is a quantity, a weight or a review
@@ -151,16 +295,7 @@ export function priceCandidates(
   region: Cheerio<Element>,
   currency: string,
 ): PriceCandidate[] {
-  const code = currency.toUpperCase();
-  const symbols = [...(CURRENCY_SYMBOLS[code] ?? []), code];
-  const escaped = symbols.map((symbol) =>
-    symbol.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-  );
-  // Either side: "$49.00" and "49,00 €" are both prices.
-  const pattern = new RegExp(
-    `(?:${escaped.join("|")})\\s*\\d[\\d.,\\u00a0\\u202f ]*|\\d[\\d.,\\u00a0\\u202f ]*\\s*(?:${escaped.join("|")})`,
-    "g",
-  );
+  const pattern = amountPattern(currency);
 
   const struck = new Set(
     $(STRUCK_SELECTOR, region)
@@ -181,7 +316,7 @@ export function priceCandidates(
       } else if (child.type === "text") {
         const text = flatten(child.data ?? "");
         for (const match of text.matchAll(pattern)) {
-          const value = parseAmount(match[0]);
+          const value = parseRenderedAmount(match[0], currency);
           if (value !== undefined)
             out.push({ value, text: match[0].trim(), struck: nowStruck });
         }
@@ -200,11 +335,47 @@ function asNumber(value: unknown): number | undefined {
   return undefined;
 }
 
-/** Every Offer or AggregateOffer the page's JSON-LD declares. */
+/** schema.org priceType values that name a former or suggested price. */
+const FORMER_PRICE = /(?:ListPrice|StrikethroughPrice|RegularPrice|MSRP|SRP)$/i;
+
+/** The price in an offer's priceSpecification, which Google reads as `price`. */
+function specifiedPrice(
+  offer: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  const specs = offer["priceSpecification"];
+  return (Array.isArray(specs) ? specs : [specs])
+    .filter(isObject)
+    .find(
+      (spec) =>
+        asNumber(spec["price"]) !== undefined &&
+        !FORMER_PRICE.test(trimmedString(spec["priceType"]) ?? ""),
+    );
+}
+
+/**
+ * Every Offer or AggregateOffer the page's JSON-LD declares, except those of
+ * an app or a membership the page also describes.
+ */
 export function offerNodes(jsonLd: object[]): OfferInfo[] {
   const out: OfferInfo[] = [];
+  const nodes = allJsonLdNodes(jsonLd);
+  const isApp = (node: Record<string, unknown>): boolean =>
+    declaredTypes(node).some((type) => NOT_THE_PRODUCT.has(type));
+  // An app is the product when the page describes no other one.
+  const otherProduct = nodes
+    .filter(isObject)
+    .some((node) => declaredTypes(node).includes("Product") && !isApp(node));
+  const foreign = new Set<unknown>(
+    otherProduct
+      ? nodes
+          .filter(isObject)
+          .filter(isApp)
+          .flatMap((node) => node["offers"])
+      : [],
+  );
 
-  for (const node of allJsonLdNodes(jsonLd)) {
+  for (const node of nodes) {
+    if (foreign.has(node)) continue;
     if (typeof node !== "object" || node === null) continue;
     const record = node as Record<string, unknown>;
     const type = record["@type"];
@@ -214,9 +385,12 @@ export function offerNodes(jsonLd: object[]): OfferInfo[] {
     if (!types.some((t) => t === "Offer" || t === "AggregateOffer")) continue;
 
     const info: OfferInfo = {};
-    const price = asNumber(record["price"]);
+    const spec = specifiedPrice(record);
+    const price = asNumber(record["price"]) ?? asNumber(spec?.["price"]);
     if (price !== undefined) info.price = price;
-    const currency = trimmedString(record["priceCurrency"]);
+    const currency =
+      trimmedString(record["priceCurrency"]) ??
+      trimmedString(spec?.["priceCurrency"]);
     if (currency !== undefined) info.priceCurrency = currency;
     const availability = trimmedString(record["availability"]);
     if (availability !== undefined) info.availability = availability;

@@ -58,6 +58,8 @@ Scored, grade B, weight 0.6, on the first sampled page. Below 90% recall in the 
 - Recall is the minimum of the two extractors, not the average. A fact that survives only one is lost to half the agents.
 - A span survives when its first eight normalized words appear in the output. `caption`, `dt` and `th` spans may be a single word of four characters or more.
 - An `h1` survives Readability when the article title contains it. Readability moves a title-repeating `h1` out of the body.
+- Section openings and table or definition headers inside the site menu, header or footer (`inPageChrome`) or inside a dialog are not collected. They repeat on every page and extractors drop them on purpose, so their loss is not a loss of this page's facts. An `h1` and a structured-data string count wherever they sit, and so does the footer of an `article`.
+- A section that holds only link and control labels of at most six words has no opening to track. A longer text inside a link or a button still counts. Script and style contents are dropped before a span is read.
 - Spans inside a hidden subtree are not collected (`hiddenFromReaders`). Readability drops those before scoring.
 - JSON-LD strings are key spans only when the visible prose carries them. The prose test and the `textRatio` denominator drop `script`, `style`, `noscript` and `template` first.
 - A JSON-LD span's host element is found by walking the DOM in reverse, never by building a `:contains()` selector from page text.

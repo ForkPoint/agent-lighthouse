@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import * as cheerio from "cheerio";
 import {
   parseAmount,
+  parseRenderedAmount,
   productRegion,
   priceCandidates,
   offerNodes,
@@ -203,5 +204,22 @@ describe("platformFingerprint on a store that left Shopify", () => {
       '<html><body><script>Shopify.theme = {}</script><img src="/on/demandware.static/-/Sites/a.jpg"></body></html>',
     );
     expect(platformFingerprint(page)).toBe("shopify");
+  });
+});
+
+describe("parseRenderedAmount", () => {
+  it.each([
+    ["€ 1.299", "EUR", 1299],
+    ["31.000 €", "EUR", 31000],
+    ["$59.00", "USD", 59],
+    ["2.898,00", "EUR", 2898],
+    ["1.250", "KWD", 1.25],
+    ["€2290.", "EUR", 2290],
+  ])("reads %s in %s", (text, currency, value) => {
+    expect(parseRenderedAmount(text, currency)).toBe(value);
+  });
+
+  it("returns undefined when there is no number", () => {
+    expect(parseRenderedAmount("free", "EUR")).toBeUndefined();
   });
 });

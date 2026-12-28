@@ -68,13 +68,35 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   its add-to-cart control is disabled. Markup saying OutOfStock fails only
   when the region says "in stock" or "available now". A disabled buy button
   stays on many sold-out templates.
+- Storefront templates ship the text of every stock state and show one with a
+  stylesheet the scanner does not apply. A stock contradiction is therefore
+  reported only when nothing in the region agrees with the markup: no enabled
+  buy control and no opposite statement. Hidden elements, scripts, dialogs,
+  questions ("Size sold out?"), restock forms and labels on one option are not
+  statements. A disabled buy button is not counted when the region offers a
+  size, colour or other choice, because many buttons wait for that choice. A
+  sold-out page that keeps an enabled buy button is missed.
+- A price divergence needs a live amount in an element marked as a price. An
+  amount in other text can be a shipping threshold. The declared price may be
+  any live amount in the region, also one split over elements. A struck-through
+  amount does not match: markup that still declares the former price is stale.
+  In rendered text a dot before exactly three digits groups thousands, except
+  in currencies with three decimals.
+- `priceSpecification.price` and an AggregateOffer range count as declared
+  prices, and a price outside the range fails. List and strikethrough entries
+  in `priceSpecification` are skipped. Offers of an app or a membership are not
+  read when the page describes another product.
+- A `priceValidUntil` with no time is valid through that day in every time
+  zone.
 - No prominence heuristic. A match against any non-struck price in the
   product region is enough. Font size is not knowable from raw HTML.
 - No headless tier. A page with neither a rendered nor a declared price takes
   the JS-only warning. A page with no rendered price skips the price
   comparison.
 - Currency comparison is symbol-based. A rendered `$` clears USD, CAD, AUD and
-  MXN alike.
+  MXN alike, and the other dollar and peso currencies in the symbol table. A
+  code missing from the table is not judged on a shared symbol (`$`, `£`, `¥`,
+  `kr`).
 - Sale inversion compares the lowest live price to the highest struck-through
   price in the page, not to a `listPrice` field.
 - At most 3 product pages. The audit sends no request.
