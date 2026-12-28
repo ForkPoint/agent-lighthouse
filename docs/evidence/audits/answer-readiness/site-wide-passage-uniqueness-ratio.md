@@ -54,6 +54,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Implementation deviations
 
+- Pages are compared on the article Readability extracts. On a page without an article that can be a footer or a sidebar list. A block two pages share is read as template when their first heading (or title) differs, the block is under half of the text on each page, and their main content overlaps by less than 0.90. Both are then compared on their main content (2026-12-28). One description used on two differently named pages, each with mostly other text, is therefore not reported.
 - A sentence is boilerplate when it appears on at least `max(3, ceil(5% of pages))` pages.
 - No MinHash. A crawl sample is tens of pages, so exact pairwise Jaccard over five-gram shingles is cheaper and not an estimate. Clusters form by single-link agglomeration over pairs at Jaccard 0.90 or above.
 - No divergence check against `.md` alternates or `llms-full.txt`. `content-extraction/markdown-alternate` already measures that fidelity.

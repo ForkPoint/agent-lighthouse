@@ -60,6 +60,8 @@ As of 2026-12-26 no vendor documents an agent that reads the `links` array. The 
 
 A link is judged only on an HTTP response. A probe that was not sent, timed out or failed before any response is not assessed, and the result names the cause. When a hard-gate link is not assessed, checkout eligibility is not assessed either: the audit claims neither exclusion nor a complete surface. A confirmed 404, a soft 404 and a 200 page without policy text still fail.
 
+A bot challenge is not assessed either, when the redirect route or the vendor's challenge header proves it.
+
 **Counter-evidence:** The only consumer ACP names is ChatGPT, and OpenAI's own commerce documentation no longer describes the ACP checkout. ChatGPT now completes purchases on the merchant's existing checkout page through its cloud browser, which reads the page, not a CheckoutSession. No other vendor documents reading the `links` array.
 
 ## Example failure
