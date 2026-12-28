@@ -1,5 +1,21 @@
 # @forkpoint/agent-lighthouse-core
 
+## 13.1.9
+
+### Patch Changes
+
+- 102c20c: Remove false findings from three checks that fail on many sites. No id, grade or weight changes. Scores of affected sites rise.
+
+  - `agentic-commerce/offer-truth-consistency` no longer reads a size label, a restock form, a script or a hidden element as "sold out", and makes no stock claim when the page shows both states. A buy button that waits for a size is not a contradiction. "€ 1.299" is read as 1299, `$` is accepted for more dollar and peso currencies, and `priceSpecification` and price ranges count as declared prices. A shipping threshold is not taken for the product's price, and an offer stays valid through the last day it names.
+  - `answer-readiness/extractor-survival-recall` no longer counts the site menu, the site footer, dialogs, link lists or inline style code as facts of the page.
+  - `content-extraction/aside-element` no longer asks for `<aside>` on empty blocks, dialogs, or blocks named as part of the site header or footer.
+
+- c70292d: Remove three false findings a live scan exposed.
+
+  - `answer-readiness/site-wide-passage-uniqueness-ratio` no longer calls pages near-duplicates because they share a footer or a sidebar list. Article extraction can return only that shared block on a listing page. When differently named pages share a block that is under half of each page, they are now compared on their main content. Scores of affected sites rise.
+  - `agentic-commerce/acp-policy-link-surface` no longer reports a policy link as a missing page when a bot challenge answered in its place. The link counts as not assessed.
+  - `operability-safety/agent-ua-content-divergence-diff` no longer fails one crawler on a page that alternates between two JSON-LD copies, once another crawler is seen getting both.
+
 ## 13.1.8
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @forkpoint/agent-lighthouse-server
 
+## 13.1.9
+
+### Patch Changes
+
+- Updated dependencies [102c20c]
+- Updated dependencies [c70292d]
+  - @forkpoint/agent-lighthouse-core@13.1.9
+
 ## 13.1.8
 
 ### Patch Changes
