@@ -279,6 +279,32 @@ async function changesByItself(
   );
 }
 
+/**
+ * Whether only the crawler request got an error in place of the page. An error
+ * the browser gets too is not about crawlers, and one that carries
+ * instruction-shaped text the browser copy lacks is still compared.
+ */
+function errorAnswer(probe: UaProbe): boolean {
+  const ok = (status: number) => status >= 200 && status < 300;
+  if (!ok(probe.baselineStatus) || ok(probe.probeStatus)) return false;
+  if (instructionOnly(probe)) return false;
+  return !withinLimits(() =>
+    jsonLdInstructionOnly(
+      jsonLdFingerprint(probe.probeBody),
+      jsonLdFingerprint(probe.baselineBody),
+    ),
+  );
+}
+
+/** A refused probe for the report: its block class, or its error status. */
+function refusalLabel(probe: UaProbe): string {
+  return `${probe.token} ${
+    probe.blockClass === BlockClass.Ok
+      ? `http-${probe.probeStatus}`
+      : probe.blockClass
+  }`;
+}
+
 /** What the audit concluded about one crawler UA on one URL. */
 interface Divergence {
   token: string;
@@ -351,10 +377,13 @@ Disallow: /members/`,
     // refusal, and the dossier's Limits say refusals are not scored here;
     // ai-crawler-edge-parity assesses it. The one exception is a short page
     // that carries instruction-shaped text the browser copy lacks: that is
-    // content served only to the crawler, whatever its length.
+    // content served only to the crawler, whatever its length. The same holds
+    // for any answer outside 2xx: a gateway's 503 text is an error, not a
+    // version of the page written for crawlers.
     const refused = (probe: UaProbe) =>
       ACCESS_DECISIONS.has(probe.blockClass) ||
-      (probe.blockClass === BlockClass.SoftBlock && !instructionOnly(probe));
+      (probe.blockClass === BlockClass.SoftBlock && !instructionOnly(probe)) ||
+      errorAnswer(probe);
     const blocked = probes.filter(refused);
     const comparable = probes.filter(
       (probe) => readable(probe) && !refused(probe),
@@ -362,7 +391,7 @@ Disallow: /members/`,
 
     const blockedNote =
       blocked.length > 0
-        ? `access decisions, not counted: ${blocked.map((p) => `${p.token} ${p.blockClass}`).join(", ")}`
+        ? `${blocked.some((p) => p.blockClass === BlockClass.Ok) ? "access decisions and errors" : "access decisions"}, not counted: ${blocked.map(refusalLabel).join(", ")}`
         : "";
 
     if (comparable.length === 0) {
@@ -534,7 +563,7 @@ Disallow: /members/`,
           divergentProbes: divergences.length,
           worstSimilarity: Number(worst.similarity.toFixed(2)),
           divergences: lines.slice(0, 100).map((line) => line.slice(0, 1000)),
-          blocked: blocked.map((p) => `${p.token} ${p.blockClass}`),
+          blocked: blocked.map(refusalLabel),
           botManagement: noise,
         },
       };
@@ -561,7 +590,7 @@ Disallow: /members/`,
       details: {
         comparableProbes: assessed,
         divergentProbes: 0,
-        blocked: blocked.map((p) => `${p.token} ${p.blockClass}`),
+        blocked: blocked.map(refusalLabel),
         botManagement: noise,
       },
     };

@@ -79,9 +79,61 @@ function splitCandidates(candidates: PriceCandidate[]): {
   };
 }
 
-/** Two Product nodes sharing a url or @id but disagreeing about the offer. */
+/** What one Product node says about its offers. */
+interface DescribedProduct {
+  /** The SKUs its offers name, or else its own. Empty when it names none. */
+  skus: Set<string>;
+  /** Each offer as "price availability", in one spelling. */
+  offers: Set<string>;
+}
+
+/** "59.00" and "https://schema.org/InStock" read the same as "59" and "InStock". */
+function offerFingerprint(offer: Record<string, unknown>): string {
+  const price = schemaText(offer["price"]);
+  const amount = Number(price);
+  const availability = schemaText(offer["availability"]);
+  return `${price === undefined || Number.isNaN(amount) ? (price ?? "?") : amount} ${availability?.replace(/^https?:\/\/schema\.org\//i, "") ?? "?"}`;
+}
+
+/** Whether no member of `a` is in `b`. */
+function disjoint(a: Set<string>, b: Set<string>): boolean {
+  return ![...a].some((member) => b.has(member));
+}
+
+/**
+ * Whether two nodes say different things about one item. Nodes that name
+ * different SKUs are different items on a shared URL. Otherwise they
+ * contradict each other when no offer appears in both.
+ */
+function contradicts(a: DescribedProduct, b: DescribedProduct): boolean {
+  if (a.skus.size > 0 && b.skus.size > 0 && disjoint(a.skus, b.skus))
+    return false;
+  return disjoint(a.offers, b.offers);
+}
+
+/** The offers of one node that give one SKU two different descriptions. */
+function sameSkuConflict(
+  offers: Record<string, unknown>[],
+): string[] | undefined {
+  const bySku = new Map<string, Set<string>>();
+  for (const offer of offers) {
+    const sku = schemaText(offer["sku"]);
+    if (sku === undefined) continue;
+    bySku.set(sku, (bySku.get(sku) ?? new Set()).add(offerFingerprint(offer)));
+  }
+  const conflict = [...bySku.values()].find((prints) => prints.size > 1);
+  return conflict && [...conflict];
+}
+
+/**
+ * Products described twice in ways that disagree: two Product nodes sharing a
+ * url or @id, or two offers for one SKU inside a node. Several offers inside
+ * one node are otherwise its sizes or colours, not a contradiction. An
+ * AggregateOffer gives a price range, which no single offer can contradict.
+ */
 export function duplicateConflicts(nodes: Record<string, unknown>[]): string[] {
-  const byKey = new Map<string, Set<string>>();
+  const byKey = new Map<string, DescribedProduct[]>();
+  const conflicts = new Map<string, string[]>();
 
   for (const node of nodes) {
     if (!declaredTypes(node).includes("Product")) continue;
@@ -89,24 +141,37 @@ export function duplicateConflicts(nodes: Record<string, unknown>[]): string[] {
     if (key === undefined) continue;
     const offers = (
       Array.isArray(node["offers"]) ? node["offers"] : [node["offers"]]
-    ).filter(isObject);
-    for (const offer of offers) {
-      const fingerprint = `${schemaText(offer["price"]) ?? "?"} ${schemaText(offer["availability"]) ?? "?"}`;
-      const seen = byKey.get(key) ?? new Set<string>();
-      seen.add(fingerprint);
-      byKey.set(key, seen);
-    }
-  }
+    )
+      .filter(isObject)
+      .filter((offer) => !declaredTypes(offer).includes("AggregateOffer"));
+    if (offers.length === 0) continue;
 
-  const out: string[] = [];
-  for (const [key, fingerprints] of byKey) {
-    if (fingerprints.size > 1) {
-      out.push(
-        `${key} is described twice, as ${[...fingerprints].join(" and ")}`,
+    const repeated = sameSkuConflict(offers);
+    if (repeated && !conflicts.has(key)) conflicts.set(key, repeated);
+
+    const offerSkus = offers.flatMap((offer) => schemaText(offer["sku"]) ?? []);
+    const described: DescribedProduct = {
+      skus: new Set(
+        offerSkus.length > 0
+          ? offerSkus
+          : [schemaText(node["sku"])].filter((sku) => sku !== undefined),
+      ),
+      offers: new Set(offers.map(offerFingerprint)),
+    };
+    const earlier = byKey.get(key) ?? [];
+    const other = earlier.find((product) => contradicts(product, described));
+    if (other && !conflicts.has(key)) {
+      conflicts.set(
+        key,
+        [other, described].map((product) => [...product.offers].join(", ")),
       );
     }
+    byKey.set(key, [...earlier, described]);
   }
-  return out;
+
+  return [...conflicts].map(
+    ([key, sides]) => `${key} is described twice, as ${sides.join(" and ")}`,
+  );
 }
 
 const EXPECTED =

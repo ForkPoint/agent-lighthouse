@@ -50,6 +50,14 @@ export interface SitemapTree {
   /** An index had children whose coverage of the site could not be read. */
   scopeIncomplete?: true;
   /**
+   * At least as many declared or child files gave no usable answer (a refusal,
+   * a rate limit, a server error or nothing) as files that listed URLs, and the
+   * read stopped short of the entry cap. What was read is then too small a part
+   * to stand for the whole. A 404 or a malformed file is an answer and does not
+   * count.
+   */
+  mostlyUnanswered?: true;
+  /**
    * No root was readable, and either a root robots.txt declares or every root
    * tried gave no usable answer: a refusal, a rate limit, a server error, a bot
    * wall or nothing. None of those is evidence that no sitemap exists.
@@ -208,6 +216,7 @@ export async function collectSitemapEntries(
   let truncated = false;
   let childrenRead = 0;
   let scopeIncomplete = false;
+  let filesWithEntries = 0;
   const scope = opts.siteRootUrl ? new URL(opts.siteRootUrl) : undefined;
   const inScope = (url: string): boolean => {
     if (!scope) return true;
@@ -272,6 +281,7 @@ export async function collectSitemapEntries(
     const parsed = parseSitemap(result);
     if (parsed.kind === SitemapKind.None) unread.add(url);
     parsed.entries = parsed.entries.filter((entry) => keepEntry(entry, url));
+    if (parsed.entries.length > 0) filesWithEntries += 1;
     const relevant = inScope(url) || parsed.entries.length > 0;
     // A file that answered 200 with a body and still did not parse is
     // present and broken. That is a finding, not an absence, so it is kept
@@ -335,11 +345,20 @@ export async function collectSitemapEntries(
     if (await walkRoot(root)) found = true;
   }
 
+  // Counted before the guessed paths below: a refused guess names no file.
+  let unanswered = unavailable.size;
+
   // The conventional paths are guesses, so the first one that answers is
   // taken as the site's sitemap and the rest are left alone.
   if (!found) {
     for (const root of opts.fallbackRoots ?? []) {
-      if (await walkRoot(root)) break;
+      const before = unavailable.size;
+      const read = await walkRoot(root);
+      // The children of a guessed index that answered are declared by it.
+      if (read) {
+        unanswered += unavailable.size - before;
+        break;
+      }
     }
   }
 
@@ -351,6 +370,11 @@ export async function collectSitemapEntries(
     readableFiles,
     malformedFiles,
     ...(scopeIncomplete ? { scopeIncomplete: true as const } : {}),
+    ...(unanswered > 0 &&
+    unanswered >= filesWithEntries &&
+    entries.length < maxEntries
+      ? { mostlyUnanswered: true as const }
+      : {}),
     // A declared file that could not be read leaves its existence open, whatever
     // the guessed paths answered.
     ...(roots.some((r) => unavailable.has(r)) ||

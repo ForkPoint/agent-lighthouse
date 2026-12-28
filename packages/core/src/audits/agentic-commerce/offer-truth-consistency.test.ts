@@ -182,6 +182,84 @@ describe("OfferTruthConsistencyAudit", () => {
     ].map((node) => node as Record<string, unknown>);
     expect(duplicateConflicts(different)).toHaveLength(1);
   });
+
+  describe("offers that are variants, not contradictions", () => {
+    const url = "https://example.com/p/crew";
+    const inStock = { price: "59", availability: "https://schema.org/InStock" };
+    const soldOut = {
+      price: "59",
+      availability: "https://schema.org/OutOfStock",
+    };
+    const node = (offers: unknown, sku?: string): Record<string, unknown> => ({
+      "@type": "Product",
+      url,
+      offers,
+      ...(sku !== undefined && { sku }),
+    });
+
+    it("accepts one product whose sizes differ in stock", () => {
+      expect(duplicateConflicts([node([inStock, soldOut])])).toEqual([]);
+    });
+
+    it("accepts a second node that repeats one of the first node's offers", () => {
+      expect(
+        duplicateConflicts([node([inStock, soldOut]), node(soldOut)]),
+      ).toEqual([]);
+    });
+
+    it("accepts nodes with different SKUs on one URL", () => {
+      expect(
+        duplicateConflicts([node(inStock, "S"), node(soldOut, "M")]),
+      ).toEqual([]);
+    });
+
+    it("accepts nodes whose offers name different SKUs", () => {
+      expect(
+        duplicateConflicts([
+          node({ ...inStock, sku: "S" }),
+          node({ ...soldOut, sku: "M" }),
+        ]),
+      ).toEqual([]);
+    });
+
+    it("accepts two spellings of one price and availability", () => {
+      expect(
+        duplicateConflicts([
+          node(inStock),
+          node({ price: "59.00", availability: "http://schema.org/InStock" }),
+        ]),
+      ).toEqual([]);
+    });
+
+    it("does not compare a price range with one offer", () => {
+      expect(
+        duplicateConflicts([
+          node({ "@type": "AggregateOffer", lowPrice: "49", highPrice: "79" }),
+          node(inStock),
+        ]),
+      ).toEqual([]);
+    });
+
+    it("still reports one SKU offered at two prices in one node", () => {
+      expect(
+        duplicateConflicts([
+          node([
+            { ...inStock, sku: "S" },
+            { ...inStock, sku: "S", price: "79" },
+          ]),
+        ]),
+      ).toHaveLength(1);
+    });
+
+    it("still reports two nodes for one item that share no offer", () => {
+      expect(
+        duplicateConflicts([node(inStock, "S"), node(soldOut, "S")]),
+      ).toHaveLength(1);
+      expect(
+        duplicateConflicts([node(inStock, "S"), node(soldOut)]),
+      ).toHaveLength(1);
+    });
+  });
   // Branch coverage added by the evidence and test pass.
   describe("verdict branches", () => {
     const priced = (rendered: string, declared = "100.00") =>

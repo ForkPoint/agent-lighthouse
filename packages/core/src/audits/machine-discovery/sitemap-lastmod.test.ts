@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { SitemapLastmodAudit } from "./sitemap-lastmod";
 import { mockCheckContext, mockFetchResult } from "#core/__tests__/test-utils";
 import { CheckPriority, CheckStatus } from "#core/types";
+import type { FetchResult } from "#core/fetcher";
 
 /** Build a sitemap; each entry is a [loc, hasLastmod] tuple. */
 const sitemap = (entries: Array<[string, boolean]>) =>
@@ -57,6 +58,80 @@ describe("SitemapLastmodAudit", () => {
     });
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.NotApplicable);
+  });
+
+  describe("sitemap files that did not all answer", () => {
+    const xml = (body: string) => mockFetchResult(body, 200, "application/xml");
+    const urls = (count: number, dated = false) =>
+      xml(
+        sitemap(
+          Array.from({ length: count }, (_, i) => [
+            `https://example.com/${i}`,
+            dated,
+          ]),
+        ),
+      );
+    const refused = mockFetchResult("", 429);
+    /** Run against an index of `children`, or against `robots` when given. */
+    const run = async (children: FetchResult[], robots?: string) => {
+      const loc = (i: number) => `https://example.com/child-${i}.xml`;
+      const index = xml(
+        `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${children
+          .map((_, i) => `<sitemap><loc>${loc(i)}</loc></sitemap>`)
+          .join("")}</sitemapindex>`,
+      );
+      const ctx = mockCheckContext(
+        [],
+        robots === undefined
+          ? { "/sitemap.xml": index }
+          : { "/robots.txt": mockFetchResult(robots, 200, "text/plain") },
+      );
+      ctx.fetch = async ({ url }) => {
+        const child = children.findIndex((_, i) => loc(i) === url);
+        return (
+          children[child] ??
+          ctx.rootFiles[new URL(url).pathname] ??
+          mockFetchResult("", 404)
+        );
+      };
+      return audit.audit(ctx);
+    };
+
+    it("declines when one small file answered and the rest did not", async () => {
+      const result = await run([urls(1), refused]);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain("gave no usable answer");
+    });
+
+    it("declines when refused children also fill the child cap", async () => {
+      const rest = Array.from({ length: 11 }, () => refused);
+      expect((await run([urls(1), ...rest])).status).toBe(
+        CheckStatus.NotApplicable,
+      );
+    });
+
+    it("declines when the other file robots.txt declares did not answer", async () => {
+      const robots =
+        "Sitemap: https://example.com/child-0.xml\nSitemap: https://example.com/child-1.xml";
+      expect((await run([urls(1), refused], robots)).status).toBe(
+        CheckStatus.NotApplicable,
+      );
+    });
+
+    it("keeps a pass on the part that was read", async () => {
+      expect((await run([urls(1, true), refused])).status).toBe(
+        CheckStatus.Pass,
+      );
+    });
+
+    it.each([
+      ["most files answered", [urls(5), urls(5), refused]],
+      ["the other child is gone", [urls(5), mockFetchResult("", 404)]],
+      ["the other child is malformed", [urls(5), xml("not a sitemap")]],
+      ["the read filled the entry cap", [urls(5000), refused]],
+    ])("still fails when %s", async (_name, children) => {
+      expect((await run(children)).status).toBe(CheckStatus.Fail);
+    });
   });
 
   it("declines when no sitemap is found", async () => {
