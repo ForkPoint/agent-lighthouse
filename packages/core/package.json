@@ -93,7 +93,7 @@
     "@types/node": "^22.20.8",
     "cheerio": "^1.0.0",
     "esbuild": "^0.28.2",
-    "rollup": "^5.0.4",
+    "rollup": "^5.2.1",
     "rollup-plugin-dts": "^6.5.1",
     "tsup": "^9.0.0",
     "typescript": "~7.1.2",
