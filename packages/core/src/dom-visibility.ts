@@ -237,7 +237,7 @@ const NON_TEXT_TAGS = new Set(["script", "style", "noscript", "template"]);
  * starts a new run: a reader renders `<li>Survey</li><li>40%</li>` as two
  * words, and `.text()` would fuse them into one.
  */
-const INLINE_TAGS = new Set([
+export const INLINE_TAGS = new Set([
   "a",
   "abbr",
   "b",

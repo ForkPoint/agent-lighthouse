@@ -1,6 +1,7 @@
 import { isObject, trimmedString } from "#core/json-utils";
 import { declaredTypes } from "#core/schema-fields";
 import {
+  INLINE_TAGS,
   hiddenFromReaders,
   isElement,
   readerHidingMarker,
@@ -158,10 +159,10 @@ export function parseRenderedAmount(
   raw: string,
   currency: string,
 ): number | undefined {
-  const amount = /\d[\d.,]*\d|\d/.exec(raw.replace(/\s/g, ""))?.[0];
+  const amount = /\d[\d.,]*\d|\d/.exec(raw.replace(/[\s'’]/g, ""))?.[0];
   if (amount === undefined) return undefined;
   if (
-    /^\d{1,3}\.\d{3}$/.test(amount) &&
+    /^[1-9]\d{0,2}\.\d{3}$/.test(amount) &&
     !THREE_DECIMALS.has(currency.toUpperCase())
   )
     return Number(amount.replace(".", ""));
@@ -208,6 +209,31 @@ export function regionReaderText(
     .join(" ");
 }
 
+/** Marks a block boundary while the text is read. */
+const BLOCK_MARK = "¶";
+
+/**
+ * What the region says, one sentence or block at a time, so that a word in one
+ * block is not read as part of the next. `skip` leaves elements out.
+ */
+export function regionStatements(
+  $: CheerioAPI,
+  region: Cheerio<Element>,
+  skip: (el: Element) => boolean,
+): string[] {
+  const copy = region.clone();
+  copy.find("*").each((_, el) => {
+    if (!isElement(el)) return;
+    if (skip(el)) $(el).replaceWith(BLOCK_MARK);
+    else if (!INLINE_TAGS.has(el.tagName))
+      $(el).prepend(BLOCK_MARK).append(BLOCK_MARK);
+  });
+  return regionReaderText($, copy)
+    .split(/¶|(?<=[.!?])\s+/)
+    .map((statement) => statement.trim())
+    .filter((statement) => statement !== "");
+}
+
 /** The region's text without former prices. */
 export function livePriceText($: CheerioAPI, region: Cheerio<Element>): string {
   return regionReaderText($, region, STRUCK_SELECTOR);
@@ -221,7 +247,8 @@ function amountPattern(currency: string): RegExp {
     .join("|");
   // A space belongs to the amount only as a thousands separator, so that
   // "£1.299 24 months" does not read as one number.
-  const amount = "(?:\\d{1,3}(?: \\d{3})+(?![\\d.]*\\d)(?:,\\d+)?|\\d[\\d.,]*)";
+  const amount =
+    "(?:\\d{1,3}(?:[ '’]\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d[\\d.,]*)";
   return new RegExp(
     `(?:${symbols})\\s*${amount}|(?<![\\d.,])${amount}\\s*(?:${symbols})`,
     "g",
@@ -237,17 +264,29 @@ export function amountsInText(text: string, currency: string): number[] {
 
 /** Two digits in an element of their own: the cents of "$49" "99". */
 const CENTS = /^\d{2}$/;
+/** A whole amount at the end of the text, with or without grouped thousands. */
+const WHOLE_AMOUNT = /(?:^|[^\d.,])(?:\d+|\d{1,3}(?:[.,]\d{3})+)$/;
 
-/** The live text of a price element, with cents joined by a decimal point. */
+/**
+ * The live text of a price element. Cents in their own element are joined to
+ * the amount before them; any other two numbers in separate elements are kept
+ * apart, so that a price does not run into "30% off" or "4 payments".
+ */
 function priceText($: CheerioAPI, price: Element): string {
   let text = "";
   const walk = (el: Element): void => {
     for (const child of el.children) {
       if (isText(child)) {
         const part = flatten(child.data);
-        const cents =
-          CENTS.test(part) && el !== price && /(?:^|[^\d.,])\d+$/.test(text);
-        text += cents ? `.${part}` : child.data;
+        const before = text.trimEnd();
+        if (el !== price && CENTS.test(part) && WHOLE_AMOUNT.test(before)) {
+          const decimal = /\.\d{3}$/.test(before) ? "," : ".";
+          text = `${before}${decimal}${part}`;
+        } else if (/\d$/.test(before) && /^\d/.test(part)) {
+          text = `${before} | ${child.data}`;
+        } else {
+          text += child.data;
+        }
       } else if (
         isElement(child) &&
         !$(child).is(`${STRUCK_SELECTOR}, ${OVERLAY_SELECTOR}`) &&
@@ -348,6 +387,7 @@ function specifiedPrice(
     .find(
       (spec) =>
         asNumber(spec["price"]) !== undefined &&
+        spec["validForMemberTier"] === undefined &&
         !FORMER_PRICE.test(trimmedString(spec["priceType"]) ?? ""),
     );
 }

@@ -617,4 +617,144 @@ describe("OfferTruthConsistencyAudit against real storefront templates", () => {
       failures(H1 + PRICE + "<p>This item is in stock.</p>" + ld(OUT))[0],
     ).toContain("in stock");
   });
+
+  it.each([
+    [
+      "cents after a line break",
+      "<span>$</span>\n<span>49</span>\n<sup>99</sup>",
+      "49.99",
+      "USD",
+    ],
+    [
+      "cents after grouped thousands",
+      "<span>$</span><span>1,299</span><sup>00</sup>",
+      "1299",
+      "USD",
+    ],
+    [
+      "a discount in the next element",
+      "<span>€</span><span>1.299</span><span>30% off</span>",
+      "1299",
+      "EUR",
+    ],
+    [
+      "a payment count in the next element",
+      "<span>£</span><span>59.00</span><span>4 payments</span>",
+      "59",
+      "GBP",
+    ],
+    ["a space for thousands and a dot for cents", "1 299.00 €", "1299", "EUR"],
+    ["an apostrophe for thousands", "CHF 1'299.00", "1299", "CHF"],
+    ["a price below one", "$0.125", "0.125", "USD"],
+  ])("reads %s", (_name, html, price, priceCurrency) => {
+    expect(
+      failures(
+        `${H1}<div class="price">${html}</div>${ld(offer({ price, priceCurrency }))}`,
+      ),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["a country picker", '<select name="country"><option>UK</option></select>'],
+    [
+      "a labelled quantity picker",
+      '<select aria-label="Quantity"><option>1</option></select>',
+    ],
+    ["a size guide", '<a class="size-guide">Size guide</a>'],
+  ])("does not take %s for a choice", (_name, extra) => {
+    expect(
+      failures(
+        H1 +
+          PRICE +
+          extra +
+          "<button disabled>Add to cart</button>" +
+          ld(offer()),
+      )[0],
+    ).toContain("disabled");
+  });
+
+  it("does not take the buy button's own style for a choice", () => {
+    const button =
+      '<button disabled class="btn btn-variant-primary">Add to cart</button>';
+    expect(failures(H1 + PRICE + button + ld(offer()))[0]).toContain(
+      "disabled",
+    );
+  });
+
+  it.each([
+    "<button>Notify me</button>",
+    "<p>Free returns if you change your mind</p>",
+  ])("reads in-stock text after %s as its own statement", (before) => {
+    expect(
+      failures(H1 + PRICE + before + "<p>In stock</p>" + ld(OUT))[0],
+    ).toContain("in stock");
+  });
+
+  it.each(["Not currently in stock", "This item isn't in stock"])(
+    "does not read %s as in stock",
+    (text) => {
+      expect(failures(`${H1}${PRICE}<p>${text}</p>${ld(OUT)}`)).toEqual([]);
+    },
+  );
+
+  it.each([
+    [
+      "one size button",
+      '<ul><li><button class="size-btn">S <span>Sold out</span></button></li><li><button class="size-btn">M</button></li></ul>',
+    ],
+    [
+      "a pickup service",
+      '<select name="size"><option>M</option></select><p>Pickup currently unavailable</p>',
+    ],
+  ])("does not read %s as the item being sold out", (_name, extra) => {
+    expect(
+      failures(
+        H1 +
+          PRICE +
+          extra +
+          "<button disabled>Add to cart</button>" +
+          ld(offer()),
+      ),
+    ).toEqual([]);
+  });
+
+  it("accepts a buy box in an aside", () => {
+    const box =
+      '<aside class="buy-box"><button>Add to cart</button></aside><p>Blue ribbon out of stock</p>';
+    expect(failures(H1 + PRICE + box + ld(offer()))).toEqual([]);
+  });
+
+  it("skips a member price in priceSpecification", () => {
+    const priceSpecification = [
+      { price: 49, validForMemberTier: { "@type": "MemberProgramTier" } },
+      { price: 59, priceCurrency: "GBP" },
+    ];
+    const markup = ld({
+      "@type": "Product",
+      name: "Merino Crew",
+      offers: { "@type": "Offer", priceSpecification },
+    });
+    expect(failures(H1 + PRICE + markup)).toEqual([]);
+  });
+
+  it.each([
+    [
+      "a colour button",
+      '<button class="color-attribute selectable">Ecru</button>',
+    ],
+    [
+      "a message to pick a size",
+      '<div class="variant-not-selected">Välj en storlek</div>',
+    ],
+  ])("takes %s for a choice the button waits for", (_name, extra) => {
+    expect(
+      failures(
+        H1 +
+          PRICE +
+          extra +
+          "<button disabled>Add to cart</button>" +
+          ld(offer()),
+      ),
+    ).toEqual([]);
+  });
 });

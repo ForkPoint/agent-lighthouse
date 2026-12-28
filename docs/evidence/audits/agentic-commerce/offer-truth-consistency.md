@@ -72,8 +72,8 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   stylesheet the scanner does not apply. A stock contradiction is therefore
   reported only when nothing in the region agrees with the markup: no enabled
   buy control and no opposite statement. Hidden elements, scripts, dialogs,
-  questions ("Size sold out?"), restock forms and labels on one option are not
-  statements. A disabled buy button is not counted when the region offers a
+  questions ("Size sold out?"), restock forms, labels on one option and text about
+  pickup, delivery or gift wrap are not statements. A disabled buy button is not counted when the region offers a
   size, colour or other choice, because many buttons wait for that choice. A
   sold-out page that keeps an enabled buy button is missed.
 - A price divergence needs a live amount in an element marked as a price. An
@@ -83,7 +83,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
   In rendered text a dot before exactly three digits groups thousands, except
   in currencies with three decimals.
 - `priceSpecification.price` and an AggregateOffer range count as declared
-  prices, and a price outside the range fails. List and strikethrough entries
+  prices, and a price outside the range fails. List, strikethrough and member entries
   in `priceSpecification` are skipped. Offers of an app or a membership are not
   read when the page describes another product.
 - A `priceValidUntil` with no time is valid through that day in every time

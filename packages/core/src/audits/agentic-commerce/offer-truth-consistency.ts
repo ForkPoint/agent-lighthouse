@@ -17,6 +17,7 @@ import {
   priceCandidates,
   productRegion,
   regionReaderText,
+  regionStatements,
   type PriceCandidate,
 } from "#core/gatherers/commerce";
 import {
@@ -46,7 +47,10 @@ const NOT_IN_STOCK = /(^|\/)(OutOfStock|SoldOut|Discontinued|BackOrder)$/i;
  * a disabled add-to-cart button is still an add-to-cart button. "Not in stock",
  * "0 left in stock" and "notify me when back in stock" say the opposite. */
 const SAYS_IN_STOCK =
-  /(?<!\b(?:not|no longer|0(?: left)?|back)\s+)(?<!\b(?:when|once|if|notify)\b[^.!?]{0,60})\bin stock\b|\bavailable now\b/i;
+  /(?<!\b(?:not|no longer|isn['’]t|aren['’]t|when|once|if|notify)\b.{0,60})(?<!\b(?:0(?: left)?|back)\s+)(?<!^left\s+)\bin stock\b|\bavailable now\b/i;
+/** Services whose availability says nothing about the item itself. */
+const ABOUT_A_SERVICE =
+  /\b(?:pick-?\s?up|collect(?:ion)?|deliver(?:y|ed)|shipping|stores?|gift (?:box|wrap(?:ping)?)|engraving)\b/i;
 /** Prose that says the item is sold out. A question ("Size sold out?"), a
  * restock service ("Notify me when available") and a label on one option
  * ("Variant sold out", "Your selection is no longer available") do not say
@@ -60,15 +64,20 @@ const OPTION_CONTROL =
   'select, input[type="radio"], [role="radio"], [role="listbox"], button, a, li';
 /** A class token that names an option, such as `size-selector` or `swatch`. */
 const OPTION_TOKEN =
-  /(?:^|[-_])(?:swatch(?:es)?|variations?|variants?|sizes?)(?:$|[-_])/i;
+  /(?:^|[-_])(?:swatch(?:es)?|variations?|variants?|sizes?|attribute|selectable)(?:$|[-_])/i;
 /** Utility classes that set a dimension: `size-6`, `size-full`, `font-size-2`. */
 const DIMENSION_TOKEN = /(?:^|[-_:])size-(?:\[|\d|full|auto|px)/i;
-/** A quantity picker is no choice a buy button waits for. */
-const QUANTITY = /\b(?:qty|quantity)\b|quantity|qty/i;
+/** Pickers a buy button does not wait for. */
+const NO_OPTION =
+  /quantity|qty|country|currency|language|locale|region|\bsort|store/i;
+/** Help beside the options, and button styles named "variant". */
+const NO_OPTION_TOKEN = /guide|chart|btn|button/i;
 /** Labels of single options, whose stock text is about that option only. */
 const OPTION_LABEL = 'option, label, [role="option"], [role="radio"]';
+/** Elements that are one option when a class says so. */
+const OPTION_ITEM = "button, a, li";
 /** A rail of other products inside the region. */
-const OTHER_PRODUCTS = `aside, [class*="related" i], [class*="recommend" i], ${PRODUCT_CARD_SELECTOR}`;
+const OTHER_PRODUCTS = `[class*="related" i], [class*="recommend" i], ${PRODUCT_CARD_SELECTOR}`;
 const OTHER_PRODUCTS_HEADING =
   /you may also|also (?:like|bought|viewed)|related products|recommended|similar (?:items|products)|complete the look/i;
 /** How a disabled button says that a choice is missing. */
@@ -91,23 +100,49 @@ function samePrice(rendered: number, declared: number): boolean {
 
 /** The attributes that name a control. */
 function namesOf(el: Cheerio<Element>): string {
-  return `${el.attr("name") ?? ""} ${el.attr("id") ?? ""} ${el.attr("class") ?? ""}`;
+  return `${el.attr("name") ?? ""} ${el.attr("id") ?? ""} ${el.attr("class") ?? ""} ${el.attr("aria-label") ?? ""}`;
+}
+
+/** Whether an element's classes name an option such as a size or colour. */
+function namesOption(el: Cheerio<Element>): boolean {
+  return (el.attr("class") ?? "")
+    .split(/\s+/)
+    .some(
+      (token) =>
+        OPTION_TOKEN.test(token) &&
+        !DIMENSION_TOKEN.test(token) &&
+        !NO_OPTION_TOKEN.test(token.replace(/^size-btn$|^size-button$/i, "")),
+    );
+}
+
+/** Whether an element is one option of a list, by its own or a parent's class. */
+function isOption($: CheerioAPI, element: Element): boolean {
+  const el = $(element);
+  if (!el.is(OPTION_ITEM) || BUY_CONTROL.test(`${el.text()} ${namesOf(el)}`))
+    return false;
+  return (
+    namesOption(el) ||
+    el
+      .parents()
+      .toArray()
+      .slice(0, 4)
+      .some(
+        (parent) => $(parent).find("h1").length === 0 && namesOption($(parent)),
+      )
+  );
 }
 
 /** Whether the region offers a size, colour or other choice. */
 function offersChoice($: CheerioAPI, region: Cheerio<Element>): boolean {
+  // A message a theme shows until the shopper picks an option.
+  if ($('[class*="not-selected"]', region).length > 0) return true;
   return $(OPTION_CONTROL, region)
     .toArray()
     .some((element) => {
       const el = $(element);
-      if (QUANTITY.test(namesOf(el))) return false;
-      if (!el.is("button, a, li")) return true;
-      const tokens = [element, ...el.parentsUntil(region).toArray()].flatMap(
-        (node) => ($(node).attr("class") ?? "").split(/\s+/),
-      );
-      return tokens.some(
-        (token) => OPTION_TOKEN.test(token) && !DIMENSION_TOKEN.test(token),
-      );
+      return el.is(OPTION_ITEM)
+        ? isOption($, element)
+        : !NO_OPTION.test(namesOf(el));
     });
 }
 
@@ -421,9 +456,13 @@ export class OfferTruthConsistencyAudit extends Audit {
       const canBuy =
         enabled.length > 0 ||
         (labelled.length === 0 && BUY_CONTROL.test(regionText));
-      const stockText = regionReaderText($, region, OPTION_LABEL);
-      const saysInStock = SAYS_IN_STOCK.test(stockText);
-      const saysSoldOut = SAYS_SOLD_OUT.test(stockText);
+      const statements = regionStatements(
+        $,
+        region,
+        (el) => $(el).is(OPTION_LABEL) || isOption($, el),
+      ).filter((statement) => !ABOUT_A_SERVICE.test(statement));
+      const saysInStock = statements.some((text) => SAYS_IN_STOCK.test(text));
+      const saysSoldOut = statements.some((text) => SAYS_SOLD_OUT.test(text));
       // A buy button waits for a size or colour before it is enabled.
       const awaitsChoice =
         buyControls.some((element) => {

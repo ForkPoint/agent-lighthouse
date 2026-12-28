@@ -643,4 +643,14 @@ describe("AsideElementAudit blocks that are not beside the content", () => {
       ),
     ).toBe(CheckStatus.NotApplicable);
   });
+
+  it.each([
+    "related-products popup-gallery",
+    "related-products js-modal-trigger",
+    "promo has-dialog",
+  ])("still reports a block that only opens an overlay: %s", (name) => {
+    expect(
+      status(`<main><p>Body</p></main><div class="${name}">Read next</div>`),
+    ).toBe(CheckStatus.Fail);
+  });
 });

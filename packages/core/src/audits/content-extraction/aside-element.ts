@@ -51,12 +51,27 @@ const SITE_CHROME_TOKEN =
 /** A token that names an overlay, which is a dialog and not page content. */
 const OVERLAY_TOKEN =
   /(?:^|[-_])(?:modal|popup|pop-up|popin|dialog)(?:$|[-_])/i;
+/** A token that names something which opens or holds an overlay. */
+const OPENS_OVERLAY =
+  /^(?:has|with)-|[-_](?:trigger|toggle|open|link|gallery)$/i;
+
+/**
+ * Whether a token makes the block an overlay. A token without a hint word has
+ * to be the overlay's plain name: `popup`, not `popup-gallery`.
+ */
+function namesOverlay(token: string): boolean {
+  if (!OVERLAY_TOKEN.test(token) || OPENS_OVERLAY.test(token)) return false;
+  return (
+    SUPPLEMENTARY_HINT.test(token) ||
+    /^(?!js-)(?:[a-z]+[-_]+)*(?:modal|popup|pop-up|popin|dialog)$/i.test(token)
+  );
+}
 
 /** Whether the block's own names place it in the site chrome or an overlay. */
 function namesChromeOrOverlay(attrs: string, inArticle: boolean): boolean {
   const tokens = attrs.split(/\s+/);
   return (
-    tokens.some((token) => OVERLAY_TOKEN.test(token)) ||
+    tokens.some(namesOverlay) ||
     (!inArticle &&
       tokens.some(
         (token) =>
