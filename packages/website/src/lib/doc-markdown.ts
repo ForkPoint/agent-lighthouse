@@ -62,7 +62,7 @@ function docLinksPlugin(published: Set<string>): MdastPlugin {
       const fromDir = ctx.data.astro?.frontmatter["fromDir"];
       if (typeof fromDir !== "string") return;
       const url = resolveDocLink(node.url, fromDir, published);
-      if (url !== node.url) ctx.setProperty(node, "url", url);
+      if (url !== node.url) ctx.setField(node, "url", url);
     },
   };
 }

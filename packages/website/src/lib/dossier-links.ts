@@ -102,7 +102,7 @@ export function dossierLinksPlugin(published: Set<string>): MdastPlugin {
       const fromId = ctx.data.astro?.frontmatter["audit"];
       if (typeof fromId !== "string" || fromId === "") return;
       const url = resolveDossierLink(node.url, fromId, published);
-      if (url !== node.url) ctx.setProperty(node, "url", url);
+      if (url !== node.url) ctx.setField(node, "url", url);
     },
   };
 }
