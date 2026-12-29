@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { JSDOM } from "jsdom";
 import type { CheckResult, ScanReport } from "@forkpoint/agent-lighthouse-core";
+import { rankFixes } from "./findings";
 import { buildReportView } from "./view-model";
 import { generateHtmlReport } from "./html-generator";
 import { generateMarkdownSummary } from "./markdown-generator";
@@ -19,6 +20,22 @@ import {
   ScoreDisplayMode,
   ScoreTier,
 } from "@forkpoint/agent-lighthouse-core";
+
+it("ranks held requests below missing and complete coverage without mutating input", () => {
+  const failed = { ...check, status: CheckStatus.Fail, score: 0 };
+  const coverage = { ...check.coverage!, unreadUrls: [] };
+  const held = {
+    ...failed,
+    id: "held",
+    coverage: { ...coverage, unsentUrls: [unread] },
+  };
+  const unknown = { ...failed, id: "unknown" };
+  delete unknown.coverage;
+  const complete = { ...failed, id: "complete", coverage };
+  const input = [held, unknown, complete];
+  expect(rankFixes(input)).toEqual([complete, unknown, held]);
+  expect(input).toEqual([held, unknown, complete]);
+});
 
 const declared = "https://x.test/declared";
 const detected = "https://x.test/detected";
