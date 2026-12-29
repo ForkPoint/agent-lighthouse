@@ -5,6 +5,7 @@ import type { CheckContext } from "#core/check-context";
 import { parseRobotsTxt, isPathAllowed } from "./_robots-txt-helpers";
 import { weightForGrade } from "#core/scorer";
 import { BotToken } from "#core/bot-registry";
+import { hasHttpResponse } from "#core/probe-evidence";
 import { siteSitemapTree } from "#core/gatherers/sitemap";
 import {
   AuditTier,
@@ -263,13 +264,24 @@ export class SensitivePathsAudit extends Audit {
     }
 
     const robotsFile = ctx.rootFiles["/robots.txt"];
+    // Only an answer can show which paths are excluded. A timeout, a refusal or
+    // a server error leaves the rules unread; 404 and 410 say there are none.
+    const answered = hasHttpResponse(robotsFile);
+    if (!answered || ![200, 404, 410].includes(robotsFile.status)) {
+      return this.notApplicable(
+        "The scan could not read robots.txt, so it cannot tell which low-value paths are excluded.",
+        EXPECTED,
+        answered
+          ? `robots.txt returned HTTP ${robotsFile.status}`
+          : "The scan recorded no response for robots.txt",
+      );
+    }
     const hasRobots = Boolean(
-      robotsFile &&
       robotsFile.status === 200 &&
       robotsFile.body &&
       !/^\s*</.test(robotsFile.body),
     );
-    const groups = hasRobots ? parseRobotsTxt(robotsFile!.body) : [];
+    const groups = hasRobots ? parseRobotsTxt(robotsFile.body) : [];
 
     // A site that blocks every AI crawler at the root has already excluded all
     // of this; per-path hygiene is moot and would contradict

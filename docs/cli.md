@@ -81,6 +81,7 @@ Types: `homepage`, `category`, `product`, `article` (editorial: posts, news, gui
 
 - A declared type lets type-specific checks count toward the score. A detected type keeps them advisory.
 - The flag overrides the config `pageType`. Config `pages` declares more URLs.
+- When a declared page redirects to a homepage, or a declared product to a category page or an article, the type detected on the landing page is used instead. Shops send retired products there.
 - A bare flag or an unknown type exits 1. The pre-v7 names `unknown` and `content` are refused with a hint to use `general`.
 - Mixed scans keep declared and detected findings apart. Each audit counts once. `--debug-audit <id>` shows each population's selected, input and unread URLs.
 
