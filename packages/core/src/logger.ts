@@ -233,11 +233,11 @@ function redactString(value: string): string {
 function redact(value: unknown, depth = 0, seen = new WeakSet()): unknown {
   if (typeof value === "string") return redactString(value);
   if (typeof value === "bigint") return value.toString();
-  if (value instanceof Error) return serializeError(value, depth, seen);
   if (typeof value !== "object" || value === null) return value;
   if (seen.has(value)) return "[circular]";
   if (depth >= MAX_DEPTH) return "[truncated]";
   seen.add(value);
+  if (value instanceof Error) return serializeError(value, depth, seen);
   if (Array.isArray(value))
     return value.map((item) => redact(item, depth + 1, seen));
   const out: LogFields = {};

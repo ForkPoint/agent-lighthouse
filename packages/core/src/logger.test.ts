@@ -97,6 +97,21 @@ describe("logger", () => {
     expect(lines[0]).toMatchObject({ msg: "more", a: 1, args: [2, 3] });
   });
 
+  it("bounds error causes just like other nested fields", () => {
+    const lines = capture();
+    const loop = new Error("outer");
+    loop.cause = loop;
+    logger.error({ err: loop });
+    expect(lines[0]).toMatchObject({
+      err: { message: "outer", cause: "[circular]" },
+    });
+    let deep = new Error("beyond the limit");
+    for (let i = 0; i < 10; i++) deep = new Error("wrapper", { cause: deep });
+    logger.error({ err: deep });
+    expect(JSON.stringify(lines[1])).toContain("[truncated]");
+    expect(JSON.stringify(lines[1])).not.toContain("beyond the limit");
+  });
+
   it("survives circular and deep fields", () => {
     const lines = capture();
     const loop: LogFields = {};
