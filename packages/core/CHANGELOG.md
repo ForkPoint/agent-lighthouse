@@ -1,5 +1,11 @@
 # @forkpoint/agent-lighthouse-core
 
+## 13.1.11
+
+### Patch Changes
+
+- 892b9f0: The about-page check follows redirects when it retries a path that did not answer the first time. A site whose bare domain redirects to `www` is no longer reported as having no about page after one timed-out request.
+
 ## 13.1.10
 
 ### Patch Changes
