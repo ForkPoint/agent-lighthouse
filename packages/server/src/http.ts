@@ -495,15 +495,12 @@ export function createTaskServer(options: TaskServerOptions = {}): TaskServer {
     }
 
     const match = TASK_PATH.exec(url.pathname);
-    if (!match) {
+    const taskId = match?.[1];
+    if (!taskId) {
       json(res, 404, { error: "not_found" });
       return;
     }
-    const [, taskId, sub] = match as unknown as [
-      string,
-      string,
-      string | undefined,
-    ];
+    const sub = match?.[2];
     const snapshot = store.get(taskId);
     if (!snapshot) {
       json(res, 404, { error: "not_found" });
