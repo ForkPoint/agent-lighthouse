@@ -1,7 +1,18 @@
 import { describe, it, expect } from "vitest";
+import { encode } from "gpt-tokenizer/encoding/o200k_base";
 import { countTokens, tokenBudget } from "./tokens";
 
 describe("tokens", () => {
+  it.each([
+    "<main>Цена €9 📦</main>",
+    "let x=0;".repeat(300),
+    "e\u0301\r\n東京",
+  ])(
+    "matches encoded token length for mixed web content (case %#)",
+    (input) => {
+      expect(countTokens(input)).toBe(encode(input).length);
+    },
+  );
   it("counts empty text as nothing", () => {
     expect(countTokens("")).toBe(0);
   });
