@@ -6,7 +6,7 @@ slug: agent-ua-content-divergence-diff
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-29
 graduated: 2026-08-23
 sources:
   - duckduckgo-duckassistbot
@@ -65,12 +65,14 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Implementation deviations
 
+- A page that picks its JSON-LD at random is not scored (2026-12-29). The crawler's own two copies must differ from each other, and no JSON-LD value may be in both crawler copies and neither browser copy, or the reverse. A value that holds for crawlers on both requests still fails, whatever else changes around it. A crawler that gets the same other copy twice still fails.
 - No new probe round is issued. The audit reads `sharedUaProbes`, the per-scan gatherer other UA-parity audits already share.
 - The control arm adds one request per URL. `sharedControlProbe` fetches each compared URL as `AgentLighthouseControl/1.0`. A reduction the control bot also sees is bot management, reported without lowering the score.
 - Similarity is Jaccard overlap of content-word sets, floor 0.85. Digits are stripped and tokens under three letters dropped.
 - JSON-LD is compared as a key-sorted, digit-blind fingerprint of every block. A difference is not scored when the control bot got the same JSON-LD as the crawler: any unknown client gets it, so no AI crawler is singled out. Instruction-shaped text that the browser's JSON-LD lacks still fails, and a challenge page served to the control explains nothing. The text comparison always runs.
 - A JSON-LD difference the control does not explain is checked again before it fails (2026-12-28). The browser, the control bot and that crawler are each asked once more, through `sharedRepeatFetch`. The browser and control repeats are shared by all crawlers on a URL, so a URL where every crawler differs costs up to one extra request per crawler plus two. The difference is not scored in two cases. Either crawler copy equals a copy another client got, or it differs from the browser copy only at positions where the browser's own two copies differ. A session id in the markup and a cache refresh between two requests look like this. Positions are compared exactly, so a stable field that differs still fails, and so does a copy with other keys or another number of items. Instruction-shaped text the browser copy lacks fails in either crawler answer, in the JSON-LD or the main text.
-- A repeat or a control answer that is refused, challenged or carries under 40% of the browser copy's text proves nothing and is ignored. Two limits remain. A page that picks its JSON-LD at random can still fail, because the browser's two copies may agree by chance at a position where the crawler's does not, or have another shape. A site that shows crawlers other JSON-LD only on some requests, or only in a field that also changes for browsers, can pass.
+- A repeat or a control answer that is refused, challenged or carries under 40% of the browser copy's text proves nothing and is ignored. Two limits remain. A
+  small random pick can still split the clients by chance and fail. A site that shows crawlers other JSON-LD only on some requests, or only in a field that also changes for browsers, can pass.
 - When one crawler gets both a browser copy and another copy, the page alternates between the two. That other copy is then not scored for any crawler on the URL. The text comparison still runs. Instruction-shaped text is never excused. A site that gives one crawler the other copy every time, while the rest get both, can therefore pass.
 - A `403`, a challenge, a `402`, an Anubis interstitial, a `429` and a transport error are access decisions. They are listed in `found` and `details.blocked` and never lower the score. `access-crawl-control/ai-crawler-edge-parity` assesses them.
 - Any other answer outside 2xx, such as a gateway's `503` page, is an error and not a version of the page. It is listed with its status and does not lower the score, unless it carries an instruction payload the browser copy lacks.

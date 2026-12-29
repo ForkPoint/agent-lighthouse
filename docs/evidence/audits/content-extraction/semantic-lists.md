@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/content-extraction/semantic-lists.ts
 slug: semantic-lists
 evidence_grade: B
 disposition: "merged 2026-08-22 (Plan 4, Task 8) — absorbs definition-elements (6.13) and numbered-steps (9.6)"
-reviewed: 2026-12-24
+reviewed: 2026-12-29
 recommended_tier: scored
 consumers:
   - trafilatura
@@ -62,6 +62,10 @@ Navigation, breadcrumb, pagination, tab, carousel and table-of-contents lists ar
 
 ## Implementation deviations
 
+- A repeated class counts only when every sibling that carries it is short (2026-12-29). A class that also sits on a sibling over 200 characters names a layout block, such as a theme section.
+- Groups that cannot be list items are skipped (2026-12-29). HTML allows only phrasing content in `p`, headings, `span`, `button`, `label`, `pre` and `code`, so three bold words in a paragraph are not a list. Headings, buttons, labels and form fields are not items, and neither is a block that holds a form field.
+- Carousels, countdowns, country pickers and blocks whose class starts with `header` or `footer` are skipped as pseudo-lists, also when an ancestor carries the name. This affects pseudo-lists only: a real `<ul>` in a carousel library's container keeps its credit.
+- Skipping a page-wide group can uncover real repeated blocks inside it, which are then counted. On 390 saved shop pages the pseudo-list total fell from 1,118 to 566. 124 pages got a better result or became not applicable, and one page went from warn to fail this way.
 - This audit absorbed `definition-elements` and `numbered-steps`. All three rested on one grade-B signal, so one audit charges for it once. Their records are in [merged/content-extraction/definition-elements.md](../../merged/content-extraction/definition-elements.md) and [merged/answer-readiness/numbered-steps.md](../../merged/answer-readiness/numbered-steps.md).
 - The check is a ratio of semantic content lists to semantic plus pseudo-lists. A pseudo-list is 3 or more sibling elements that share a class and hold at most 200 characters each, or 3 or more same-tag siblings opening with a bullet or step number.
 - Only the outermost pseudo-list in a subtree counts. The table and select families are never read as pseudo-list containers.
@@ -74,7 +78,7 @@ Navigation, breadcrumb, pagination, tab, carousel and table-of-contents lists ar
 - ARIA `role="list"` with 2 or more `role="listitem"` children is credited as a semantic list, following the counter-evidence above: a11y-tree consumers treat the roles as equal. Containers whose first role token is `list`, `table`, `grid`, `treegrid`, `rowgroup`, `row` or `listbox` are not read as pseudo-lists. Markdown converters read tags, so a raw-HTML or markdown pipeline still sees `div`s there.
 - A `<ul>` or `<ol>` with fewer than 2 direct `<li>` children is not counted on either side.
 - One container can add more than one pseudo-list: each class shared by 3 or more children counts once.
-- A repeated short-text card layout that is not a list still counts once against the ratio. On a page with no semantic list, that can fail it.
+- A repeated short-text tile layout still counts once against the ratio. On a page with no semantic list, that can fail it.
 - Browser snapshots provide serialized markup observations only. The browser assessment is informative with weight 0. Truncated, redacted and still-loading captures produce missing-evidence records rather than verdicts.
 
 ## Browser view

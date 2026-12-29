@@ -378,6 +378,49 @@ describe("AgentUaContentDivergenceDiffAudit", () => {
       expect(result.status).toBe(CheckStatus.Pass);
     });
 
+    describe("a list picked at random on every request", () => {
+      const item = (name: string) => ({
+        "@type": "Product",
+        name,
+        // Only some items carry a brand, so two picks can differ in shape.
+        ...(name < "c" && { brand: `brand ${name}` }),
+      });
+      const pick = (names: string, over: Record<string, unknown> = {}) =>
+        session("aa", { isRelatedTo: names.split("").map(item), ...over });
+
+      it("passes when no item is tied to the crawler", async () => {
+        const { perUa } = sequence({
+          browser: [pick("ab"), pick("bc")],
+          gptbot: [pick("ca"), pick("db")],
+          other: [pick("ab")],
+        });
+        const result = await audit.audit(site({ perUa }));
+        expect(result.status).toBe(CheckStatus.Pass);
+        expect(result.found).toContain("not the same on every request");
+      });
+
+      it("fails when the crawler gets one other list every time", async () => {
+        const { perUa } = sequence({
+          browser: [pick("ab"), pick("bc")],
+          gptbot: [pick("ca")],
+          other: [pick("ab")],
+        });
+        const result = await audit.audit(site({ perUa }));
+        expect(result.status).toBe(CheckStatus.Fail);
+      });
+
+      it("fails when a field differs for the crawler beside random items", async () => {
+        const offers = { "@type": "Offer", availability: "OutOfStock" };
+        const { perUa } = sequence({
+          browser: [pick("ab"), pick("bc")],
+          gptbot: [pick("ca", { offers }), pick("db", { offers })],
+          other: [pick("ab")],
+        });
+        const result = await audit.audit(site({ perUa }));
+        expect(result.status).toBe(CheckStatus.Fail);
+      });
+    });
+
     it("fails when a stable field differs beside one that changes per request", async () => {
       const offers = { "@type": "Offer", availability: "OutOfStock" };
       const { perUa } = sequence({

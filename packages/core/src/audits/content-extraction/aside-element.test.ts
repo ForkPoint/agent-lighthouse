@@ -63,7 +63,7 @@ describe("AsideElementAudit", () => {
     );
     const unmarked = mockPageContext(
       "https://example.com/blog/b",
-      '<html><body><main><p>B.</p></main><div class="promo-box">Buy now</div></body></html>',
+      '<html><body><main><p>B.</p></main><div class="related-box">Read more</div></body></html>',
       2,
     );
     const result = audit.audit(mockCheckContext([marked, unmarked]));
@@ -473,11 +473,39 @@ describe("AsideElementAudit announcement strips", () => {
   ])("does not ask %s to become an aside", (body) => {
     expect(status(body)).toBe(CheckStatus.NotApplicable);
   });
-  it("still reports a promo block", () => {
-    expect(status('<div class="promo">Related offers</div>')).toBe(
-      CheckStatus.Fail,
-    );
+  describe("promo blocks", () => {
+    const promo = '<div class="promo">Related offers</div>';
+    const article = (length: number) =>
+      `<article><p>${"a".repeat(length)}</p></article>`;
+
+    it("reports a promo block beside an article", () => {
+      expect(status(article(500) + promo)).toBe(CheckStatus.Fail);
+    });
+    it.each([
+      ["without an article", promo],
+      ["beside article teasers", article(499).repeat(3) + promo],
+      ["in a hero", '<div class="hero-content-promo">50% off boots</div>'],
+      ["about the product", '<h1>Boot</h1><div class="pdp-promo">Save</div>'],
+    ])("reads a promo block %s as the page's own content", (_name, body) => {
+      expect(status(body)).toBe(CheckStatus.NotApplicable);
+    });
+    it("still reports other supplementary blocks without an article", () => {
+      expect(status('<div class="promo-related">Links</div>')).toBe(
+        CheckStatus.Fail,
+      );
+      expect(
+        status('<div class="promo"><div class="newsletter">Sign</div></div>'),
+      ).toBe(CheckStatus.Fail);
+    });
   });
+  it.each(["content--no-sidebar", "layout-responsive-to-sidebar"])(
+    "does not read %s as a sidebar",
+    (name) => {
+      expect(status(`<div class="${name}">Article text</div>`)).toBe(
+        CheckStatus.NotApplicable,
+      );
+    },
+  );
 });
 
 describe("AsideElementAudit counts and evidence", () => {
@@ -647,7 +675,7 @@ describe("AsideElementAudit blocks that are not beside the content", () => {
   it.each([
     "related-products popup-gallery",
     "related-products js-modal-trigger",
-    "promo has-dialog",
+    "newsletter has-dialog",
   ])("still reports a block that only opens an overlay: %s", (name) => {
     expect(
       status(`<main><p>Body</p></main><div class="${name}">Read next</div>`),

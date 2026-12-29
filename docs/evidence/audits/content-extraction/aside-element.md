@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/content-extraction/aside-element.ts
 slug: aside-element
 evidence_grade: B
 disposition: "kept — rewritten to a conditional extraction check 2026-08-22 (Plan 4, Task 11)"
-reviewed: 2026-12-24
+reviewed: 2026-12-29
 recommended_tier: scored
 consumers:
   - trafilatura
@@ -74,6 +74,8 @@ The existing grade B, scored tier and weight 0.6 remain unchanged. The wider pag
 
 ## Implementation deviations
 
+- A `promo` name counts only on a page that has an article (2026-12-29): an `<article>`, `role="article"` or `itemprop="articleBody"` element with at least 500 characters of paragraph text. WHATWG describes `<aside>` as content tangential to the content around it. A homepage or category page is built from campaign tiles, and a product page states the product's own offer, so a `promo` block there is the page's content. Of 390 saved shop pages, 53 that failed are now not applicable and 4 that warned now pass. Other hint words, such as `related` or `newsletter`, still count on every page, also inside a promo block. A promo block beside an article without such markup is missed.
+- `no-sidebar`, `without-sidebar` and `to-sidebar` describe a layout and do not name a sidebar.
 - Common scope replaces the article/general list. The existing landmark consumer path does not depend on the scanner's page-type label. Runner tests cover all five types with declared and detected provenance, absent features and mixed readable/unread samples.
 - Detection is class/id-based. A Tailwind-only or CSS-Modules sidebar produces no candidate, so the page is not evaluated. Geometry-based detection needs a rendered layout the scanner does not have.
 - Hidden blocks and site-chrome subtrees do not contribute to either count. Primary `role="main"` candidates are excluded without suppressing separately identified supplementary descendants.

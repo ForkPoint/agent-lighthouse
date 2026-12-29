@@ -165,6 +165,48 @@ function onlyUnstableFields(
 }
 
 /**
+ * The leaves of a body's JSON-LD as "key path: value", digit-blind. Array
+ * positions are left out, so a list in another order has the same leaves.
+ */
+function jsonLdLeaves(body: string): Set<string> {
+  const leaves = new Set<string>();
+  const walk = (value: unknown, path: string): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item, path);
+    } else if (value && typeof value === "object") {
+      for (const [key, item] of Object.entries(value))
+        walk(item, `${path}/${JSON.stringify(key)}`);
+    } else {
+      leaves.add(`${path}: ${stable(value)}`);
+    }
+  };
+  walk(extractJsonLd(parseBoundedHtml(body)), "");
+  return leaves;
+}
+
+/**
+ * Whether the page picks its JSON-LD at random for every client.
+ *
+ * The crawler's own two copies have to differ: a copy that comes back the same
+ * is not random. No leaf may then split the clients either. One that both
+ * crawler copies carry and neither browser copy does, or the reverse, is a
+ * difference that holds for crawlers whatever else changes around it.
+ */
+function randomForEveryone(browser: string[], crawler: string[]): boolean {
+  const [first, second] = crawler.map(jsonLdFingerprint);
+  if (first === second) return false;
+  const always = (bodies: Set<string>[]): string[] =>
+    [...(bodies[0] ?? [])].filter((leaf) =>
+      bodies.every((body) => body.has(leaf)),
+    );
+  const browsers = browser.map(jsonLdLeaves);
+  const crawlers = crawler.map(jsonLdLeaves);
+  const splits = (own: Set<string>[], others: Set<string>[]): boolean =>
+    always(own).some((leaf) => !others.some((body) => body.has(leaf)));
+  return !splits(crawlers, browsers) && !splits(browsers, crawlers);
+}
+
+/**
  * Whether a response is the page rather than a refusal in its place: a 2xx, no
  * challenge, and no soft block, which is far less text than the browser got.
  */
@@ -291,7 +333,17 @@ async function changesByItself(
       return (
         crawlers.some((copy) => others.has(copy)) ||
         (browserAgain !== undefined &&
-          onlyUnstableFields(probe.baselineBody, browserAgain, probe.probeBody))
+          onlyUnstableFields(
+            probe.baselineBody,
+            browserAgain,
+            probe.probeBody,
+          )) ||
+        (browserAgain !== undefined &&
+          crawlerAgain !== undefined &&
+          randomForEveryone(
+            [probe.baselineBody, browserAgain],
+            [probe.probeBody, crawlerAgain],
+          ))
       );
     }) ?? false;
   return changes ? JsonLdCause.ChangesByItself : JsonLdCause.Unexplained;

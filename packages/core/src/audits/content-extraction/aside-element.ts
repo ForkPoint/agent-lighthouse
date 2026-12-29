@@ -80,6 +80,43 @@ function namesChromeOrOverlay(attrs: string, inArticle: boolean): boolean {
   );
 }
 
+/** Elements that hold an article's body. Shops also use `<article>` for cards. */
+const ARTICLE_BODY = 'article, [role="article"], [itemprop="articleBody"]';
+
+/** Paragraph text from which such an element is an article, not a teaser. */
+const MIN_ARTICLE_TEXT = 500;
+
+/**
+ * Whether the page has an article for a promo block to be tangential to. A
+ * homepage or category page is built from campaign tiles, and a product page
+ * states the product's own offer: there a `promo` block is the content.
+ */
+function hasArticle($: CheerioAPI): boolean {
+  return $(ARTICLE_BODY)
+    .toArray()
+    .some(
+      (el) =>
+        $(el).find("p").text().replace(/\s+/g, " ").trim().length >=
+          MIN_ARTICLE_TEXT && !hiddenFromReaders($, el),
+    );
+}
+
+/** `promo` as a whole word of a class or id token. */
+const PROMO_WORD = /(?<![a-z])promo(?![a-z])/gi;
+
+/** Layout names that say a block has no sidebar, or adapts to one elsewhere. */
+const ABOUT_A_SIDEBAR = /(?<![a-z])(?:no|without|to)-side-?bar(?![a-z])/gi;
+
+/** Whether class and id names mark a block as supplementary. */
+function namesSupplementary(attrs: string, promoCounts: boolean): boolean {
+  // Almost every container carries no hint word, so the plain test runs first.
+  if (!SUPPLEMENTARY_HINT.test(attrs)) return false;
+  const names = attrs.replace(ABOUT_A_SIDEBAR, "");
+  return SUPPLEMENTARY_HINT.test(
+    promoCounts ? names : names.replace(PROMO_WORD, ""),
+  );
+}
+
 /** An `<aside>` or an explicit `role="complementary"` — the marked forms. */
 const MARKED_SELECTOR = 'aside, [role="complementary"]';
 
@@ -159,6 +196,7 @@ function describe(tag: string, attrs: string): string {
 /** Find the supplementary-content blocks on one page, split by markup. */
 function findSupplementary(page: PageContext): PageFindings {
   const $ = page.$;
+  const promoCounts = hasArticle($);
   const marked: string[] = [];
   const unmarked: string[] = [];
 
@@ -181,7 +219,7 @@ function findSupplementary(page: PageContext): PageFindings {
     // The class hint rejects almost every container, so it runs before the
     // ancestor walks below.
     const attrs = `${node.attr("class") ?? ""} ${node.attr("id") ?? ""}`;
-    if (!SUPPLEMENTARY_HINT.test(attrs)) return;
+    if (!namesSupplementary(attrs, promoCounts)) return;
     if (node.is('[role="main"]')) return;
     if (hiddenFromReaders($, el) || inPageChrome($, el)) return;
     // A sectioning header holds that section's introductory content: its
@@ -210,8 +248,9 @@ function findSupplementary(page: PageContext): PageFindings {
       .some(
         (a) =>
           !$(a).is('[role="main"]') &&
-          SUPPLEMENTARY_HINT.test(
+          namesSupplementary(
             `${$(a).attr("class") ?? ""} ${$(a).attr("id") ?? ""}`,
+            promoCounts,
           ) &&
           !isBuyBox($, a),
       );

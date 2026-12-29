@@ -23,6 +23,59 @@ const CHROME_CLASS =
 /** Microdata/RDFa types that mark an ordered list as navigation. */
 const CHROME_ITEMTYPE = /(BreadcrumbList|SiteNavigationElement)/i;
 
+/**
+ * Names of carousels, countdowns and country pickers, on the container or an
+ * ancestor. Their repeated children are slides, digits and store links.
+ */
+const WIDGET_CLASS =
+  /(?:carousel|slider|swiper|splide|slick|glide__|flickity|embla|blaze-|marquee|countdown|(?:country|language|locale)[-_]?(?:select|list|group|picker|switch))/i;
+
+/** A class token that names a block as the site header or footer. */
+const SITE_CHROME_TOKEN =
+  /^(?:(?:site|page|global)[-_])?(?:header|footer)(?:$|[-_])/i;
+
+/**
+ * Elements that hold phrasing content only. HTML does not allow a list inside
+ * them, so inline runs such as three bold words are not a list to mark up.
+ */
+const PHRASING_CONTAINER = new Set([
+  "p",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "span",
+  "button",
+  "label",
+  "pre",
+  "code",
+]);
+
+/** Children that are controls, headings or no content, never a list's items. */
+const NOT_AN_ITEM = new Set([
+  "kbd",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "label",
+  "legend",
+  "style",
+  "script",
+  "template",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+]);
+
+/** A field inside a child makes it a form row or an option, not list content. */
+const FORM_FIELD = "input, select, textarea";
+
 /** A child whose text opens with a bullet or a step number: "1.", "2)", "• ", "- ". */
 const LEADING_MARKER =
   /^\s*(?:step\s*)?(?:\d{1,2}\s*[.):]|[•·▪‣*+]\s|[-–—]\s)/i;
@@ -110,6 +163,23 @@ function isChrome(page: PageContext, el: unknown): boolean {
     .some((p) => CHROME_ITEMTYPE.test(page.$(p).attr("itemtype") ?? ""));
 }
 
+/** Whether a repeated group belongs to a widget or to the site's own chrome. */
+function isWidgetOrChrome(page: PageContext, el: unknown): boolean {
+  const $el = page.$(el as never);
+  return $el
+    .add($el.parents())
+    .toArray()
+    .some((node) => {
+      const tag = (node as { tagName?: string }).tagName?.toLowerCase();
+      if (tag === "html" || tag === "body") return false;
+      const cls = page.$(node).attr("class") ?? "";
+      return (
+        WIDGET_CLASS.test(cls) ||
+        cls.split(/\s+/).some((token) => SITE_CHROME_TOKEN.test(token))
+      );
+    });
+}
+
 /**
  * Count the div stacks, broken definition lists and manually numbered prose
  * sequences that carry list-shaped content without list markup — the failure
@@ -125,7 +195,7 @@ function countPseudoLists(page: PageContext): number {
 
   $("body *").each((_, parent) => {
     const tag = (parent as { tagName?: string }).tagName?.toLowerCase() ?? "";
-    if (SKIP_CONTAINER.has(tag)) return;
+    if (SKIP_CONTAINER.has(tag) || PHRASING_CONTAINER.has(tag)) return;
     const owned = STRUCTURED_ROLE.get(roleOf(page, parent));
     if (
       owned &&
@@ -149,17 +219,32 @@ function countPseudoLists(page: PageContext): number {
 
     // Rule 1: ≥3 siblings sharing a class, each holding one item's worth of text.
     const byClass = new Map<string, number>();
+    // A class that also sits on a long sibling names a layout block, such as a
+    // theme section, not an item.
+    const layoutClasses = new Set<string>();
     for (const child of children) {
-      // The keys of one shortcut are one item, however many there are.
-      if ((child as { tagName?: string }).tagName?.toLowerCase() === "kbd")
+      if (
+        NOT_AN_ITEM.has(
+          (child as { tagName?: string }).tagName?.toLowerCase() ?? "",
+        )
+      )
         continue;
       const cls = ($(child).attr("class") ?? "").trim();
       if (!cls) continue;
       const text = $(child).text().trim();
-      if (!text || text.length > MAX_ITEM_TEXT) continue;
+      if (!text) continue;
+      if (text.length > MAX_ITEM_TEXT) {
+        layoutClasses.add(cls);
+        continue;
+      }
+      if ($(child).find(FORM_FIELD).length > 0) continue;
       byClass.set(cls, (byClass.get(cls) ?? 0) + 1);
     }
-    const classGroups = [...byClass.values()].filter((n) => n >= 3).length;
+    const classGroups = [...byClass].filter(
+      ([cls, n]) => n >= 3 && !layoutClasses.has(cls),
+    ).length;
+    // The ancestor walk is the expensive test, so it runs only on a match.
+    if (classGroups > 0 && isWidgetOrChrome(page, parent)) return;
     if (classGroups > 0) {
       pseudo += classGroups;
       counted.add(parent);

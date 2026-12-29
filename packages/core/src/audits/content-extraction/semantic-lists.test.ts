@@ -314,3 +314,42 @@ describe("SemanticListsAudit", () => {
     });
   });
 });
+
+describe("SemanticListsAudit repeated blocks that are not lists", () => {
+  const LIST = "<ul><li>One</li><li>Two</li></ul>";
+  const three = (tag: string, inner = "Text") =>
+    `<${tag} class="x">${inner}</${tag}>`.repeat(3);
+
+  it.each([
+    ["bold words in a paragraph", `<p>${three("b")}</p>`],
+    ["words in a heading", `<h2>${three("span")}</h2>`],
+    ["headings", `<div>${three("h3")}</div>`],
+    ["buttons", `<div>${three("button")}</div>`],
+    ["form rows", `<form>${three("div", "Name <input>")}</form>`],
+    ["slides", `<div class="swiper-wrapper">${three("div")}</div>`],
+    [
+      "blocks inside a carousel",
+      `<div class="product-carousel"><div>${three("div")}</div></div>`,
+    ],
+    ["a countdown", `<div class="sale-countdown">${three("span")}</div>`],
+    ["footer columns", `<div class="footer__cols">${three("div")}</div>`],
+    ["a country picker", `<div class="country-list">${three("a")}</div>`],
+    [
+      "page sections",
+      `<div>${three("div")}<div class="x">${"long ".repeat(60)}</div></div>`,
+    ],
+  ])("does not count %s", (_name, body) => {
+    expect(run(`<main>${LIST}${body}</main>`).status).toBe(CheckStatus.Pass);
+  });
+
+  it.each([
+    ["benefit tiles", `<div class="benefits">${three("div")}</div>`],
+    ["link tiles", `<div class="tiles">${three("a")}</div>`],
+    [
+      "an article header block",
+      `<div class="card-header">${three("div")}</div>`,
+    ],
+  ])("still counts %s", (_name, body) => {
+    expect(run(`<main>${LIST}${body}</main>`).status).toBe(CheckStatus.Warn);
+  });
+});
