@@ -1,6 +1,6 @@
 {
   "name": "agent-lighthouse",
-  "version": "13.1.11",
+  "version": "13.1.12",
   "description": "Use Agent Lighthouse reports and source-code review to assess and improve website agentic readiness.",
   "author": {
     "name": "ForkPoint",
