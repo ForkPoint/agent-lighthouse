@@ -744,6 +744,11 @@ describe("--page-type", () => {
 });
 
 describe("--log-level and --log-file", () => {
+  it("reports a missing log level without consuming the next switch", () => {
+    expect(
+      parseCliOptions(["--log-level", "--silent"], "https://a.test"),
+    ).toMatchObject({ invalidLogLevel: "", isSilent: true });
+  });
   it("sets neither when no flag is given", () => {
     expect(parseCliOptions([], "https://example.com")).toMatchObject({
       logLevel: undefined,

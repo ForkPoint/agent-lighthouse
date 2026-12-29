@@ -192,7 +192,9 @@ export function parseCliOptions(
   fileConfig: FileConfig = {},
 ): CliOptions {
   const categories = splitList(getArgValue(args, "", "--categories"));
-  const logLevelArg = getArgValue(args, "", "--log-level");
+  const logLevelArg =
+    getArgValue(args, "", "--log-level") ??
+    (args.includes("--log-level") ? "" : undefined);
   // Validate every occurrence before applying getArgValue's existing precedence.
   // Otherwise one valid flag can hide a malformed or missing repeated value.
   for (const [index, arg] of args.entries()) {

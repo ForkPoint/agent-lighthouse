@@ -173,7 +173,7 @@ async function audit(targetUrl?: string) {
   } = opts;
   if (opts.invalidLogLevel !== undefined) {
     console.error(
-      `\x1b[31mUnknown log level: ${opts.invalidLogLevel}\x1b[0m\nValid levels: ${Object.values(LogLevel).join(", ")}`,
+      `\x1b[31mUnknown log level: ${opts.invalidLogLevel || "(missing)"}\x1b[0m\nValid levels: ${Object.values(LogLevel).join(", ")}`,
     );
     process.exit(1);
   }
