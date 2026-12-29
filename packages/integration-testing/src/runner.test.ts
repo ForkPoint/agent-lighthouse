@@ -73,6 +73,16 @@ describe("ACP sandbox conformance", () => {
     );
     expect(fetch).not.toHaveBeenCalled();
   });
+  it.each(["?", "#"])(
+    "rejects a dangling %s before appending checkout paths",
+    (suffix) => {
+      expect(() =>
+        prepareAcpSandbox({ ...config, baseUrl: config.baseUrl + suffix }),
+      ).toThrow("Invalid ACP sandbox configuration");
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
   it("uses the real isolated probe once, validates bodies, and never completes", async () => {
     successfulSequence();
     const runtime = prepareAcpSandbox(config);

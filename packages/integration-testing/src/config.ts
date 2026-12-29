@@ -12,8 +12,9 @@ export const AcpSandboxConfigSchema = z
             url.protocol === "https:" &&
             !url.username &&
             !url.password &&
-            !url.search &&
-            !url.hash
+            // Empty delimiters also swallow a checkout path appended to the base.
+            !url.href.includes("?") &&
+            !url.href.includes("#")
           );
         } catch {
           return false;
