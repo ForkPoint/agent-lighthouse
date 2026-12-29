@@ -6,7 +6,7 @@ slug: offer-truth-consistency
 evidence_grade: B
 tier: scored
 disposition: "new in v2 — graduated from proposal 2026-08-23"
-reviewed: 2026-12-24
+reviewed: 2026-12-29
 graduated: 2026-08-23
 sources:
   - acp-openapi-checkout
@@ -57,6 +57,7 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Implementation deviations
 
+- Stock text the shop does not show cannot contradict the markup (2026-12-29). A block whose own classes hide it (`hide`, `hidden`, `is-hidden`, `d-none`, `display-none`) is skipped, unless another class shows it again at some width or state. Customer reviews are skipped too. Such text can still agree with the markup. Other stylesheet rules are not applied.
 - This audit absorbed the `offer-dom-price-parity` proposal. Its record is in
   [`../../merged/agentic-commerce/offer-dom-price-parity.md`](../../merged/agentic-commerce/offer-dom-price-parity.md).
   It added the unmachine-readable class, the JS-only warning, struck-through
@@ -103,8 +104,11 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 - Several offers inside one Product node are its variants, unless two of them
   give one SKU different prices or availability. Two nodes for one `url` or
   `@id` conflict when they share no offer and do not name different SKUs. An
-  AggregateOffer is a price range and is not compared. Variant nodes that share
-  a URL and name no SKU can still be reported.
+  AggregateOffer is a price range and is not compared. When SKUs do not
+  decide, nodes that state a different gtin, mpn, name, colour, size, material or
+  pattern are different items (2026-12-29). A name that contains the other is the
+  same item with a brand or shop suffix. Variant nodes that share a URL and state
+  none of these can still be reported.
 
 ## Deferred
 

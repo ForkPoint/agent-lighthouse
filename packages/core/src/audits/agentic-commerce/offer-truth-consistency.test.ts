@@ -213,6 +213,38 @@ describe("OfferTruthConsistencyAudit", () => {
       ).toEqual([]);
     });
 
+    it.each([
+      ["colours", { color: "Red" }, { color: "Blue" }],
+      ["sizes", { size: "S" }, { size: "M" }],
+      ["gtins", { gtin13: "4006381333931" }, { gtin13: "4006381333948" }],
+      ["names", { name: "Crew - Red" }, { name: "Crew - Blue" }],
+    ])("accepts nodes without SKUs that name different %s", (_name, a, b) => {
+      expect(
+        duplicateConflicts([
+          { ...node(inStock), ...a },
+          { ...node(soldOut), ...b },
+        ]),
+      ).toEqual([]);
+    });
+
+    it.each([
+      ["nothing else", {}, {}],
+      ["the same colour", { color: "Red" }, { color: "red" }],
+      ["a brand suffix", { name: "Crew" }, { name: "Crew | Example" }],
+      [
+        "one SKU under two names",
+        { name: "Crew", sku: "1" },
+        { name: "Pullover", sku: "1" },
+      ],
+    ])("still reports nodes that share a URL and %s", (_name, a, b) => {
+      expect(
+        duplicateConflicts([
+          { ...node(inStock), ...a },
+          { ...node(soldOut), ...b },
+        ]),
+      ).toHaveLength(1);
+    });
+
     it("accepts nodes whose offers name different SKUs", () => {
       expect(
         duplicateConflicts([
@@ -756,5 +788,37 @@ describe("OfferTruthConsistencyAudit against real storefront templates", () => {
           ld(offer()),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("OfferTruthConsistencyAudit stock text the shop does not show", () => {
+  const status = (extra: string) =>
+    new OfferTruthConsistencyAudit().audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com/products/merino-crew",
+          `<html><body><main><h1>Merino Crew</h1><p class="price">£59.00</p><select name="size"><option>S</option></select><button disabled>Add to cart</button>${extra}</main>${ld(offer())}</body></html>`,
+          1,
+        ),
+      ]),
+    ).status;
+
+  it.each([
+    '<div class="row hide"><span>Sold out online.</span></div>',
+    '<div class="d-none"><span>Sold out</span></div>',
+    '<div class="hidden"><p>Out of stock</p></div>',
+    '<div class="bvseo-review"><span>They told me it was sold out</span></div>',
+    '<div itemprop="review"><p>Always sold out</p></div>',
+  ])("does not fail InStock markup on %s", (extra) => {
+    expect(status(extra)).toBe(CheckStatus.Pass);
+  });
+
+  it.each([
+    "<p>Sold out</p>",
+    '<div class="d-none d-md-block"><span>Sold out</span></div>',
+    '<div class="hidden lg:block"><span>Sold out</span></div>',
+    '<div class="hide show"><span>Sold out</span></div>',
+  ])("still fails InStock markup on %s", (extra) => {
+    expect(status(extra)).toBe(CheckStatus.Fail);
   });
 });

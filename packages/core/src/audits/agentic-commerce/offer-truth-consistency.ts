@@ -76,6 +76,15 @@ const NO_OPTION_TOKEN = /guide|chart|btn|button/i;
 const OPTION_LABEL = 'option, label, [role="option"], [role="radio"]';
 /** Elements that are one option when a class says so. */
 const OPTION_ITEM = "button, a, li";
+/** Utility classes that hide a block: Bootstrap, Foundation, Tailwind. */
+const HIDING_TOKEN = /^(?:hide|hidden|is-hidden|d-none|display-none)$/i;
+/** Tokens that show such a block again, at some width or in some state. */
+const SHOWING_TOKEN =
+  /^(?:show|open|active|visible|(?:sm|md|lg|xl|xxl|2xl):(?!hidden$).*|d-(?:sm|md|lg|xl|xxl)-(?!none$).*)$/i;
+/** What shoppers write about other orders says nothing about this offer. */
+const SHOPPER_REVIEWS =
+  '[itemprop="review"], [itemprop="reviewBody"], [class*="review" i], [class*="bvseo" i], [class*="testimonial" i]';
+
 /** A rail of other products inside the region. */
 const OTHER_PRODUCTS = `[class*="related" i], [class*="recommend" i], ${PRODUCT_CARD_SELECTOR}`;
 const OTHER_PRODUCTS_HEADING =
@@ -96,6 +105,15 @@ function endOf(until: string): number {
 /** Whether two amounts are the same price, within the tolerance. */
 function samePrice(rendered: number, declared: number): boolean {
   return Math.abs(rendered - declared) <= Math.abs(declared) * TOLERANCE;
+}
+
+/** Whether the element's own classes hide it until a script shows it. */
+function hiddenByClass(el: Cheerio<Element>): boolean {
+  const tokens = (el.attr("class") ?? "").split(/\s+/);
+  return (
+    tokens.some((token) => HIDING_TOKEN.test(token)) &&
+    !tokens.some((token) => SHOWING_TOKEN.test(token))
+  );
 }
 
 /** The attributes that name a control. */
@@ -216,6 +234,8 @@ function splitCandidates(candidates: PriceCandidate[]): {
 interface DescribedProduct {
   /** The SKUs its offers name, or else its own. Empty when it names none. */
   skus: Set<string>;
+  /** What else tells one item from another: gtin, mpn, name, colour, size. */
+  traits: Map<string, string>;
   /** Each offer as "price availability", in one spelling. */
   offers: Set<string>;
 }
@@ -233,14 +253,55 @@ function disjoint(a: Set<string>, b: Set<string>): boolean {
   return ![...a].some((member) => b.has(member));
 }
 
+/** Properties that identify an item or the option it is. */
+const TRAITS = [
+  "gtin",
+  "gtin8",
+  "gtin12",
+  "gtin13",
+  "gtin14",
+  "mpn",
+  "color",
+  "size",
+  "material",
+  "pattern",
+  "name",
+];
+
+/** The traits one Product node states, in lower case. */
+function traitsOf(node: Record<string, unknown>): Map<string, string> {
+  return new Map(
+    TRAITS.flatMap((key): [string, string][] => {
+      const value = schemaText(node[key])?.trim().toLowerCase();
+      return value ? [[key, value]] : [];
+    }),
+  );
+}
+
+/**
+ * Whether two nodes state different values for one trait. A name that contains
+ * the other is the same item with a brand or shop suffix.
+ */
+function traitsDiffer(a: DescribedProduct, b: DescribedProduct): boolean {
+  return [...a.traits].some(([key, value]) => {
+    const other = b.traits.get(key);
+    if (other === undefined || other === value) return false;
+    return key !== "name" || !(value.includes(other) || other.includes(value));
+  });
+}
+
 /**
  * Whether two nodes say different things about one item. Nodes that name
- * different SKUs are different items on a shared URL. Otherwise they
- * contradict each other when no offer appears in both.
+ * different SKUs are different items on a shared URL. When SKUs do not decide,
+ * a different gtin, mpn, name, colour or size does. Otherwise they contradict
+ * each other when no offer appears in both.
  */
 function contradicts(a: DescribedProduct, b: DescribedProduct): boolean {
-  if (a.skus.size > 0 && b.skus.size > 0 && disjoint(a.skus, b.skus))
+  if (a.skus.size > 0 && b.skus.size > 0) {
+    if (disjoint(a.skus, b.skus)) return false;
+  } else if (traitsDiffer(a, b)) {
     return false;
+  }
   return disjoint(a.offers, b.offers);
 }
 
@@ -289,6 +350,7 @@ export function duplicateConflicts(nodes: Record<string, unknown>[]): string[] {
           ? offerSkus
           : [schemaText(node["sku"])].filter((sku) => sku !== undefined),
       ),
+      traits: traitsOf(node),
       offers: new Set(offers.map(offerFingerprint)),
     };
     const earlier = byKey.get(key) ?? [];
@@ -456,13 +518,30 @@ export class OfferTruthConsistencyAudit extends Audit {
       const canBuy =
         enabled.length > 0 ||
         (labelled.length === 0 && BUY_CONTROL.test(regionText));
-      const statements = regionStatements(
-        $,
-        region,
-        (el) => $(el).is(OPTION_LABEL) || isOption($, el),
-      ).filter((statement) => !ABOUT_A_SERVICE.test(statement));
+      const notAStatement = (el: Element): boolean =>
+        $(el).is(OPTION_LABEL) || isOption($, el);
+      const aboutTheItem = (statement: string): boolean =>
+        !ABOUT_A_SERVICE.test(statement);
+      const statements = regionStatements($, region, notAStatement).filter(
+        aboutTheItem,
+      );
       const saysInStock = statements.some((text) => SAYS_IN_STOCK.test(text));
       const saysSoldOut = statements.some((text) => SAYS_SOLD_OUT.test(text));
+      // Hidden text and reviews can still agree with the markup, but only what
+      // the shop shows about this item can contradict it.
+      const shown =
+        saysInStock === saysSoldOut
+          ? []
+          : regionStatements(
+              $,
+              region,
+              (el) =>
+                notAStatement(el) ||
+                hiddenByClass($(el)) ||
+                $(el).is(SHOPPER_REVIEWS),
+            ).filter(aboutTheItem);
+      const showsInStock = shown.some((text) => SAYS_IN_STOCK.test(text));
+      const showsSoldOut = shown.some((text) => SAYS_SOLD_OUT.test(text));
       // A buy button waits for a size or colour before it is enabled.
       const awaitsChoice =
         buyControls.some((element) => {
@@ -475,7 +554,7 @@ export class OfferTruthConsistencyAudit extends Audit {
       const buyDisabled =
         buyControls.length > 0 && enabled.length === 0 && !awaitsChoice;
       if (availability && IN_STOCK.test(availability)) {
-        if (saysSoldOut && !saysInStock && !canBuy) {
+        if (showsSoldOut && !saysInStock && !canBuy) {
           failures.push(
             `${label} declares ${availability} while the product region says it is sold out`,
           );
@@ -487,7 +566,7 @@ export class OfferTruthConsistencyAudit extends Audit {
       } else if (
         availability &&
         NOT_IN_STOCK.test(availability) &&
-        saysInStock &&
+        showsInStock &&
         !saysSoldOut
       ) {
         failures.push(
