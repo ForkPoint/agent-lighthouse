@@ -46,7 +46,7 @@ export function sliceSection(markdown: string, heading: string): string {
       continue;
     }
 
-    const headingText = /^ {0,3}##(?:[ \t]+(.*)|\r?)$/.exec(line);
+    const headingText = /^ {0,3}##(?:[ \t]+(.*))?\r?$/.exec(line);
     if (!headingText) continue;
     if (start === -1) {
       if (("## " + (headingText[1] ?? "")).trimEnd() === wanted) start = index;
