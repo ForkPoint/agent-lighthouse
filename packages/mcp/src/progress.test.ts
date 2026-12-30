@@ -33,6 +33,27 @@ describe("createProgressNotifier", () => {
     expect(sent).toEqual([{ progressToken: "tok-1", progress: 0.1, total: 1 }]);
   });
 
+  it("keeps concurrent requests independent at the exact throttle boundary", () => {
+    const sent: ProgressNotification[] = [];
+    let t = 0;
+    const options = { now: () => t, minIntervalMs: 50 };
+    const notify = (n: ProgressNotification) => sent.push(n);
+    const first = createProgressNotifier(0, notify, options)!;
+    const second = createProgressNotifier("0", notify, options)!;
+    first(unitDone(0.1));
+    t = 49;
+    first(unitDone(0.2));
+    second(unitDone(0.3));
+    t = 50;
+    first(unitDone(0.4));
+    second(unitDone(0.5));
+    expect(sent.map((n) => [n.progressToken, n.progress])).toEqual([
+      [0, 0.1],
+      ["0", 0.3],
+      [0, 0.4],
+    ]);
+  });
+
   it("throttles to ~1 notification per interval", () => {
     const sent: ProgressNotification[] = [];
     let t = 0;
