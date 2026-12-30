@@ -40,7 +40,9 @@ sources:
 
 ## What it checks
 
-The share of `<url>` entries in the site's sitemap that carry a non-empty `<lastmod>`. At least 80% passes; less fails at medium priority. No sitemap, or one with no entries, is not applicable. A sitemap file with no `<urlset>` or `<sitemapindex>` fails.
+The share of `<url>` entries in the site's sitemap that carry a non-empty `<lastmod>`. At least 80% passes; less fails at medium priority. No sitemap, or one with no entries, is not applicable. A sitemap file in no supported format fails.
+
+A text sitemap is not applicable: the [format](https://www.sitemaps.org/protocol.html#otherformats) lists URLs and nothing else, so it cannot carry a date. For an RSS or Atom feed used as a sitemap, `<pubDate>` or `<updated>` counts as the date, as the protocol defines (verified 2026-12-30).
 
 Too few dates is not applicable when at least as many declared or child sitemap files gave no usable answer (a refusal, a rate limit, a server error or nothing) as files that listed URLs: the unread files may carry the dates. A missing or malformed child does not excuse the rest, and a read that reached the entry cap is judged as it stands.
 
@@ -70,6 +72,9 @@ Bing calls `<lastmod>` "a key signal" for recrawl priority, and Google uses it "
 
 ## Implementation deviations
 
+- **Text and feed sitemaps (2026-12-30).** Both used to fail as malformed. URLs
+  from a text sitemap are left out of the count when XML files or feeds are
+  read beside it.
 - **Subpath sitemap scope.** On a subpath homepage, the shared sitemap gatherer
   treats that directory as the site root. It keeps only same-origin URLs under
   it, before the entry cap. A sibling-only sitemap does not count.

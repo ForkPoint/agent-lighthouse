@@ -46,6 +46,9 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 
 ## Implementation deviations
 
+- **Feed item dates are not compared (2026-12-30).** An RSS or Atom feed can
+  serve as a sitemap, but an RSS `<pubDate>` is a publication date and may
+  rightly predate the last edit of the page.
 - **Kept apart from `machine-discovery/sitemap-lastmod`.** That audit asks
   whether `lastmod` is present. This one asks whether it is true. Absence is
   `notApplicable` here, so one defect is not counted twice.

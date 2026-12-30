@@ -577,4 +577,22 @@ describe("SitemapLastmodVerifiabilityAudit boundaries", () => {
     ]);
     expect(result).toBeDefined();
   });
+
+  it("does not read a feed item's publication date as a lastmod", async () => {
+    const ctx = mockCheckContext([]);
+    ctx.rootFiles["/robots.txt"] = mockFetchResult(
+      "Sitemap: https://example.com/feed.xml",
+      200,
+    );
+    ctx.fetch = async ({ url }: FetchOptions) =>
+      url === "https://example.com/feed.xml"
+        ? mockFetchResult(
+            "<rss><channel><item><link>https://example.com/a</link><pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>",
+            200,
+          )
+        : mockFetchResult(html({ dateModified: iso(1) }), 200, "text/html");
+    const result = await new SitemapLastmodVerifiabilityAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("1 sitemap entries, 0 with lastmod");
+  });
 });

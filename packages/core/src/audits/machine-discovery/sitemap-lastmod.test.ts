@@ -35,6 +35,29 @@ describe("SitemapLastmodAudit", () => {
     expect(result.message).toContain("have <lastmod>");
   });
 
+  it("is not applicable to a text sitemap, which cannot carry dates", async () => {
+    const ctx = mockCheckContext([], {
+      "/sitemap.xml": mockFetchResult(
+        "https://example.com/a\nhttps://example.com/b\n",
+        200,
+      ),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toBe("Text sitemap with 2 URL(s)");
+  });
+
+  it("counts the item dates of a feed served as the sitemap", async () => {
+    const ctx = mockCheckContext([], {
+      "/sitemap.xml": mockFetchResult(
+        "<rss><channel><item><link>https://example.com/a</link><pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>",
+        200,
+      ),
+    });
+    const result = await audit.audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
   it("fails when fewer than 80% of entries have <lastmod>", async () => {
     const ctx = mockCheckContext([], {
       "/sitemap.xml": mockFetchResult(

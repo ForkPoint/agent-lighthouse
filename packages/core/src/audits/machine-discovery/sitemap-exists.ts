@@ -2,7 +2,11 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import { weightForGrade } from "#core/scorer";
-import { readSitemap } from "#core/gatherers/sitemap";
+import {
+  MALFORMED_SITEMAP,
+  SitemapFormat,
+  readSitemap,
+} from "#core/gatherers/sitemap";
 import {
   AuditTier,
   CheckPriority,
@@ -63,15 +67,31 @@ export class SitemapExistsAudit extends Audit {
 
     if (sitemap.kind === "malformed") {
       return this.fail(
-        "Sitemap file found but does not contain valid <urlset> or <sitemapindex>.",
+        MALFORMED_SITEMAP,
         "Valid XML with <urlset> or <sitemapindex>",
         "No <urlset> or <sitemapindex> found in response",
         {
           priority: CheckPriority.Critical,
           description:
-            "Your sitemap.xml file exists but lacks the required XML structure. Crawlers cannot parse it without a valid <urlset> or <sitemapindex> root element. Ensure the file is well-formed XML.",
+            "Your sitemap file exists but crawlers cannot read it. Serve well-formed XML with a <urlset> or <sitemapindex> root element. The Sitemaps protocol also accepts an RSS or Atom feed, or a UTF-8 text file with one absolute URL per line and nothing else.",
           code: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://yoursite.com/</loc>\n    <lastmod>2026-01-01</lastmod>\n  </url>\n</urlset>`,
         },
+      );
+    }
+
+    // Every row of a text or feed sitemap carries its format; XML rows do not.
+    const format =
+      sitemap.kind === "readable" &&
+      sitemap.tree.entries.every((entry) => entry.format)
+        ? sitemap.tree.entries[0]?.format
+        : undefined;
+    if (format) {
+      return this.pass(
+        "A sitemap exists in a format the Sitemaps protocol accepts.",
+        "An XML sitemap, RSS or Atom feed, or text file of URLs",
+        format === SitemapFormat.Text
+          ? "Text sitemap found"
+          : "RSS or Atom feed found",
       );
     }
 
