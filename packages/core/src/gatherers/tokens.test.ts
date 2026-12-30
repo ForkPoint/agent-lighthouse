@@ -31,6 +31,16 @@ describe("tokens", () => {
     expect(countTokens(base64)).toBeGreaterThan(countTokens(url) * 5);
   });
 
+  it("keeps every own part name even when it matches an object property", () => {
+    const budget = tokenBudget({
+      ["__proto__"]: "hello",
+      constructor: "world",
+    });
+    expect(Object.keys(budget)).toEqual(["__proto__", "constructor"]);
+    expect(budget["__proto__"]).toBe(countTokens("hello"));
+    expect(Object.getPrototypeOf(budget)).toBe(Object.prototype);
+  });
+
   it("reports a budget per named part", () => {
     const budget = tokenBudget({
       script: "const a = 1;",

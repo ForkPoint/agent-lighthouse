@@ -42,8 +42,7 @@ export function countTokens(text: string): number {
 export function tokenBudget(
   parts: Record<string, string>,
 ): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const [name, text] of Object.entries(parts))
-    out[name] = countTokens(text);
-  return out;
+  return Object.fromEntries(
+    Object.entries(parts).map(([name, text]) => [name, countTokens(text)]),
+  );
 }
