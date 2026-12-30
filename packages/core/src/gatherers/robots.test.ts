@@ -282,6 +282,79 @@ it("separates extension-only groups and retains empty extension values", () => {
   ]);
 });
 
+describe("conformance with RFC 9309 and Google's documented matching", () => {
+  const allowed = (body: string, path: string, bot = "gptbot") =>
+    isPathAllowed(parseRobots(body), bot, path);
+
+  // The example table of Google's robots.txt specification.
+  it.each([
+    ["Allow: /p\nDisallow: /", "/page", true],
+    ["Allow: /folder\nDisallow: /folder", "/folder/page", true],
+    ["Allow: /page\nDisallow: /*.htm", "/page.htm", false],
+    ["Allow: /page\nDisallow: /*.ph", "/page.php5", true],
+    ["Allow: /$\nDisallow: /", "/", true],
+    ["Allow: /$\nDisallow: /", "/page.htm", false],
+  ])("resolves %j for %s", (rules, path, expected) => {
+    expect(allowed(`User-agent: *\n${rules}`, path)).toBe(expected);
+  });
+
+  it("does not let a bare * outrank Allow: /", () => {
+    expect(allowed("User-agent: *\nAllow: /\nDisallow: *", "/")).toBe(true);
+  });
+
+  it.each(["/café", "/caf%c3%a9", "/caf%C3%A9", "/c%61f%C3%A9"])(
+    "matches Disallow: %s against the encoded URL path",
+    (rule) => {
+      const path = new URL("https://example.com/café").pathname;
+      expect(allowed(`User-agent: *\nDisallow: ${rule}`, path)).toBe(false);
+    },
+  );
+
+  it("keeps an escaped reserved character distinct", () => {
+    expect(allowed("User-agent: *\nDisallow: /a%2Fb", "/a/b")).toBe(true);
+  });
+
+  it("does not throw on a surrogate pair cut in half", () => {
+    expect(allowed("User-agent: *\nDisallow: /\ud83d", "/x")).toBe(true);
+  });
+
+  it.each(["Crawl-delay: 5", "Content-Signal: ai-train=no", "Foo: bar"])(
+    "keeps %s from ending the list of agents",
+    (line) => {
+      const { groups } = parseRobotsFile(
+        `User-agent: GPTBot\n${line}\n\nUser-agent: CCBot\nDisallow: /\n`,
+      );
+      expect(isPathAllowed(groups, "gptbot", "/")).toBe(false);
+      expect(isPathAllowed(groups, "ccbot", "/")).toBe(false);
+      // The directive itself still binds only the agent above it.
+      const [gpt, cc] = groups;
+      expect(gpt?.crawlDelay ?? gpt?.otherDirectives).toBeDefined();
+      expect(cc?.crawlDelay ?? cc?.otherDirectives).toBeUndefined();
+    },
+  );
+
+  it("reads Content-Usage as a rule, as the AI preferences draft does", () => {
+    expect(
+      allowed(
+        "User-agent: GPTBot\nContent-Usage: train-ai=y\nUser-agent: CCBot\nDisallow: /",
+        "/",
+      ),
+    ).toBe(true);
+  });
+
+  it.each(["GPTBot 1.0", "GPTBot/1.0", "GPTBot, CCBot", "GPTBot;"])(
+    "reads User-agent: %s as GPTBot",
+    (agent) => {
+      expect(allowed(`User-agent: ${agent}\nDisallow: /`, "/")).toBe(false);
+    },
+  );
+
+  it("does not match a longer token or an empty one", () => {
+    expect(allowed("User-agent: GPTBot-Extra\nDisallow: /", "/")).toBe(true);
+    expect(allowed("User-agent:\nDisallow: /", "/")).toBe(true);
+  });
+});
+
 describe("shared permission reads", () => {
   it("reuses the parse for the same response and isolates other reads", () => {
     const file = mockFetchResult("User-agent: *\nAllow: /", 200);

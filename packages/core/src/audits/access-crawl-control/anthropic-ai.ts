@@ -90,7 +90,7 @@ export class AnthropicAudit extends CrawlerBotAudit {
     const expected = `robots.txt rules leave ${TOKEN} able to fetch /`;
     const access = this.rootAccess(ctx, TOKEN, TOKEN, expected);
     if (!access.ok) return access.result;
-    const { groups, named, hasCatchAll, allowed } = access;
+    const { groups, named, hasCatchAll, allowed, disputed } = access;
     const legacyTokens = LEGACY_TOKENS.filter((token) =>
       groups.some((group) => matchesUserAgent(group.userAgent, token)),
     );
@@ -127,6 +127,18 @@ export class AnthropicAudit extends CrawlerBotAudit {
             ];
       return {
         ...this.pass(message, expected, `${found}${legacyNote}`),
+        details,
+      };
+    }
+
+    if (disputed) {
+      return {
+        ...this.warn(
+          `Parsers disagree on whether robots.txt blocks ${TOKEN}. ${disputed}`,
+          expected,
+          `${named ? "Its own group" : "The catch-all group"} takes a Disallow for / from the group below it${legacyNote}`,
+          { priority: CheckPriority.Medium },
+        ),
         details,
       };
     }

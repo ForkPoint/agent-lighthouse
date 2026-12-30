@@ -178,6 +178,28 @@ describe("SitemapExistsAudit edge cases", () => {
     expect(result.found).toBe("<urlset> found");
   });
 
+  it("is not applicable when the only declared sitemap is on another host", async () => {
+    const ctx = mockCheckContext([], {
+      "/robots.txt": mockFetchResult(
+        "Sitemap: https://cdn.example.net/sitemap.xml",
+        200,
+      ),
+    });
+    ctx.fetch = async () => mockFetchResult("", 404);
+    const result = await new SitemapExistsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.message).toContain("on another host");
+
+    // A catch-all page at the guessed paths is not a broken sitemap either.
+    ctx.fetch = async () =>
+      mockFetchResult("<!doctype html><title>Shop</title>", 200, "text/html");
+    const shell = await new SitemapExistsAudit().audit({
+      ...ctx,
+      rootFiles: { ...ctx.rootFiles },
+    });
+    expect(shell.status).toBe(CheckStatus.NotApplicable);
+  });
+
   it("fails as malformed when the declared sitemap is not XML", async () => {
     const ctx = mockCheckContext([], {
       "/robots.txt": mockFetchResult(

@@ -23,8 +23,8 @@ Archived 2026-08-22.
 ## robots.txt
 
 - [Parser differences and text addressed to agents](./robots-txt-parsing-and-agent-text.md)
-  — reviewed 2026-12-30. Lists four cases where the shared parser disagrees
-  with RFC 9309 or Google, and why robots.txt comments get no audit.
+  — reviewed 2026-12-30. Compares the shared parser with RFC 9309, Google
+  and two libraries, and why robots.txt comments get no audit.
 
 ## Proposal history
 

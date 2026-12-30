@@ -74,6 +74,11 @@ The shared base class `_crawler-bot-audit.ts` grades access, not the shape of th
 
 ## Review history
 
+- 2026-12-30: a block that only some parsers see warns instead of failing. In
+  `User-agent: *`, `Crawl-delay: 10`, `User-agent: ExampleBot`,
+  `Disallow: /`, RFC 9309 and Google's parser apply the last rule to both
+  agents. Protego and CPython apply it only to the second. See
+  [the robots.txt research note](../../research/robots-txt-parsing-and-agent-text.md).
 - 2026-12-26: grade A, scored, weight 1.0 → grade C, informative, weight 0,
   with an `unconsumed` notice. The dossier's own grade reasoning already said
   a directive the vendor says its agent may ignore cannot carry a pass or a

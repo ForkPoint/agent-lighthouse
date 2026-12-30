@@ -17,6 +17,7 @@ import {
   isBlanketBlocked,
   isPathAllowed,
   decidingRule,
+  splitReading,
   type RobotsGroup,
   RobotsRuleType,
 } from "#core/gatherers/robots";
@@ -205,9 +206,20 @@ export class AiCrawlerSurfaceReachabilityAudit extends Audit {
 
   async audit(ctx: CheckContext): Promise<AuditResult> {
     const robots = ctx.rootFiles["/robots.txt"];
-    const { groups, sitemaps } = parseRobotsFile(
+    if (robots && robots.status >= 500) {
+      return this.notApplicable(
+        `robots.txt returned HTTP ${robots.status}, so which paths it allows is unknown.`,
+        EXPECTED,
+        `robots.txt returned HTTP ${robots.status}`,
+      );
+    }
+    const parsed = parseRobotsFile(
       robots && robots.status === 200 ? robots.body : "",
     );
+    const { sitemaps } = parsed;
+    // A block that only some parsers see is reported as such by
+    // no-blanket-block and the per-crawler audits, not failed here.
+    const groups = splitReading(parsed.groups);
 
     const declared = onSite(sitemaps, ctx.baseUrl);
     const feeds = advertisedFeeds(ctx);

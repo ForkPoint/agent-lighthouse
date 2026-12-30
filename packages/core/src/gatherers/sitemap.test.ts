@@ -597,12 +597,15 @@ describe("siteSitemapTree", () => {
 
   // An off-site Sitemap: value is not this site's to walk, and following it
   // would turn a site-scoped scan into a crawl of another host.
-  it("drops an off-site Sitemap directive", async () => {
+  it("names an off-site Sitemap directive without following it", async () => {
     const scan = ctx("Sitemap: https://other.test/sitemap.xml\n");
     await siteSitemapTree(scan);
     expect(scan.calls.some((url) => url.startsWith("https://other.test"))).toBe(
       false,
     );
+    const tree = await siteSitemapTree(scan);
+    expect(tree.offSiteRoots).toEqual(["https://other.test/sitemap.xml"]);
+    expect(tree.scopeIncomplete).toBe(true);
   });
 });
 

@@ -98,6 +98,11 @@ Google narrows the cost of absence for its own crawler. A sitemap may be unneces
 - **A feed counts only where a sitemap is expected**: declared with a
   `Sitemap:` line, listed in a sitemap index, or served at a conventional
   sitemap path. A feed the pages merely link to is not a sitemap.
+- **A sitemap declared on another host is named, not read.** Google says a
+  `Sitemap:` URL "doesn't have to be on the same host as the robots.txt file"
+  (https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec,
+  verified 2026-12-30). The scan stays on the site it was given. If no sitemap
+  is found on the site either, the audit is not applicable instead of failing.
 - **A Markdown list of links is not a sitemap.** No source documents a crawler
   that reads one. Declared beside a readable XML sitemap, it changes nothing.
 
@@ -112,16 +117,17 @@ A content-page scan does not infer a subpath site root. Declare the mount's home
   measure, so the priority is not scoped by site size.
 - An empty `<urlset>` passes as "valid structure"; entries are not required.
 - Gzip sitemap decoding.
-- A sitemap declared on another host. Google and the protocol both allow it.
-  The scan does not follow it, so a site with only that sitemap is still
-  reported as having none.
-- Index traversal deeper than one level.
 
 ## Review history
 
 - 2026-12-30: text sitemaps and RSS or Atom feeds are read. A site whose only
   sitemap was in one of those formats used to fail at `critical` priority as
   malformed, although Google and the protocol accept it. Grade unchanged.
+- 2026-12-30: a site whose only declared sitemap is on another host is not
+  applicable. It used to fail as having none.
+- 2026-12-30: Common Crawl's FAQ says CCBot "utilizes any Sitemap announced in
+  the robots.txt file". That is a further documented consumer. The grade
+  already stood at A without it.
 - 2026-12-27: a homepage served in place of the file by a redirecting bare
   domain no longer fails as a malformed sitemap. In a 684-site run this was
   28 failures, and several of those sites publish a sitemap on `www`.

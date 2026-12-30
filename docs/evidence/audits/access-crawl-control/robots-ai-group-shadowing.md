@@ -99,3 +99,10 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
   CCBot and Google-Extended. Exempting rows whose registry purpose is
   training would move verdicts on a scored-A audit, so it needs its own
   change.
+
+## Review history
+
+- 2026-12-30: a named group with only `Crawl-delay` that stands above another
+  group now warns. RFC 9309 gives it the rules of the group below, so the trap
+  exists only in parsers that start a new group there. It used to fail. A
+  group with no rules that ends the file still fails.

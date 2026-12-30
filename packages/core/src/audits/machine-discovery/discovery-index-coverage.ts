@@ -147,7 +147,11 @@ export class DiscoveryIndexCoverageAudit extends Audit {
     // nothing, so the verdict is declined rather than guessed.
     if (uncovered.length > 0 && incomplete) {
       return this.notApplicable(
-        `${uncovered.length}/${ctx.pages.length} scanned page(s) were not found in the part of the sitemap this scan read. The scan read only part of the sitemap — it hit its read limit or could not read a child sitemap — so the rest may list them.`,
+        `${uncovered.length}/${ctx.pages.length} scanned page(s) were not found in the part of the sitemap this scan read. ${
+          sitemap.kind === "readable" && sitemap.tree.offSiteRoots
+            ? "robots.txt also declares a sitemap on another host, which the scan does not read,"
+            : "The scan read only part of the sitemap — it hit its read limit or could not read a child sitemap —"
+        } so the rest may list them.`,
         expected,
         `Not found in the partial sitemap read: ${listed}`,
       );

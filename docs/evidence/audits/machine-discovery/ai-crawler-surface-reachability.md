@@ -86,3 +86,9 @@ Tier per evidence policy: **scored** — grade A meets the A/B bar required for 
 - The panel is a fixed selection, not every documented registry row.
   Widening it to Meta-WebIndexer, Amzn-SearchBot, MistralAI-Index and the
   other search rows would move verdicts, so it needs its own review.
+
+## Review history
+
+- 2026-12-30: a robots.txt that answers a server error is not applicable. It
+  used to be read as a file with no rules, so the audit passed. A block that
+  only some parsers see is left to `no-blanket-block` and the per-crawler audits.

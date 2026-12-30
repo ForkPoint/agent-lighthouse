@@ -3,6 +3,7 @@ import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import type { CrawlerBot } from "./_robots-txt-helpers";
 import {
+  disputedRootBlock,
   readRobotsPermissions,
   hasNamedGroup,
   isPathAllowed,
@@ -48,6 +49,7 @@ export abstract class CrawlerBotAudit extends Audit {
       named: hasNamedGroup(groups, token),
       hasCatchAll: groups.some((group) => group.userAgent.trim() === "*"),
       allowed: isPathAllowed(groups, token, "/"),
+      disputed: disputedRootBlock(groups, token),
     } as const;
   }
 
@@ -57,7 +59,7 @@ export abstract class CrawlerBotAudit extends Audit {
     const expected = `No robots.txt rule that disallows / for ${token}`;
     const access = this.rootAccess(ctx, token, bot.displayName, expected);
     if (!access.ok) return access.result;
-    const { named, hasCatchAll, allowed } = access;
+    const { named, hasCatchAll, allowed, disputed } = access;
     // A usage-control token is read by its operator's other crawlers. No
     // request carries it, so the copy must not say it crawls.
     const tokenNote = bot.controlToken
@@ -80,6 +82,15 @@ export abstract class CrawlerBotAudit extends Audit {
               `No group applies to ${token}`,
             ];
       return this.pass(`${message}${tokenNote}`, expected, found);
+    }
+
+    if (disputed) {
+      return this.warn(
+        `Parsers disagree on whether robots.txt blocks ${bot.displayName}. ${disputed}${tokenNote}`,
+        expected,
+        `${named ? `The User-agent: ${token} group` : "The catch-all group"} takes a Disallow for / from the group below it`,
+        { priority: CheckPriority.High },
+      );
     }
 
     return this.fail(
