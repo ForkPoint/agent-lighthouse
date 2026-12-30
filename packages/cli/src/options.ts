@@ -384,8 +384,7 @@ export function parseServeOptions(
   const value = (flag: string) => {
     const present = args.some((a) => a === flag || a.startsWith(`${flag}=`));
     const found = getArgValue(args, "", flag);
-    if (present && (found === undefined || found === ""))
-      throw new Error(`Missing value for ${flag}`);
+    if (present && !found?.trim()) throw new Error(`Missing value for ${flag}`);
     return found;
   };
   const rawPort = value("--port") ?? "8787";

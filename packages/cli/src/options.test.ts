@@ -1095,6 +1095,18 @@ describe("serve", () => {
     );
   });
 
+  it.each(["--host", "--port", "--token"])(
+    "treats a blank %s as missing",
+    (flag) => {
+      expect(() => parseServeOptions(["serve", flag, "  "], {})).toThrow(
+        `Missing value for ${flag}`,
+      );
+      expect(() => parseServeOptions(["serve", flag + "=\t"], {})).toThrow(
+        `Missing value for ${flag}`,
+      );
+    },
+  );
+
   it("rejects a flag without a value", () => {
     expect(() => parseServeOptions(["serve", "--token"], {})).toThrow(
       /Missing value for --token/,
