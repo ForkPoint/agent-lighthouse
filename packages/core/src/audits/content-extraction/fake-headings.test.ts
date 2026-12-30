@@ -31,6 +31,20 @@ describe("FakeHeadingsAudit", () => {
     expect(result.message).toContain("No fake headings detected");
   });
 
+  it.each([
+    ["text-center text-xl-left", CheckStatus.Pass],
+    ["text-xl-center", CheckStatus.Pass],
+    ["text-xl", CheckStatus.Warn],
+    ["text-2xl text-xl-left", CheckStatus.Warn],
+    ["text-xl/7", CheckStatus.Warn],
+  ])("reads the class %s as size, not alignment", (className, status) => {
+    const html = `<html><body><h1>Shop</h1><div class="${className}">Showing 1-24 of 56 items</div></body></html>`;
+    const ctx = mockCheckContext([
+      mockPageContext("https://example.com/", html, 0),
+    ]);
+    expect(audit.audit(ctx).status).toBe(status);
+  });
+
   it("fails when 5 or more divs use heading-like classes", () => {
     const fake = (text: string) =>
       `<div class="text-2xl font-bold">${text}</div>`;

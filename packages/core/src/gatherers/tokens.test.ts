@@ -13,6 +13,15 @@ describe("tokens", () => {
       expect(countTokens(input)).toBe(encode(input).length);
     },
   );
+  it.each(["<|endoftext|>", "<|im_start|>", "<|endofprompt|>"])(
+    "counts %s in page text as ordinary characters",
+    (marker) => {
+      const count = countTokens(`The ${marker} marker ends a document.`);
+      expect(count).toBeGreaterThan(
+        countTokens("The marker ends a document.") + 1,
+      );
+    },
+  );
   it("counts empty text as nothing", () => {
     expect(countTokens("")).toBe(0);
   });

@@ -424,3 +424,33 @@ describe("DatesOnContentAudit", () => {
     );
   });
 });
+
+describe("DatesOnContentAudit date under the title", () => {
+  const run = (body: string) =>
+    new DatesOnContentAudit().audit(
+      mockCheckContext([
+        mockPageContext(
+          "https://example.com/news/press-releases/anniversary",
+          `<html><head><meta property="og:type" content="article"></head><body><main>${body}<p>Body.</p></main></body></html>`,
+          1,
+        ),
+      ]),
+    ).status;
+  const time = '<time datetime="2026-06-18T14:36:00">June 18, 2026</time>';
+
+  it.each([
+    `<h1>Anniversary</h1><div><a href="/a.pdf">PDF</a>${time}</div>`,
+    `<h1>Anniversary</h1>${time}`,
+  ])("leaves an unlabelled date unscored: %s", (body) => {
+    expect(run(body)).toBe(CheckStatus.NotApplicable);
+  });
+
+  it.each([
+    `<h1>Anniversary</h1><p>Intro.</p><div>${time}</div>`,
+    `<h1>Anniversary</h1><ul><li>${time}</li><li>${time}</li></ul>`,
+    `<h1>Anniversary</h1><div hidden>${time}</div>`,
+    `<h1>Anniversary</h1><time itemprop="startDate" datetime="2026-06-18">June 18, 2026</time>`,
+  ])("does not take another date for a byline: %s", (body) => {
+    expect(run(body)).toBe(CheckStatus.Fail);
+  });
+});

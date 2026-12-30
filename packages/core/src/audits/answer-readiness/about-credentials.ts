@@ -3,7 +3,11 @@ import { Audit } from "#core/audit";
 import { weightForGrade } from "#core/scorer";
 import type { CheckContext } from "#core/check-context";
 import { probeAuthorUrl } from "#core/gatherers/author";
-import { hasHttpResponse, missingResponseCause } from "#core/probe-evidence";
+import {
+  hasHttpResponse,
+  missingResponseCause,
+  REFUSAL_STATUSES,
+} from "#core/probe-evidence";
 import {
   AuditTier,
   CheckPriority,
@@ -125,6 +129,9 @@ export class AboutCredentialsAudit extends Audit {
           aboutResult = result;
           break;
         }
+        // A refusal or a server error does not say whether the page exists.
+        if (REFUSAL_STATUSES.has(result.status) || result.status >= 500)
+          unassessed.push(`${path} answered HTTP ${result.status}`);
       }
     }
 

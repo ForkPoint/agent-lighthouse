@@ -1,4 +1,4 @@
-import { countTokens as countEncodedTokens } from "gpt-tokenizer/encoding/o200k_base";
+import { countTokens as countWithOptions } from "gpt-tokenizer/encoding/o200k_base";
 
 /**
  * BPE token counting, in the encoding the models this tool is about actually use.
@@ -20,6 +20,16 @@ const MAX_ENCODED_CHARS = 2_000_000;
 
 /** Characters per token in the estimated tail. Measured on HTML, not on prose. */
 const ESTIMATE_CHARS_PER_TOKEN = 3.4;
+
+/**
+ * Page text is never a control token. By default the tokenizer throws on text
+ * such as "<|endoftext|>", which an article about language models can contain.
+ */
+const PLAIN_TEXT = { disallowedSpecial: new Set<string>() };
+
+function countEncodedTokens(text: string): number {
+  return countWithOptions(text, PLAIN_TEXT);
+}
 
 /** Token count of `text` under `o200k_base`. Empty text costs nothing. */
 export function countTokens(text: string): number {

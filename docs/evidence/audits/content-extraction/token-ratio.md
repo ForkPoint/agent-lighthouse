@@ -80,6 +80,7 @@ The measurement is advisory and has zero score weight. Evidence shows that extra
 
 ## Implementation deviations
 
+- Text that spells a tokenizer control token, such as `<|endoftext|>`, is counted as ordinary characters. Before 2026-12-30 it stopped every token count on the page with an error.
 - This audit absorbed the Signal Density Index proposal, which measured the same quantity. Its record is in [merged/content-extraction/signal-density-index-content-tokens-delivered-tokens.md](../../merged/content-extraction/signal-density-index-content-tokens-delivered-tokens.md).
 - The ratio is `o200k_base` tokens, not characters. Base64, minified script and SVG path data tokenize far worse than prose.
 - The numerator is `@mozilla/readability`, falling back to the semantic container when Readability declines. `details.extractor` names which one produced the number.

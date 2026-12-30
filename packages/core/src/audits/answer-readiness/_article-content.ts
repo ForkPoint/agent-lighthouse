@@ -1,3 +1,4 @@
+import type { Element } from "domhandler";
 import type { PageContext } from "#core/check-context";
 import { hiddenFromReaders, readerText } from "#core/dom-visibility";
 import { graphNodesByType } from "#core/schema-fields";
@@ -196,11 +197,31 @@ export function readArticleDate(
 const BYLINE_DATE_CLASS =
   /(?:^|[-_])(?:article|post|byline)[-_]+(?:content[-_]+)?date$/i;
 
-/** Article-header dates and individually marked article dates can be ambiguous. */
+/** The only `<time datetime>` in the element right after the page's title. */
+function timesBesideTitle(page: PageContext): Element[] {
+  return page
+    .$("h1")
+    .toArray()
+    .flatMap((title) => {
+      const next = page.$(title).next();
+      const times = next.is("time[datetime]")
+        ? next.toArray()
+        : next.find("time[datetime]").toArray();
+      return times.length === 1 ? times : [];
+    });
+}
+
+/**
+ * Dates in an article header or right under the title, and individually marked
+ * article dates, can be ambiguous.
+ */
 export function findUnclassifiedBylineDate(
   page: PageContext,
 ): string | undefined {
-  for (const element of page.$("article > header time[datetime]").toArray()) {
+  for (const element of [
+    ...page.$("article > header time[datetime]").toArray(),
+    ...timesBesideTitle(page),
+  ]) {
     if (!readerText(page.$, element).trim()) continue;
     const time = page.$(element);
     const properties = `${time.attr("itemprop") ?? ""} ${time.attr("property") ?? ""}`;

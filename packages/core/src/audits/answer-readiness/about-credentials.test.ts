@@ -164,13 +164,33 @@ describe("AboutCredentialsAudit", () => {
     expect(result.message).toContain("7 of 7");
   });
 
-  it("fails when every path answers 404 or 500", async () => {
+  it("fails when every path answers 404", async () => {
     const ctx = mockCheckContext([], {});
-    ctx.fetch = async ({ url }: { url: string }) =>
-      mockFetchResult("error", url.includes("about-us") ? 500 : 404);
+    ctx.fetch = async () => mockFetchResult("error", 404);
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.found).toBe("About page not found");
+  });
+
+  it.each([401, 403, 429, 500, 503])(
+    "does not call the page missing when a path answers %i",
+    async (status) => {
+      const ctx = mockCheckContext([], {
+        "/about-us/": mockFetchResult("error", status),
+      });
+      ctx.fetch = async () => mockFetchResult("", 404);
+      const result = await audit.audit(ctx);
+      expect(result.status).toBe(CheckStatus.NotApplicable);
+      expect(result.message).toContain(`/about-us/ answered HTTP ${status}`);
+    },
+  );
+
+  it("still reads an about page found after a path that answered 503", async () => {
+    const ctx = mockCheckContext([], {
+      "/about/": mockFetchResult("error", 503),
+      "/our-story": mockFetchResult("Our team has experience.", 200),
+    });
+    expect((await audit.audit(ctx)).status).toBe(CheckStatus.Pass);
   });
 
   it("handles a huge about page without throwing", async () => {

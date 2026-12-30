@@ -80,6 +80,7 @@ headings.
 
 ## Implementation deviations
 
+- `text-xl-left`, `text-xl-center` and similar classes set text alignment at the `xl` breakpoint in Bootstrap. They do not set a size and are not heading-like (2026-12-30).
 - With no findings, the audit consults `scanReadPageText()`. A page that served no readable text returns `notApplicable`, not a pass.
 - Text without a letter other than a multiplying "x" (a statistic, a rating, a price, a bullet, "10x") is a value or a separator, not a title, and is skipped. So is a reading time such as "7 min read" (2026-12-28).
 - Excluded ancestors: `nav`, `footer`, `header`, `aside`, `button`, `a`, `label`, `figcaption`, `summary`, `dialog`, `[role=dialog]`, `[role=navigation]`, `[role=banner]`.

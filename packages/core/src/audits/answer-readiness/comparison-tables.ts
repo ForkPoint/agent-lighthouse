@@ -1,3 +1,4 @@
+import type { CheerioAPI } from "cheerio";
 import type { Element } from "domhandler";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
@@ -23,6 +24,28 @@ import {
 // "Compare-at" is a product-page price label, and a heading that is only
 // "Compare" labels a widget, not a comparison.
 const COMPARISON_WORD = /vs|versus|compar/i;
+
+/** A heading that is one link titles the page it points to, not this one. */
+function linksToAnotherPage(
+  $: CheerioAPI,
+  el: Element,
+  pageUrl: string,
+): boolean {
+  const $el = $(el);
+  const inside = $el.find("a[href]");
+  const link = inside.length === 1 ? inside : $el.closest("a[href]");
+  if (link.length !== 1) return false;
+  const squash = (text: string) => text.replace(/\s+/g, "");
+  if (inside.length === 1 && squash(link.text()) !== squash($el.text()))
+    return false;
+  const target = URL.parse(link.attr("href") ?? "", pageUrl);
+  const here = URL.parse(pageUrl);
+  if (!target || !here) return false;
+  return (
+    target.origin + target.pathname + target.search !==
+    here.origin + here.pathname + here.search
+  );
+}
 
 function comparisonIntent(text: string): boolean {
   if (/\S\s+(?:[vV]s\.?|VS\.|[vV]ersus|VERSUS)\s+\S/.test(text)) return true;
@@ -74,6 +97,7 @@ export class ComparisonTablesAudit extends Audit {
           (el) =>
             COMPARISON_WORD.test($(el).text()) &&
             inReaderContent($, el) &&
+            !linksToAnotherPage($, el, page.url) &&
             comparisonIntent(readerText($, el).replace(/\s+/g, " ").trim()),
         );
       if (!intent) continue;

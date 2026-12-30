@@ -25,7 +25,7 @@ Looks for an extractable byline date on sampled article pages. Either a publicat
 
 ## Limits
 
-Visible date labels are currently recognized in English. Explicit publication or modification fields can identify the date in any language. If those signals are absent, a visible calendar date in an article-header `<time datetime>` element is treated as a possible byline and is unscored. The same applies to a standalone calendar date with an article date, post date, or byline date class inside the article. Time-only values and explicit event start or end fields do not qualify.
+Visible date labels are currently recognized in English. Explicit publication or modification fields can identify the date in any language. If those signals are absent, a visible calendar date in an article-header `<time datetime>` element is treated as a possible byline and is unscored. The same applies to the only `<time datetime>` element in the block right after the page title, and to a standalone calendar date with an article date, post date, or byline date class inside the article. Time-only values and explicit event start or end fields do not qualify.
 
 ## Implementation deviations
 
