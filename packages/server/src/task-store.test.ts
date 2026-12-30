@@ -101,6 +101,25 @@ describe("InMemoryTaskStore", () => {
     });
   });
 
+  it("returns only the requested tail after history eviction", () => {
+    const { store } = makeStore();
+    store.create("https://shop.test/");
+    for (let i = 0; i < MAX_EVENTS_PER_TASK + 5; i++)
+      store.append("t1", { type: "task.started" });
+    const latest = store.get("t1")!.cursor;
+    const beforeFirst = latest - MAX_EVENTS_PER_TASK;
+    expect(store.eventsAfter("t1", beforeFirst)?.events).toHaveLength(
+      MAX_EVENTS_PER_TASK,
+    );
+    expect(
+      store.eventsAfter("t1", latest - 2)?.events.map((e) => e.cursor),
+    ).toEqual([latest - 1, latest]);
+    expect(store.eventsAfter("t1", latest)).toEqual({
+      events: [],
+      reset: false,
+    });
+  });
+
   it("asks for a reset when the cursor is outside retained history", () => {
     const { store } = makeStore();
     store.create("https://shop.test/");

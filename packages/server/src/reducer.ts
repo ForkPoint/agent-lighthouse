@@ -36,6 +36,15 @@ const emptyCounts = (total: number): PhaseCounts => ({
   finished: false,
 });
 
+const outcomeCounters = {
+  [WorkOutcome.Completed]: "completed",
+  [WorkOutcome.Error]: "error",
+  [WorkOutcome.Skipped]: "skipped",
+} as const satisfies Record<
+  WorkOutcome,
+  keyof Omit<PhaseCounts, "total" | "finished">
+>;
+
 function withPhase(
   s: TaskSnapshot,
   phase: PhaseId,
@@ -76,12 +85,7 @@ export function applyTaskEvent(
         })),
       };
     case "work.settled": {
-      const key =
-        event.outcome === WorkOutcome.Completed
-          ? "completed"
-          : event.outcome === WorkOutcome.Error
-            ? "error"
-            : "skipped";
+      const key = outcomeCounters[event.outcome];
       return {
         ...base,
         lastWorkId: event.workId,

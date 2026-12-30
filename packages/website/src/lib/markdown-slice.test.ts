@@ -11,6 +11,17 @@ describe("sliceSection", () => {
     expect(sliceSection(md, "## One").trim()).toBe("first");
   });
 
+  it("distinguishes indented code from headings with legal whitespace", () => {
+    const md =
+      "    ## One\nexample\n   ##\tOne\nbody\n    ## code\n  ## Two\nother";
+    expect(sliceSection(md, "## One")).toBe("body\n    ## code");
+  });
+
+  it("matches CRLF headings without normalizing the source body", () => {
+    const md = "## One\r\nfirst\r\nsecond\r\n## Two\r\nother\r\n";
+    expect(sliceSection(md, "## One")).toBe("first\r\nsecond\r");
+  });
+
   it("throws when the heading is gone", () => {
     expect(() => sliceSection("## Other\n", "## One")).toThrow(/## One/);
   });

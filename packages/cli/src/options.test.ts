@@ -744,6 +744,21 @@ describe("--page-type", () => {
 });
 
 describe("--log-level and --log-file", () => {
+  it("reports a missing log level without consuming the next switch", () => {
+    expect(
+      parseCliOptions(["--log-level", "--silent"], "https://a.test"),
+    ).toMatchObject({ invalidLogLevel: "", isSilent: true });
+  });
+  it("does not let a valid log level mask a repeated bare flag", () => {
+    for (const args of [
+      ["--log-level=debug", "--log-level"],
+      ["--log-level", "--log-level", "debug"],
+    ])
+      expect(parseCliOptions(args, "https://a.test").invalidLogLevel).toBe("");
+    expect(
+      parseCliOptions(["--log-level", "debug"], "https://a.test"),
+    ).toMatchObject({ logLevel: "debug", invalidLogLevel: undefined });
+  });
   it("sets neither when no flag is given", () => {
     expect(parseCliOptions([], "https://example.com")).toMatchObject({
       logLevel: undefined,
@@ -828,6 +843,22 @@ describe("--timeout", () => {
       parseCliOptions(["--timeout", "soon"], "https://a.test").timeoutSeconds,
     ).toBeUndefined();
   });
+});
+
+it("does not let a valid timeout mask a repeated invalid occurrence", () => {
+  for (const args of [
+    ["--timeout=5", "--timeout"],
+    ["--timeout", "bad", "--timeout=5"],
+    ["--timeout=5", "--timeout=-1"],
+  ]) {
+    expect(
+      parseCliOptions(args, "https://a.test").invalidTimeout,
+    ).toBeDefined();
+  }
+  expect(
+    parseCliOptions(["--timeout", "2", "--timeout=5"], "https://a.test")
+      .timeoutSeconds,
+  ).toBe(5);
 });
 
 describe("--timeout from the config file", () => {
@@ -1089,6 +1120,18 @@ describe("serve", () => {
       /port/,
     );
   });
+
+  it.each(["--host", "--port", "--token"])(
+    "treats a blank %s as missing",
+    (flag) => {
+      expect(() => parseServeOptions(["serve", flag, "  "], {})).toThrow(
+        `Missing value for ${flag}`,
+      );
+      expect(() => parseServeOptions(["serve", flag + "=\t"], {})).toThrow(
+        `Missing value for ${flag}`,
+      );
+    },
+  );
 
   it("rejects a flag without a value", () => {
     expect(() => parseServeOptions(["serve", "--token"], {})).toThrow(

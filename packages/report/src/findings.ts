@@ -14,7 +14,7 @@ import {
 } from "@forkpoint/agent-lighthouse-core";
 import type { ReportView } from "./view-model";
 
-const priorityOrder: Record<CheckPriority, number> = {
+export const priorityOrder: Readonly<Record<CheckPriority, number>> = {
   [CheckPriority.Critical]: 0,
   [CheckPriority.High]: 1,
   [CheckPriority.Medium]: 2,

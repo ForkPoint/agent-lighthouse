@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import type { ScanEvent } from "@forkpoint/agent-lighthouse-core";
 import { createProgressNotifier, type ProgressNotification } from "./progress";
 import { PhaseId } from "@forkpoint/agent-lighthouse-core";
@@ -33,6 +33,27 @@ describe("createProgressNotifier", () => {
     expect(sent).toEqual([{ progressToken: "tok-1", progress: 0.1, total: 1 }]);
   });
 
+  it("keeps concurrent requests independent at the exact throttle boundary", () => {
+    const sent: ProgressNotification[] = [];
+    let t = 0;
+    const options = { now: () => t, minIntervalMs: 50 };
+    const notify = (n: ProgressNotification) => sent.push(n);
+    const first = createProgressNotifier(0, notify, options)!;
+    const second = createProgressNotifier("0", notify, options)!;
+    first(unitDone(0.1));
+    t = 49;
+    first(unitDone(0.2));
+    second(unitDone(0.3));
+    t = 50;
+    first(unitDone(0.4));
+    second(unitDone(0.5));
+    expect(sent.map((n) => [n.progressToken, n.progress])).toEqual([
+      [0, 0.1],
+      ["0", 0.3],
+      [0, 0.4],
+    ]);
+  });
+
   it("throttles to ~1 notification per interval", () => {
     const sent: ProgressNotification[] = [];
     let t = 0;
@@ -47,6 +68,27 @@ describe("createProgressNotifier", () => {
     t = 1100;
     handle(unitDone(0.4)); // interval elapsed → sent
     expect(sent.map((n) => n.progress)).toEqual([0.1, 0.4]);
+  });
+
+  it("keeps sending when the system clock moves backwards", () => {
+    const sent: ProgressNotification[] = [];
+    const wall = vi
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(5000)
+      .mockReturnValue(0);
+    const elapsed = vi
+      .spyOn(performance, "now")
+      .mockReturnValueOnce(0)
+      .mockReturnValue(1001);
+    try {
+      const handle = createProgressNotifier(1, (n) => sent.push(n))!;
+      handle(unitDone(0.1));
+      handle(unitDone(0.2));
+      expect(sent.map((n) => n.progress)).toEqual([0.1, 0.2]);
+    } finally {
+      elapsed.mockRestore();
+      wall.mockRestore();
+    }
   });
 
   it("always sends the final 1.0 even inside the throttle window", () => {

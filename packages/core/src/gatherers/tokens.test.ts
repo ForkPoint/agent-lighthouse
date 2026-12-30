@@ -1,7 +1,18 @@
 import { describe, it, expect } from "vitest";
+import { encode } from "gpt-tokenizer/encoding/o200k_base";
 import { countTokens, tokenBudget } from "./tokens";
 
 describe("tokens", () => {
+  it.each([
+    "<main>Цена €9 📦</main>",
+    "let x=0;".repeat(300),
+    "e\u0301\r\n東京",
+  ])(
+    "matches encoded token length for mixed web content (case %#)",
+    (input) => {
+      expect(countTokens(input)).toBe(encode(input).length);
+    },
+  );
   it("counts empty text as nothing", () => {
     expect(countTokens("")).toBe(0);
   });
@@ -18,6 +29,16 @@ describe("tokens", () => {
       "A".repeat(50) + "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=".repeat(6);
     const url = "/img/logo.png";
     expect(countTokens(base64)).toBeGreaterThan(countTokens(url) * 5);
+  });
+
+  it("keeps every own part name even when it matches an object property", () => {
+    const budget = tokenBudget({
+      ["__proto__"]: "hello",
+      constructor: "world",
+    });
+    expect(Object.keys(budget)).toEqual(["__proto__", "constructor"]);
+    expect(budget["__proto__"]).toBe(countTokens("hello"));
+    expect(Object.getPrototypeOf(budget)).toBe(Object.prototype);
   });
 
   it("reports a budget per named part", () => {

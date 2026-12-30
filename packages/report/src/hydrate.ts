@@ -13,6 +13,7 @@ import {
   isInformative,
   CheckStatus,
 } from "@forkpoint/agent-lighthouse-core";
+import { priorityOrder } from "./findings";
 import { CATEGORY_ORDER } from "./sections";
 import { generateScanSummary } from "./summary";
 
@@ -55,15 +56,22 @@ export function hydrateReport(row: PersistedScanRow): ScanReport {
   const checkResults = row.checkResults ?? [];
   const categoryScores = row.categoryScores ?? {};
 
-  const present = new Set(checkResults.map((c) => c.category));
+  const byCategory = new Map<string, CheckResult[]>();
+  for (const check of checkResults) {
+    const group = byCategory.get(check.category);
+    if (group) group.push(check);
+    else byCategory.set(check.category, [check]);
+  }
   // Canonical order first, then any unexpected categories not in the map.
   const orderedIds = [
-    ...CATEGORY_ORDER.filter((id) => present.has(id) || id in categoryScores),
-    ...[...present].filter((id) => !CATEGORY_ORDER.includes(id)),
+    ...CATEGORY_ORDER.filter(
+      (id) => byCategory.has(id) || id in categoryScores,
+    ),
+    ...[...byCategory.keys()].filter((id) => !CATEGORY_ORDER.includes(id)),
   ];
 
   const categories: CategoryResult[] = orderedIds.map((id) => {
-    const checks = checkResults.filter((c) => c.category === id);
+    const checks = byCategory.get(id) ?? [];
     return {
       id,
       name: CATEGORY_NAMES[id] ?? id,
@@ -75,12 +83,6 @@ export function hydrateReport(row: PersistedScanRow): ScanReport {
   });
 
   const recommendations = row.recommendations ?? [];
-  const order: Record<string, number> = {
-    critical: 0,
-    high: 1,
-    medium: 2,
-    low: 3,
-  };
   // Informative checks are advisory-only: they never rank as a top fail or pass.
   const topFails = checkResults
     .filter(
@@ -89,7 +91,10 @@ export function hydrateReport(row: PersistedScanRow): ScanReport {
         !isInformative(c),
     )
     .slice()
-    .sort((a, b) => (order[a.priority] ?? 3) - (order[b.priority] ?? 3))
+    .sort(
+      (a, b) =>
+        (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3),
+    )
     .slice(0, 10);
   const topPasses = checkResults
     .filter((c) => c.status === CheckStatus.Pass && !isInformative(c))

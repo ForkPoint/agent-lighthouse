@@ -211,7 +211,7 @@ function callerOf(stack: string | undefined): string | undefined {
 // ── Redaction ─────────────────────────────────────────────────────────────
 
 const SECRET_KEY =
-  /^(authorization|proxy-authorization|cookie|set-cookie|password|passwd|secret|token|access_token|api[-_]?key|x-api-key)$/i;
+  /^(authorization|proxy-authorization|cookie|set-cookie|password|passwd|secret|token|(?:access|refresh|id)[-_]?token|client[-_]?secret|api[-_]?key|x-api-key)$/i;
 // The userinfo runs to the last "@" before the path, query or fragment, as the
 // WHATWG URL parser reads it: a raw "@" inside a password is part of the
 // password, and stopping at the first one logged the rest of it.
@@ -233,11 +233,16 @@ function redactString(value: string): string {
 function redact(value: unknown, depth = 0, seen = new WeakSet()): unknown {
   if (typeof value === "string") return redactString(value);
   if (typeof value === "bigint") return value.toString();
-  if (value instanceof Error) return serializeError(value, depth, seen);
   if (typeof value !== "object" || value === null) return value;
   if (seen.has(value)) return "[circular]";
   if (depth >= MAX_DEPTH) return "[truncated]";
   seen.add(value);
+  if (value instanceof Error) {
+    const out = serializeError(value, depth, seen);
+    // Two failures can share one cause: that is not a cycle, so print it again.
+    seen.delete(value);
+    return out;
+  }
   if (Array.isArray(value))
     return value.map((item) => redact(item, depth + 1, seen));
   const out: LogFields = {};
@@ -258,7 +263,7 @@ function serializeError(
     type: error.name,
     message: redactString(error.message),
     ...(error.stack !== undefined && { stack: redactString(error.stack) }),
-    ...(code !== undefined && { code }),
+    ...(code !== undefined && { code: redact(code, depth + 1, seen) }),
     ...(error.cause !== undefined && {
       cause: redact(error.cause, depth + 1, seen),
     }),

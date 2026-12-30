@@ -97,6 +97,40 @@ describe("logger", () => {
     expect(lines[0]).toMatchObject({ msg: "more", a: 1, args: [2, 3] });
   });
 
+  it("bounds error causes just like other nested fields", () => {
+    const lines = capture();
+    const loop = new Error("outer");
+    loop.cause = loop;
+    logger.error({ err: loop });
+    expect(lines[0]).toMatchObject({
+      err: { message: "outer", cause: "[circular]" },
+    });
+    let deep = new Error("beyond the limit");
+    for (let i = 0; i < 10; i++) deep = new Error("wrapper", { cause: deep });
+    logger.error({ err: deep });
+    expect(JSON.stringify(lines[1])).toContain("[truncated]");
+    expect(JSON.stringify(lines[1])).not.toContain("beyond the limit");
+  });
+
+  it("prints an error in full each time it is reached without a cycle", () => {
+    const lines = capture();
+    const shared = new Error("socket closed");
+    logger.error({
+      errors: [
+        new Error("first", { cause: shared }),
+        new Error("second", { cause: shared }),
+      ],
+      last: shared,
+    });
+    expect(lines[0]).toMatchObject({
+      errors: [
+        { message: "first", cause: { message: "socket closed" } },
+        { message: "second", cause: { message: "socket closed" } },
+      ],
+      last: { message: "socket closed" },
+    });
+  });
+
   it("survives circular and deep fields", () => {
     const lines = capture();
     const loop: LogFields = {};
@@ -166,6 +200,12 @@ describe("logger", () => {
       "secret",
       "token",
       "access_token",
+      "accessToken",
+      "refresh_token",
+      "Refresh-Token",
+      "idToken",
+      "client_secret",
+      "clientSecret",
       "apikey",
       "api_key",
       "api-key",
@@ -211,6 +251,27 @@ describe("logger", () => {
       expect(lines[0]?.["note"]).toBe(
         "from https://[redacted]@a.test/x?next=wss://[redacted]@b.test/ and redis://[redacted]@cache.test:6379",
       );
+    });
+
+    it("serializes nested error codes without leaking credentials or dropping the line", () => {
+      const lines = capture();
+      const err = Object.assign(new Error("failure"), {
+        code: {
+          token: "private",
+          sequence: 10n,
+          endpoint: "https://u:pw@example.com",
+        },
+      });
+      logger.error({ err });
+      expect(lines[0]).toMatchObject({
+        err: {
+          code: {
+            token: "[redacted]",
+            sequence: "10",
+            endpoint: "https://[redacted]@example.com",
+          },
+        },
+      });
     });
 
     it("removes credentials from an error's cause chain", () => {

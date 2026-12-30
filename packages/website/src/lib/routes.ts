@@ -11,6 +11,7 @@ const BASE = (
 
 /** Prefix a site-absolute path with the base path, exactly once. */
 export function withBase(path: string): string {
+  if (path.startsWith(BASE)) return path;
   return `${BASE}${path.replace(/^\//, "")}`;
 }
 

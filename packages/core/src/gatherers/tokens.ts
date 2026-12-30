@@ -1,4 +1,4 @@
-import { encode } from "gpt-tokenizer/encoding/o200k_base";
+import { countTokens as countEncodedTokens } from "gpt-tokenizer/encoding/o200k_base";
 
 /**
  * BPE token counting, in the encoding the models this tool is about actually use.
@@ -24,8 +24,8 @@ const ESTIMATE_CHARS_PER_TOKEN = 3.4;
 /** Token count of `text` under `o200k_base`. Empty text costs nothing. */
 export function countTokens(text: string): number {
   if (!text) return 0;
-  if (text.length <= MAX_ENCODED_CHARS) return encode(text).length;
-  const head = encode(text.slice(0, MAX_ENCODED_CHARS)).length;
+  if (text.length <= MAX_ENCODED_CHARS) return countEncodedTokens(text);
+  const head = countEncodedTokens(text.slice(0, MAX_ENCODED_CHARS));
   return (
     head +
     Math.round((text.length - MAX_ENCODED_CHARS) / ESTIMATE_CHARS_PER_TOKEN)
@@ -42,8 +42,7 @@ export function countTokens(text: string): number {
 export function tokenBudget(
   parts: Record<string, string>,
 ): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const [name, text] of Object.entries(parts))
-    out[name] = countTokens(text);
-  return out;
+  return Object.fromEntries(
+    Object.entries(parts).map(([name, text]) => [name, countTokens(text)]),
+  );
 }

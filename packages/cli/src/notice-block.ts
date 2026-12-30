@@ -41,7 +41,9 @@ export function noticeLines(view: ReportView): string[] {
   for (const c of view.notices) {
     if (!c.deprecated) continue;
     const label = NOTICE_LABELS[noticeKind(c.deprecated)];
-    byLabel.set(label, [...(byLabel.get(label) ?? []), c]);
+    const checks = byLabel.get(label);
+    if (checks) checks.push(c);
+    else byLabel.set(label, [c]);
   }
   return [...byLabel].flatMap(([label, checks]) => [
     `\x1b[1mℹ  ${label}:\x1b[0m`,

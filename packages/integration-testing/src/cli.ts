@@ -43,7 +43,11 @@ async function main(): Promise<void> {
           length += bytesRead;
         }
         if (length > 65536) throw new Error();
-        input = JSON.parse(buffer.subarray(0, length).toString("utf8"));
+        const decoder = new TextDecoder("utf-8", {
+          fatal: true,
+          ignoreBOM: true,
+        });
+        input = JSON.parse(decoder.decode(buffer.subarray(0, length)));
       } finally {
         await file.close();
       }

@@ -50,7 +50,7 @@ export function repoTarget(href: string, fromDir: string): RepoTarget | null {
 }
 
 /** Where GitHub serves a repository path, on the default branch. */
-export function githubUrl(target: RepoTarget): string {
+function githubUrl(target: RepoTarget): string {
   return `${REPO}/${target.view}/main/${target.path}${target.fragment}`;
 }
 
@@ -73,6 +73,13 @@ export function resolveDossierLink(
   if (target.path === "docs/evidence/policy.md")
     return withBase("policy/") + target.fragment;
 
+  return dossierOrGithub(target, published);
+}
+
+export function dossierOrGithub(
+  target: RepoTarget,
+  published: ReadonlySet<string>,
+): string {
   const dossier = /^docs\/evidence\/audits\/(.+)\.md$/.exec(target.path);
   if (dossier && published.has(dossier[1]))
     return auditPath(dossier[1]) + target.fragment;
@@ -102,7 +109,7 @@ export function dossierLinksPlugin(published: Set<string>): MdastPlugin {
       const fromId = ctx.data.astro?.frontmatter["audit"];
       if (typeof fromId !== "string" || fromId === "") return;
       const url = resolveDossierLink(node.url, fromId, published);
-      if (url !== node.url) ctx.setProperty(node, "url", url);
+      if (url !== node.url) ctx.setField(node, "url", url);
     },
   };
 }

@@ -192,7 +192,13 @@ export function parseCliOptions(
   fileConfig: FileConfig = {},
 ): CliOptions {
   const categories = splitList(getArgValue(args, "", "--categories"));
-  const logLevelArg = getArgValue(args, "", "--log-level");
+  // A bare --log-level is refused even when another occurrence has a value.
+  const logLevelArg = args.some(
+    (arg, index) =>
+      arg === "--log-level" && (args[index + 1] ?? "-").startsWith("-"),
+  )
+    ? ""
+    : getArgValue(args, "", "--log-level");
   // Validate every occurrence before applying getArgValue's existing precedence.
   // Otherwise one valid flag can hide a malformed or missing repeated value.
   for (const [index, arg] of args.entries()) {
@@ -227,14 +233,25 @@ export function parseCliOptions(
     fileConfig.snapshots === undefined
       ? undefined
       : BrowserSnapshotsSchema.safeParse(fileConfig.snapshots);
+  // Check all occurrences before applying normal flag precedence. A bare
+  // timeout must not become zero, which would disable the budget.
+  let invalidTimeout: string | undefined;
+  for (const [index, arg] of args.entries()) {
+    if (arg !== "--timeout" && !arg.startsWith("--timeout=")) continue;
+    const next = args[index + 1];
+    const value =
+      arg === "--timeout"
+        ? next?.startsWith("-")
+          ? ""
+          : (next ?? "")
+        : arg.slice("--timeout=".length);
+    if (!value.trim() || !Number.isFinite(Number(value)) || Number(value) < 0) {
+      invalidTimeout = value;
+      break;
+    }
+  }
   const timeoutArg = getArgValue(args, "", "--timeout");
-  // Number("") is 0, and 0 means "no budget", so a bare --timeout must not
-  // read as "run without a budget"; it is refused like any other bad value.
-  const timeoutValid =
-    timeoutArg !== undefined &&
-    timeoutArg.trim() !== "" &&
-    Number.isFinite(Number(timeoutArg)) &&
-    Number(timeoutArg) >= 0;
+  const timeoutValid = timeoutArg !== undefined && invalidTimeout === undefined;
   // The config file is JSON, so its value can be anything; a negative or
   // non-numeric one must not reach the scan as "no budget".
   const fileTimeout: unknown = fileConfig.timeout;
@@ -293,13 +310,10 @@ export function parseCliOptions(
         ? fileTimeout
         : undefined,
     invalidTimeout:
-      timeoutArg !== undefined && !timeoutValid
-        ? timeoutArg
-        : args.includes("--timeout") && timeoutArg === undefined
-          ? ""
-          : !timeoutValid && !fileTimeoutValid
-            ? `${describeConfigValue(fileTimeout)} (config file)`
-            : undefined,
+      invalidTimeout ??
+      (!timeoutValid && !fileTimeoutValid
+        ? `${describeConfigValue(fileTimeout)} (config file)`
+        : undefined),
   };
 }
 
@@ -382,8 +396,7 @@ export function parseServeOptions(
   const value = (flag: string) => {
     const present = args.some((a) => a === flag || a.startsWith(`${flag}=`));
     const found = getArgValue(args, "", flag);
-    if (present && (found === undefined || found === ""))
-      throw new Error(`Missing value for ${flag}`);
+    if (present && !found?.trim()) throw new Error(`Missing value for ${flag}`);
     return found;
   };
   const rawPort = value("--port") ?? "8787";
