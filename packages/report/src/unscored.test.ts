@@ -30,6 +30,22 @@ it("omits a missing or inconsistent breakdown", () => {
   ).toBe("");
 });
 
+it("omits a breakdown when future reasons exceed the remaining total", () => {
+  const counts = { totalCount: 2, informativeCount: 1, gatedCount: 0 };
+  expect(
+    formatUnscoredReasons({
+      ...counts,
+      reasons: { informative: 1, future: 2 },
+    }),
+  ).toBe("");
+  expect(
+    formatUnscoredReasons({
+      ...counts,
+      reasons: { informative: 1, future: -1 },
+    }),
+  ).toBe("");
+});
+
 it("counts reasons this version cannot name as other", () => {
   expect(
     formatUnscoredReasons({
