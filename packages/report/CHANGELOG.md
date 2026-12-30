@@ -1,5 +1,16 @@
 # @forkpoint/agent-lighthouse-report
 
+## 13.1.14
+
+### Patch Changes
+
+- f61543a: Omit contradictory unscored breakdowns when unknown reason counts are invalid or exceed the total.
+- Updated dependencies [f61543a]
+- Updated dependencies [f61543a]
+- Updated dependencies [f61543a]
+- Updated dependencies [739478b]
+  - @forkpoint/agent-lighthouse-core@13.1.14
+
 ## 13.1.13
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @forkpoint/agent-lighthouse
 
+## 13.1.14
+
+### Patch Changes
+
+- f61543a: Reject invalid or missing `--timeout` arguments even when another occurrence supplies a valid budget.
+- f61543a: Report a missing `--log-level` argument before starting the scan, even when another occurrence supplies a level.
+- f61543a: Reject whitespace-only `serve` flag values before binding a port or configuring authentication.
+- Updated dependencies [f61543a]
+- Updated dependencies [f61543a]
+- Updated dependencies [f61543a]
+- Updated dependencies [f61543a]
+- Updated dependencies [739478b]
+  - @forkpoint/agent-lighthouse-core@13.1.14
+  - @forkpoint/agent-lighthouse-report@13.1.14
+  - @forkpoint/agent-lighthouse-server@13.1.14
+
 ## 13.1.13
 
 ### Patch Changes
