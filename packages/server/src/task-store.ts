@@ -125,7 +125,10 @@ export class InMemoryTaskStore implements TaskStore {
     if (cursor < first - 1 || cursor > entry.snapshot.cursor)
       return { events: [], reset: true };
     return {
-      events: entry.events.filter((e) => e.cursor > cursor),
+      // Cursors are contiguous even after the retention window shifts.
+      events: Number.isNaN(cursor)
+        ? []
+        : entry.events.slice(Math.floor(cursor) - first + 1),
       reset: false,
     };
   }
