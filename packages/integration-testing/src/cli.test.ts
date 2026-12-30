@@ -125,6 +125,15 @@ describe("bounded config file input", () => {
     );
   });
 
+  it("accepts exactly 64 KiB of valid config including multibyte content", () => {
+    const file = join(directory, "at-limit.json");
+    const text = requireConfig().replace('"item"', '"café"');
+    writeFileSync(file, text + " ".repeat(65536 - Buffer.byteLength(text)));
+    const result = run("pass", ["--config", file]);
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout).outcome).toBe("passed");
+  });
+
   it("rejects a non-regular file", () => {
     const result = run("pass", ["--config", directory]);
     expect(result.status).toBe(2);
