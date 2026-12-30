@@ -234,6 +234,27 @@ describe("logger", () => {
       );
     });
 
+    it("serializes nested error codes without leaking credentials or dropping the line", () => {
+      const lines = capture();
+      const err = Object.assign(new Error("failure"), {
+        code: {
+          token: "private",
+          sequence: 10n,
+          endpoint: "https://u:pw@example.com",
+        },
+      });
+      logger.error({ err });
+      expect(lines[0]).toMatchObject({
+        err: {
+          code: {
+            token: "[redacted]",
+            sequence: "10",
+            endpoint: "https://[redacted]@example.com",
+          },
+        },
+      });
+    });
+
     it("removes credentials from an error's cause chain", () => {
       const lines = capture();
       const root = Object.assign(

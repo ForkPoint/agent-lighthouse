@@ -258,7 +258,7 @@ function serializeError(
     type: error.name,
     message: redactString(error.message),
     ...(error.stack !== undefined && { stack: redactString(error.stack) }),
-    ...(code !== undefined && { code }),
+    ...(code !== undefined && { code: redact(code, depth + 1, seen) }),
     ...(error.cause !== undefined && {
       cause: redact(error.cause, depth + 1, seen),
     }),
