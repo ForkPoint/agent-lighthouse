@@ -237,7 +237,12 @@ function redact(value: unknown, depth = 0, seen = new WeakSet()): unknown {
   if (seen.has(value)) return "[circular]";
   if (depth >= MAX_DEPTH) return "[truncated]";
   seen.add(value);
-  if (value instanceof Error) return serializeError(value, depth, seen);
+  if (value instanceof Error) {
+    const out = serializeError(value, depth, seen);
+    // Two failures can share one cause: that is not a cycle, so print it again.
+    seen.delete(value);
+    return out;
+  }
   if (Array.isArray(value))
     return value.map((item) => redact(item, depth + 1, seen));
   const out: LogFields = {};

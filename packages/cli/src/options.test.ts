@@ -749,6 +749,16 @@ describe("--log-level and --log-file", () => {
       parseCliOptions(["--log-level", "--silent"], "https://a.test"),
     ).toMatchObject({ invalidLogLevel: "", isSilent: true });
   });
+  it("does not let a valid log level mask a repeated bare flag", () => {
+    for (const args of [
+      ["--log-level=debug", "--log-level"],
+      ["--log-level", "--log-level", "debug"],
+    ])
+      expect(parseCliOptions(args, "https://a.test").invalidLogLevel).toBe("");
+    expect(
+      parseCliOptions(["--log-level", "debug"], "https://a.test"),
+    ).toMatchObject({ logLevel: "debug", invalidLogLevel: undefined });
+  });
   it("sets neither when no flag is given", () => {
     expect(parseCliOptions([], "https://example.com")).toMatchObject({
       logLevel: undefined,

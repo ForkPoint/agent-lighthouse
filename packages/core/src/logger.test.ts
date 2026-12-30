@@ -112,6 +112,25 @@ describe("logger", () => {
     expect(JSON.stringify(lines[1])).not.toContain("beyond the limit");
   });
 
+  it("prints an error in full each time it is reached without a cycle", () => {
+    const lines = capture();
+    const shared = new Error("socket closed");
+    logger.error({
+      errors: [
+        new Error("first", { cause: shared }),
+        new Error("second", { cause: shared }),
+      ],
+      last: shared,
+    });
+    expect(lines[0]).toMatchObject({
+      errors: [
+        { message: "first", cause: { message: "socket closed" } },
+        { message: "second", cause: { message: "socket closed" } },
+      ],
+      last: { message: "socket closed" },
+    });
+  });
+
   it("survives circular and deep fields", () => {
     const lines = capture();
     const loop: LogFields = {};
