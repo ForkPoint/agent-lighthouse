@@ -52,6 +52,8 @@ export function createProgressNotifier(
       case "unit:fail":
       case "phase:total":
         break;
+      default:
+        event satisfies never;
     }
   };
 }
