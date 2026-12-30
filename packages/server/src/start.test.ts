@@ -17,6 +17,24 @@ function rawGet(port: number, host: string): Promise<string> {
 }
 
 describe("startServer", () => {
+  it("surfaces a busy port and allows retry after the owner closes", async () => {
+    const first = await startServer({ port: 0 });
+    const port = Number(new URL(first.url).port);
+    try {
+      await expect(startServer({ port })).rejects.toMatchObject({
+        code: "EADDRINUSE",
+      });
+    } finally {
+      await first.close();
+    }
+    const retry = await startServer({ port });
+    try {
+      expect(retry.url).toBe(first.url);
+    } finally {
+      await retry.close();
+    }
+  });
+
   it("listens on loopback and serves the page", async () => {
     const server = await startServer({ port: 0 });
     try {
