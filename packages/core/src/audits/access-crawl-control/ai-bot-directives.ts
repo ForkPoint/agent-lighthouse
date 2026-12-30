@@ -2,6 +2,7 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import {
+  disputedRootBlock,
   readRobotsPermissions,
   type RobotsGroup,
 } from "#core/gatherers/robots";
@@ -169,6 +170,18 @@ export class AiBotDirectivesAudit extends Audit {
 
     const scoredRows = rows.filter((r) => r.bot.documentedActive);
     const blocked = scoredRows.filter((r) => r.stance === Stance.Blocked);
+
+    const disputed = blocked.map((r) =>
+      disputedRootBlock(groups, r.bot.botName),
+    );
+    if (blocked.length > 0 && disputed.every(Boolean)) {
+      return this.warn(
+        `Parsers disagree on whether robots.txt blocks ${blocked.map((r) => r.bot.displayName).join(" and ")}. ${disputed[0]}`,
+        EXPECTED,
+        table,
+        { priority: CheckPriority.Medium },
+      );
+    }
 
     if (blocked.length > 0) {
       const names = blocked.map((r) => r.bot.displayName).join(", ");

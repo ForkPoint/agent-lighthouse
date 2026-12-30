@@ -264,6 +264,9 @@ describe("robots.txt consumers — shared-gatherer differential", () => {
 // rows move from `fail` to `na`. No other rows moved.
 // The wildcard audit declines missing, non-200, empty and HTML-only responses.
 // Both root blocks still fail and describe only the wildcard group.
+// Updated deliberately (2026-12-30): no-blanket-block warns when robots.txt
+// answers a server error on two reads, so its `non-200` row moves from `na` to
+// `warn`. No other rows moved.
 const BASELINE: Record<string, Record<string, Row>> = {
   "no-blanket-block": {
     missing: {
@@ -275,11 +278,12 @@ const BASELINE: Record<string, Record<string, Row>> = {
       details: "{}",
     },
     "non-200": {
-      status: CheckStatus.NotApplicable,
-      score: 0,
-      message: "The scan could not verify the wildcard rule in robots.txt.",
-      found: "robots.txt returned HTTP 500",
-      priority: CheckPriority.Critical,
+      status: CheckStatus.Warn,
+      score: 0.5,
+      message:
+        "robots.txt answered a server error twice during the scan (HTTP 500). Google stops crawling a site in this state at first, then uses the last good copy it has for up to 30 days.",
+      found: "robots.txt returned HTTP 500 on two reads",
+      priority: CheckPriority.High,
       details: "{}",
     },
     empty: {

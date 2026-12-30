@@ -90,3 +90,11 @@ _No dedicated evidence signal was researched for this audit in the 2026-08-20 pa
 
 - Resolved 2026-10-19: `Bytespider` and `cohere-ai` are no longer counted. No operator page names either token (Cohere's robots.txt page returns 404, and ByteDance publishes no crawler page). Under the evidence rule, a group naming them claims nothing about a documented consumer. The registry keeps both rows with `documented: false`, and no scored table reads them. A site whose only training rule names one of them now reads as naming no training crawler.
 - `Google-CloudVertexBot` and `OAI-AdsBot` are documented but fit neither category: one crawls on the site owner's request for Vertex AI Agents, the other validates ad landing pages. They are not counted.
+
+## Review history
+
+- 2026-12-30: a block that only some parsers see warns instead of failing. In
+  `User-agent: *`, `Crawl-delay: 10`, `User-agent: ExampleBot`,
+  `Disallow: /`, RFC 9309 and Google's parser apply the last rule to both
+  agents. Protego and CPython apply it only to the second. See
+  [the robots.txt research note](../../research/robots-txt-parsing-and-agent-text.md).

@@ -77,6 +77,12 @@ export interface SitemapTree {
    * wall or nothing. None of those is evidence that no sitemap exists.
    */
   unavailable?: true;
+  /**
+   * Sitemaps robots.txt declares on another host. The protocol and Google allow
+   * it. The scan names them and does not follow them, so what they list is
+   * unknown and `scopeIncomplete` is set too.
+   */
+  offSiteRoots?: string[];
 }
 
 /** Statuses that settle whether a sitemap file exists. */
@@ -512,6 +518,7 @@ const FALLBACK_SITEMAP_PATHS = [
 function siteRoots(ctx: SitemapContext): {
   declared: string[];
   fallbacks: string[];
+  offSite: string[];
 } {
   const robots = ctx.rootFiles["/robots.txt"];
   const declared =
@@ -524,9 +531,10 @@ function siteRoots(ctx: SitemapContext): {
       .toLowerCase()
       .replace(/^www\./, "");
   } catch {
-    return { declared: [], fallbacks: [] };
+    return { declared: [], fallbacks: [], offSite: [] };
   }
 
+  const offSite: string[] = [];
   const onSite = (raws: string[]): string[] => {
     const out: string[] = [];
     for (const raw of raws) {
@@ -540,14 +548,18 @@ function siteRoots(ctx: SitemapContext): {
       const host = url.hostname.toLowerCase().replace(/^www\./, "");
       // An off-site sitemap is not this site's to walk, and following it
       // would turn a site-scoped scan into a crawl of somebody else's host.
-      if (host !== baseHost && !host.endsWith(`.${baseHost}`)) continue;
       const href = url.toString();
+      if (host !== baseHost && !host.endsWith(`.${baseHost}`)) {
+        if (!offSite.includes(href)) offSite.push(href);
+        continue;
+      }
       if (!out.includes(href)) out.push(href);
     }
     return out;
   };
 
   return {
+    offSite,
     declared: onSite(declared),
     fallbacks: onSite([
       ...(ctx.siteRootUrl
@@ -580,12 +592,24 @@ const treeCache = new WeakMap<object, Promise<SitemapTree>>();
 export function siteSitemapTree(ctx: SitemapContext): Promise<SitemapTree> {
   const cached = treeCache.get(cacheOwner(ctx));
   if (cached) return cached;
-  const { declared, fallbacks } = siteRoots(ctx);
-  const walk = withLogContext({ [LogField.Gatherer]: "sitemap" }, () =>
-    collectSitemapEntries(ctx.fetch, declared, {
-      fallbackRoots: fallbacks,
-      siteRootUrl: ctx.siteRootUrl,
-    }),
+  const { declared, fallbacks, offSite } = siteRoots(ctx);
+  const walk = withLogContext(
+    { [LogField.Gatherer]: "sitemap" },
+    async (): Promise<SitemapTree> => {
+      const tree = await collectSitemapEntries(ctx.fetch, declared, {
+        fallbackRoots: fallbacks,
+        siteRootUrl: ctx.siteRootUrl,
+      });
+      if (offSite.length === 0) return tree;
+      return {
+        ...tree,
+        scopeIncomplete: true,
+        offSiteRoots: offSite,
+        // With every declared sitemap elsewhere, a page at a guessed path is
+        // not this site's broken sitemap.
+        ...(declared.length === 0 ? { malformedFiles: [] } : {}),
+      };
+    },
   );
   treeCache.set(cacheOwner(ctx), walk);
   return walk;
@@ -659,11 +683,13 @@ export async function readSitemap(
         return tree.truncated || tree.scopeIncomplete || tree.unavailable
           ? {
               kind: "absent",
-              reason: tree.truncated
-                ? "The sitemap walk reached its limit before establishing coverage of this site."
-                : tree.scopeIncomplete
-                  ? "A shared sitemap index has unreadable children, so coverage of this site could not be established."
-                  : "The sitemap location answered a refusal, a rate limit, a server error, a bot wall or no response, so whether a sitemap exists could not be established.",
+              reason: tree.offSiteRoots
+                ? `robots.txt declares a sitemap on another host (${tree.offSiteRoots[0]}). The scan stays on this site and did not read it.`
+                : tree.truncated
+                  ? "The sitemap walk reached its limit before establishing coverage of this site."
+                  : tree.scopeIncomplete
+                    ? "A shared sitemap index has unreadable children, so coverage of this site could not be established."
+                    : "The sitemap location answered a refusal, a rate limit, a server error, a bot wall or no response, so whether a sitemap exists could not be established.",
               incomplete: true,
             }
           : { kind: "absent", reason: NO_SITEMAP };

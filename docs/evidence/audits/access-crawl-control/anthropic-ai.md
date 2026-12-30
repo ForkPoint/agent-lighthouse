@@ -72,3 +72,11 @@ The legacy `anthropic-ai` and `Claude-Web` tokens are detected and reported on t
 
 - The audit id still carries the legacy spelling. It scores `ClaudeBot` but is registered as `access-crawl-control/anthropic-ai`.
 - Resolved 2026-10-19: the Anthropic row of `TRAINING_CRAWLERS` in `_robots-txt-helpers.ts` is now `ClaudeBot` alone, so the retired token no longer counts in `agent-governance` or `ai-usage-signal-coherence-across-channels`. The unused `isAnthropicAllowed` helper was removed with it.
+
+## Review history
+
+- 2026-12-30: a block that only some parsers see warns instead of failing. In
+  `User-agent: *`, `Crawl-delay: 10`, `User-agent: ExampleBot`,
+  `Disallow: /`, RFC 9309 and Google's parser apply the last rule to both
+  agents. Protego and CPython apply it only to the second. See
+  [the robots.txt research note](../../research/robots-txt-parsing-and-agent-text.md).

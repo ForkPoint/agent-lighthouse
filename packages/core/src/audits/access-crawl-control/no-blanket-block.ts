@@ -1,7 +1,12 @@
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
-import { readRobotsPermissions, isPathAllowed } from "#core/gatherers/robots";
+import {
+  disputedRootBlock,
+  isPathAllowed,
+  persistentRobotsServerError,
+  readRobotsPermissions,
+} from "#core/gatherers/robots";
 import { weightForGrade } from "#core/scorer";
 import {
   AuditTier,
@@ -40,20 +45,43 @@ export class NoBlanketBlockAudit extends Audit {
     },
   };
 
-  audit(ctx: CheckContext): AuditResult {
+  async audit(ctx: CheckContext): Promise<AuditResult> {
     const expected = "The wildcard group allows access to /";
     const read = readRobotsPermissions(ctx.rootFiles["/robots.txt"]);
-    if (!read.ok)
+    if (!read.ok) {
+      const serverError = await persistentRobotsServerError(ctx);
+      if (serverError !== undefined)
+        return this.warn(
+          `robots.txt answered a server error twice during the scan (HTTP ${serverError}). Google stops crawling a site in this state at first, then uses the last good copy it has for up to 30 days.`,
+          expected,
+          `robots.txt returned HTTP ${serverError} on two reads`,
+          {
+            priority: CheckPriority.High,
+            description:
+              "Make /robots.txt answer 200 with your rules, or 404 if you have none. RFC 9309 tells crawlers to assume a complete disallow while the file answers a server error. Crawlers differ: Amazon documents that its bots act as if the file does not exist.",
+          },
+        );
       return this.notApplicable(
         "The scan could not verify the wildcard rule in robots.txt.",
         expected,
         read.found,
       );
+    }
     const { groups } = read;
     // Group selection and longest-match resolution both come from the shared
     // RFC 9309 gatherer: `isPathAllowed` picks the `*` groups itself, so the
     // audit no longer filters and flattens the rule list by hand.
     const blocked = !isPathAllowed(groups, "*", "/");
+
+    const disputed = disputedRootBlock(groups, "*");
+    if (disputed) {
+      return this.warn(
+        `Parsers disagree on whether the wildcard group blocks the site root. ${disputed}`,
+        expected,
+        "The wildcard group takes a Disallow for / from the group below it",
+        { priority: CheckPriority.High },
+      );
+    }
 
     if (blocked) {
       return this.fail(

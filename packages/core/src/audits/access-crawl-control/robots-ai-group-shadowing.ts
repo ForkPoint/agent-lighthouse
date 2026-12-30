@@ -15,6 +15,7 @@ import {
   groupsForBot,
   hasNamedGroup,
   isPathAllowed,
+  splitReading,
   type RobotsGroup,
   RobotsRuleType,
 } from "#core/gatherers/robots";
@@ -156,7 +157,7 @@ export class RobotsAiGroupShadowingAudit extends Audit {
     guidance: {
       impact:
         "RFC 9309 §2.2.1 states the wildcard group is consulted only 'if no matching group exists'. Therefore, for any site with a named AI-bot group, the wildcard group's Disallow rules provably do not apply to that bot, and the operator's stated intent (expressed once in `*`) diverges from the enforced policy by exactly the symmetric difference of the two rule sets. Falsifiable by construction: given robots.txt R and token T, the set of paths where R_T and R_star disagree is computable and either empty or not.",
-      fix: "Repeat every wildcard rule inside each named AI-bot group. A named group replaces the wildcard group for that crawler — it does not extend it — so a group holding only Crawl-delay opens the entire site to that bot, and a group missing one Disallow reopens exactly that path. If you meant to block the bot outright, keep the group but know the wildcard rules no longer apply to it.",
+      fix: "Repeat every wildcard rule inside each named AI-bot group. A named group replaces the wildcard group for that crawler — it does not extend it — so a group with no Allow or Disallow line opens the entire site to that bot, and a group missing one Disallow reopens exactly that path. If you meant to block the bot outright, keep the group but know the wildcard rules no longer apply to it.",
       code: SAMPLE,
       effort: FixEffort.Easy,
       docsUrl:
@@ -223,6 +224,20 @@ export class RobotsAiGroupShadowingAudit extends Audit {
       const detail = blocked.map((d) => d.declared).join(", ");
       return this.warn(
         `The wildcard group allows the whole site, but the named group(s) ${detail} disallow it. The wildcard group is not consulted for these bots, so this is the policy they see — deliberate if you meant to block them, a copy-pasted template if you did not.`,
+        EXPECTED,
+        summary,
+        this.recommendation(),
+      );
+    }
+
+    // The rules bind this group only if the parser joins it to the group below.
+    const split = analyse(splitReading(groups), ctx).filter(
+      (d) => d.kind !== "unintended-block",
+    );
+    if (split.length > 0) {
+      const names = [...new Set(split.map((d) => d.declared))].join(", ");
+      return this.warn(
+        `Whether the named group(s) ${names} keep the wildcard policy depends on the parser. Each has no Allow or Disallow line before the next User-agent line. RFC 9309 and Google's parser give them the rules of the group below; some other parsers give them none, which opens the paths the wildcard group disallows. Repeat the rules inside each named group.`,
         EXPECTED,
         summary,
         this.recommendation(),

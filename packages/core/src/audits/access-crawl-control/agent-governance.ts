@@ -1,3 +1,4 @@
+import { disputedRootBlock } from "#core/gatherers/robots";
 import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
@@ -138,6 +139,18 @@ export class AgentGovernanceAudit extends Audit {
           hasCatchAll
             ? "Catch-all grants access"
             : "No restrictions in robots.txt",
+        );
+        result.details = details;
+        return result;
+      }
+
+      const disputed = disputedRootBlock(groups, "*");
+      if (disputed) {
+        const result = this.warn(
+          `Parsers disagree on whether the catch-all group blocks every agent. ${disputed}`,
+          expected,
+          "The catch-all group takes a Disallow for / from the group below it",
+          { priority: CheckPriority.Medium },
         );
         result.details = details;
         return result;

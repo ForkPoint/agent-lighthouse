@@ -623,7 +623,7 @@
       "url": "https://developer.amazon.com/amazonbot",
       "type": "vendor-doc",
       "publisher": "Amazon",
-      "verified": "2026-10-19",
+      "verified": "2026-12-30",
       "keyFindings": "UA: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1) Chrome/W.X.Y.Z Safari/537.36'. 'Amazonbot is used to improve our products and services' and 'may be used to train Amazon AI models'. 'Automated crawling from these listed user agents respects the Robots Exclusion Protocol, honoring the user-agent and the allow/disallow directives.' Explicit negative on crawl-delay: 'They do not support the crawl-delay directive.' Also documents a separate Amzn-SearchBot which 'does not crawl content for generative AI model training'. Re-checked 2026-10-19: three agents. Amazonbot 'may be used to train Amazon AI models'. Amzn-SearchBot 'is used to improve search experiences in Amazon products and services' and 'does not crawl content for generative AI model training'. Amzn-User 'supports user actions, such as responding to Alexa queries', 'does not crawl content for generative AI model training', and 'may not follow all robots.txt directives'."
     },
     {
@@ -1320,7 +1320,7 @@
       "url": "https://commoncrawl.org/faq",
       "type": "vendor-doc",
       "publisher": "Common Crawl Foundation",
-      "verified": "2026-12-26",
+      "verified": "2026-12-30",
       "keyFindings": "\"We obey the Crawl-delay parameter for robots.txt.\" \"By increasing that number, you will indicate to CCBot to slow down the rate of crawling.\" CCBot checks robots.txt first and follows up to five redirects when fetching it, in line with RFC 9309. Supports sitemaps announced in robots.txt."
     },
     {
@@ -2924,10 +2924,10 @@
     {
       "id": "google-robots-txt-spec",
       "title": "Robots.txt Specifications (How Google interprets the robots.txt specification)",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/robots/robots_txt",
+      "url": "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec",
       "type": "vendor-doc",
       "publisher": "Google",
-      "verified": "2026-08-20",
+      "verified": "2026-12-30",
       "keyFindings": "BOM handling is a GOOGLE extension, not an RFC rule: 'Google ignores invalid lines in robots.txt files, including the Unicode Byte Order Mark (BOM) at the beginning of the robots.txt file, and use only valid lines.' Supported fields are user-agent, allow, disallow, sitemap — 'other fields such as crawl-delay aren't supported'. Group merging: 'If there's more than one specific group declared for a user agent, all the rules from the groups applicable to the specific user agent are combined internally into a single group.' Wildcards: '*' = 0+ valid chars, '$' = end of URL. 500 KiB size limit, content past it ignored. Sitemap line must be a fully qualified absolute URL."
     },
     {
@@ -7606,7 +7606,7 @@
     {
       "id": "aicrawlercheck-robots-txt-study-2026",
       "title": "AI Crawler robots.txt Study 2026: Top 10,000 Sites",
-      "url": "https://aicrawlercheck.com/blog/ai-crawler-robots-txt-study-2026",
+      "url": "https://aicrawlercheck.com/blog/ai-crawler-robots-txt-study",
       "type": "study",
       "publisher": "AI Crawler Check",
       "verified": "2026-12-30",

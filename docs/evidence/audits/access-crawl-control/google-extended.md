@@ -58,3 +58,11 @@ The shared base class `_crawler-bot-audit.ts` grades access, not the shape of th
 - **A 5xx robots.txt.** RFC 9309 §2.3.1.4 tells a crawler to assume a complete
   disallow when robots.txt is unreachable. This audit reports any non-200 as
   not applicable and does not grade that case.
+
+## Review history
+
+- 2026-12-30: a block that only some parsers see warns instead of failing. In
+  `User-agent: *`, `Crawl-delay: 10`, `User-agent: ExampleBot`,
+  `Disallow: /`, RFC 9309 and Google's parser apply the last rule to both
+  agents. Protego and CPython apply it only to the second. See
+  [the robots.txt research note](../../research/robots-txt-parsing-and-agent-text.md).

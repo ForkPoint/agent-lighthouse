@@ -54,4 +54,9 @@ This reads the robots.txt rules that actually apply to the token — its own gro
 
 ## Review history
 
+- 2026-12-30: a block that only some parsers see warns instead of failing. In
+  `User-agent: *`, `Crawl-delay: 10`, `User-agent: ExampleBot`,
+  `Disallow: /`, RFC 9309 and Google's parser apply the last rule to both
+  agents. Protego and CPython apply it only to the second. See
+  [the robots.txt research note](../../research/robots-txt-parsing-and-agent-text.md).
 - 2026-12-26 (wording): the Meta-WebIndexer quote now matches the live page, which reads "improve AI search result quality for users", not "Meta AI search result quality". The sentence is back in the `meta-web-crawlers-docs` record.

@@ -9,6 +9,7 @@ import {
   siteSitemapTree,
   isW3CDateTime,
   sampleEntries,
+  SitemapFormat,
 } from "#core/gatherers/sitemap";
 import {
   sharedFeeds,
@@ -134,6 +135,8 @@ export class ThreeWayFreshnessLagAudit extends Audit {
     const newestOnPage = newest(ctx.pages.flatMap((page) => pageTimes(page)));
     const newestSitemap = newest(
       tree.entries
+        // A feed declared as a sitemap is the feed surface, compared below.
+        .filter((entry) => entry.format !== SitemapFormat.Feed)
         .map((entry) => entry.lastmod ?? "")
         .filter((value) => value !== "" && isW3CDateTime(value))
         .map((value) => parseFeedDate(value))
