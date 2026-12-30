@@ -211,7 +211,7 @@ function callerOf(stack: string | undefined): string | undefined {
 // ── Redaction ─────────────────────────────────────────────────────────────
 
 const SECRET_KEY =
-  /^(authorization|proxy-authorization|cookie|set-cookie|password|passwd|secret|token|access_token|api[-_]?key|x-api-key)$/i;
+  /^(authorization|proxy-authorization|cookie|set-cookie|password|passwd|secret|token|(?:access|refresh|id)[-_]?token|client[-_]?secret|api[-_]?key|x-api-key)$/i;
 // The userinfo runs to the last "@" before the path, query or fragment, as the
 // WHATWG URL parser reads it: a raw "@" inside a password is part of the
 // password, and stopping at the first one logged the rest of it.
