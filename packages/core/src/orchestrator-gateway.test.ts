@@ -50,7 +50,7 @@ import { runScan } from "./orchestrator";
 import { DOM_WORK_LIMITS } from "./contracts";
 import { defaultOriginCache } from "./origin-cache";
 import { PhaseId, type ScanEvent } from "./progress";
-import { AttemptOutcome, EvidenceKey, PageType } from "./types";
+import { AttemptOutcome, EvidenceKey, PageType, PageTypeSource } from "./types";
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -235,5 +235,82 @@ describe("runScan — the pages a scan reads", () => {
       TARGET,
       ...declared,
     ]);
+  });
+});
+
+// ── Declared pages that redirect ─────────────────────────────────
+
+describe("runScan — a declared page that redirected", () => {
+  const PRODUCT = "https://example.com/products/kettle";
+  const card = (name: string): string =>
+    `<li class="product-card"><a href="/products/${name}"><img src="/${name}.jpg" alt="${name}"><h3>${name}</h3></a><span class="price">$20.00</span></li>`;
+  const LISTING = `<html><body><main><h1>Kettles</h1><ul>${["one", "two", "three", "four", "five", "six"].map(card).join("")}</ul></main></body></html>`;
+  const scan = async (landed: string, body: string, pageType: PageType) => {
+    set(URL_ROOT, FULL_HTML);
+    set(PRODUCT, body, landed);
+    const report = await runScan(URL_ROOT, {
+      pages: [{ url: PRODUCT, pageType }],
+    });
+    return report.pageAttempts?.find((page) => page.url === PRODUCT);
+  };
+
+  it("judges a retired product sent to the homepage as a homepage", async () => {
+    expect(await scan(URL_ROOT, FULL_HTML, PageType.Product)).toMatchObject({
+      pageType: PageType.Homepage,
+      source: PageTypeSource.Detected,
+      finalUrl: URL_ROOT,
+    });
+  });
+
+  it("judges a retired product sent to its category as a category", async () => {
+    expect(
+      await scan(
+        "https://example.com/collections/kettles",
+        LISTING,
+        PageType.Product,
+      ),
+    ).toMatchObject({
+      pageType: PageType.Category,
+      source: PageTypeSource.Detected,
+    });
+  });
+
+  it("keeps the declaration when the landing page has no clear purpose", async () => {
+    expect(
+      await scan(
+        "https://example.com/products/copper-kettle",
+        FULL_HTML,
+        PageType.Product,
+      ),
+    ).toMatchObject({
+      pageType: PageType.Product,
+      source: PageTypeSource.Declared,
+    });
+  });
+
+  it("keeps the declaration when nothing redirected", async () => {
+    expect(await scan(PRODUCT, LISTING, PageType.Product)).toMatchObject({
+      pageType: PageType.Product,
+      source: PageTypeSource.Declared,
+    });
+  });
+
+  it("applies the same rule to a scan target with a declared type", async () => {
+    set(PRODUCT, FULL_HTML, URL_ROOT);
+    set(URL_ROOT, FULL_HTML);
+    const report = await runScan(PRODUCT, { pageType: PageType.Product });
+    expect(report.pageAttempts?.[0]).toMatchObject({
+      pageType: PageType.Homepage,
+      source: PageTypeSource.Detected,
+    });
+  });
+
+  it("keeps a declared homepage that redirects to a localized page", async () => {
+    expect(
+      await scan("https://example.com/en/", LISTING, PageType.Homepage),
+    ).toMatchObject({
+      pageType: PageType.Homepage,
+      source: PageTypeSource.Declared,
+    });
   });
 });

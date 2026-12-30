@@ -259,6 +259,9 @@ describe("robots.txt consumers — shared-gatherer differential", () => {
 // agent-governance row now counts ClaudeBot beside GPTBot, and its
 // anthropic-ai row reads ClaudeBot's own group. The thin-both warning on
 // `youbot-and-ai2bot-explicit` now names the thin side. No other rows moved.
+// Updated deliberately (2026-12-29): sensitive-paths declines a robots.txt the
+// scan could not read. Its `missing` (no response) and `non-200` (HTTP 500)
+// rows move from `fail` to `na`. No other rows moved.
 // The wildcard audit declines missing, non-200, empty and HTML-only responses.
 // Both root blocks still fail and describe only the wildcard group.
 const BASELINE: Record<string, Record<string, Row>> = {
@@ -1341,22 +1344,20 @@ const BASELINE: Record<string, Record<string, Row>> = {
   },
   "sensitive-paths": {
     missing: {
-      status: CheckStatus.Fail,
+      status: CheckStatus.NotApplicable,
       score: 0,
       message:
-        "Low-value URL families are crawlable by AI crawlers: cart/checkout (/cart), cart/checkout (/checkout).",
-      found:
-        "Still crawlable: cart/checkout (/cart), cart/checkout (/checkout) (no robots.txt is served)",
+        "The scan could not read robots.txt, so it cannot tell which low-value paths are excluded.",
+      found: "The scan recorded no response for robots.txt",
       priority: CheckPriority.Low,
       details: "{}",
     },
     "non-200": {
-      status: CheckStatus.Fail,
+      status: CheckStatus.NotApplicable,
       score: 0,
       message:
-        "Low-value URL families are crawlable by AI crawlers: cart/checkout (/cart), cart/checkout (/checkout).",
-      found:
-        "Still crawlable: cart/checkout (/cart), cart/checkout (/checkout) (no robots.txt is served)",
+        "The scan could not read robots.txt, so it cannot tell which low-value paths are excluded.",
+      found: "robots.txt returned HTTP 500",
       priority: CheckPriority.Low,
       details: "{}",
     },

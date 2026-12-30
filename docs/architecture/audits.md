@@ -254,6 +254,7 @@ Every `PageContext` carries its `pageType` and a `pageTypeSource` of `declared` 
 - There is one top-level `CheckResult` per audit. A mixed scan keeps the detected population in `advisoryResults`, always informative. Counts and mass use the primary result once. A readable advisory population never promotes a failed or unread primary one.
 - Each population has `coverage`: `provenance` (`all`, `declared`, `detected`), `selectedUrls` (including failed attempts), `inputUrls` (handed to the audit; empty when gated or not started), and `unreadUrls` (no readable text, or failed).
 - `ScanReport.pageAttempts` records each requested page's URL, provenance, HTTP status and whether it parsed. `finalUrl` names the URL that answered when redirects moved the request to another page. A failed undeclared page is `general` with unknown confidence.
+- A declaration describes the requested page. When a redirect lands on a homepage, or takes a declared product to a category page or an article, the landing page keeps its detected type and `pageTypeSource` is `detected`. A landing page whose purpose is unclear keeps the declaration.
 - Every audit emits one progress event and one trace, including skipped audits.
 - Report views keep `pageScope` apart from score and counts. Older reports without these fields still load; nothing is invented for them.
 

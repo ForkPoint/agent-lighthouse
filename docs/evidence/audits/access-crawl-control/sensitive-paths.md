@@ -82,6 +82,7 @@ Informative, weight 0. The verdicts are unchanged: `pass` when every observed lo
 - The six tokens are bot registry rows (`packages/core/src/bot-registry.ts`) since 2026-10-19, so a token no operator documents cannot join them. The set is unchanged. PerplexityBot is a search crawler, not a training crawler (https://docs.perplexity.ai/docs/resources/perplexity-crawlers, verified 2026-10-19). It stays because the set is about crawlers that honour path rules, not about training.
 - A root-level blanket block of all six is not applicable here. `access-crawl-control/no-blanket-block` owns that finding.
 - A 200 robots.txt whose body starts with `<` is treated as no robots.txt.
+- A robots.txt the scan could not read (no answer, a refusal or a server error) is not applicable (2026-12-29). Only HTTP 200, 404 and 410 say what the site excludes.
 - A missing robots.txt fails when low-value families were observed. A dedicated warn would score deleting robots.txt better than serving an empty one.
 - The `sensitive-paths` id is unchanged, though the name no longer describes the check.
 - Query-only low-value spaces such as `/?s=term` are not detected. The vendor evidence says nothing about query parameters.

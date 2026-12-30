@@ -822,3 +822,78 @@ describe("OfferTruthConsistencyAudit stock text the shop does not show", () => {
     expect(status(extra)).toBe(CheckStatus.Fail);
   });
 });
+
+describe("offer text that is no contradiction", () => {
+  const H = '<h1>Merino Crew</h1><p class="price">£59.00</p>';
+  const badge = '<span class="badge price__badge-sold-out">Sold out</span>';
+  const variants = (...stock: string[]) => ({
+    ...offer(),
+    offers: stock.map((state, index) => ({
+      "@type": "Offer",
+      price: "59.00",
+      priceCurrency: "GBP",
+      sku: `MC-${index}`,
+      availability: `https://schema.org/${state}`,
+    })),
+  });
+
+  it("does not read an empty compare-at price of zero as a former price", () => {
+    const result = run(
+      `${ld(offer())}${H}<s>£0.00</s><button>Add to cart</button>`,
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("still fails an inversion beside an empty compare-at price", () => {
+    const result = run(
+      `${ld(offer())}${H}<s>£0.00</s><s>£49.00</s><button>Add to cart</button>`,
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(strings(result, "failures")[0]).toContain("price of 49");
+  });
+
+  it("ignores a theme's sold-out badge in a price block that is not sold out", () => {
+    const result = run(
+      `${ld(offer())}<h1>Merino Crew</h1><div class="price price--large"><span class="price-item">£59.00</span> ${badge}</div>`,
+    );
+    expect(result.status).toBe(CheckStatus.Pass);
+  });
+
+  it("reads the same badge when the price block is sold out", () => {
+    const result = run(
+      `${ld(offer())}<h1>Merino Crew</h1><div class="price price--sold-out"><span class="price-item">£59.00</span> ${badge}</div>`,
+    );
+    expect(result.status).toBe(CheckStatus.Fail);
+  });
+
+  it("does not compare one stock text with variants that differ in stock", () => {
+    const inStock = run(
+      `${ld(variants("OutOfStock", "InStock"))}${H}<p>In stock</p><button>Add to cart</button>`,
+    );
+    expect(inStock.status).toBe(CheckStatus.Pass);
+    const soldOut = run(
+      `${ld(variants("InStock", "OutOfStock"))}${H}<p>Sold out</p>`,
+    );
+    expect(soldOut.status).toBe(CheckStatus.Pass);
+  });
+
+  it("still fails when every variant contradicts the page", () => {
+    expect(
+      run(
+        `${ld(variants("OutOfStock", "OutOfStock"))}${H}<p>In stock</p><button>Add to cart</button>`,
+      ).status,
+    ).toBe(CheckStatus.Fail);
+    expect(
+      run(`${ld(variants("InStock", "InStock"))}${H}<p>Sold out</p>`).status,
+    ).toBe(CheckStatus.Fail);
+  });
+
+  it.each([
+    "In the event one of the bundle products is no longer available, you may buy the rest at 50% off.",
+    "If this item is sold out, we refund your order.",
+  ])("does not read a condition as sold out: %s", (text) => {
+    expect(run(`${ld(offer())}${H}<p>${text}</p>`).status).toBe(
+      CheckStatus.Pass,
+    );
+  });
+});

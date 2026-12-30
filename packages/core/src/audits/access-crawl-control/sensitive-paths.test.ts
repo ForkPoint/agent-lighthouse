@@ -110,7 +110,9 @@ describe("SensitivePathsAudit", () => {
   });
 
   it("fails when robots.txt is missing but low-value URLs were observed", async () => {
-    const ctx = mockCheckContext([pageLinking("/checkout")], {});
+    const ctx = mockCheckContext([pageLinking("/checkout")], {
+      "/robots.txt": mockFetchResult("", 404),
+    });
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
     expect(result.found).toContain("no robots.txt");
@@ -176,7 +178,9 @@ describe("SensitivePathsAudit", () => {
 
   it("emits a rule that makes a non-locale candidate pass too", async () => {
     const pages = [pageLinking("/search?q=shoes", "/account/orders")];
-    const before = await audit.audit(mockCheckContext(pages, {}));
+    const before = await audit.audit(
+      mockCheckContext(pages, { "/robots.txt": mockFetchResult("", 404) }),
+    );
     expect(before.status).toBe(CheckStatus.Fail);
 
     const emitted = before.details?.code ?? "";
@@ -289,5 +293,34 @@ describe("SensitivePathsAudit malformed links", () => {
     const result = await audit.audit(ctx);
     expect(() => AuditResultSchema.parse(result)).not.toThrow();
     expect(Object.values(CheckStatus)).toContain(result.status);
+  });
+});
+
+describe("SensitivePathsAudit when robots.txt was not read", () => {
+  const run = (robots?: ReturnType<typeof mockFetchResult>) =>
+    new SensitivePathsAudit().audit(
+      mockCheckContext(
+        [pageLinking("/cart", "/account")],
+        robots && { "/robots.txt": robots },
+      ),
+    );
+
+  it("is notApplicable when the request got no answer", async () => {
+    expect((await run()).status).toBe(CheckStatus.NotApplicable);
+    expect((await run(mockFetchResult("", 0))).status).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+
+  it.each([403, 429, 503])("is notApplicable on HTTP %i", async (status) => {
+    const result = await run(mockFetchResult("", status));
+    expect(result.status).toBe(CheckStatus.NotApplicable);
+    expect(result.found).toContain(String(status));
+  });
+
+  it.each([404, 410])("still fails on HTTP %i", async (status) => {
+    const result = await run(mockFetchResult("", status));
+    expect(result.status).toBe(CheckStatus.Fail);
+    expect(result.found).toContain("no robots.txt");
   });
 });

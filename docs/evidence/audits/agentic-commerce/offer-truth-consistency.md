@@ -57,6 +57,17 @@ Tier per evidence policy: **scored** — grade B meets the A/B bar required for 
 
 ## Implementation deviations
 
+- Four more cases no longer count as contradictions (2026-12-29). A
+  struck-through amount of zero is an empty compare-at field, not a former
+  price. The `price__badge-sold-out` badge of Shopify themes counts only inside a
+  `price--sold-out` block, because the stylesheet hides it elsewhere. When the
+  offers of a page differ in stock, neither "in stock" nor "sold out" on the
+  page contradicts them, since the markup does not say which variant is shown.
+  "Sold out" inside a condition ("in the event an item is no longer available")
+  is not a statement about this item.
+- A product URL that redirects to a homepage, a category page or an article is
+  not judged as a product page (2026-12-29). The scan uses the type it detects
+  on the landing page.
 - Stock text the shop does not show cannot contradict the markup (2026-12-29). A block whose own classes hide it (`hide`, `hidden`, `is-hidden`, `d-none`, `display-none`) is skipped, unless another class shows it again at some width or state. Customer reviews are skipped too. Such text can still agree with the markup. Other stylesheet rules are not applied.
 - This audit absorbed the `offer-dom-price-parity` proposal. Its record is in
   [`../../merged/agentic-commerce/offer-dom-price-parity.md`](../../merged/agentic-commerce/offer-dom-price-parity.md).

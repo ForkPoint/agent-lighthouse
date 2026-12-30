@@ -862,7 +862,13 @@ async function scanWithinBudget(
   if (pageResult.status === 200 && pageResult.body) {
     try {
       firstParse = {
-        page: parsePageContext(displayUrl, pageResult.body, firstForcedType),
+        page: parsePageContext(
+          displayUrl,
+          pageResult.body,
+          firstForcedType,
+          undefined,
+          redirectedTo(displayUrl, pageResult.finalUrl),
+        ),
       };
     } catch (error) {
       if (!(error instanceof DomWorkLimitError)) throw error;
@@ -1013,7 +1019,13 @@ async function scanWithinBudget(
         (isFirstPage && options?.pageType ? options.pageType : undefined) ??
         overrideTypeByKey.get(p.url.replace(/\/$/, ""));
       try {
-        const parsed = parsePageContext(p.url, p.result.body, forcedType);
+        const parsed = parsePageContext(
+          p.url,
+          p.result.body,
+          forcedType,
+          undefined,
+          redirectedTo(p.url, p.result.finalUrl),
+        );
         tracker.unitDone(p.url);
         return [{ ...parsed, fetchResult: p.result }];
       } catch (error) {

@@ -81,6 +81,15 @@ const HIDING_TOKEN = /^(?:hide|hidden|is-hidden|d-none|display-none)$/i;
 /** Tokens that show such a block again, at some width or in some state. */
 const SHOWING_TOKEN =
   /^(?:show|open|active|visible|(?:sm|md|lg|xl|xxl|2xl):(?!hidden$).*|d-(?:sm|md|lg|xl|xxl)-(?!none$).*)$/i;
+/**
+ * Shopify themes print a sold-out badge in every price block and let the
+ * stylesheet show it only when the block itself is marked as sold out.
+ */
+const SOLD_OUT_BADGE = ".price__badge-sold-out";
+const SOLD_OUT_BLOCK = ".price--sold-out";
+/** A condition before the stock phrase: "in the event an item is sold out". */
+const CONDITIONAL_SOLD_OUT =
+  /\b(?:if|when|once|unless|should|in (?:the event|case))\b.*\b(?:sold\s*out|out of stock|currently unavailable|no longer available)\b/i;
 /** What shoppers write about other orders says nothing about this offer. */
 const SHOPPER_REVIEWS =
   '[itemprop="review"], [itemprop="reviewBody"], [class*="review" i], [class*="bvseo" i], [class*="testimonial" i]';
@@ -114,6 +123,11 @@ function hiddenByClass(el: Cheerio<Element>): boolean {
     tokens.some((token) => HIDING_TOKEN.test(token)) &&
     !tokens.some((token) => SHOWING_TOKEN.test(token))
   );
+}
+
+/** Whether a statement says the item is sold out, not what happens if it is. */
+function saysItIsSoldOut(statement: string): boolean {
+  return SAYS_SOLD_OUT.test(statement) && !CONDITIONAL_SOLD_OUT.test(statement);
 }
 
 /** The attributes that name a control. */
@@ -493,9 +507,13 @@ export class OfferTruthConsistencyAudit extends Audit {
       // STOCK CONTRADICTION. Templates ship the text of every stock state and
       // let a stylesheet show one of them, so a page contradicts its markup
       // only when nothing on it agrees with the markup.
-      const availability = offers.find(
-        (offer) => offer.availability,
-      )?.availability;
+      const stated = offers.flatMap((offer) => offer.availability ?? []);
+      // Variants that differ in stock: the page shows one of them, and the
+      // markup does not say which, so neither state contradicts it.
+      const variantsDiffer =
+        stated.some((value) => IN_STOCK.test(value)) &&
+        stated.some((value) => NOT_IN_STOCK.test(value));
+      const availability = variantsDiffer ? undefined : stated[0];
       const labelled = $('button, input[type="submit"]', region)
         .toArray()
         .filter((element) => {
@@ -526,7 +544,7 @@ export class OfferTruthConsistencyAudit extends Audit {
         aboutTheItem,
       );
       const saysInStock = statements.some((text) => SAYS_IN_STOCK.test(text));
-      const saysSoldOut = statements.some((text) => SAYS_SOLD_OUT.test(text));
+      const saysSoldOut = statements.some(saysItIsSoldOut);
       // Hidden text and reviews can still agree with the markup, but only what
       // the shop shows about this item can contradict it.
       const shown =
@@ -538,10 +556,12 @@ export class OfferTruthConsistencyAudit extends Audit {
               (el) =>
                 notAStatement(el) ||
                 hiddenByClass($(el)) ||
+                ($(el).is(SOLD_OUT_BADGE) &&
+                  $(el).closest(SOLD_OUT_BLOCK).length === 0) ||
                 $(el).is(SHOPPER_REVIEWS),
             ).filter(aboutTheItem);
       const showsInStock = shown.some((text) => SAYS_IN_STOCK.test(text));
-      const showsSoldOut = shown.some((text) => SAYS_SOLD_OUT.test(text));
+      const showsSoldOut = shown.some(saysItIsSoldOut);
       // A buy button waits for a size or colour before it is enabled.
       const awaitsChoice =
         buyControls.some((element) => {
@@ -629,9 +649,11 @@ export class OfferTruthConsistencyAudit extends Audit {
         }
       }
 
-      // SALE INVERSION.
+      // SALE INVERSION. Themes keep an empty compare-at price in the page as
+      // "$0.00", which is no former price.
+      const former = struck.filter((value) => value > 0);
       const sale = live.length > 0 ? Math.min(...live) : undefined;
-      const regular = struck.length > 0 ? Math.max(...struck) : undefined;
+      const regular = former.length > 0 ? Math.max(...former) : undefined;
       if (sale !== undefined && regular !== undefined && sale >= regular) {
         failures.push(
           `${label} shows a sale price of ${sale} at or above the struck-through price of ${regular}`,
