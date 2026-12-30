@@ -835,6 +835,22 @@ describe("--timeout", () => {
   });
 });
 
+it("does not let a valid timeout mask a repeated invalid occurrence", () => {
+  for (const args of [
+    ["--timeout=5", "--timeout"],
+    ["--timeout", "bad", "--timeout=5"],
+    ["--timeout=5", "--timeout=-1"],
+  ]) {
+    expect(
+      parseCliOptions(args, "https://a.test").invalidTimeout,
+    ).toBeDefined();
+  }
+  expect(
+    parseCliOptions(["--timeout", "2", "--timeout=5"], "https://a.test")
+      .timeoutSeconds,
+  ).toBe(5);
+});
+
 describe("--timeout from the config file", () => {
   it("refuses a negative or non-numeric config value rather than dropping the budget", () => {
     const negative = parseCliOptions([], "https://a.test", { timeout: -5 });

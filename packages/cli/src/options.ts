@@ -229,14 +229,25 @@ export function parseCliOptions(
     fileConfig.snapshots === undefined
       ? undefined
       : BrowserSnapshotsSchema.safeParse(fileConfig.snapshots);
+  // Check all occurrences before applying normal flag precedence. A bare
+  // timeout must not become zero, which would disable the budget.
+  let invalidTimeout: string | undefined;
+  for (const [index, arg] of args.entries()) {
+    if (arg !== "--timeout" && !arg.startsWith("--timeout=")) continue;
+    const next = args[index + 1];
+    const value =
+      arg === "--timeout"
+        ? next?.startsWith("-")
+          ? ""
+          : (next ?? "")
+        : arg.slice("--timeout=".length);
+    if (!value.trim() || !Number.isFinite(Number(value)) || Number(value) < 0) {
+      invalidTimeout = value;
+      break;
+    }
+  }
   const timeoutArg = getArgValue(args, "", "--timeout");
-  // Number("") is 0, and 0 means "no budget", so a bare --timeout must not
-  // read as "run without a budget"; it is refused like any other bad value.
-  const timeoutValid =
-    timeoutArg !== undefined &&
-    timeoutArg.trim() !== "" &&
-    Number.isFinite(Number(timeoutArg)) &&
-    Number(timeoutArg) >= 0;
+  const timeoutValid = timeoutArg !== undefined && invalidTimeout === undefined;
   // The config file is JSON, so its value can be anything; a negative or
   // non-numeric one must not reach the scan as "no budget".
   const fileTimeout: unknown = fileConfig.timeout;
@@ -295,13 +306,10 @@ export function parseCliOptions(
         ? fileTimeout
         : undefined,
     invalidTimeout:
-      timeoutArg !== undefined && !timeoutValid
-        ? timeoutArg
-        : args.includes("--timeout") && timeoutArg === undefined
-          ? ""
-          : !timeoutValid && !fileTimeoutValid
-            ? `${describeConfigValue(fileTimeout)} (config file)`
-            : undefined,
+      invalidTimeout ??
+      (!timeoutValid && !fileTimeoutValid
+        ? `${describeConfigValue(fileTimeout)} (config file)`
+        : undefined),
   };
 }
 
