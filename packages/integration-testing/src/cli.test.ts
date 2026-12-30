@@ -111,6 +111,20 @@ describe("bounded config file input", () => {
       );
     },
   );
+  it("refuses corrupt bytes instead of probing with a replacement item ID", () => {
+    const file = join(directory, "corrupt.json");
+    const bytes = Buffer.from(requireConfig());
+    const index = bytes.indexOf('"item"');
+    expect(index).toBeGreaterThan(0);
+    bytes[index + 1] = 0xff;
+    writeFileSync(file, bytes);
+    const result = run("pass", ["--config", file]);
+    expect(result.status).toBe(2);
+    expect(JSON.parse(result.stdout).error).toBe(
+      "Invalid ACP sandbox configuration",
+    );
+  });
+
   it("rejects a non-regular file", () => {
     const result = run("pass", ["--config", directory]);
     expect(result.status).toBe(2);
