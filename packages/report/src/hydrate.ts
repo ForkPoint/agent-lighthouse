@@ -13,6 +13,7 @@ import {
   isInformative,
   CheckStatus,
 } from "@forkpoint/agent-lighthouse-core";
+import { priorityOrder } from "./findings";
 import { CATEGORY_ORDER } from "./sections";
 import { generateScanSummary } from "./summary";
 
@@ -75,12 +76,6 @@ export function hydrateReport(row: PersistedScanRow): ScanReport {
   });
 
   const recommendations = row.recommendations ?? [];
-  const order: Record<string, number> = {
-    critical: 0,
-    high: 1,
-    medium: 2,
-    low: 3,
-  };
   // Informative checks are advisory-only: they never rank as a top fail or pass.
   const topFails = checkResults
     .filter(
@@ -89,7 +84,10 @@ export function hydrateReport(row: PersistedScanRow): ScanReport {
         !isInformative(c),
     )
     .slice()
-    .sort((a, b) => (order[a.priority] ?? 3) - (order[b.priority] ?? 3))
+    .sort(
+      (a, b) =>
+        (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3),
+    )
     .slice(0, 10);
   const topPasses = checkResults
     .filter((c) => c.status === CheckStatus.Pass && !isInformative(c))
