@@ -2,6 +2,8 @@ import { defineConfig } from "vitest/config";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+const root = import.meta.dirname;
+
 const coreVersion = (
   JSON.parse(readFileSync("packages/core/package.json", "utf8")) as {
     version: string;
@@ -56,27 +58,27 @@ export default defineConfig({
       // Before the root key: an alias matches by prefix, so the root entry
       // would otherwise turn the subpath into `src/index.ts/contracts`.
       "@forkpoint/agent-lighthouse-core/schemas": resolve(
-        __dirname,
+        root,
         "packages/core/src/schemas.ts",
       ),
       "@forkpoint/agent-lighthouse-core/contracts": resolve(
-        __dirname,
+        root,
         "packages/core/src/contracts.ts",
       ),
       "@forkpoint/agent-lighthouse-core": resolve(
-        __dirname,
+        root,
         "packages/core/src/index.ts",
       ),
       "@forkpoint/agent-lighthouse-report": resolve(
-        __dirname,
+        root,
         "packages/report/src/index.ts",
       ),
       "@forkpoint/agent-lighthouse-mcp": resolve(
-        __dirname,
+        root,
         "packages/mcp/src/index.ts",
       ),
       "@forkpoint/agent-lighthouse-server": resolve(
-        __dirname,
+        root,
         "packages/server/src/index.ts",
       ),
     },
