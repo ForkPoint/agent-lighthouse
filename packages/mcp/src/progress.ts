@@ -25,7 +25,7 @@ export function createProgressNotifier(
 ): ((event: ScanEvent) => void) | undefined {
   if (progressToken === undefined) return undefined;
   const minInterval = options.minIntervalMs ?? 1000;
-  const now = options.now ?? (() => Date.now());
+  const now = options.now ?? (() => performance.now());
   let lastSent = Number.NEGATIVE_INFINITY;
 
   const send = (fraction: number, force: boolean) => {

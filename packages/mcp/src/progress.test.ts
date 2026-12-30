@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import type { ScanEvent } from "@forkpoint/agent-lighthouse-core";
 import { createProgressNotifier, type ProgressNotification } from "./progress";
 import { PhaseId } from "@forkpoint/agent-lighthouse-core";
@@ -68,6 +68,27 @@ describe("createProgressNotifier", () => {
     t = 1100;
     handle(unitDone(0.4)); // interval elapsed → sent
     expect(sent.map((n) => n.progress)).toEqual([0.1, 0.4]);
+  });
+
+  it("keeps sending when the system clock moves backwards", () => {
+    const sent: ProgressNotification[] = [];
+    const wall = vi
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(5000)
+      .mockReturnValue(0);
+    const elapsed = vi
+      .spyOn(performance, "now")
+      .mockReturnValueOnce(0)
+      .mockReturnValue(1001);
+    try {
+      const handle = createProgressNotifier(1, (n) => sent.push(n))!;
+      handle(unitDone(0.1));
+      handle(unitDone(0.2));
+      expect(sent.map((n) => n.progress)).toEqual([0.1, 0.2]);
+    } finally {
+      elapsed.mockRestore();
+      wall.mockRestore();
+    }
   });
 
   it("always sends the final 1.0 even inside the throttle window", () => {
