@@ -88,6 +88,19 @@ describe("InMemoryPayloadStore", () => {
     expect(store.get("d_1")).toBeDefined();
   });
 
+  it("charges UTF-8 bytes and releases them on deletion", () => {
+    const { store } = makeStore();
+    const half = "🙂".repeat(MAX_DETECTION_BYTES / 8);
+    const first = store.put(entry(half))!;
+    const second = store.put(entry(half))!;
+    expect(store.get(first)).toBeDefined();
+    store.put(entry("x"));
+    expect(store.get(first)).toBeUndefined();
+    expect(store.delete(second)).toBe(true);
+    store.put(entry(half));
+    expect(store.get("d_3")).toBeDefined();
+  });
+
   it("deletes an entry", () => {
     const { store } = makeStore();
     const id = store.put(entry())!;
