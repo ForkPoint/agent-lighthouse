@@ -56,15 +56,22 @@ export function hydrateReport(row: PersistedScanRow): ScanReport {
   const checkResults = row.checkResults ?? [];
   const categoryScores = row.categoryScores ?? {};
 
-  const present = new Set(checkResults.map((c) => c.category));
+  const byCategory = new Map<string, CheckResult[]>();
+  for (const check of checkResults) {
+    const group = byCategory.get(check.category);
+    if (group) group.push(check);
+    else byCategory.set(check.category, [check]);
+  }
   // Canonical order first, then any unexpected categories not in the map.
   const orderedIds = [
-    ...CATEGORY_ORDER.filter((id) => present.has(id) || id in categoryScores),
-    ...[...present].filter((id) => !CATEGORY_ORDER.includes(id)),
+    ...CATEGORY_ORDER.filter(
+      (id) => byCategory.has(id) || id in categoryScores,
+    ),
+    ...[...byCategory.keys()].filter((id) => !CATEGORY_ORDER.includes(id)),
   ];
 
   const categories: CategoryResult[] = orderedIds.map((id) => {
-    const checks = checkResults.filter((c) => c.category === id);
+    const checks = byCategory.get(id) ?? [];
     return {
       id,
       name: CATEGORY_NAMES[id] ?? id,
