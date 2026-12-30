@@ -5,7 +5,7 @@ source_file: packages/core/src/audits/machine-discovery/llms-txt-exists.ts
 slug: llms-txt-exists
 evidence_grade: C
 disposition: "merged 2026-08-22 (Plan 4, Task 4) — absorbs llms-txt-link (4.11)"
-reviewed: 2026-12-24
+reviewed: 2026-12-30
 recommended_tier: informative
 tier_rationale: "Recommended scored; ships informative. The A was never argued: the frontmatter carried grade A while the file's own research signal read grade C, verdict REFUTED. Re-graded C / informative / weight 0 (evidence sweep, 2026-08-24)."
 consumers:
@@ -57,6 +57,8 @@ sources:
   - google-crawl-budget-docs
   - vercel-rise-of-ai-crawler
   - ahrefs-llmstxt-study
+  - sej-google-cloud-llms-txt-removed
+  - datafast-robots-vs-llms-txt-requests
 ---
 
 # llms-txt-exists (`1.1`)
@@ -88,6 +90,8 @@ Informative, weight 0. Every result carries an `unconsumed` notice: no AI vendor
 
 Google Search is not a consumer either, so the 13.1.0 search-consumer policy does not raise the grade. Google says site owners do not need "AI text files" to appear in Search, and that publishing an llms.txt file "will neither harm nor help your site's visibility or rankings in Google Search, as Google Search ignores them" ([AI optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), verified 2026-12-26). This review found no Bing documentation that names the file. The grade stays C: the file is a live community convention, and no search engine or AI vendor documents reading it.
 
+A [Google Cloud blog post](https://www.searchenginejournal.com/google-cloud-markdown-llms-txt-ai-crawlers/602331/) (verified 2026-12-30) briefly said otherwise. Published on 15 December 2026, it told sites to publish an llms.txt file for AI crawlers. Google removed it five days later and said it was "framed too broadly and didn't reflect Google Search's guidance." It named no crawler that reads the file, so it is not evidence of a consumer.
+
 ## Evidence
 
 ### Signal: /llms.txt existence at domain root (llmstxt.org proposal) — grade C (llms-txt)
@@ -95,6 +99,8 @@ Google Search is not a consumer either, so the 13.1.0 search-consumer policy doe
 **Mechanism:** Publishing a well-formed /llms.txt at the domain root causes major AI crawlers and agents (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, Google-Extended) to fetch it and use it to navigate the site, measurably increasing retrieval coverage or citation rate. FALSIFIABLE TEST: AI-crawler request rate to /llms.txt in server logs, and matched-pair citation-rate lift.
 
 **Evidence:** Refuted as a retrieval mechanism, and supported only as a signal of convention-following. The spec is real and actively maintained: llmstxt.org v2 (2026-08-10, now v2.1), about 2.8k GitHub stars on 2026-12-24. Adoption is non-trivial too — 8.7% of the Tranco top-1,000 in June 2026 and 9.3% in the September 2026 rescan, and about 10.13% across a 300k-domain SE Ranking sample. All four major AI labs publish one, with HTTP 200 verified on Anthropic, OpenAI, Perplexity, Cloudflare, Stripe, GitHub and Vercel. Google Chrome ships a real llms-txt audit in Lighthouse 13.3's Agentic Browsing category — the audit and gatherer source were read directly. But no vendor anywhere documents an agent consuming it. Four independent log studies converge on near-zero AI-crawler interest. Otterly saw 84 of 62,100 requests over 90 days (0.1%). Evil Martians saw about 770 fetches across 218,568 agent requests (May to July 2026, as the post read after its October 2026 update). Dries Buytaert saw 52 requests in a month, and 'every one came from SEO audit tools'. Wislr watched 48 days and 19 bots, and recorded 'zero hits from GPTBot, ClaudeBot, PerplexityBot, or any other AI crawler.' A July 2026 note on that post says a six-month re-test changed its llms.txt finding; the re-test is not cited here. MaxAEO's 2,400-domain matched-pair study found citation rates of 11.8% with the file against 11.6% without — +0.2pp, inside the noise band.
+
+**Request volume (added 2026-12-30):** Bots do fetch the file on some sites, far less than robots.txt. Across [702 sites tracked by DataFast](https://marclou.com/tweets/bots-requested-robots-txt-far-more-than-llms-txt) (verified 2026-12-30) where bots requested both, robots.txt drew 2,447,021 requests and llms.txt 28,899, about 85 to 1. The sample leaves out sites where llms.txt was never requested. The post does not say which bots asked. It shows request counts, not use, and the grade does not rest on it.
 
 **Counter-evidence:** Google Search Central explicitly names the file: 'LLMS.txt files and other special markup: You don't need to create new machine readable files... Doing so will neither harm nor help your site's visibility or rankings in Google Search, as Google Search ignores them.' John Mueller: 'it's purely speculative for now (the file has existed for years, yet none of the AI systems use it).' Gary Illyes: Google does not support it and has no plans to. Perplexity's crawler doc names only robots.txt. OpenAI's crawler doc never mentions it. No W3C or IETF standing — a search of w3.org found only unrelated AI groups. The widely-repeated 'June 2026 W3C proposal to standardize llms.txt' appears to be SEO blogspam with no primary source. Crucially, Lighthouse itself returns notApplicable (score 1) on HTTP 404 — even Google does not penalize absence. Beware the vendor-incentive trap: the main pro-adoption data comes from Mintlify and Profound, who sell llms.txt tooling, with no published methodology.
 
@@ -149,4 +155,5 @@ Google Search is not a consumer either, so the 13.1.0 search-consumer policy doe
 
 ## Review history
 
+- 2026-12-30: recorded the removed Google Cloud post and the DataFast request counts. Neither documents a consumer. Grade C holds.
 - 2026-12-26: re-checked under the policy change that counts documented Google Search and Bing consumers toward a grade (docs/evidence/policy.md, "Search engines count as consumers"). Google documents ignoring llms.txt and no Bing documentation names it, so the grade holds at C, informative.

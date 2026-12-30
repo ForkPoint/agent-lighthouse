@@ -24,6 +24,7 @@ import {
   siteSitemapTree,
   sampleEntries,
   isW3CDateTime,
+  SitemapFormat,
   type SitemapEntry,
 } from "#core/gatherers/sitemap";
 import {
@@ -238,7 +239,9 @@ export class SitemapLastmodVerifiabilityAudit extends Audit {
 
     const withLastmod = tree.entries.filter(
       (entry): entry is SitemapEntry & { lastmod: string } =>
-        Boolean(entry.lastmod),
+        // A feed item's date is not a <lastmod>: an RSS <pubDate> is when the
+        // item was published, and may rightly predate the page's last edit.
+        Boolean(entry.lastmod) && entry.format !== SitemapFormat.Feed,
     );
 
     if (withLastmod.length === 0) {

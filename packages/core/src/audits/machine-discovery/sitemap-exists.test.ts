@@ -27,7 +27,7 @@ describe("SitemapExistsAudit", () => {
     });
     const result = await audit.audit(ctx);
     expect(result.status).toBe(CheckStatus.Fail);
-    expect(result.message).toContain("does not contain valid");
+    expect(result.message).toContain("not in a supported format");
   });
 
   it("fails when no sitemap is found", async () => {
@@ -132,6 +132,47 @@ describe("SitemapExistsAudit edge cases", () => {
       url === "https://example.com/maps/main.xml"
         ? mockFetchResult(urlset, 200, "application/xml")
         : mockFetchResult("", 404);
+    const result = await new SitemapExistsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe("<urlset> found");
+  });
+
+  it.each([
+    ["text file", "https://example.com/a\n", "Text sitemap found"],
+    [
+      "RSS feed",
+      "<rss><channel><item><link>https://example.com/a</link></item></channel></rss>",
+      "RSS or Atom feed found",
+    ],
+  ])("passes when the only sitemap is a %s", async (_name, body, found) => {
+    const ctx = mockCheckContext([], {
+      "/robots.txt": mockFetchResult(
+        "Sitemap: https://example.com/sitemap.txt",
+        200,
+      ),
+    });
+    ctx.fetch = async ({ url }) =>
+      url === "https://example.com/sitemap.txt"
+        ? mockFetchResult(body, 200, "text/plain")
+        : mockFetchResult("", 404);
+    const result = await new SitemapExistsAudit().audit(ctx);
+    expect(result.status).toBe(CheckStatus.Pass);
+    expect(result.found).toBe(found);
+  });
+
+  it("ignores a Markdown list declared beside a readable XML sitemap", async () => {
+    const ctx = mockCheckContext([], {
+      "/robots.txt": mockFetchResult(
+        "Sitemap: https://example.com/llm-sitemap.md",
+        200,
+      ),
+    });
+    ctx.fetch = async ({ url }) =>
+      url === "https://example.com/llm-sitemap.md"
+        ? mockFetchResult("# Site\n\n- [A](https://example.com/a)", 200)
+        : url === "https://example.com/sitemap.xml"
+          ? mockFetchResult(urlset, 200, "application/xml")
+          : mockFetchResult("", 404);
     const result = await new SitemapExistsAudit().audit(ctx);
     expect(result.status).toBe(CheckStatus.Pass);
     expect(result.found).toBe("<urlset> found");

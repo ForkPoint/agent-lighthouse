@@ -5,6 +5,7 @@ import {
   isW3CDateTime,
   siteSitemapTree,
   readSitemap,
+  MALFORMED_SITEMAP,
   NO_SITEMAP,
   sitemapSiteRoot,
 } from "./sitemap";
@@ -389,6 +390,98 @@ describe("collectSitemapEntries — every declared root", () => {
   });
 });
 
+describe("collectSitemapEntries — text and feed sitemaps", () => {
+  const read = (body: string, name = "sitemap.txt") => {
+    const url = `https://a.test/${name}`;
+    const f = fetcher({
+      [url]: { ...mockFetchResult(body, 200, "text/plain"), finalUrl: url },
+    });
+    return collectSitemapEntries(f.fetch, [url]);
+  };
+
+  it("reads a text sitemap with a byte-order mark, CRLF and blank lines", async () => {
+    const tree = await read(
+      "\uFEFFhttps://a.test/one\r\n\r\nhttps://a.test/two\r\n",
+    );
+    expect(tree.entries).toEqual([
+      { loc: "https://a.test/one", format: "text" },
+      { loc: "https://a.test/two", format: "text" },
+    ]);
+    expect(tree.malformedFiles).toEqual([]);
+  });
+
+  it("keeps a bad line of a text sitemap as a row instead of rejecting the file", async () => {
+    const tree = await read("https://a.test/one\nhttps://a.test/two\n/three");
+    expect(tree.entries.map((e) => e.loc)).toEqual([
+      "https://a.test/one",
+      "https://a.test/two",
+      "/three",
+    ]);
+  });
+
+  it.each([
+    ["prose", "Our sitemap is at https://a.test/sitemap.xml"],
+    ["a Markdown link list", "# Site\n\n- [One](https://a.test/one)"],
+    ["a robots.txt body", "User-agent: *\nSitemap: https://a.test/s.xml"],
+    ["a URL followed by prose", "https://a.test/\nWelcome to us\nBye now"],
+    ["JSON", '{"urls": ["https://a.test/one"]}'],
+    ["an HTML page", "<!doctype html><html><body>Hi</body></html>"],
+  ])("does not read %s as a text sitemap", async (_name, body) => {
+    const tree = await read(body);
+    expect(tree.entries).toEqual([]);
+    expect(tree.malformedFiles).toEqual(["https://a.test/sitemap.txt"]);
+  });
+
+  it("reads an RSS feed with item dates", async () => {
+    const tree = await read(
+      `<?xml version="1.0"?><rss version="2.0"><channel><link>https://a.test/</link>
+        <item><link>https://a.test/new</link><pubDate>Tue, 01 Dec 2026 10:00:00 GMT</pubDate></item>
+        <item><link>https://a.test/old</link><pubDate>last week</pubDate></item>
+        <item><title>No link</title></item>
+      </channel></rss>`,
+      "feed.xml",
+    );
+    expect(tree.entries).toEqual([
+      {
+        loc: "https://a.test/new",
+        format: "feed",
+        lastmod: "2026-12-01T10:00:00.000Z",
+      },
+      { loc: "https://a.test/old", format: "feed" },
+    ]);
+    expect(tree.malformedLastmod).toBe(0);
+  });
+
+  it("reads an Atom feed, taking the alternate link and resolving it", async () => {
+    const tree = await read(
+      `<feed xmlns="http://www.w3.org/2005/Atom"><entry>
+        <link rel="self" href="https://a.test/post.atom"/>
+        <link href="/post"/><updated>2026-12-01T10:00:00Z</updated>
+      </entry></feed>`,
+      "atom.xml",
+    );
+    expect(tree.entries).toEqual([
+      {
+        loc: "https://a.test/post",
+        format: "feed",
+        lastmod: "2026-12-01T10:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("reads a text child of an index without marking the index incomplete", async () => {
+    const f = fetcher({
+      "https://a.test/sitemap.xml": index(["https://a.test/pages.txt"]),
+      "https://a.test/pages.txt": mockFetchResult("https://a.test/one", 200),
+    });
+    const tree = await collectSitemapEntries(f.fetch, [
+      "https://a.test/sitemap.xml",
+    ]);
+    expect(tree.entries.map((e) => e.loc)).toEqual(["https://a.test/one"]);
+    expect(tree.scopeIncomplete).toBeUndefined();
+  });
+});
+
 describe("sampleEntries", () => {
   it("returns every entry when n exceeds the population", () => {
     const entries = [{ loc: "https://a.test/0" }, { loc: "https://a.test/1" }];
@@ -538,7 +631,7 @@ describe("readSitemap", () => {
     const res = await readSitemap(scan);
     expect(res.kind).toBe("malformed");
     if (res.kind === "malformed") {
-      expect(res.reason).toContain("valid <urlset> or <sitemapindex>");
+      expect(res.reason).toBe(MALFORMED_SITEMAP);
     }
   });
 

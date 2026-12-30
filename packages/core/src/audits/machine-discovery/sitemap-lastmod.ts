@@ -2,7 +2,12 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import { weightForGrade } from "#core/scorer";
-import { readSitemap, NO_SITEMAP } from "#core/gatherers/sitemap";
+import {
+  MALFORMED_SITEMAP,
+  NO_SITEMAP,
+  SitemapFormat,
+  readSitemap,
+} from "#core/gatherers/sitemap";
 import {
   AuditTier,
   CheckPriority,
@@ -51,13 +56,25 @@ export class SitemapLastmodAudit extends Audit {
 
     if (sitemap.kind === "malformed") {
       return this.fail(
-        "Sitemap file found but does not contain valid <urlset> or <sitemapindex>.",
+        MALFORMED_SITEMAP,
         "At least 80% of <url> entries have <lastmod>",
         "Malformed sitemap XML",
       );
     }
 
-    const total = sitemap.tree.entries.length;
+    // A text sitemap has no place for a date, so its rows are not undated rows.
+    const datable = sitemap.tree.entries.filter(
+      (entry) => entry.format !== SitemapFormat.Text,
+    );
+    if (datable.length === 0 && sitemap.tree.entries.length > 0) {
+      return this.notApplicable(
+        "The sitemap is a text file with one URL per line. That format cannot carry <lastmod> dates.",
+        "At least 80% with <lastmod>",
+        `Text sitemap with ${sitemap.tree.entries.length} URL(s)`,
+      );
+    }
+
+    const total = datable.length;
     if (total === 0) {
       return this.notApplicable(
         NO_SITEMAP,
@@ -67,7 +84,7 @@ export class SitemapLastmodAudit extends Audit {
     }
 
     let withLastmod = 0;
-    for (const entry of sitemap.tree.entries) {
+    for (const entry of datable) {
       if (entry.lastmod) withLastmod++;
     }
 

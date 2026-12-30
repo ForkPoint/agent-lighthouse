@@ -7566,6 +7566,51 @@
       "type": "spec",
       "verified": "2026-10-23",
       "keyFindings": "Closed recursive object constraints permit required, properties and anyOf. Value positions permit enum and const. Nonempty and uniqueness rules differ by position; an empty root object is valid. The earlier 2026-04-08 instrument schema instead permits any nonempty constraint object."
+    },
+    {
+      "id": "sej-google-cloud-llms-txt-removed",
+      "title": "Google Apologizes For Post Telling Sites To Use Markdown For AI Bots",
+      "url": "https://www.searchenginejournal.com/google-cloud-markdown-llms-txt-ai-crawlers/602331/",
+      "type": "article",
+      "publisher": "Search Engine Journal",
+      "verified": "2026-12-30",
+      "keyFindings": "A Google Cloud Networking post of 2026-12-15 told sites to publish an llms.txt index and pre-rendered Markdown for AI crawlers. Google removed it on 2026-12-20 and told TechCrunch it was 'framed too broadly and didn't reflect Google Search's guidance.' The post itself acknowledged no public evidence that Markdown affects citations and little evidence that llms.txt helps. Read through a page summary; the original post was not read."
+    },
+    {
+      "id": "datafast-robots-vs-llms-txt-requests",
+      "title": "Bots requested robots.txt far more than llms.txt",
+      "url": "https://marclou.com/tweets/bots-requested-robots-txt-far-more-than-llms-txt",
+      "type": "article",
+      "publisher": "Marc Lou (DataFast)",
+      "verified": "2026-12-30",
+      "keyFindings": "Across 702 DataFast-tracked sites where bots requested both files: 2,447,021 robots.txt requests and 28,899 llms.txt requests, about 85 to 1. Sites where llms.txt was never requested are excluded. The post does not split requests by bot type and states no period."
+    },
+    {
+      "id": "google-robotstxt-parser",
+      "title": "google/robotstxt — robots.cc",
+      "url": "https://github.com/google/robotstxt/blob/master/robots.cc",
+      "type": "repo",
+      "publisher": "Google",
+      "verified": "2026-12-30",
+      "keyFindings": "Google's open-source robots.txt parser. Only allow and disallow lines end a run of user-agent lines (seen_separator_); unknown directives do not. Match priority is the full pattern length, wildcards included."
+    },
+    {
+      "id": "signalscorps-robots-txt-agent-instructions",
+      "title": "What robots.txt files tell AI agents: 6.5 million sites in Common Crawl",
+      "url": "https://www.signalscorps.com/blog/robots-txt-instructions-to-ai-agents/",
+      "type": "study",
+      "publisher": "Signals Corps",
+      "verified": "2026-12-30",
+      "keyFindings": "10% sample of CC-MAIN-2026-39: 3,881,598 sites served a real robots.txt and 375,582 (9.7%) carried text addressed to AI. Standard parsers drop comments; a shell fetch, and the reference MCP fetch server's error on a blocked page, pass the whole file to the model. 0 of 15 Claude runs obeyed a planted sign-up request. Claude models only, one harness, one day."
+    },
+    {
+      "id": "aicrawlercheck-robots-txt-study-2026",
+      "title": "AI Crawler robots.txt Study 2026: Top 10,000 Sites",
+      "url": "https://aicrawlercheck.com/blog/ai-crawler-robots-txt-study-2026",
+      "type": "study",
+      "publisher": "AI Crawler Check",
+      "verified": "2026-12-30",
+      "keyFindings": "Tranco top 10,000 fetched 2026-10-05; 4,962 valid files. 1,132 domains answered 403, 398 served HTML with status 200, 71 answered 5xx. Among valid files: 479 still name anthropic-ai, 32 start with a byte order mark, 26 put rules before any User-agent line. Single snapshot."
     }
   ]
 }

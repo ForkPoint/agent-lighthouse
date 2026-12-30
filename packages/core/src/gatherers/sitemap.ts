@@ -2,6 +2,7 @@ import { cacheOwner } from "./cache-owner";
 import * as cheerio from "cheerio";
 import type { FetchOptions, FetchResult } from "#core/fetcher";
 import { isSafeUrl } from "#core/fetcher";
+import { normalizeNewlines, stripBom } from "./fetch-classify";
 import { parseRobotsFile } from "./robots";
 import { PageType } from "#core/types";
 import { detectWafProtection } from "#core/waf-detector";
@@ -28,10 +29,23 @@ export function sitemapSiteRoot(
   return url.href;
 }
 
-/** One `<url>` row of a sitemap. */
+/** The non-XML-sitemap formats the Sitemaps protocol also accepts. */
+export const SitemapFormat = {
+  /** One absolute URL per line. Cannot carry dates. */
+  Text: "text",
+  /** RSS 2.0 or Atom. The dates are item dates, not `<lastmod>`. */
+  Feed: "feed",
+} as const;
+
+export type SitemapFormat = (typeof SitemapFormat)[keyof typeof SitemapFormat];
+
+/** One `<url>` row of a sitemap, or its equivalent in a text file or feed. */
 export interface SitemapEntry {
   loc: string;
+  /** For a feed entry, its `<pubDate>` or `<updated>` as an ISO timestamp. */
   lastmod?: string;
+  /** Set when the row came from a text file or a feed, not a `<urlset>`. */
+  format?: SitemapFormat;
 }
 
 /** The result of walking a site's advertised sitemap roots. */
@@ -43,9 +57,9 @@ export interface SitemapTree {
   malformedLastmod: number;
   /** True when a cap stopped the walk, so `entries` is not the whole tree. */
   truncated: boolean;
-  /** Sitemap files that answered 200 and parsed as a urlset or sitemapindex. */
+  /** Sitemap files that answered 200 and parsed in a supported format. */
   readableFiles: string[];
-  /** Sitemap files that answered 200 but were neither. A soft-404 lands here. */
+  /** Sitemap files that answered 200 in no supported format. A soft-404 lands here. */
   malformedFiles: string[];
   /** An index had children whose coverage of the site could not be read. */
   scopeIncomplete?: true;
@@ -121,6 +135,8 @@ function sameHost(candidate: string, reference: string): boolean {
 const SitemapKind = {
   Urlset: "urlset",
   Sitemapindex: "sitemapindex",
+  Text: "text",
+  Feed: "feed",
   None: "none",
 } as const;
 
@@ -132,6 +148,76 @@ interface ParsedSitemap {
   children: string[];
 }
 
+/** An absolute http(s) URL and nothing else on the line. */
+function isUrlLine(line: string): boolean {
+  return /^https?:\/\/\S+$/i.test(line) && URL.canParse(line);
+}
+
+/**
+ * Read a text sitemap: one URL per line, no header and no other content.
+ *
+ * The first line must be an absolute URL and so must most of the rest, which
+ * keeps prose, Markdown link lists and robots.txt bodies out. Once the file
+ * qualifies, a bad line stays in as a row, so the content audits can name it
+ * instead of the whole file reading as broken.
+ */
+function parseTextSitemap(body: string): SitemapEntry[] {
+  const lines = normalizeNewlines(stripBom(body))
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines[0] || !isUrlLine(lines[0])) return [];
+  if (lines.filter(isUrlLine).length * 2 <= lines.length) return [];
+  return lines.map((loc) => ({ loc, format: SitemapFormat.Text }));
+}
+
+/** Read an RSS 2.0 or Atom feed as a sitemap; undefined when it is neither. */
+function parseFeedSitemap(
+  $: cheerio.CheerioAPI,
+  fileUrl: string,
+): SitemapEntry[] | undefined {
+  const root = $.root();
+  const isRss = root.children("rss").length > 0;
+  if (!isRss && root.children("feed").length === 0) return undefined;
+
+  const entries: SitemapEntry[] = [];
+  root.find(isRss ? "rss > channel > item" : "feed > entry").each((_, el) => {
+    const item = $(el);
+    const raw = isRss
+      ? item.children("link").first().text().trim()
+      : (item
+          .children("link")
+          .filter((_i, link) =>
+            ["", "alternate"].includes(
+              ($(link).attr("rel") ?? "").trim().toLowerCase(),
+            ),
+          )
+          .first()
+          .attr("href")
+          ?.trim() ?? "");
+    if (!raw) return;
+    // Atom links may be relative references, unlike a sitemap's `<loc>`.
+    const loc = !isRss ? (URL.parse(raw, fileUrl)?.href ?? raw) : raw;
+    const date = new Date(
+      item
+        .children(isRss ? "pubDate" : "updated, modified")
+        .first()
+        .text()
+        .trim(),
+    );
+    entries.push({
+      loc,
+      format: SitemapFormat.Feed,
+      ...(Number.isNaN(date.getTime()) ? {} : { lastmod: date.toISOString() }),
+    });
+  });
+  return entries;
+}
+
+/**
+ * Read one sitemap file in any format the Sitemaps protocol names: XML, an
+ * RSS or Atom feed, or a plain text list of URLs.
+ */
 function parseSitemap(result: FetchResult | undefined): ParsedSitemap {
   const empty: ParsedSitemap = {
     kind: SitemapKind.None,
@@ -159,6 +245,11 @@ function parseSitemap(result: FetchResult | undefined): ParsedSitemap {
     });
     return { kind: SitemapKind.Urlset, entries, children: [] };
   }
+  const feed = parseFeedSitemap($, result.finalUrl);
+  if (feed) return { kind: SitemapKind.Feed, entries: feed, children: [] };
+  const text = parseTextSitemap(result.body);
+  if (text.length > 0)
+    return { kind: SitemapKind.Text, entries: text, children: [] };
   return empty;
 }
 
@@ -323,7 +414,11 @@ export async function collectSitemapEntries(
       // This applies to ordinary origin indexes as well as shared mounts.
       // A failed, unsafe, malformed or unexpanded child cannot prove that a
       // scanned URL is absent from the index. Keep the readable entries.
-      if (!childParsed || childParsed.kind !== SitemapKind.Urlset)
+      if (
+        !childParsed ||
+        childParsed.kind === SitemapKind.None ||
+        childParsed.kind === SitemapKind.Sitemapindex
+      )
         scopeIncomplete = true;
       if (!childParsed) continue;
       childrenRead += 1;
@@ -498,6 +593,10 @@ export function siteSitemapTree(ctx: SitemapContext): Promise<SitemapTree> {
 
 export const NO_SITEMAP = "No readable sitemap found.";
 
+/** The reason every audit gives for a sitemap file in no supported format. */
+export const MALFORMED_SITEMAP =
+  "Sitemap file found but is not in a supported format: XML with <urlset> or <sitemapindex>, an RSS or Atom feed, or a text file with one URL per line.";
+
 export type SitemapReadResult =
   | { kind: "absent"; reason: string; incomplete?: true }
   // `result` is undefined when no conventional sitemap path answered 200 and
@@ -526,7 +625,7 @@ function servedSitemapFile(ctx: SitemapContext): FetchResult | undefined {
  * Perform a four-way read of the site's sitemap.
  *
  * Returns ABSENT when no sitemap file is served, EMPTY when a sitemap has no
- * entries, MALFORMED when a sitemap file exists but has invalid XML structure,
+ * entries, MALFORMED when a sitemap file exists in no supported format,
  * or READABLE with the parsed tree.
  *
  * Absent means absent. The verdict follows the walk, which read every file
@@ -553,8 +652,7 @@ export async function readSitemap(
         if (tree.malformedFiles.length > 0) {
           return {
             kind: "malformed",
-            reason:
-              "Sitemap file found but does not contain valid <urlset> or <sitemapindex>.",
+            reason: MALFORMED_SITEMAP,
             result: sitemapFile,
           };
         }

@@ -2,7 +2,11 @@ import type { AuditMeta, AuditResult } from "#core/types";
 import { Audit } from "#core/audit";
 import type { CheckContext } from "#core/check-context";
 import { weightForGrade } from "#core/scorer";
-import { readSitemap, NO_SITEMAP } from "#core/gatherers/sitemap";
+import {
+  MALFORMED_SITEMAP,
+  NO_SITEMAP,
+  readSitemap,
+} from "#core/gatherers/sitemap";
 import {
   AuditTier,
   CheckPriority,
@@ -51,7 +55,7 @@ export class SitemapAbsoluteUrlsAudit extends Audit {
 
     if (sitemap.kind === "malformed") {
       return this.fail(
-        "Sitemap file found but does not contain valid <urlset> or <sitemapindex>.",
+        MALFORMED_SITEMAP,
         "All <loc> values are absolute URLs",
         "Malformed sitemap XML",
       );
