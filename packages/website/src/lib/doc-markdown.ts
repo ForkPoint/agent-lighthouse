@@ -1,7 +1,7 @@
 import { createSatteriMarkdownProcessor } from "@astrojs/markdown-satteri";
-import { githubUrl, repoTarget, type MdastPlugin } from "./dossier-links";
+import { dossierOrGithub, repoTarget, type MdastPlugin } from "./dossier-links";
 import { DOC_SECTIONS } from "./markdown-slice";
-import { auditPath, docPath, withBase } from "./routes";
+import { docPath, withBase } from "./routes";
 
 /** The repository files this site publishes whole, mapped to their docs slug. */
 const PUBLISHED_FILES = new Map(
@@ -39,13 +39,7 @@ export function resolveDocLink(
   if (target.path === "docs/evidence/sources.json")
     return withBase("sources/") + target.fragment;
 
-  const dossier = /^docs\/evidence\/audits\/(.+)\.md$/.exec(target.path);
-  if (dossier && published.has(dossier[1]))
-    return auditPath(dossier[1]) + target.fragment;
-
-  // The README also links a section of itself (`#-quickstart`); a bare fragment
-  // is not a relative path, so `repoTarget` has already returned it untouched.
-  return githubUrl(target);
+  return dossierOrGithub(target, published);
 }
 
 /**
