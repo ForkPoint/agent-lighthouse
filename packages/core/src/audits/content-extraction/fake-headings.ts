@@ -18,9 +18,10 @@ import {
 /**
  * Classes that commonly impersonate a heading in utility-CSS markup
  * (Tailwind-style text sizes / weights, or BEM-ish "heading"/"headline").
+ * "text-xl-left" is Bootstrap text alignment at the xl breakpoint, not a size.
  */
 const FAKE_HEADING_CLASS =
-  /(text-(xl|2xl|3xl|4xl|5xl)|font-(bold|semibold|extrabold)|heading|headline)/i;
+  /(text-(xl|2xl|3xl|4xl|5xl)(?!-(?:left|right|center|start|end|justify)\b)|font-(bold|semibold|extrabold)|heading|headline)/i;
 
 /** The part of that pattern that says "bold" and nothing about a title. */
 const BOLD_CLASS =

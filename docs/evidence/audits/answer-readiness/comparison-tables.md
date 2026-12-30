@@ -54,6 +54,7 @@ Intent detection covers explicit English headings and captions only. Prose compa
 
 - The 2026-10-21 correction replaces broad page-type filtering with independent feature selection. Runner tests cover all five types and both provenance modes. Mixed samples exclude unrelated and unread pages.
 - Headings, captions and tables in site chrome, in an `aside` or in a `role="complementary"` region are ignored: a sidebar "Comparison guides" widget would otherwise make every page relevant. Site chrome is navigation plus a `<header>` or `<footer>` outside article, aside, main, nav and section (or their explicit ARIA roles), which is the HTML-AAM banner and contentinfo scope. A header or footer inside an article is content: post dates, titles and sources often sit there.
+- A heading that consists of one link to another page is ignored: a blog teaser titled "A vs. B" on a homepage names the comparison on the linked page. A link to the same page or to a fragment still counts (2026-12-30).
 - Text is read through the shared `readerText` helper: hidden descendants of a visible element (`hidden`, inline `display:none` or `visibility:hidden`, `aria-hidden`) are pruned before matching. Block boundaries and `<br>` become spaces, so "iPhone vs<br>Pixel" still reads as a comparison.
 
 ## Deferred

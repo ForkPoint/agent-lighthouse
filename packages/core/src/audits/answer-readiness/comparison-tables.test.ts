@@ -152,6 +152,23 @@ describe("ComparisonTablesAudit review follow-ups", () => {
       ),
     ).toBe(CheckStatus.NotApplicable);
   });
+  it.each([
+    '<h3><a href="/blog/a-vs-b">Brand A vs. Brand B</a></h3>',
+    '<a href="/blog/a-vs-b"><h3>Brand A vs. Brand B</h3></a>',
+  ])("ignores a heading that only links to another page: %s", (card) => {
+    expect(status(`<main><h1>Home</h1>${card}</main>`)).toBe(
+      CheckStatus.NotApplicable,
+    );
+  });
+  it.each([
+    '<h1><a href="/page">Brand A vs. Brand B</a></h1>',
+    '<h2><a href="#plans">Compare plans</a></h2>',
+    '<h2>Brand A vs. <a href="/b">Brand B</a></h2>',
+  ])("still reads a comparison heading on its own page: %s", (heading) => {
+    expect(status(`<main>${heading}<p>Body.</p></main>`)).toBe(
+      CheckStatus.Fail,
+    );
+  });
   it("ignores a comparison heading in a complementary region", () => {
     expect(
       status(
