@@ -11,6 +11,12 @@ describe("sliceSection", () => {
     expect(sliceSection(md, "## One").trim()).toBe("first");
   });
 
+  it("distinguishes indented code from headings with legal whitespace", () => {
+    const md =
+      "    ## One\nexample\n   ##\tOne\nbody\n    ## code\n  ## Two\nother";
+    expect(sliceSection(md, "## One")).toBe("body\n    ## code");
+  });
+
   it("throws when the heading is gone", () => {
     expect(() => sliceSection("## Other\n", "## One")).toThrow(/## One/);
   });

@@ -46,15 +46,14 @@ export function sliceSection(markdown: string, heading: string): string {
       continue;
     }
 
+    const headingText = /^ {0,3}##(?:[ \t]+(.*)|\r?)$/.exec(line);
+    if (!headingText) continue;
     if (start === -1) {
-      if (line.trim() === wanted) start = index;
+      if (("## " + (headingText[1] ?? "")).trimEnd() === wanted) start = index;
       continue;
     }
-
-    if (line.startsWith("## ")) {
-      end = index;
-      break;
-    }
+    end = index;
+    break;
   }
 
   if (start === -1) throw new Error(`Heading not found: ${heading}`);
